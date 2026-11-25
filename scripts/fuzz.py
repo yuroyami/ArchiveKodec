@@ -12,6 +12,7 @@ output folder; keep each one as a test fixture once it is fixed.
 """
 import argparse
 import hashlib
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -24,6 +25,8 @@ JAZZER = {
     "jazzer": "5b04a75bfd3dedd1ef38366561d0182e6cfb9bf4aed2dd3dc811fa6922ddc8bb",
     "jazzer-api": "71f8492434a612bb4d6be26b1fcd408d284204637df8dd5570805fca48968da4",
 }
+# Only the jar: a full build also resolves the test dependencies of every platform.
+CORE_TASK = ":archivekodec:jarJvm"
 CORE_JAR = ROOT / "build/tasks/_archivekodec_jarJvm/archivekodec-jvm.jar"
 WORK = ROOT / "build/fuzz"
 
@@ -48,12 +51,23 @@ def jazzer_jar(name):
 
 
 def kotlin_stdlib():
-    """The kotlin-stdlib jar the toolchain resolved for the build."""
-    cache = Path.home() / ".cache/JetBrains/Kotlin/.m2.cache/org/jetbrains/kotlin/kotlin-stdlib"
-    jars = sorted(p for p in cache.glob("*/kotlin-stdlib-*.jar") if "sources" not in p.name and "javadoc" not in p.name)
+    """The newest kotlin-stdlib jar the toolchain resolved for the build."""
+    home = Path.home()
+    caches = [home / ".cache", home / "Library/Caches", home / "AppData/Local"]
+    stdlib = "JetBrains/Kotlin/.m2.cache/org/jetbrains/kotlin/kotlin-stdlib"
+    jars = [
+        jar
+        for cache in caches
+        for jar in (cache / stdlib).glob("*/kotlin-stdlib-*.jar")
+        if "sources" not in jar.name and "javadoc" not in jar.name
+    ]
     if not jars:
-        raise RuntimeError(f"No kotlin-stdlib jar under {cache}; run ./kotlin build -m archivekodec -p jvm first")
-    return jars[-1]
+        raise RuntimeError(f"No kotlin-stdlib jar in the Kotlin Toolchain cache; run ./kotlin task {CORE_TASK} first")
+
+    def version(jar):
+        return [int(part) if part.isdigit() else -1 for part in jar.parent.name.replace("-", ".").split(".")]
+
+    return max(jars, key=version)
 
 
 def main():
@@ -68,7 +82,7 @@ def main():
 
     if not args.skip_build:
         kotlin = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
-        run(kotlin, "build", "-m", "archivekodec", "-p", "jvm", cwd=ROOT)
+        run(kotlin, "task", CORE_TASK, cwd=ROOT)
     if not CORE_JAR.is_file():
         raise RuntimeError(f"No core jar at {CORE_JAR}. Run without --skip-build.")
     stdlib = kotlin_stdlib()
@@ -78,7 +92,7 @@ def main():
     shutil.rmtree(classes, ignore_errors=True)
     classes.mkdir(parents=True)
     sources = sorted((ROOT / "fuzz/src").glob("*.java"))
-    run("javac", "-d", classes, "-cp", f"{CORE_JAR}:{stdlib}:{api}", *sources)
+    run("javac", "-d", classes, "-cp", os.pathsep.join(map(str, (CORE_JAR, stdlib, api))), *sources)
 
     name = f"archive-{args.format or 'any'}" if args.target == "archive" else f"codec-{args.codec}"
     corpus = WORK / "corpus" / name
@@ -89,16 +103,17 @@ def main():
     if args.target == "codec":
         properties = [f"-Dfuzz.codec={args.codec}"]
     target_class = "ArchiveFuzzer" if args.target == "archive" else "CodecFuzzer"
+    # Jazzer started from its own jar ignores --cp, so every class goes on the JVM class path.
     run(
-        "java", "-cp", jazzer, "com.code_intelligence.jazzer.Jazzer",
-        f"--cp={CORE_JAR}:{stdlib}:{classes}",
+        "java", "-cp", os.pathsep.join(map(str, (jazzer, api, CORE_JAR, stdlib, classes))),
+        "com.code_intelligence.jazzer.Jazzer",
         f"--target_class={target_class}",
         "--instrumentation_includes=io.github.yuroyami.archivekodec.**",
         *(f"--jvm_args={p}" for p in properties),
         f"-max_total_time={args.seconds}",
         "-rss_limit_mb=4096",
         f"-artifact_prefix={output}/",
-        corpus, *args.seeds,
+        corpus, *(seeds.resolve() for seeds in args.seeds),
         cwd=WORK,
     )
 
