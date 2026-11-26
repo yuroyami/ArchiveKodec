@@ -12,11 +12,14 @@ output folder; keep each one as a test fixture once it is fixed.
 """
 import argparse
 import hashlib
+import http.client
 import os
 from pathlib import Path
+import random
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,17 +39,37 @@ def run(*args, **kwargs):
     return subprocess.run([str(a) for a in args], check=True, **kwargs)
 
 
+def download(url, attempts=5):
+    """The bytes at url. A rate limit, a server error or a network error is tried again."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except (OSError, http.client.HTTPException) as error:
+            # The nightly jobs start together, and Maven Central answers some of them with HTTP 429.
+            status = getattr(error, "code", None)
+            if attempt == attempts or (status is not None and status != 429 and status < 500):
+                raise
+            headers = getattr(error, "headers", None)
+            retry_after = headers.get("Retry-After", "") if headers is not None else ""
+            wait = min(max(int(retry_after) if retry_after.isdigit() else 0, 10 * 2 ** (attempt - 1)), 120)
+            wait += random.uniform(0, 5)
+            print(f"Download of {url} failed ({error}); trying again in {wait:.0f} seconds", flush=True)
+            time.sleep(wait)
+
+
 def jazzer_jar(name):
+    """A pinned Jazzer jar. A kept copy is used only if its SHA-256 matches."""
     path = WORK / "jazzer" / f"{name}-{JAZZER_VERSION}.jar"
-    if not path.is_file():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        url = f"https://repo1.maven.org/maven2/com/code-intelligence/{name}/{JAZZER_VERSION}/{name}-{JAZZER_VERSION}.jar"
-        with urllib.request.urlopen(url) as response:
-            data = response.read()
-        digest = hashlib.sha256(data).hexdigest()
-        if digest != JAZZER[name]:
-            raise RuntimeError(f"{name} {JAZZER_VERSION} has SHA-256 {digest}, expected {JAZZER[name]}")
-        path.write_bytes(data)
+    if path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == JAZZER[name]:
+        return path
+    url = f"https://repo1.maven.org/maven2/com/code-intelligence/{name}/{JAZZER_VERSION}/{name}-{JAZZER_VERSION}.jar"
+    data = download(url)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != JAZZER[name]:
+        raise RuntimeError(f"{name} {JAZZER_VERSION} has SHA-256 {digest}, expected {JAZZER[name]}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
     return path
 
 
@@ -124,6 +147,6 @@ if __name__ == "__main__":
     except subprocess.CalledProcessError as error:
         print(f"The fuzzer stopped with exit code {error.returncode}; see the findings folder", file=sys.stderr)
         sys.exit(1)
-    except (RuntimeError, OSError) as error:
+    except (RuntimeError, OSError, http.client.HTTPException) as error:
         print(str(error), file=sys.stderr)
         sys.exit(1)

@@ -54,6 +54,14 @@ jobs:
           path: ~/.cache/JetBrains/Kotlin
           key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
           restore-keys: kotlin-toolchain-${{ runner.os }}-
+      # The jobs start together, and Maven Central refuses some of their downloads with HTTP 429.
+      # scripts/fuzz.py uses a cached jar only if its SHA-256 matches the pinned one.
+      - name: Cache the Jazzer jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/fuzz/jazzer
+          key: fuzz-jazzer-${{ hashFiles('scripts/fuzz.py') }}
+          restore-keys: fuzz-jazzer-
       - name: Restore the corpus
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
