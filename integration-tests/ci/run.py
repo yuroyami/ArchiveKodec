@@ -34,7 +34,7 @@ PORTABLE_TESTS = ("jvm", "android") + (("linuxX64",) if sys.platform.startswith(
 APPLE_BUILD_GROUPS = (("jvm", "android"), ("js",), ("wasmJs",), ("wasmWasi",), ("linuxX64",), ("linuxArm64",),
                       ("mingwX64",), ("androidNativeArm32",), ("androidNativeArm64",), ("androidNativeX86",),
                       ("androidNativeX64",), ("macosArm64",), ("iosArm64",), ("iosSimulatorArm64",), ("iosX64",),
-                      ("tvosArm64",), ("tvosSimulatorArm64",), ("watchosArm32",), ("watchosArm64",),
+                      ("tvosArm64",), ("tvosSimulatorArm64",), ("watchosArm64",),
                       ("watchosDeviceArm64",), ("watchosSimulatorArm64",))
 APPLE_TESTS = ("iosSimulatorArm64", "macosArm64")
 # Kotlin Toolchain 0.13.0 starts only the iOS simulator tests through simctl. It starts the tvOS and

@@ -1,4 +1,4 @@
-// UnsafeNumber: NSData sizes are 32-bit on watchosArm32 and 64-bit elsewhere; convert() handles both.
+// UnsafeNumber: NSData sizes are 32-bit on watchosArm64 (arm64_32) and 64-bit elsewhere; convert() handles both.
 @file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class, UnsafeNumber::class)
 
 package io.github.yuroyami.archivekodec

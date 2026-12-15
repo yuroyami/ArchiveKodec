@@ -2,6 +2,17 @@
 
 ## 0.2.1 - unreleased
 
+- Build. ArchiveKodec now builds with Kotlin 2.5.0 (up from 2.4.21) and the Kotlin Toolchain 0.15.0.
+  What changes for consumers:
+  - The `watchosArm32` target is gone, because Kotlin 2.5.0 no longer builds it. The other watchOS
+    targets stay.
+  - The klibs for Apple, Linux, Windows, Android Native, JS and Wasm now have ABI version 2.5.0, so a
+    project that uses them needs Kotlin 2.5.0 or newer. The JVM and Android artifacts still work
+    with Kotlin 2.4.
+  - The Wasm artifacts are `<artifact>-wasm-js` and `<artifact>-wasm-wasi` again, instead of
+    `<artifact>-wasmjs` and `<artifact>-wasmwasi`. Gradle finds them through the module metadata, so
+    only a direct dependency on the old ID breaks.
+
 ## 0.2.0 - 2026-11-21
 
 Not yet run under the nightly fuzzer, which starts with this release; its findings go into

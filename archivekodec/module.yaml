@@ -12,7 +12,6 @@ product:
     - macosArm64
     - tvosArm64
     - tvosSimulatorArm64
-    - watchosArm32
     - watchosArm64
     - watchosDeviceArm64
     - watchosSimulatorArm64
@@ -96,10 +95,6 @@ settings@tvosSimulatorArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec, -Xshort-module-name=archivekodec ]
 
-settings@watchosArm32:
-  kotlin:
-    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec, -Xshort-module-name=archivekodec ]
-
 settings@watchosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec, -Xshort-module-name=archivekodec ]
@@ -178,10 +173,6 @@ test-settings@tvosSimulatorArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=archivekodec_test, -Xshort-module-name=archivekodec_test ]
 
-test-settings@watchosArm32:
-  kotlin:
-    freeCompilerArgs: [ -module-name=archivekodec_test, -Xshort-module-name=archivekodec_test ]
-
 test-settings@watchosArm64:
   kotlin:
     freeCompilerArgs: [ -module-name=archivekodec_test, -Xshort-module-name=archivekodec_test ]
@@ -233,7 +224,7 @@ plugins:
   abi-check:
     enabled: true
     # The klibAbi check reads the klibs of these platforms, so run `./kotlin build` first.
-    klibPlatforms: [ androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm32, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]
+    klibPlatforms: [ androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]
   dokka:
     enabled: true
     moduleName: archivekodec
