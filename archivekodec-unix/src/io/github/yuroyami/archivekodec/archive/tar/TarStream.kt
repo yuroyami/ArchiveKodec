@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -255,7 +257,7 @@ internal class TarHeaderState(private val limits: ArchiveLimits, private val nam
         /** Nothing to report: skip [bytes]. */
         class Skip(val bytes: Long) : Step()
         /** An entry: [dataSize] bytes of its data follow, then [padding]; or [skipAfter] bytes to skip. */
-        class Entry(val entry: ArchiveEntry, val dataSize: Long, val padding: Int, val skipAfter: Long) : Step()
+        class Entry(val entry: ArchiveEntry, val dataSize: Long, val padding: Int, val skipAfter: Long, val linkBytes: ByteArray? = null) : Step()
     }
 
     private var longName: ByteArray? = null
@@ -335,14 +337,15 @@ internal class TarHeaderState(private val limits: ArchiveLimits, private val nam
                 unixMode = permissions?.let { it or fileType } ?: tarSpecialType(type)?.let { it or 0x1A4 }
                 compressedSize = if (hasData) size else 0
             }
-        }
+        }.withNameBytes(nameBytes)
         if (limits.rejectUnsafeNames && !io.github.yuroyami.archivekodec.security.PathGuard.isRootDirectory(entry)) {
             io.github.yuroyami.archivekodec.security.PathGuard.sanitize(name)
         }
         duplicates?.add(entry)
         limits.checkEntryCount(++count)
         // Devices, FIFOs, directories and links have no data to report; whatever they store is skipped.
-        return if (hasData) Step.Entry(entry, size, pad, 0) else Step.Entry(entry, 0, 0, size + pad)
+        val link = if (type == '1' || type == '2') linkBytes else null
+        return if (hasData) Step.Entry(entry, size, pad, 0, link) else Step.Entry(entry, 0, 0, size + pad, link)
     }
 
     private fun trimNul(bytes: ByteArray): ByteArray {
@@ -403,6 +406,10 @@ public class TarStreamSink @JvmOverloads public constructor(
     private var ended = false
     private val failure = FailStop()
 
+    /** The stored link target of the entry [TarStreamVisitor.onEntry] was last called with, for a link; null otherwise. */
+    @InternalArchiveKodecApi public var currentLinkBytes: ByteArray? = null
+        private set
+
     override fun write(bytes: ByteArray, offset: Int, length: Int): Unit = failure.guarded { push(bytes, offset, length) }
 
     private fun push(bytes: ByteArray, offset: Int, length: Int) {
@@ -459,6 +466,7 @@ public class TarStreamSink @JvmOverloads public constructor(
                 // An entry's data must fit the limits, as for TarStreamReader.read.
                 limits.checkOutputSize(step.dataSize)
                 entry = step.entry
+                currentLinkBytes = step.linkBytes
                 visitor.onEntry(step.entry)
                 data = step.dataSize
                 skip = step.padding + step.skipAfter

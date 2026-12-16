@@ -39,6 +39,14 @@ class ArchiveSmallHeapTest {
         out
     }
 
+    /** An archive [write] writes, compressed with [codec]'s streaming encoder. */
+    private fun layered(name: String, codec: io.github.yuroyami.archivekodec.codec.Codec, write: (ByteSink, ByteSource) -> Unit) =
+        writer(name) { sink, data ->
+            val session = codec.encoder(sink)
+            write(ByteSink { b, o, n -> session.write(b, o, n) }, data)
+            session.finish()
+        }
+
     /** Run [command] in a work directory whose `d/` holds the input as `big.bin`, and return [output] there. */
     private fun tool(name: String, output: String, vararg command: String) = Row(name, command[0]) { input, dir ->
         val work = File(dir, name).apply { deleteRecursively(); mkdirs() }
@@ -58,6 +66,11 @@ class ArchiveSmallHeapTest {
         writer("tar") { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("ar") { sink, data -> ArStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("cpio") { sink, data -> CpioStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        // Through a compression layer: ArchiveKodec.open reads these forward (stage 2 step 9).
+        layered("open-tar-gz", ArchiveKodec.gzip) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-tar-xz", ArchiveKodec.xz) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-tar-zst", ArchiveKodec.zstd) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-cpio-bz2", ArchiveKodec.bzip2) { sink, data -> CpioStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("zip-deflate") { sink, data -> ZipStreamWriter(sink).apply { putFile(ENTRY, data); finish() } },
         writer("zip-store") { sink, data -> ZipStreamWriter(sink).apply { putFile(ENTRY, data, ZipMethod.STORED); finish() } },
         tool("zip-bzip2", "a.zip", "7z", "a", "-tzip", "-mm=BZip2", "a.zip", "d/$ENTRY"),

@@ -135,10 +135,28 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/CpioStreamReader
 	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun data ()Lio/github/yuroyami/archivekodec/codec/ByteSource;
 	public final fun getCurrent ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
+	public final fun getCurrentLinkKey ()Ljava/lang/String;
 	public final fun next ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public final fun read (Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
 	public final fun read (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamReader;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)J
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cpio/CpioStreamSink : io/github/yuroyami/archivekodec/codec/ByteSink {
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamVisitor;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamVisitor;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamVisitor;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
+	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamVisitor;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun finish ()V
+	public final fun getCurrentLinkKey ()Ljava/lang/String;
+	public final fun getOnChecksumMismatch ()Lkotlin/jvm/functions/Function2;
+	public final fun setOnChecksumMismatch (Lkotlin/jvm/functions/Function2;)V
+	public fun write ([BII)V
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/cpio/CpioStreamVisitor {
+	public abstract fun onData (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;[BII)V
+	public abstract fun onEntry (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/cpio/CpioStreamWriter {
@@ -311,6 +329,7 @@ public final class io/github/yuroyami/archivekodec/archive/tar/TarStreamSink : i
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/tar/TarStreamVisitor;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/archive/tar/TarStreamVisitor;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun finish ()V
+	public final fun getCurrentLinkBytes ()[B
 	public fun write ([BII)V
 }
 

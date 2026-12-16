@@ -247,23 +247,27 @@ class ArchiveFacadeConvenienceTest {
     }
 
     @Test
-    fun oversizedCompressedSourcesFailBeforeAllocatingTheWholeInput() {
+    fun aCompressedSourceLargerThanAnArrayIsDecodedAsAStream() {
+        // The layer is read in pieces as the decoder needs them, never whole: here the deflate data
+        // after the gzip header is damaged, so the open fails after a few small reads.
         var reads = 0
         var closes = 0
+        var next = 0L
         val source = object : RandomAccessSource {
             override val size: Long = Int.MAX_VALUE.toLong() + 1
             override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
                 reads++
-                assertEquals(0L, offset)
-                assertEquals(512, length)
-                byteArrayOf(0x1f, 0x8b.toByte(), 8).copyInto(into, intoOffset)
+                assertTrue(length <= 1 shl 16, "read of $length bytes")
+                if (offset != 0L) assertEquals(next, offset)
+                into.fill(0, intoOffset, intoOffset + length)
+                if (offset == 0L) byteArrayOf(0x1f, 0x8b.toByte(), 8).copyInto(into, intoOffset)
+                next = offset + length
                 return length
             }
             override fun close() { closes++ }
         }
-        val error = assertFailsWith<ArchiveFormatException> { ArchiveKodec.open(source) }
-        assertTrue(error.message.orEmpty().contains("cannot fit in a ByteArray"))
-        assertEquals(1, reads)
+        assertFailsWith<ArchiveException> { ArchiveKodec.open(source) }
+        assertTrue(reads in 1..4, "$reads reads")
         assertEquals(0, closes)
         source.close()
     }

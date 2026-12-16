@@ -14,6 +14,8 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.PathGuard
 import kotlin.jvm.JvmOverloads
 import io.github.yuroyami.archivekodec.archive.isRootDirectory
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 /**
  * Writes a cpio archive to a [ByteSink] one member at a time, so the archive and its members
@@ -136,8 +138,8 @@ public class CpioStreamWriter @JvmOverloads public constructor(
  * what is left of it exceeds [ArchiveLimits.maxUncompressedBytes], nothing was consumed, so the
  * reader stays usable and [next] skips it.
  *
- * Decoders write to a [ByteSink] rather than offer a source, so a compressed archive must be
- * decoded first, to a file for example.
+ * Decoders write to a [ByteSink] rather than offer a source; to read a compressed archive
+ * forward, decode it into a [CpioStreamSink].
  */
 public class CpioStreamReader @JvmOverloads public constructor(
     source: ByteSource,
@@ -155,6 +157,27 @@ public class CpioStreamReader @JvmOverloads public constructor(
     private var sumOffset = 0L
     private val duplicates = if (limits.rejectDuplicateNames) DuplicateNames() else null
     private val failure = FailStop()
+    private var linkKey: String? = null
+    private var archive = 0
+
+    private var sumEntry: ArchiveEntry? = null
+    private var sumSize = 0L
+
+    /** When set, a crc record whose body does not match its sum is reported here instead of failing the reader. */
+    internal var onMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)? = null
+
+    /** The largest body a directory may claim; [CpioStreamSink] lowers it to fit its lookahead. */
+    internal var directoryBodyLimit: Long = Long.MAX_VALUE
+
+    /** True once [next] returned null because the input ended, rather than at a trailer. */
+    internal var atInputEnd: Boolean = false
+        private set
+
+    /**
+     * For [CpioStreamSink]: the hard-link group of [current], as its device and inode, or null
+     * when the record has a single link. Groups are scoped to one archive of a sequence.
+     */
+    @InternalArchiveKodecApi public val currentLinkKey: String? get() = linkKey
 
     /** The entry [next] returned last, or null before the first and after the end. */
     public var current: ArchiveEntry? = null
@@ -176,11 +199,13 @@ public class CpioStreamReader @JvmOverloads public constructor(
         skip(padding)
         padding = 0
         current = null
+        linkKey = null
         if (ended) return null
         val pos = input.streamPosition
         if (!input.ensure(1)) {
             if (!started) throw ArchiveFormatException("cpio: missing header", 0)
             ended = true
+            atInputEnd = true
             return null
         }
         started = true
@@ -210,6 +235,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
         val nameSize = field(11)
         val checksum = if (crc) field(12) else null
         val owner = CpioOwner.lenient { CpioOwner(field(2), field(3), field(9), field(10)) }
+        if (field(4) > 1) linkKey = "$archive:n:${field(7)}:${field(8)}:${field(0)}"
         val name = name(pos + 110, nameSize)
         skip(align4(pos + 110 + nameSize) - (pos + 110 + nameSize))
         return start(name, pos + 110, size, mode, mtime, checksum, pos + 102, align4(size) - size, owner)
@@ -224,6 +250,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
         val nameSize = field(59)
         val size = field(65, 11)
         val owner = CpioOwner.lenient { field(42).let { rdev -> CpioOwner(field(24), field(30), rdev / 256, rdev % 256) } }
+        if (field(36) > 1) linkKey = "$archive:o:${field(6)}:${field(12)}"
         val name = name(pos + 76, nameSize)
         return start(name, pos + 76, size, mode, mtime, null, pos, 0, owner)
     }
@@ -240,6 +267,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
         val mtime = (word(8) shl 16) or word(9)
         val nameSize = word(10)
         val size = (word(11) shl 16) or word(12)
+        if (word(6) > 1) linkKey = "$archive:o:${word(1)}:${word(2)}"
         val name = name(pos + 26, nameSize)
         skip(nameSize and 1)
         return start(name, pos + 26, size, mode, mtime, null, pos, size and 1, CpioOwner(word(4), word(5), word(7) / 256, word(7) % 256))
@@ -250,6 +278,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
         owner: CpioOwner,
     ): ArchiveEntry? {
         if (nameBytes.contentEquals(TRAILER)) {
+            linkKey = null
             if (size != 0L) throw ArchiveFormatException("cpio: trailer has a data body", nameStart, "TRAILER!!!")
             if (checksum != null && checksum != 0L) throw ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $checksum, got 0)", checksumOffset, "TRAILER!!!")
             return null
@@ -261,7 +290,8 @@ public class CpioStreamReader @JvmOverloads public constructor(
             lastModifiedEpochSeconds = mtime
             unixMode = mode.toInt()
             owner.applyTo(this, mode)
-        }.withNameBytes(nameBytes)
+        }.withNameBytes(nameBytes).locatedAt(input.streamPosition)
+        if (isDirectory) linkKey = null
         if (limits.rejectUnsafeNames && !PathGuard.isRootDirectory(entry)) PathGuard.sanitize(entry.name)
         duplicates?.add(entry)
         // A directory's stored body is skipped and reports no data, as CpioReader reports it.
@@ -270,6 +300,11 @@ public class CpioStreamReader @JvmOverloads public constructor(
         expectedSum = checksum
         sum = 0
         sumOffset = checksumOffset
+        sumEntry = entry
+        sumSize = size
+        if (isDirectory && size > directoryBodyLimit) {
+            throw ArchiveUnsupportedException("cpio: directory '$name' has a body of $size bytes", nameStart, name)
+        }
         if (isDirectory || (checksum != null && size == 0L)) consume(size, null)
         return entry
     }
@@ -331,7 +366,11 @@ public class CpioStreamReader @JvmOverloads public constructor(
         if (remaining == 0L && expected != null) {
             expectedSum = null
             val actual = sum and 0xFFFFFFFFL
-            if (actual != expected) throw ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $expected, got $actual)", sumOffset, current?.name)
+            if (actual != expected) {
+                val mismatch = ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $expected, got $actual)", sumOffset, sumEntry?.name)
+                val deferred = onMismatch
+                if (deferred != null && sumSize > 0) deferred(sumEntry!!, mismatch) else throw mismatch
+            }
         }
         return count
     }
@@ -363,6 +402,29 @@ public class CpioStreamReader @JvmOverloads public constructor(
 
     private fun align4(v: Long): Long = (v + 3) and -4L
 
+    /**
+     * After a trailer, skip zero padding to the next archive of a sequence, as the kernel reads an
+     * initramfs. Returns true when another archive starts, false at the end of the input, and
+     * null when the input ran short ([CpioStreamSink] signals that with [Starved]); a later call
+     * goes on where this one stopped.
+     */
+    internal fun resumeAfterTrailer(): Boolean? = failure.guarded {
+        check(ended) { "no trailer to resume after" }
+        try {
+            while (true) {
+                if (!input.ensure(1)) return@guarded false
+                if (input.buffer[input.position].toInt() != 0) break
+                input.position++
+            }
+        } catch (_: Starved) {
+            return@guarded null
+        }
+        if (input.streamPosition and 3L != 0L) throw ArchiveFormatException("initramfs: cpio header is not four-byte aligned", input.streamPosition)
+        ended = false
+        archive++
+        true
+    }
+
     private fun number(b: ByteArray, off: Int, len: Int, radix: Int, headerOffset: Long): Long {
         var v = 0L
         for (i in off until off + len) {
@@ -381,5 +443,155 @@ public class CpioStreamReader @JvmOverloads public constructor(
 
     private companion object {
         val TRAILER = "TRAILER!!!".encodeToByteArray()
+    }
+}
+
+/** Hears about the entries a [CpioStreamSink] finds, and their data, as the bytes arrive. */
+public interface CpioStreamVisitor {
+    /** A new entry begins; its data, if any, follows through [onData]. */
+    @Throws(ArchiveException::class)
+    public fun onEntry(entry: ArchiveEntry)
+
+    /** The next piece of the current entry's data. The array is reused after this returns. */
+    @Throws(ArchiveException::class)
+    public fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int)
+}
+
+/** The queue of a [CpioStreamSink] ran dry before the input ended. */
+internal class Starved : Throwable()
+
+/**
+ * Reads a cpio archive from bytes pushed into it, the push-side partner of [CpioStreamReader]:
+ * write the archive to this sink in any pieces, for instance as the output of
+ * `Codecs.GZIP.decompress(source, sink, limits)`, and the [visitor] hears about each record and
+ * its data as they arrive. Call [finish] after the last byte. It reads what [CpioStreamReader]
+ * reads, refuses the same and reports records the same way, earlier links of a newc hard-link
+ * group included. Memory stays near one header and one pushed piece: the sink holds pushed bytes
+ * until they make a whole header, a name of up to 64 KiB included. A directory whose header
+ * claims a body of more than 32 KiB is refused with [ArchiveUnsupportedException]; archivers
+ * write directories without a body. Not thread-safe.
+ *
+ * Bytes after the trailer are ignored, as [CpioReader] ignores them. Like [CpioStreamReader] the
+ * sink is fail-stop: once [write] or [finish] throws, including for an exception from the
+ * [visitor], every later [write] or [finish] rethrows that same exception.
+ */
+public class CpioStreamSink @JvmOverloads public constructor(
+    private val visitor: CpioStreamVisitor,
+    limits: ArchiveLimits = ArchiveLimits.DEFAULT,
+    nameDecoder: ArchiveNameDecoder = ArchiveNameDecoder.UTF8,
+) : ByteSink {
+    private var queue = ByteArray(LOOKAHEAD)
+    private var head = 0
+    private var tail = 0
+    private var finishing = false
+    private var resuming = false
+    private val reader = CpioStreamReader(ByteSource { into, offset, length -> take(into, offset, length) }, limits, nameDecoder)
+        .also { it.directoryBodyLimit = 32L * 1024 }
+    private var entry: ArchiveEntry? = null
+    private var left = 0L
+    private var ended = false
+    private val piece = ByteArray(64 * 1024)
+    private val failure = FailStop()
+
+    /** Read every archive of a sequence, skipping zero padding between them, as an initramfs holds them. */
+    internal var sequence: Boolean = false
+
+    /** Called after each trailer when [sequence] is on. */
+    internal var onTrailer: (() -> Unit)? = null
+
+    /**
+     * For a reader that refuses a damaged entry only when it is read, as [CpioReader] does: when
+     * set, a crc record with a body that does not match its sum is reported here, after its data
+     * passed, instead of failing the sink. A record without a body still fails it.
+     */
+    @InternalArchiveKodecApi public var onChecksumMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)?
+        get() = reader.onMismatch
+        set(value) { reader.onMismatch = value }
+
+    /** The hard-link group of the entry [CpioStreamVisitor.onEntry] was last called with; see [CpioStreamReader.currentLinkKey]. */
+    @InternalArchiveKodecApi public val currentLinkKey: String? get() = reader.currentLinkKey
+
+    override fun write(bytes: ByteArray, offset: Int, length: Int): Unit = failure.guarded {
+        if (ended) return@guarded
+        append(bytes, offset, length)
+        drive()
+    }
+
+    /**
+     * Check that the archive ended cleanly, reading what the sink still holds.
+     * @throws ArchiveFormatException for a truncated archive, or the failure that stopped the sink.
+     */
+    @Throws(ArchiveException::class)
+    public fun finish(): Unit = failure.guarded {
+        finishing = true
+        drive()
+    }
+
+    private fun append(bytes: ByteArray, offset: Int, length: Int) {
+        if (queue.size - tail < length) {
+            val held = tail - head
+            if (queue.size < held + length) queue = queue.copyOf(maxOf(queue.size * 2, held + length))
+            queue.copyInto(queue, 0, head, tail)
+            head = 0
+            tail = held
+        }
+        bytes.copyInto(queue, tail, offset, offset + length)
+        tail += length
+    }
+
+    private fun take(into: ByteArray, offset: Int, length: Int): Int {
+        val held = tail - head
+        if (held == 0) {
+            if (finishing) return -1
+            if (resuming) throw Starved()
+            throw IllegalStateException("cpio: a record needs more than ${LOOKAHEAD / 1024} KiB before its data")
+        }
+        val n = minOf(held, length)
+        queue.copyInto(into, offset, head, head + n)
+        head += n
+        if (head == tail) { head = 0; tail = 0 }
+        return n
+    }
+
+    private fun drive() {
+        while (!ended) {
+            val current = entry
+            if (current != null && left > 0) {
+                val held = tail - head
+                if (held == 0 && !finishing) return
+                val n = reader.data().read(piece, 0, minOf(left, piece.size.toLong()).let { if (finishing) it.toInt() else minOf(it.toInt(), held) })
+                if (n < 0) throw ArchiveFormatException("cpio: '${current.name}' is truncated", null, current.name)
+                left -= n
+                visitor.onData(current, piece, 0, n)
+                continue
+            }
+            if (resuming) {
+                when (reader.resumeAfterTrailer()) {
+                    null -> return
+                    false -> { ended = true; return }
+                    true -> resuming = false
+                }
+            }
+            if (!finishing && tail - head < LOOKAHEAD) return
+            val next = reader.next()
+            if (next == null) {
+                entry = null
+                if (sequence && !reader.atInputEnd) {
+                    onTrailer?.invoke()
+                    resuming = true
+                    continue
+                }
+                ended = true
+                return
+            }
+            entry = next
+            left = if (next.isDirectory) 0 else next.size
+            visitor.onEntry(next)
+        }
+    }
+
+    private companion object {
+        /** Enough for a header, a 64 KiB name and the padding around them. */
+        const val LOOKAHEAD = 128 * 1024
     }
 }

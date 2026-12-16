@@ -4,6 +4,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamReader
+import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamSink
+import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamVisitor
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -50,17 +52,43 @@ class CpioStreamTest {
         out.joinToString("|")
     } catch (e: ArchiveException) { e::class.simpleName!! }
 
+    /** What a [CpioStreamSink] hears when [archive] is pushed into it in pieces of [step] bytes. */
+    private fun listPushed(archive: ByteArray, step: Int): String = try {
+        val out = ArrayList<String>()
+        var data = ByteArrayBuilder(64)
+        var current: ArchiveEntry? = null
+        fun close() { current?.let { e -> out += "${e.name} ${e.unixMode} ${e.lastModifiedEpochSeconds} ${e.isDirectory} " + data.takeByteArray().decodeToString() } }
+        val sink = CpioStreamSink(object : CpioStreamVisitor {
+            override fun onEntry(entry: ArchiveEntry) { close(); current = entry; data = ByteArrayBuilder(64) }
+            override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {
+                assertEquals(current, entry)
+                data.append(bytes, offset, length)
+            }
+        })
+        var at = 0
+        while (at < archive.size) {
+            val n = minOf(step, archive.size - at)
+            sink.write(archive, at, n)
+            at += n
+        }
+        sink.finish()
+        close()
+        out.joinToString("|")
+    } catch (e: ArchiveException) { e::class.simpleName!! }
+
     private fun assertSame(archive: ByteArray, what: String) {
         val expected = listRandom(archive)
         for (step in listOf(1, 77, 4096)) assertEquals(expected, listStreamed(archive, step), "$what, step $step")
+        for (step in listOf(1, 77, 4096, 1 shl 20)) assertEquals(expected, listPushed(archive, step), "$what, pushed $step")
     }
 
     private fun assertBothFailOrSame(archive: ByteArray, what: String) {
         val expected = listRandom(archive)
         for (step in listOf(1, 4096)) {
-            val actual = listStreamed(archive, step)
-            if (expected.endsWith("Exception")) assertEquals(true, actual.endsWith("Exception"), "$what, step $step: $actual")
-            else assertEquals(expected, actual, "$what, step $step")
+            for (actual in listOf(listStreamed(archive, step), listPushed(archive, step))) {
+                if (expected.endsWith("Exception")) assertEquals(true, actual.endsWith("Exception"), "$what, step $step: $actual")
+                else assertEquals(expected, actual, "$what, step $step")
+            }
         }
     }
 
@@ -126,4 +154,77 @@ class CpioStreamTest {
         assertFailsWith<ArchivePathException> { CpioStreamReader(ByteSource.of(unsafe)).next() }
         assertFailsWith<ArchiveFormatException> { CpioStreamReader(ByteSource.of(ByteArray(0))).next() }
     }
+
+    @Test
+    fun theSinkReadsLargeArchivesAndHardLinksAsTheReaderDoes() {
+        // More than the sink's lookahead in data, a long name, and a newc hard-link group whose
+        // data is stored with the last link.
+        val big = StreamParity.text(300_000, 7)
+        val longName = "d/" + "n".repeat(60_000)
+        val archive = CpioWriter.write(listOf(
+            CpioWriter.FileSpec("a.bin", big),
+            CpioWriter.FileSpec(longName, "x".encodeToByteArray()),
+            CpioWriter.FileSpec("b.bin", big.copyOf(1000)),
+        ), CpioWriter.Dialect.CRC)
+        val expected = listRandom(archive)
+        for (step in listOf(1000, 65_536, 1 shl 20)) assertEquals(expected, listPushed(archive, step), "pushed $step")
+
+        val keys = ArrayList<String?>()
+        lateinit var sink: CpioStreamSink
+        sink = CpioStreamSink(object : CpioStreamVisitor {
+            override fun onEntry(entry: ArchiveEntry) { keys += sink.currentLinkKey }
+            override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {}
+        })
+        val linked = linkedNewc()
+        sink.write(linked, 0, linked.size)
+        sink.finish()
+        assertEquals(3, keys.size)
+        assertEquals(keys[0], keys[1])
+        assertNull(keys[2])
+        // The sink stays failed after a failure.
+        val failing = CpioStreamSink(object : CpioStreamVisitor {
+            override fun onEntry(entry: ArchiveEntry) { throw ArchiveFormatException("stop", null) }
+            override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {}
+        })
+        val small = CpioWriter.write(specs)
+        assertFailsWith<ArchiveFormatException> { failing.write(small, 0, small.size); failing.finish() }
+        assertFailsWith<ArchiveFormatException> { failing.finish() }
+        // A directory that claims a body larger than the lookahead is refused, not misread.
+        val dirWithBody = newc(Record("dir", 9, 1, ByteArray(200_000), 0x41ED), Record("TRAILER!!!", 0, 1, ByteArray(0)))
+        for (step in listOf(1000, 1 shl 20)) assertEquals("ArchiveUnsupportedException", listPushed(dirWithBody, step))
+        val smallBody = newc(Record("dir", 9, 1, ByteArray(30_000), 0x41ED), Record("TRAILER!!!", 0, 1, ByteArray(0)))
+        for (step in listOf(1, 1000, 1 shl 20)) assertEquals(listRandom(smallBody), listPushed(smallBody, step))
+    }
+
+    private class Record(val name: String, val inode: Int, val nlink: Int, val body: ByteArray, val mode: Int = 0x81A4)
+
+    /** newc records written by hand, for what CpioWriter does not write: hard-link groups, directory bodies. */
+    private fun newc(vararg records: Record): ByteArray {
+        val out = ByteArrayBuilder(512)
+        for (r in records) {
+            val name = r.name
+            val body = r.body
+            val nameBytes = name.encodeToByteArray()
+            fun hex(v: Int) = v.toString(16).padStart(8, '0')
+            val header = "070701" + hex(r.inode) + hex(r.mode) + hex(0) + hex(0) + hex(r.nlink) + hex(0) + hex(body.size) +
+                hex(0) + hex(0) + hex(0) + hex(0) + hex(nameBytes.size + 1) + hex(0)
+            out.append(header.encodeToByteArray(), 0, 110)
+            out.append(nameBytes, 0, nameBytes.size)
+            val nameEnd = 110 + nameBytes.size + 1
+            val pad = ByteArray(1 + ((4 - nameEnd % 4) % 4))
+            out.append(pad, 0, pad.size)
+            out.append(body, 0, body.size)
+            val bodyPad = ByteArray((4 - body.size % 4) % 4)
+            out.append(bodyPad, 0, bodyPad.size)
+        }
+        return out.takeByteArray()
+    }
+
+    /** A two-link group (inode 7, data with the last link) and a single file. */
+    private fun linkedNewc(): ByteArray = newc(
+        Record("first", 7, 2, ByteArray(0)),
+        Record("second", 7, 2, "shared".encodeToByteArray()),
+        Record("single", 8, 1, "alone".encodeToByteArray()),
+        Record("TRAILER!!!", 0, 1, ByteArray(0)),
+    )
 }

@@ -14,7 +14,12 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.wrapper.Gzip
+import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
+import io.github.yuroyami.archivekodec.archive.tar.TarReader
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmOverloads
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
@@ -195,7 +200,8 @@ public object ArchiveKodec {
     /**
      * Open archive [bytes], removing at most one compression layer with [ArchiveLimits.DEFAULT].
      * Plain archive bytes are borrowed without copying; keep them unchanged until
-     * the returned reader closes. Decoding a compression layer takes an independent snapshot.
+     * the returned reader closes. A compression layer is removed as [open] with a source
+     * describes: decoded to a snapshot, or read forward from the borrowed bytes.
      * @throws ArchiveException for the detection, compression-layer, unsupported-format and limit failures documented by [open].
      */
     @Throws(ArchiveException::class)
@@ -240,8 +246,14 @@ public object ArchiveKodec {
     /**
      * Open a container reader for a seekable [source], dispatching on the sniffed
      * format. One compression layer (gzip, bzip2, xz, lzip, Unix compress, lzop, zstd, an LZ4 frame or framed Snappy) is
-     * decoded fully before its contained archive is opened; a second layer, zlib, raw
-     * DEFLATE, LZMA and brotli are not removed.
+     * removed; a second layer, zlib, raw DEFLATE, LZMA and brotli are not. A layer that decodes
+     * to at most 8 MiB, or that holds anything but a TAR or cpio archive, is decoded whole
+     * and its archive opened over that snapshot. A larger TAR or cpio is read forward instead,
+     * with memory near the decoder's window: the layer is decoded again for each pass, which is
+     * one to list the entries, one for each `read` up to its entry, and one for each `readEach`
+     * (plus one for each hard link it reads). Its listing is read while opening, so a damaged
+     * layer fails the open either way. A TAR with sparse members is decoded whole, since only
+     * the random-access reader reads them.
      * An unknown header falls back to a bounded ZIP footer search, allowing
      * prepended launchers. Known header formats retain priority over that footer.
      * Ownership transfers to the returned reader. If detection or opening
@@ -386,21 +398,76 @@ public object ArchiveKodec {
         val source = ByteArrayRandomAccessSource(bytes)
         val spec = select(source, formats, format)
         if (spec.layer != null) {
-            val content = unwrap(spec, bytes, options)
-            return openSource(ByteArrayRandomAccessSource(content), formats, null, options, false)
+            return openLayer(spec, { ByteSource.of(bytes) }, null, { bytes }, formats, options) { content ->
+                openSource(ByteArrayRandomAccessSource(content), formats, null, options, false)
+            }
         }
         return spec.open(source, options)
     }
 
-    /**
-     * Decode one compression layer whole under the open options' limits, with the decoder in
-     * [ArchiveOpenOptions.codecs] when it has one for the layer's codec, or else the built-in one.
-     */
-    private fun unwrap(spec: FormatSpec, bytes: ByteArray, options: ArchiveOpenOptions): ByteArray {
+    /** The decoder in [ArchiveOpenOptions.codecs] for the layer's codec, or else the built-in one. */
+    private fun layerDecoder(spec: FormatSpec, options: ArchiveOpenOptions): Decoder {
         val codec = spec.layer!!
-        val decoder = options.codecs?.decoder(codec) ?: Codecs.REGISTRY.decoder(codec)
+        return options.codecs?.decoder(codec) ?: Codecs.REGISTRY.decoder(codec)
             ?: throw ArchiveUnsupportedException("no decoder for ${spec.id.id}", offset = 0)
-        return decoder.decompress(bytes, options.limits)
+    }
+
+    /**
+     * Decoded layers up to this size are held whole and opened as a snapshot. A larger TAR or cpio
+     * is read forward by a [LayeredReader]; any other format is still decoded whole. Tests lower it.
+     */
+    internal var layerSnapshotLimit: Int = 8 shl 20
+
+    /**
+     * Open what a compression layer holds. A first pass decodes up to [layerSnapshotLimit]; a layer
+     * that ends within it opens as a snapshot through [snapshot]. Past it, a TAR or cpio opens as a
+     * [LayeredReader] over fresh passes of [stream], owning [owned]; anything else, or an archive the
+     * forward parsers refuse, decodes whole from [compressed].
+     */
+    private fun openLayer(
+        spec: FormatSpec, stream: () -> ByteSource, owned: RandomAccessSource?, compressed: () -> ByteArray,
+        formats: FormatRegistry, options: ArchiveOpenOptions, snapshot: (ByteArray) -> ArchiveReader,
+    ): ArchiveReader {
+        val decoder = layerDecoder(spec, options)
+        val cap = layerSnapshotLimit
+        // At least enough to sniff the inner format, whatever the cap.
+        val collect = maxOf(cap, 1 shl 16)
+        val head = ByteArrayBuilder(1 shl 16)
+        val stop = StopPass()
+        val ended = try {
+            decoder.decompress(stream(), ByteSink { bytes, offset, length ->
+                val room = collect - head.size
+                if (length > room) {
+                    head.append(bytes, offset, room)
+                    throw stop
+                }
+                head.append(bytes, offset, length)
+            }, options.limits)
+            true
+        } catch (error: ArchiveException) {
+            if (!stoppedBy(error, stop)) throw error
+            false
+        }
+        val decoded = head.takeByteArray()
+        if (ended && decoded.size <= cap) return snapshot(decoded)
+        val inner = formats.detect(ByteArrayRandomAccessSource(decoded))
+        val innerFormat = when {
+            inner === TarReader.FORMAT -> ArchiveFormat.TAR
+            inner === CpioReader.FORMAT -> ArchiveFormat.CPIO
+            else -> null
+        }
+        if (innerFormat != null) {
+            val reader = LayeredReader(stream, owned, decoder, innerFormat, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits)
+            val refused = try {
+                // A feature only the random-access reader reads (TAR sparse members) falls back to a whole decode.
+                reader.listNow()
+                false
+            } catch (_: ArchiveUnsupportedException) {
+                true
+            }
+            if (!refused) return reader
+        }
+        return snapshot(if (ended) decoded else decoder.decompress(compressed(), options.limits))
     }
 
     private fun openSource(
@@ -410,12 +477,27 @@ public object ArchiveKodec {
         val spec = select(source, formats, format)
         if (spec.layer != null) {
             if (!unwrapGzip) throw ArchiveUnsupportedException("no container reader for nested ${spec.id.id.uppercase()}", offset = 0)
-            val content = unwrap(spec, source.readFullyChecked(0, source.size), options)
-            return openSource(GzipContainerSource(content, source), formats, null, options, false)
+            return openLayer(spec, { SequentialSource(source) }, source, { source.readFullyChecked(0, source.size) }, formats, options) { content ->
+                openSource(GzipContainerSource(content, source), formats, null, options, false)
+            }
         }
         return spec.open(source, options)
     }
 
+}
+
+/** Reads a [RandomAccessSource] from its start to its end, for a decoder. */
+private class SequentialSource(private val source: RandomAccessSource) : ByteSource {
+    private var position = 0L
+
+    override fun read(into: ByteArray, offset: Int, length: Int): Int {
+        val size = source.size
+        if (position >= size || length == 0) return if (position >= size) -1 else 0
+        val n = source.read(position, into, offset, minOf(length.toLong(), size - position).toInt())
+        if (n <= 0) throw ArchiveFormatException("source returned $n bytes at offset $position", position)
+        position += n
+        return n
+    }
 }
 
 /** Holds the compressed source until its snapshot's reader closes; failed opens retain caller ownership. */
