@@ -16,7 +16,9 @@ import io.github.yuroyami.archivekodec.Codecs
 
 /** Streaming DEFLATE, zlib and gzip (#154, Stage 2): sessions out, sources in, any chunking. */
 class StreamingCodecTest {
-    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP, Codecs.LZMA2, Codecs.DEFLATE64)
+    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP, Codecs.LZMA2, Codecs.DEFLATE64, Codecs.LZOP, Codecs.LZMA, Codecs.SNAPPY_FRAMED)
+    /** These have no end marker or check, so a cut stream may read as a shorter one: no damage test. */
+    private val lenient = listOf(Codecs.LZW, Codecs.PACKBITS, Codecs.COMPRESS, Codecs.PALMDOC)
 
     private class Collector : ByteSink {
         val out = ByteArrayBuilder(1024)
@@ -74,7 +76,7 @@ class StreamingCodecTest {
     fun sessionsAndSourcesRoundTripAtEveryChunking() {
         // Across the 1 MiB chunk edge, so matches must reach into the previous chunk's window.
         val big = data(3_000_000)
-        for (codec in codecs) {
+        for (codec in codecs + lenient) {
             for (input in listOf(ByteArray(0), "x".encodeToByteArray(), data(70_000), big)) {
                 for (piece in listOf(1 shl 20, 100_003, 4096)) {
                     if (input.size < 100 && piece != 4096) continue
@@ -185,9 +187,65 @@ class StreamingCodecTest {
     }
 
     @Test
+    fun sessionsWriteWhatTheOneShotEncodersWrite() {
+        val input = data(700_000, 12)
+        val runs = ByteArray(300_000) { (it / 1000 % 3).toByte() }
+        val cases = listOf<Triple<Codec, CodecOptions?, ByteArray>>(
+            Triple(Codecs.LZW, null, input),
+            Triple(Codecs.LZW, io.github.yuroyami.archivekodec.codec.lzw.LzwOptions.TIFF_OLD_STYLE, input),
+            Triple(Codecs.LZW, io.github.yuroyami.archivekodec.codec.lzw.LzwOptions.gif(4), ByteArray(200_000) { (it * 7 / 13 % 16).toByte() }),
+            Triple(Codecs.COMPRESS, null, input),
+            Triple(Codecs.LZOP, null, input),
+            Triple(Codecs.SNAPPY_FRAMED, null, input),
+        )
+        for ((codec, options, bytes) in cases) {
+            val expected = if (options == null) codec.compress(bytes) else codec.compress(bytes, options)
+            for (piece in listOf(1, 4097, 1 shl 20)) {
+                if (piece == 1 && bytes.size > 300_000) continue
+                assertContentEquals(expected, encode(codec, bytes, piece, options), "${codec.id} $options piece $piece")
+            }
+            assertContentEquals(expected, encode(codec, bytes, bytes.size, options), "${codec.id} whole")
+        }
+        for (empty in listOf(Codecs.LZW, Codecs.COMPRESS, Codecs.LZOP, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.SNAPPY_FRAMED)) {
+            assertContentEquals(empty.compress(ByteArray(0)), encode(empty, ByteArray(0), 1), empty.id.toString())
+        }
+        // PackBits breaks runs at its 64 KiB pieces, so only its decoding matches. PDF's variant
+        // ends with the length byte 128, which the PDF decode stops at.
+        assertContentEquals(runs, Codecs.PACKBITS.decompress(encode(Codecs.PACKBITS, runs, 3000)))
+        val pdf = io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions.PDF_RUN_LENGTH
+        val stream = encode(Codecs.PACKBITS, runs, 5000, pdf)
+        assertEquals(-128, stream.last().toInt())
+        assertContentEquals(runs, io.github.yuroyami.archivekodec.codec.packbits.PackBits.decode(stream, pdf).output)
+        assertFailsWith<IllegalArgumentException> { Codecs.LZW.encoder(Collector(), DeflateOptions.DEFAULT) }
+        assertFailsWith<IllegalArgumentException> { Codecs.PACKBITS.encoder(Collector(), DeflateOptions.DEFAULT) }
+        assertFailsWith<IllegalArgumentException> { encode(Codecs.LZW, byteArrayOf(1, 2, 40), 1, io.github.yuroyami.archivekodec.codec.lzw.LzwOptions.gif(4)) }
+    }
+
+    @Test
+    fun lenientStreamsStillAnswerToDamageAndLimits() {
+        val input = data(200_000, 13)
+        for (codec in lenient) {
+            assertFailsWith<DecompressionBombException>("${codec.id} size") { decode(codec, codec.compress(input), 1000, ArchiveLimits { maxUncompressedBytes = 100_000 }) }
+        }
+        // A literal run or a repeat past the end, and an LZW code past the table.
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.PACKBITS, byteArrayOf(5, 1, 2), 1) }
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.PACKBITS, byteArrayOf(-3), 1) }
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.LZW, byteArrayOf(-128, 0, 0x7F, -1), 1) }
+        // A PalmDOC copy that reaches before the output, and a framed Snappy chunk with a bad checksum.
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.PALMDOC, byteArrayOf(0x41, 0x80.toByte(), 0x10), 1) }
+        val framed = Codecs.SNAPPY_FRAMED.compress(input).also { it[16] = (it[16].toInt() xor 1).toByte() }
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.SNAPPY_FRAMED, framed, 1000) }
+        // Skippable chunks are read past; the stream may hold several identifiers.
+        val padded = Codecs.SNAPPY_FRAMED.compress(input) + byteArrayOf(-2, 3, 0, 0, 1, 2, 3) + Codecs.SNAPPY_FRAMED.compress(input)
+        assertContentEquals(input + input, decode(Codecs.SNAPPY_FRAMED, padded, 777))
+        // Each stops where the array decoder does: PackBits at the input's end, LZW at its end code.
+        assertContentEquals(byteArrayOf(1, 2, 2, 2), decode(Codecs.PACKBITS, byteArrayOf(0, 1, -128, -2, 2), 1))
+    }
+
+    @Test
     fun otherCodecsUseTheBufferingDefaults() {
         val input = data(50_000, 6)
-        for (codec in listOf(Codecs.BROTLI, Codecs.COMPRESS, Codecs.LZOP)) {
+        for (codec in listOf(Codecs.BROTLI)) {
             val stream = encode(codec, input, 7000)
             assertContentEquals(input, codec.decompress(stream))
             assertContentEquals(input, decode(codec, stream, 999))

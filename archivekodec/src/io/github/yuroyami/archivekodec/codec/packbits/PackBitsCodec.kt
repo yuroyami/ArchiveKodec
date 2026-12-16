@@ -17,14 +17,22 @@ internal object PackbitsDecoding : Decoder {
     override val id = CodecId.PACKBITS
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         PackBits.decode(data, PackBitsOptions { this.limits = limits }).output
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        PackBits.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, PackBitsVariant.PACKBITS, limits)
 }
 
 internal object PackbitsEncoding : Encoder {
     override val id = CodecId.PACKBITS
     override fun compress(data: ByteArray): ByteArray = PackBits.encode(data)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = PackBits.encode(
-        data, options as? PackBitsOptions ?: throw IllegalArgumentException("$id takes PackBitsOptions, not ${options::class.simpleName}"),
+        data, packBitsOptions(options),
     )
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession =
+        PackBits.Session(PackBitsVariant.PACKBITS, sink)
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink, options: CodecOptions): io.github.yuroyami.archivekodec.codec.EncoderSession =
+        PackBits.Session(packBitsOptions(options).variant, sink)
+    private fun packBitsOptions(options: CodecOptions): PackBitsOptions =
+        options as? PackBitsOptions ?: throw IllegalArgumentException("$id takes PackBitsOptions, not ${options::class.simpleName}")
 }
 
 internal object PackbitsCodec : Codec, BuiltinCodec, Decoder by PackbitsDecoding, Encoder by PackbitsEncoding {

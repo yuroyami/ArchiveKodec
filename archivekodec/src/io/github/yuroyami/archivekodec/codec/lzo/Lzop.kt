@@ -134,35 +134,93 @@ internal object Lzop {
 
     fun compress(data: ByteArray): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 2 + 64))
-        out.append(MAGIC)
-        val headerStart = out.size
-        fun u16(v: Int) { out.append((v ushr 8).toByte()); out.append(v.toByte()) }
-        fun u32(v: Long) { u16((v ushr 16).toInt() and 0xFFFF); u16(v.toInt() and 0xFFFF) }
-        u16(0x1040) // lzop version
-        u16(0x20A0) // LZO library version
-        u16(0x0940) // version needed to extract
-        out.append(1) // LZO1X-1
-        out.append(5) // level
-        u32((F_ADLER32_D or F_OS_UNIX).toLong())
-        u32(0x81A4) // mode 0100644
-        u32(0); u32(0) // modification time
-        out.append(0) // no name
-        val header = out.toByteArray()
-        u32(checksum(false, header, headerStart, header.size))
+        header(out)
         var at = 0
         while (at < data.size) {
             val end = minOf(at + BLOCK, data.size)
-            val block = data.copyOfRange(at, end)
-            val packed = Lzo1x.encode(block)
-            u32(block.size.toLong())
-            val stored = packed.size >= block.size
-            u32(if (stored) block.size.toLong() else packed.size.toLong())
-            u32(checksum(false, block, 0, block.size))
-            out.append(if (stored) block else packed)
+            block(data.copyOfRange(at, end), out)
             at = end
         }
-        u32(0)
+        u32(out, 0)
         return out.takeByteArray()
+    }
+
+    private fun u16(out: ByteArrayBuilder, v: Int) { out.append((v ushr 8).toByte()); out.append(v.toByte()) }
+    private fun u32(out: ByteArrayBuilder, v: Long) { u16(out, (v ushr 16).toInt() and 0xFFFF); u16(out, v.toInt() and 0xFFFF) }
+
+    private fun header(out: ByteArrayBuilder) {
+        out.append(MAGIC)
+        val headerStart = out.size
+        u16(out, 0x1040) // lzop version
+        u16(out, 0x20A0) // LZO library version
+        u16(out, 0x0940) // version needed to extract
+        out.append(1) // LZO1X-1
+        out.append(5) // level
+        u32(out, (F_ADLER32_D or F_OS_UNIX).toLong())
+        u32(out, 0x81A4) // mode 0100644
+        u32(out, 0); u32(out, 0) // modification time
+        out.append(0) // no name
+        val header = out.toByteArray()
+        u32(out, checksum(false, header, headerStart, header.size))
+    }
+
+    private fun block(block: ByteArray, out: ByteArrayBuilder) {
+        val packed = Lzo1x.encode(block)
+        u32(out, block.size.toLong())
+        val stored = packed.size >= block.size
+        u32(out, if (stored) block.size.toLong() else packed.size.toLong())
+        u32(out, checksum(false, block, 0, block.size))
+        out.append(if (stored) block else packed)
+    }
+
+    /** Streaming [compress]: the same bytes, a 256 KiB block at a time; flushing ends a block early. */
+    class Session(private val sink: ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val pending = ByteArray(BLOCK)
+        private var size = 0
+        private var finished = false
+
+        init {
+            write(ByteArrayBuilder(64).also { header(it) })
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, pending.size - size)
+                bytes.copyInto(pending, size, at, at + n)
+                size += n
+                at += n
+                if (size == pending.size) emit()
+            }
+        }
+
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            emit()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            emit()
+            write(ByteArrayBuilder(16).also { u32(it, 0) })
+        }
+
+        private fun emit() {
+            if (size == 0) return
+            val out = ByteArrayBuilder(size / 2 + 64)
+            block(pending.copyOf(size), out)
+            write(out)
+            size = 0
+        }
+
+        private fun write(out: ByteArrayBuilder) {
+            val bytes = out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
     }
 
     private fun checksum(crc: Boolean, bytes: ByteArray, from: Int, to: Int): Long =

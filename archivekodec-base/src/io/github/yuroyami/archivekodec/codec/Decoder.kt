@@ -53,8 +53,8 @@ public interface Decoder {
      * number of bytes written. [limits] are checked before every write; the ratio is measured
      * against the compressed bytes read so far.
      *
-     * DEFLATE, Deflate64, zlib, gzip, bzip2, xz, LZMA2, zstd, LZ4, lzip, `.lzma`, Unix compress and
-     * lzop read their input as they need it and write their output as it is produced, so neither
+     * DEFLATE, Deflate64, zlib, gzip, bzip2, xz, LZMA2, zstd, LZ4, lzip, `.lzma`, Unix compress,
+     * lzop, LZW, PackBits, PalmDOC and framed Snappy read their input as they need it and write their output as it is produced, so neither
      * side has to fit in memory: memory stays near a window, a block, a dictionary or a code table.
      * Raw LZMA2 names no dictionary, so it keeps [ArchiveLimits.maxDecoderMemory] of history and
      * fails on a match that reaches further back. Other

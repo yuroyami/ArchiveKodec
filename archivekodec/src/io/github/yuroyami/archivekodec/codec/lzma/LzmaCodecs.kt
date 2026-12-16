@@ -26,6 +26,7 @@ internal object LzmaDecoding : Decoder {
 internal object LzmaEncoding : Encoder {
     override val id = CodecId.LZMA
     override fun compress(data: ByteArray): ByteArray = LzmaAlone.compress(data)
+    override fun encoder(sink: ByteSink): EncoderSession = LzmaAlone.EncoderSession(sink)
 }
 
 internal object LzmaCodec : Codec, BuiltinCodec, Decoder by LzmaDecoding, Encoder by LzmaEncoding {

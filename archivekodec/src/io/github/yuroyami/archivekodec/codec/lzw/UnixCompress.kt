@@ -164,32 +164,47 @@ internal object UnixCompress {
     }
 
     fun compress(data: ByteArray, maxBits: Int = 16): ByteArray {
-        require(maxBits in INIT_BITS + 1..16) { "compress: maximum code width must be 10 to 16, not $maxBits" }
-        val out = ByteArrayBuilder(maxOf(64, data.size / 2))
-        out.append(0x1F); out.append(0x9D.toByte()); out.append((BLOCK_MODE or maxBits).toByte())
-        if (data.isEmpty()) return out.takeByteArray()
-        val maxMaxCode = 1 shl maxBits
-        // (prefix code shl 8 or next byte) to code, one table for every width.
-        val table = HashMap<Int, Int>()
-        var bits = INIT_BITS
-        fun limitFor(width: Int) = if (width == maxBits) maxMaxCode else (1 shl width) - 1
-        var maxCode = limitFor(bits)
-        var freeEnt = FIRST
-        var clearFlag = false
-        val group = ByteArray(16)
-        var offset = 0
-        var bytesOut = 3L
-        var checkpoint = CHECK_GAP.toLong()
-        var ratio = 0L
+        val encoder = Encoder(maxBits, ByteArrayBuilder(maxOf(64, data.size / 2)))
+        encoder.feed(data, 0, data.size)
+        encoder.finish()
+        return encoder.out.takeByteArray()
+    }
 
-        fun writeGroup(count: Int) {
+    /**
+     * The encoder's state between pieces of input, so a session's output equals [compress]'s
+     * however the input is split. Output accumulates in [out] a code group at a time.
+     */
+    class Encoder(private val maxBits: Int, val out: ByteArrayBuilder) {
+        private val maxMaxCode = 1 shl maxBits
+        // (prefix code shl 8 or next byte) to code, one table for every width.
+        private val table = HashMap<Int, Int>()
+        private var bits = INIT_BITS
+        private var maxCode = limitFor(bits)
+        private var freeEnt = FIRST
+        private var clearFlag = false
+        private val group = ByteArray(16)
+        private var offset = 0
+        private var bytesOut = 3L
+        private var checkpoint = CHECK_GAP.toLong()
+        private var ratio = 0L
+        private var ent = -1
+        private var inCount = 0L
+
+        init {
+            require(maxBits in INIT_BITS + 1..16) { "compress: maximum code width must be 10 to 16, not $maxBits" }
+            out.append(0x1F); out.append(0x9D.toByte()); out.append((BLOCK_MODE or maxBits).toByte())
+        }
+
+        private fun limitFor(width: Int) = if (width == maxBits) maxMaxCode else (1 shl width) - 1
+
+        private fun writeGroup(count: Int) {
             out.append(group, 0, count)
             bytesOut += count
             group.fill(0)
             offset = 0
         }
 
-        fun output(code: Int) {
+        private fun output(code: Int) {
             for (i in 0 until bits) if ((code ushr i) and 1 != 0) {
                 val bit = offset + i
                 group[bit ushr 3] = (group[bit ushr 3].toInt() or (1 shl (bit and 7))).toByte()
@@ -210,38 +225,90 @@ internal object UnixCompress {
             }
         }
 
-        var ent = data[0].toInt() and 0xFF
-        var inCount = 1L
-        for (index in 1 until data.size) {
-            val c = data[index].toInt() and 0xFF
-            inCount++
-            val key = (ent shl 8) or c
-            val found = table[key]
-            if (found != null) {
-                ent = found
-                continue
+        fun feed(data: ByteArray, from: Int, length: Int) {
+            var index = from
+            val end = from + length
+            if (ent < 0 && index < end) {
+                ent = data[index++].toInt() and 0xFF
+                inCount = 1
             }
-            output(ent)
-            ent = c
-            if (freeEnt < maxMaxCode) {
-                table[key] = freeEnt++
-            } else if (inCount >= checkpoint) {
-                // ncompress's cl_block: clear the table once the ratio stops improving.
-                checkpoint = inCount + CHECK_GAP
-                val current = if (inCount > 0x007FFFFF) { val r = bytesOut ushr 8; if (r == 0L) Long.MAX_VALUE else inCount / r } else (inCount shl 8) / bytesOut
-                if (current > ratio) {
-                    ratio = current
-                } else {
-                    ratio = 0
-                    table.clear()
-                    freeEnt = FIRST
-                    clearFlag = true
-                    output(CLEAR)
+            while (index < end) {
+                val c = data[index++].toInt() and 0xFF
+                inCount++
+                val key = (ent shl 8) or c
+                val found = table[key]
+                if (found != null) {
+                    ent = found
+                    continue
+                }
+                output(ent)
+                ent = c
+                if (freeEnt < maxMaxCode) {
+                    table[key] = freeEnt++
+                } else if (inCount >= checkpoint) {
+                    // ncompress's cl_block: clear the table once the ratio stops improving.
+                    checkpoint = inCount + CHECK_GAP
+                    val current = if (inCount > 0x007FFFFF) { val r = bytesOut ushr 8; if (r == 0L) Long.MAX_VALUE else inCount / r } else (inCount shl 8) / bytesOut
+                    if (current > ratio) {
+                        ratio = current
+                    } else {
+                        ratio = 0
+                        table.clear()
+                        freeEnt = FIRST
+                        clearFlag = true
+                        output(CLEAR)
+                    }
                 }
             }
         }
-        output(ent)
-        if (offset > 0) writeGroup((offset + 7) / 8)
-        return out.takeByteArray()
+
+        /** Write the last code and the partial group. */
+        fun finish() {
+            if (ent < 0) return
+            output(ent)
+            if (offset > 0) writeGroup((offset + 7) / 8)
+        }
+    }
+
+    /** Streaming [compress]: the same bytes, written to [sink] about every 64 KiB. */
+    class Session(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val encoder = Encoder(16, ByteArrayBuilder(DRAIN + 64))
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, DRAIN)
+                encoder.feed(bytes, at, n)
+                at += n
+                if (encoder.out.size >= DRAIN) drain()
+            }
+        }
+
+        /** Writes the code groups completed so far; compress has no way to end a group early. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            drain()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            encoder.finish()
+            drain()
+        }
+
+        private fun drain() {
+            if (encoder.out.size == 0) return
+            val bytes = encoder.out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+
+        private companion object {
+            const val DRAIN = 64 * 1024
+        }
     }
 }

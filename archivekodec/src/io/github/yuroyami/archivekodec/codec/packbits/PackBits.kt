@@ -128,6 +128,90 @@ public object PackBits {
     }
 
     /**
+     * Decode the stream read from [input] to [sink] as [variant] says, to the input's end or a
+     * PDF end byte, and return the byte count. Memory is a 64 KiB buffer.
+     */
+    internal fun decode(
+        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        variant: PackBitsVariant, limits: ArchiveLimits,
+    ): Long {
+        val start = input.streamPosition
+        val out = io.github.yuroyami.archivekodec.codec.lzw.SinkOutput(sink, limits, { input.streamPosition - start })
+        val literal = ByteArray(128)
+        while (true) {
+            val at = input.streamPosition
+            val n = input.read()
+            if (n < 0) break
+            when {
+                n < 128 -> {
+                    val run = n + 1
+                    var got = 0
+                    while (got < run) {
+                        if (!input.ensure(1)) throw ArchiveFormatException("packbits: a literal run of $run bytes passes the end of the data", at)
+                        val take = minOf(run - got, input.end - input.position)
+                        input.buffer.copyInto(literal, got, input.position, input.position + take)
+                        input.position += take
+                        got += take
+                    }
+                    out.put(literal, 0, run)
+                }
+                n == 128 -> if (variant == PackBitsVariant.PDF_RUN_LENGTH) break
+                else -> {
+                    val b = input.read()
+                    if (b < 0) throw ArchiveFormatException("packbits: a repeat has no byte to repeat", at)
+                    out.fill(b.toByte(), 257 - n)
+                }
+            }
+        }
+        return out.finish()
+    }
+
+    /**
+     * Streaming [encode]: input is encoded 64 KiB at a time, so a run may break at a piece's edge,
+     * which decodes the same; [PackBitsVariant.PDF_RUN_LENGTH]'s end byte follows at [finish].
+     */
+    internal class Session(private val variant: PackBitsVariant, private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) :
+        io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val piece = ByteArray(64 * 1024)
+        private var size = 0
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, piece.size - size)
+                bytes.copyInto(piece, size, at, at + n)
+                size += n
+                at += n
+                if (size == piece.size) emit()
+            }
+        }
+
+        /** Writes the input so far. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            emit()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            emit()
+            if (variant == PackBitsVariant.PDF_RUN_LENGTH) sink.write(byteArrayOf(-128), 0, 1)
+        }
+
+        private fun emit() {
+            if (size == 0) return
+            val out = encode(piece.copyOf(size))
+            sink.write(out, 0, out.size)
+            size = 0
+        }
+    }
+
+    /**
      * Encode [data]: a run of three or more equal bytes becomes a repeat, everything else literal
      * runs, each at most 128 bytes long. [PackBitsVariant.PDF_RUN_LENGTH] appends the length byte 128.
      *

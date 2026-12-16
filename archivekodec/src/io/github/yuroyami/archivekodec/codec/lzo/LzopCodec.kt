@@ -21,6 +21,7 @@ internal object LzopDecoding : Decoder {
 internal object LzopEncoding : Encoder {
     override val id = CodecId.LZOP
     override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzo.Lzop.compress(data)
+    override fun encoder(sink: ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = io.github.yuroyami.archivekodec.codec.lzo.Lzop.Session(sink)
 }
 
 internal object LzopCodec : Codec, BuiltinCodec, Decoder by LzopDecoding, Encoder by LzopEncoding {

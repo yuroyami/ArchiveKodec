@@ -136,11 +136,17 @@ public object PalmDoc {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun encode(data: ByteArray): ByteArray {
+        val out = ByteArrayBuilder(data.size + data.size / 8 + 16)
+        encode(data, 0, out)
+        return out.toByteArray()
+    }
+
+    /** Encode data[[start] until its end] into [out]; copies may reach into the bytes before [start]. */
+    private fun encode(data: ByteArray, start: Int, out: ByteArrayBuilder) {
         val n = data.size
-        val out = ByteArrayBuilder(n + n / 8 + 16)
         val head = IntArray(1 shl HASH_BITS) { -1 }
         val prev = IntArray(n.coerceAtLeast(1))
-        var inserted = 0
+        var inserted = maxOf(0, start - WINDOW)
 
         fun hash(p: Int): Int {
             val h = ((data[p].toInt() and 0xFF) shl 16) or ((data[p + 1].toInt() and 0xFF) shl 8) or (data[p + 2].toInt() and 0xFF)
@@ -157,7 +163,7 @@ public object PalmDoc {
             if (inserted < p) inserted = p
         }
 
-        var i = 0
+        var i = start
         while (i < n) {
             insertUpTo(i)
             // A copy: the longest match of 3 to 10 bytes within the window.
@@ -207,6 +213,103 @@ public object PalmDoc {
             out.append(data, i, j - i)
             i = j
         }
-        return out.toByteArray()
+    }
+
+    /**
+     * Decode the stream read from [input] to [sink], as [decode] does, and return the byte count.
+     * Memory is the 2047-byte window and a buffer.
+     */
+    internal fun decode(
+        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
+    ): Long {
+        val start = input.streamPosition
+        val out = io.github.yuroyami.archivekodec.util.LzOutput(limits, Int.MAX_VALUE, sink = sink, window = WINDOW)
+        out.compressedProgress = { input.streamPosition - start }
+        val raw = ByteArray(8)
+        while (true) {
+            val at = input.streamPosition
+            val c = input.read()
+            if (c < 0) break
+            when {
+                c in 1..8 -> {
+                    var n = 0
+                    while (n < c) {
+                        val b = input.read()
+                        if (b < 0) break
+                        raw[n++] = b.toByte()
+                    }
+                    out.put(raw, 0, n)
+                    if (n < c) throw ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", at)
+                }
+                c < 0x80 -> out.put(c)
+                c >= 0xC0 -> { out.put(' '.code); out.put(c xor 0x80) }
+                else -> {
+                    val second = input.read()
+                    if (second < 0) throw ArchiveFormatException("palmdoc: a copy has no second byte", at)
+                    val v = (c shl 8) or second
+                    val distance = (v ushr 3) and 0x7FF
+                    if (distance == 0 || distance > out.produced) {
+                        throw ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", at)
+                    }
+                    out.copy(distance - 1, (v and 7) + MIN_MATCH)
+                }
+            }
+        }
+        out.flush()
+        return out.produced
+    }
+
+    /**
+     * Streaming [encode], 64 KiB at a time with the window before each piece as its history, so
+     * copies reach across pieces. A copy or a raw run may break at a piece's edge, which decodes the same.
+     */
+    internal class Session(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val buffer = ByteArray(WINDOW + PIECE)
+        private var history = 0
+        private var size = 0
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, buffer.size - history - size)
+                bytes.copyInto(buffer, history + size, at, at + n)
+                size += n
+                at += n
+                if (history + size == buffer.size) emit()
+            }
+        }
+
+        /** Writes the input so far. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            emit()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            emit()
+        }
+
+        private fun emit() {
+            if (size == 0) return
+            val total = history + size
+            val out = ByteArrayBuilder(size + size / 8 + 16)
+            encode(buffer.copyOf(total), history, out)
+            val bytes = out.toByteArray()
+            sink.write(bytes, 0, bytes.size)
+            val keep = minOf(WINDOW, total)
+            buffer.copyInto(buffer, 0, total - keep, total)
+            history = keep
+            size = 0
+        }
+
+        private companion object {
+            const val PIECE = 64 * 1024
+        }
     }
 }

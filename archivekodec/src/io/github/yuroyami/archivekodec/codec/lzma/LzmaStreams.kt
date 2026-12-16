@@ -97,6 +97,74 @@ internal object LzmaAlone {
         rc.flush()
         return out.takeByteArray()
     }
+
+    /**
+     * Streaming `.lzma`: the header declares an unknown size, and an end marker closes the stream.
+     * The encoder keeps a [DICTIONARY] window plus up to [STEP] bytes of input not yet encoded,
+     * and the chains of that window, so memory stays near 30 MiB whatever the input's size.
+     */
+    class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val encoder = LzmaEncoder(ByteArray(CAPACITY), DEFAULT_PROPERTIES, DICTIONARY, valid = 0, reach = DICTIONARY)
+        private val out = ByteArrayBuilder(STEP)
+        private val rc = RangeEncoder(out)
+        /** The next position to encode. */
+        private var p = 0
+        private var finished = false
+
+        init {
+            val header = ByteArray(13) { -1 }
+            header[0] = DEFAULT_PROPERTIES.byte.toByte()
+            for (i in 0 until 4) header[1 + i] = (DICTIONARY ushr (8 * i)).toByte()
+            sink.write(header, 0, header.size)
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, STEP)
+                // Room for n more: what is dropped is a ring behind p, out of every match's reach.
+                if (encoder.size + n > CAPACITY) {
+                    encoder.slide()
+                    p -= encoder.ring
+                }
+                encoder.append(bytes, at, n)
+                at += n
+                // Encode once a step is waiting, leaving a longest match of input to look ahead into.
+                if (encoder.size - p >= STEP) p = encoder.encode(rc, p, encoder.size - MATCH_MAX_LENGTH)
+                if (out.size >= STEP) drain()
+            }
+        }
+
+        /** Writes the bytes the range coder has settled; `.lzma` cannot end a piece early. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            drain()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            p = encoder.encode(rc, p, encoder.size)
+            encoder.encodeEndMarker(rc, p)
+            rc.flush()
+            drain()
+        }
+
+        private fun drain() {
+            if (out.size == 0) return
+            val bytes = out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+
+        private companion object {
+            const val DICTIONARY = 4 shl 20
+            const val STEP = 256 shl 10
+            const val CAPACITY = 2 * DICTIONARY + 2 * STEP + 1024
+        }
+    }
 }
 
 /**

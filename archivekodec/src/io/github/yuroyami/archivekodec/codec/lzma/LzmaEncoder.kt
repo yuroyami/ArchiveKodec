@@ -12,19 +12,48 @@ internal const val MATCH_MAX_LENGTH = 273
  * The dictionary is the whole input before the current position, limited to [dictionarySize].
  */
 internal class LzmaEncoder(
-    private val data: ByteArray,
+    private var data: ByteArray,
     private val properties: LzmaProperties,
     private val dictionarySize: Int,
+    /** How many bytes of [data] hold input; a streaming encoder [append]s the rest. */
+    private var valid: Int = data.size,
+    reach: Int = minOf(data.size, dictionarySize),
 ) {
     val model = LzmaModel(properties)
     private val head = IntArray(HASH_SIZE) { -1 }
 
     // The chains are a ring as large as the reach of a match, so they do not grow past the
     // dictionary. A slot is overwritten only once its position is out of reach.
-    private val chain = IntArray(ringSize(minOf(data.size, dictionarySize)))
+    private val chain = IntArray(ringSize(reach))
     private val chainMask = chain.size - 1
     private var inserted = 0
     private var matchDistance = 0
+
+    /** Input positions in [data] are this much behind the stream's: what [slide] dropped. */
+    val ring: Int get() = chain.size
+
+    /** Bytes of [data] that hold input. */
+    val size: Int get() = valid
+
+    /** Append input after [size]; the caller [slide]s first when it would not fit. */
+    fun append(bytes: ByteArray, offset: Int, length: Int) {
+        bytes.copyInto(data, valid, offset, offset + length)
+        valid += length
+    }
+
+    /**
+     * Drop the first [ring] bytes of the buffer: positions move back by the ring's size, so the
+     * chains' slots, and the position bits the model reads, stay as they were. Links into the
+     * dropped bytes end their chains.
+     */
+    fun slide() {
+        val drop = chain.size
+        data.copyInto(data, 0, drop, valid)
+        valid -= drop
+        inserted -= drop
+        for (i in head.indices) head[i] = if (head[i] < drop) -1 else head[i] - drop
+        for (i in chain.indices) chain[i] = if (chain[i] < drop) -1 else chain[i] - drop
+    }
 
     private fun hash(p: Int): Int {
         val v = (data[p].toInt() and 0xFF) or ((data[p + 1].toInt() and 0xFF) shl 8) or ((data[p + 2].toInt() and 0xFF) shl 16)
@@ -32,12 +61,11 @@ internal class LzmaEncoder(
     }
 
     private fun insertUpTo(position: Int) {
-        while (inserted < position) {
-            if (inserted + 2 < data.size) {
-                val h = hash(inserted)
-                chain[inserted and chainMask] = head[h]
-                head[h] = inserted
-            }
+        // A position is hashed once the two bytes after it are input too.
+        while (inserted < position && inserted + 2 < valid) {
+            val h = hash(inserted)
+            chain[inserted and chainMask] = head[h]
+            head[h] = inserted
             inserted++
         }
     }
@@ -51,7 +79,7 @@ internal class LzmaEncoder(
     /** Longest match at [p] within [limit] bytes; its distance minus one is left in [matchDistance]. */
     private fun findMatch(p: Int, limit: Int): Int {
         insertUpTo(p)
-        if (limit < MATCH_MIN_LENGTH || p + 2 >= data.size) return 0
+        if (limit < MATCH_MIN_LENGTH || p + 2 >= valid) return 0
         var best = 0
         var candidate = head[hash(p)]
         var depth = CHAIN_DEPTH

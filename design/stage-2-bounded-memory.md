@@ -24,6 +24,15 @@ For archives, TAR, cpio and ar read and write forward-only (`*StreamReader`, `*S
 sink)` streams for ZIP's STORE and DEFLATE members; every other reader's default materializes the
 entry first. There is no `RandomAccessSink`.
 
+## Progress
+
+- Steps 1 to 4 are done: every codec but brotli and ppmd streams both ways in the 40 MiB heap,
+  and raw snappy stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list.
+- Decisions made on the way: the acceptance test decodes with `maxDecoderMemory` at 16 MiB, since
+  raw LZMA2 names no dictionary and keeps that much history; the `.lzma` session uses a 4 MiB
+  dictionary and an end marker; `LzOutput` grows by doubling, so a large window costs memory only
+  as the output fills it.
+
 ## Design
 
 ### Codecs

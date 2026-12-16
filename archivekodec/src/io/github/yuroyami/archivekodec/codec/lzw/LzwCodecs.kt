@@ -19,14 +19,20 @@ internal object LzwDecoding : Decoder {
     override val id = CodecId.LZW
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Lzw.decode(data, LzwOptions { this.limits = limits }).output
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
+        Lzw.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, LzwOptions.DEFAULT, limits)
 }
 
 internal object LzwEncoding : Encoder {
     override val id = CodecId.LZW
     override fun compress(data: ByteArray): ByteArray = Lzw.encode(data)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzw.encode(
-        data, options as? LzwOptions ?: throw IllegalArgumentException("$id takes LzwOptions, not ${options::class.simpleName}"),
+        data, lzwOptions(options),
     )
+    override fun encoder(sink: ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = Lzw.Session(LzwOptions.DEFAULT, sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): io.github.yuroyami.archivekodec.codec.EncoderSession = Lzw.Session(lzwOptions(options), sink)
+    private fun lzwOptions(options: CodecOptions): LzwOptions =
+        options as? LzwOptions ?: throw IllegalArgumentException("$id takes LzwOptions, not ${options::class.simpleName}")
 }
 
 internal object LzwCodec : Codec, BuiltinCodec, Decoder by LzwDecoding, Encoder by LzwEncoding {
@@ -45,6 +51,7 @@ internal object CompressDecoding : Decoder {
 internal object CompressEncoding : Encoder {
     override val id = CodecId.COMPRESS
     override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzw.UnixCompress.compress(data)
+    override fun encoder(sink: ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = UnixCompress.Session(sink)
 }
 
 internal object CompressCodec : Codec, BuiltinCodec, Decoder by CompressDecoding, Encoder by CompressEncoding {

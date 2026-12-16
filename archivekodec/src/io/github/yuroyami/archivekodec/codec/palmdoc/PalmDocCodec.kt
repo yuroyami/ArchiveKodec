@@ -15,11 +15,14 @@ internal object PalmdocDecoding : Decoder {
     override val id = CodecId.PALMDOC
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         PalmDoc.decode(data, 0, data.size, limits).output
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        PalmDoc.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, limits)
 }
 
 internal object PalmdocEncoding : Encoder {
     override val id = CodecId.PALMDOC
     override fun compress(data: ByteArray): ByteArray = PalmDoc.encode(data)
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = PalmDoc.Session(sink)
 }
 
 internal object PalmdocCodec : Codec, BuiltinCodec, Decoder by PalmdocDecoding, Encoder by PalmdocEncoding {

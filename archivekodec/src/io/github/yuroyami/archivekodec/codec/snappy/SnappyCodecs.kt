@@ -33,11 +33,14 @@ internal object SnappyFramedDecoding : Decoder {
     override val id = CodecId.SNAPPY_FRAMED
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Snappy.frameDecompress(data, limits)
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        SnappyFraming.decompress(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, limits)
 }
 
 internal object SnappyFramedEncoding : Encoder {
     override val id = CodecId.SNAPPY_FRAMED
     override fun compress(data: ByteArray): ByteArray = Snappy.frameCompress(data)
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = SnappyFraming.Session(sink)
 }
 
 internal object SnappyFramedCodec : Codec, BuiltinCodec, Decoder by SnappyFramedDecoding, Encoder by SnappyFramedEncoding {

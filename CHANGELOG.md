@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: `.lzma`, Unix compress and lzop encoders stream, and LZW, PackBits, PalmDOC and framed
+  Snappy stream both ways. The LZW, compress, lzop and framed Snappy sessions write exactly what
+  `compress` writes for the same input; the PackBits and PalmDOC sessions may break a run or a copy
+  at a 64 KiB edge, which decodes the same. The `.lzma` session
+  declares an unknown size and ends with an end marker, over a 4 MiB dictionary.
 - Changed: Deflate64 and raw LZMA2 stream both ways, so `Decoder.decompress(ByteSource, ByteSink, ...)`
   and `Encoder.encoder(sink)` hold a window or a 2 MiB block instead of the whole input. Raw
   LZMA2 names no dictionary, so its streaming decoder keeps `maxDecoderMemory` of history (at most
