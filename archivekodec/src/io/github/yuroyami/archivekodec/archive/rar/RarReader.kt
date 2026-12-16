@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.rar
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -491,76 +494,81 @@ public class RarReader(
         }
     }
 
-    private companion object {
-        val RAR4_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00)
-        val RAR5_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00)
+    public companion object {
+        /** RAR's descriptor: the `Rar!` signature that RAR4 and RAR5 share. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.RAR, { header, _ ->
+            header.hasPrefix(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07)
+        }) { source, options -> RarReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        private val RAR4_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00)
+        private val RAR5_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00)
 
         // RAR4 blocks and flags
-        const val MAIN_HEADER = 0x73
-        const val FILE_HEADER = 0x74
-        const val SERVICE_HEADER = 0x7A
-        const val END_HEADER = 0x7B
-        val CHECKED_BLOCKS = setOf(MAIN_HEADER, FILE_HEADER, SERVICE_HEADER)
-        const val LONG_BLOCK = 0x8000
-        const val MAIN_ENCRYPTED_HEADERS = 0x0080
-        const val SPLIT_BEFORE = 0x0001
-        const val SPLIT_AFTER = 0x0002
-        const val ENCRYPTED = 0x0004
-        const val DIRECTORY_MASK = 0x00E0
-        const val LARGE = 0x0100
-        const val UNICODE_NAME = 0x0200
-        const val SALT = 0x0400
-        const val EXT_TIME = 0x1000
-        const val METHOD_STORE = 0x30
-        const val SOLID4 = 0x0010
-        const val RAR29_WINDOW = 0x400000L
-        const val UNPACK_29 = 29
-        const val UNPACK_36 = 36
-        val METHOD_NAMES = listOf("store", "fastest", "fast", "normal", "good", "best")
-        const val HOST_MSDOS = 0
-        const val HOST_OS2 = 1
-        const val HOST_WIN32 = 2
-        const val HOST_UNIX = 3
-        const val HOST_BEOS = 5
+        private const val MAIN_HEADER = 0x73
+        private const val FILE_HEADER = 0x74
+        private const val SERVICE_HEADER = 0x7A
+        private const val END_HEADER = 0x7B
+        private val CHECKED_BLOCKS = setOf(MAIN_HEADER, FILE_HEADER, SERVICE_HEADER)
+        private const val LONG_BLOCK = 0x8000
+        private const val MAIN_ENCRYPTED_HEADERS = 0x0080
+        private const val SPLIT_BEFORE = 0x0001
+        private const val SPLIT_AFTER = 0x0002
+        private const val ENCRYPTED = 0x0004
+        private const val DIRECTORY_MASK = 0x00E0
+        private const val LARGE = 0x0100
+        private const val UNICODE_NAME = 0x0200
+        private const val SALT = 0x0400
+        private const val EXT_TIME = 0x1000
+        private const val METHOD_STORE = 0x30
+        private const val SOLID4 = 0x0010
+        private const val RAR29_WINDOW = 0x400000L
+        private const val UNPACK_29 = 29
+        private const val UNPACK_36 = 36
+        private val METHOD_NAMES = listOf("store", "fastest", "fast", "normal", "good", "best")
+        private const val HOST_MSDOS = 0
+        private const val HOST_OS2 = 1
+        private const val HOST_WIN32 = 2
+        private const val HOST_UNIX = 3
+        private const val HOST_BEOS = 5
 
         // RAR5 blocks and flags
-        const val MAX_HEADER = 2L * 1024 * 1024
-        const val TYPE_FILE = 2
-        const val TYPE_ENCRYPTION = 4
-        const val TYPE_END = 5
-        const val HAS_EXTRA = 0x0001
-        const val HAS_DATA = 0x0002
-        const val SPLIT_BEFORE5 = 0x0008
-        const val SPLIT_AFTER5 = 0x0010
-        const val FILE_DIRECTORY = 0x0001
-        const val FILE_HAS_TIME = 0x0002
-        const val FILE_HAS_CRC = 0x0004
-        const val FILE_UNKNOWN_SIZE = 0x0008
-        const val HOST5_WINDOWS = 0
-        const val HOST5_UNIX = 1
-        const val EXTRA_ENCRYPTION = 1
-        const val EXTRA_TIME = 3
-        const val EXTRA_REDIRECTION = 5
-        const val TIME_UNIX = 0x0001
-        const val TIME_MODIFIED = 0x0002
-        const val TIME_CREATED = 0x0004
-        const val TIME_ACCESSED = 0x0008
-        const val TIME_UNIX_NANOS = 0x0010
-        const val REDIRECT_UNIX_SYMLINK = 1
-        const val REDIRECT_WINDOWS_SYMLINK = 2
-        const val REDIRECT_JUNCTION = 3
-        const val REDIRECT_HARD_LINK = 4
-        const val REDIRECT_FILE_COPY = 5
-        const val SOLID_FLAG = 0x40L
-        const val DICTIONARY_UNIT = 128L * 1024
-        const val MAX_WINDOW = 1L shl 30
+        private const val MAX_HEADER = 2L * 1024 * 1024
+        private const val TYPE_FILE = 2
+        private const val TYPE_ENCRYPTION = 4
+        private const val TYPE_END = 5
+        private const val HAS_EXTRA = 0x0001
+        private const val HAS_DATA = 0x0002
+        private const val SPLIT_BEFORE5 = 0x0008
+        private const val SPLIT_AFTER5 = 0x0010
+        private const val FILE_DIRECTORY = 0x0001
+        private const val FILE_HAS_TIME = 0x0002
+        private const val FILE_HAS_CRC = 0x0004
+        private const val FILE_UNKNOWN_SIZE = 0x0008
+        private const val HOST5_WINDOWS = 0
+        private const val HOST5_UNIX = 1
+        private const val EXTRA_ENCRYPTION = 1
+        private const val EXTRA_TIME = 3
+        private const val EXTRA_REDIRECTION = 5
+        private const val TIME_UNIX = 0x0001
+        private const val TIME_MODIFIED = 0x0002
+        private const val TIME_CREATED = 0x0004
+        private const val TIME_ACCESSED = 0x0008
+        private const val TIME_UNIX_NANOS = 0x0010
+        private const val REDIRECT_UNIX_SYMLINK = 1
+        private const val REDIRECT_WINDOWS_SYMLINK = 2
+        private const val REDIRECT_JUNCTION = 3
+        private const val REDIRECT_HARD_LINK = 4
+        private const val REDIRECT_FILE_COPY = 5
+        private const val SOLID_FLAG = 0x40L
+        private const val DICTIONARY_UNIT = 128L * 1024
+        private const val MAX_WINDOW = 1L shl 30
 
         /**
          * RAR4's compact Unicode name, after the NUL that ends the 8-bit name: a high byte for
          * the name, then two-bit opcodes that take a low byte, a low byte with that high byte,
          * a whole character, or a run copied from the 8-bit name with an optional correction.
          */
-        fun decodeUnicode(raw: ByteArray, zero: Int): String? {
+        private fun decodeUnicode(raw: ByteArray, zero: Int): String? {
             val ansi = raw.copyOf(zero)
             var p = zero + 1
             if (p >= raw.size) return null

@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.ar
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -213,8 +216,15 @@ public class ArReader(
         return table.copyOfRange(offset, nameEnd)
     }
 
-    /** Holds the reader's internal format constants; exposes no public operations. */
+    /** The format descriptor, and the reader's internal format constants. */
     public companion object {
+        /** ar's descriptor: `!<arch>` or, for a GNU thin archive, `!<thin>`. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.AR, { header, _ ->
+            header.hasPrefix(0x21, 0x3C, 0x61, 0x72, 0x63, 0x68, 0x3E, 0x0A) || header.hasPrefix(0x21, 0x3C, 0x74, 0x68, 0x69, 0x6E, 0x3E, 0x0A)
+        }) { source, options ->
+            ArReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits, options.externalMembers)
+        }
         private const val MAGIC = "!<arch>\n"
         private const val THIN_MAGIC = "!<thin>\n"
     }

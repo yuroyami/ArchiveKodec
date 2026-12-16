@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.squashfs
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.ArchiveClosedException
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
@@ -472,59 +475,64 @@ public class SquashfsReader(
         return readI64(block, at) to readU32Le(block, at + 8)
     }
 
-    private companion object {
-        const val MAGIC = 0x73717368L // "hsqs"
-        const val SUPERBLOCK = 96
-        const val METADATA_BLOCK = 8192
-        const val MIN_BLOCK = 4096
-        const val MAX_BLOCK = 1L shl 20
-        const val MAX_DEPTH = 1024
-        const val MAX_TARGET = 65536L
-        const val MAX_CACHED_BLOCKS = 4096
-        const val ENTRIES_PER_BLOCK = 512
-        const val NO_FRAGMENT = 0xFFFFFFFFL
-        const val BLOCK_SIZE_MASK = 0x00FFFFFFL
-        const val BLOCK_UNCOMPRESSED = 0x01000000L
+    public companion object {
+        /** SquashFS's descriptor: the little-endian 4.0 superblock magic, `hsqs`. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.SQUASHFS, { header, _ ->
+            header.hasPrefix(0x68, 0x73, 0x71, 0x73)
+        }) { source, options -> SquashfsReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        private const val MAGIC = 0x73717368L // "hsqs"
+        private const val SUPERBLOCK = 96
+        private const val METADATA_BLOCK = 8192
+        private const val MIN_BLOCK = 4096
+        private const val MAX_BLOCK = 1L shl 20
+        private const val MAX_DEPTH = 1024
+        private const val MAX_TARGET = 65536L
+        private const val MAX_CACHED_BLOCKS = 4096
+        private const val ENTRIES_PER_BLOCK = 512
+        private const val NO_FRAGMENT = 0xFFFFFFFFL
+        private const val BLOCK_SIZE_MASK = 0x00FFFFFFL
+        private const val BLOCK_UNCOMPRESSED = 0x01000000L
 
-        const val GZIP = 1
-        const val LZMA = 2
-        const val LZO = 3
-        const val XZ = 4
-        const val LZ4 = 5
-        const val ZSTD = 6
-        val CODECS = mapOf(
+        private const val GZIP = 1
+        private const val LZMA = 2
+        private const val LZO = 3
+        private const val XZ = 4
+        private const val LZ4 = 5
+        private const val ZSTD = 6
+        private val CODECS = mapOf(
             GZIP to CodecId.ZLIB, LZMA to CodecId.LZMA, LZO to CodecId("lzo"), XZ to CodecId.XZ,
             LZ4 to CodecId("lz4-block"), ZSTD to CodecId.ZSTD,
         ).let { map -> Array(7) { map[it] ?: CodecId.STORE } }
 
-        const val BASIC_DIRECTORY = 1
-        const val BASIC_FILE = 2
-        const val BASIC_SYMLINK = 3
-        const val BASIC_BLOCK_DEVICE = 4
-        const val BASIC_CHAR_DEVICE = 5
-        const val BASIC_FIFO = 6
-        const val BASIC_SOCKET = 7
-        const val EXTENDED_DIRECTORY = 8
-        const val EXTENDED_FILE = 9
-        const val EXTENDED_SYMLINK = 10
-        const val EXTENDED_BLOCK_DEVICE = 11
-        const val EXTENDED_CHAR_DEVICE = 12
-        const val EXTENDED_FIFO = 13
-        const val EXTENDED_SOCKET = 14
+        private const val BASIC_DIRECTORY = 1
+        private const val BASIC_FILE = 2
+        private const val BASIC_SYMLINK = 3
+        private const val BASIC_BLOCK_DEVICE = 4
+        private const val BASIC_CHAR_DEVICE = 5
+        private const val BASIC_FIFO = 6
+        private const val BASIC_SOCKET = 7
+        private const val EXTENDED_DIRECTORY = 8
+        private const val EXTENDED_FILE = 9
+        private const val EXTENDED_SYMLINK = 10
+        private const val EXTENDED_BLOCK_DEVICE = 11
+        private const val EXTENDED_CHAR_DEVICE = 12
+        private const val EXTENDED_FIFO = 13
+        private const val EXTENDED_SOCKET = 14
 
-        const val DIRECTORY = 1
-        const val FILE = 2
-        const val SYMLINK = 3
-        const val OTHER = 4
+        private const val DIRECTORY = 1
+        private const val FILE = 2
+        private const val SYMLINK = 3
+        private const val OTHER = 4
 
-        const val S_IFDIR = 0x4000
-        const val S_IFREG = 0x8000
-        const val S_IFLNK = 0xA000
-        const val S_IFBLK = 0x6000
-        const val S_IFCHR = 0x2000
-        const val S_IFIFO = 0x1000
-        const val S_IFSOCK = 0xC000
+        private const val S_IFDIR = 0x4000
+        private const val S_IFREG = 0x8000
+        private const val S_IFLNK = 0xA000
+        private const val S_IFBLK = 0x6000
+        private const val S_IFCHR = 0x2000
+        private const val S_IFIFO = 0x1000
+        private const val S_IFSOCK = 0xC000
 
-        fun readI64(bytes: ByteArray, at: Int): Long = readU32Le(bytes, at) or (readU32Le(bytes, at + 4) shl 32)
+        private fun readI64(bytes: ByteArray, at: Int): Long = readU32Le(bytes, at) or (readU32Le(bytes, at + 4) shl 32)
     }
 }

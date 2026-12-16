@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -386,8 +388,16 @@ public class TarReader(
         return Triple(values.filterIndexed { i, _ -> i % 2 == 0 }, values.filterIndexed { i, _ -> i % 2 == 1 }, mapBytes)
     }
 
-    /** Holds the reader's internal format constants; exposes no public operations. */
+    /** The format descriptor, and the reader's internal format constants. */
     public companion object {
+        /**
+         * TAR's descriptor: a header record with a valid checksum, or an end-of-archive record of
+         * zeros. Names use [ArchiveNameDecoder.UTF8] unless the options give a decoder.
+         */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.TAR, { header, _ ->
+            TarHeader.hasValidChecksum(header) || TarHeader.isZeroRecord(header)
+        }) { source, options -> TarReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
         private const val BLOCK = TarHeader.SIZE
     }
 }

@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import io.github.yuroyami.archivekodec.archive.HeaderMatcher
+import io.github.yuroyami.archivekodec.archive.hasPrefix
+import io.github.yuroyami.archivekodec.archive.u8
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
@@ -985,6 +989,30 @@ public class ZipReader(
     public companion object {
         /** The longest data descriptor: signature, CRC-32 and two 8-byte sizes. */
         private const val DESCRIPTOR_MAX = 24L
+
+        /**
+         * ZIP's header probe: a local file header, an end of central directory (an empty archive),
+         * an empty ZIP64 archive, a digital signature, or a spanning marker.
+         */
+        @JvmField
+        public val HEADER: HeaderMatcher = HeaderMatcher { header, _ ->
+            header.hasPrefix(0x50, 0x4B) && when (header.u8(2)) {
+                0x03 -> header.u8(3) == 0x04
+                0x05 -> header.u8(3) == 0x05 || header.u8(3) == 0x06
+                0x06 -> header.u8(3) == 0x06
+                0x07 -> header.u8(3) == 0x08
+                else -> false
+            }
+        }
+
+        /**
+         * ZIP's descriptor: [HEADER], with a search for the end of central directory as its
+         * fallback, which finds a ZIP that starts with other data, such as a self-extracting
+         * program. Its readers decode [METHODS] unless the options give a registry.
+         */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.ZIP, HEADER) { source, options -> ZipReader(source, options) }
+            .withFallback { source -> ZipEndRecord.find(source) != null }
 
         /**
          * The methods a ZIP reader decodes without being given a registry: STORE (0), DEFLATE (8)

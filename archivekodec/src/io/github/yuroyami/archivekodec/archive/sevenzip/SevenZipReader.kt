@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.crypto.SevenZipAes
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
@@ -688,8 +691,13 @@ public class SevenZipReader(
         }
     }
 
-    /** Holds the reader's internal format constants; exposes no public operations. */
+    /** The format descriptor, and the reader's internal format constants. */
     public companion object {
+        /** 7z's descriptor: its six-byte signature. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.SEVEN_ZIP, { header, _ ->
+            header.hasPrefix(0x37, 0x7A, 0xBC, 0xAF, 0x27, 0x1C)
+        }) { source, options -> SevenZipReader(source, options) }
         private val SIGNATURE = byteArrayOf('7'.code.toByte(), 'z'.code.toByte(), 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C)
         private const val SIGNATURE_SIZE = 32L
 

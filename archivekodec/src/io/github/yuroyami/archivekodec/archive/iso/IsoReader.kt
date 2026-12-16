@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.iso
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -295,18 +297,32 @@ public class IsoReader(
         return text
     }
 
-    private companion object {
-        const val SECTOR = 2048
-        const val SYSTEM_AREA = 16 * SECTOR
-        const val MAX_DESCRIPTORS = 256
-        const val MAX_DEPTH = 255
+    public companion object {
+        /**
+         * ISO 9660's descriptor: `CD001` in the first volume descriptor, at byte 32769. It is read
+         * only when the first 512 bytes are zeros or end in a boot signature, as a system area
+         * does, unless the header given already reaches it.
+         */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.ISO9660, { header, source ->
+            header.size >= SIGNATURE + 5 && hasStandardId(header, SIGNATURE) || header.size == 512 &&
+                (header.all { it.toInt() == 0 } || (header[510] == 0x55.toByte() && header[511] == 0xAA.toByte())) &&
+                source.size >= SIGNATURE + 5 && hasStandardId(source.readFully(SIGNATURE.toLong(), 5), 0)
+        }) { source, options -> IsoReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
 
-        fun hasStandardId(bytes: ByteArray, at: Int): Boolean =
+        /** The first volume descriptor's "CD001", 32769 bytes in. */
+        private const val SIGNATURE = 32769
+        private const val SECTOR = 2048
+        private const val SYSTEM_AREA = 16 * SECTOR
+        private const val MAX_DESCRIPTORS = 256
+        private const val MAX_DEPTH = 255
+
+        private fun hasStandardId(bytes: ByteArray, at: Int): Boolean =
             bytes[at] == 'C'.code.toByte() && bytes[at + 1] == 'D'.code.toByte() && bytes[at + 2] == '0'.code.toByte() &&
                 bytes[at + 3] == '0'.code.toByte() && bytes[at + 4] == '1'.code.toByte()
 
         /** A directory record's 7-byte recording time, or null when it is all zero. */
-        fun recordingTime(bytes: ByteArray, at: Int): Long? {
+        private fun recordingTime(bytes: ByteArray, at: Int): Long? {
             if ((0 until 6).all { bytes[at + it].toInt() == 0 }) return null
             return isoTime(
                 1900 + (bytes[at].toInt() and 0xFF), bytes[at + 1].toInt() and 0xFF, bytes[at + 2].toInt() and 0xFF,

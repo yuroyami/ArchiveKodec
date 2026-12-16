@@ -14,6 +14,17 @@
   `ArchiveOpenOptions.codecs` is now nullable and defaults to null, which means each reader's
   own methods. A consumer that reads only ZIP no longer keeps every codec.
 - Deprecated: `CodecRegistry.byFormat`. Use `Codecs.byFormat`.
+- Changed: each format owns its detection. Every reader has a public descriptor, such as
+  `TarReader.FORMAT` and `ZipReader.FORMAT`, with its own header probe; ZIP's footer search is
+  ZIP's fallback probe (`FormatSpec.fallback`). `FormatRegistry` gains `EMPTY`, `of`, `plus` and
+  `detect`, which runs the fallback probes after `sniff`. A registry of chosen formats, such as
+  `FormatRegistry.of(TarReader.FORMAT)`, runs only their probes. `FormatSpec.byHeader`,
+  `FormatSpec.layer` and `FormatSpec.recognized` describe header-matched containers, compression
+  layers and reader-less streams. `Magic` runs the default registry's header probes and returns
+  the same answers as before. `FormatRegistry.DEFAULT.formats` now lists descriptors in
+  detection order, ISO 9660 and TAR first.
+- Fixed: `ArchiveKodec.open` decodes a compression layer with the decoder in
+  `ArchiveOpenOptions.codecs` when that registry has one. It used the built-in decoder always.
 - Build. ArchiveKodec now builds with Kotlin 2.5.0 (up from 2.4.21) and the Kotlin Toolchain 0.15.0.
   What changes for consumers:
   - The `watchosArm32` target is gone, because Kotlin 2.5.0 no longer builds it. The other watchOS

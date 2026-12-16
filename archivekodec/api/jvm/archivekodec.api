@@ -420,25 +420,44 @@ public abstract interface class io/github/yuroyami/archivekodec/archive/FormatRe
 public final class io/github/yuroyami/archivekodec/archive/FormatRegistry {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/FormatRegistry$Companion;
 	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
+	public static final field EMPTY Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 	public final fun byId (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public final fun detect (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public final fun getFormats ()Ljava/util/List;
+	public static final fun of ([Lio/github/yuroyami/archivekodec/archive/FormatSpec;)Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
+	public final fun plus (Lio/github/yuroyami/archivekodec/archive/FormatRegistry;)Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 	public final fun sniff (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public fun toString ()Ljava/lang/String;
 	public final fun with (Lio/github/yuroyami/archivekodec/archive/FormatSpec;)Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/FormatRegistry$Companion {
+	public final fun of ([Lio/github/yuroyami/archivekodec/archive/FormatSpec;)Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/FormatSpec {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/FormatSpec$Companion;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/FormatMatcher;Lio/github/yuroyami/archivekodec/archive/FormatReaderFactory;)V
 	public fun <init> (Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/FormatMatcher;Lio/github/yuroyami/archivekodec/archive/FormatReaderFactory;)V
+	public static final fun byHeader (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;Lio/github/yuroyami/archivekodec/archive/FormatReaderFactory;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public final fun getFallback ()Lio/github/yuroyami/archivekodec/archive/FormatMatcher;
 	public final fun getId ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public final fun getLayer ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final fun layer (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public static final fun recognized (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun toString ()Ljava/lang/String;
+	public final fun withFallback (Lio/github/yuroyami/archivekodec/archive/FormatMatcher;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/FormatSpec$Companion {
+	public final fun byHeader (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;Lio/github/yuroyami/archivekodec/archive/FormatReaderFactory;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public final fun layer (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public final fun recognized (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/HeaderMatcher {
+	public abstract fun matches ([BLio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Z
 }
 
 public final class io/github/yuroyami/archivekodec/archive/Magic {
@@ -467,6 +486,7 @@ public final class io/github/yuroyami/archivekodec/archive/RandomAccessSources {
 
 public final class io/github/yuroyami/archivekodec/archive/ar/ArReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/ar/ArReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -567,6 +587,8 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle
 }
 
 public final class io/github/yuroyami/archivekodec/archive/cab/CabReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/cab/CabReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -583,8 +605,12 @@ public final class io/github/yuroyami/archivekodec/archive/cab/CabReader : io/gi
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/archivekodec/archive/cab/CabReader$Companion {
+}
+
 public final class io/github/yuroyami/archivekodec/archive/cpio/CpioReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/cpio/CpioReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -742,6 +768,8 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/InitramfsSegment
 }
 
 public final class io/github/yuroyami/archivekodec/archive/iso/IsoReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/iso/IsoReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -758,7 +786,12 @@ public final class io/github/yuroyami/archivekodec/archive/iso/IsoReader : io/gi
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoReader$Companion {
+}
+
 public final class io/github/yuroyami/archivekodec/archive/rar/RarReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/rar/RarReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -773,10 +806,14 @@ public final class io/github/yuroyami/archivekodec/archive/rar/RarReader : io/gi
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rar/RarReader$Companion {
 }
 
 public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -797,6 +834,8 @@ public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipRead
 }
 
 public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -813,8 +852,12 @@ public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsRead
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion {
+}
+
 public final class io/github/yuroyami/archivekodec/archive/tar/TarReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/tar/TarReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -923,6 +966,8 @@ public final class io/github/yuroyami/archivekodec/archive/tar/TarWriter$FileSpe
 }
 
 public final class io/github/yuroyami/archivekodec/archive/wim/WimReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/wim/WimReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun close ()V
@@ -936,6 +981,9 @@ public final class io/github/yuroyami/archivekodec/archive/wim/WimReader : io/gi
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/wim/WimReader$Companion {
 }
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipEncryption {
@@ -969,6 +1017,8 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipMethod : java/
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/zip/ZipReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public static final field HEADER Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V

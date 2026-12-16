@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.cab
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveSizeException
@@ -328,32 +331,37 @@ public class CabReader(
         return data
     }
 
-    private companion object {
-        const val SIGNATURE = 0x4643534DL // "MSCF"
-        const val HEADER_SIZE = 36
-        const val FILE_HEADER = 16
-        const val MAX_NAME = 256
-        const val MAX_BLOCK = 32768
+    public companion object {
+        /** CAB's descriptor: `MSCF` and a zero reserved field. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.CAB, { header, _ ->
+            header.hasPrefix(0x4D, 0x53, 0x43, 0x46, 0, 0, 0, 0)
+        }) { source, options -> CabReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        private const val SIGNATURE = 0x4643534DL // "MSCF"
+        private const val HEADER_SIZE = 36
+        private const val FILE_HEADER = 16
+        private const val MAX_NAME = 256
+        private const val MAX_BLOCK = 32768
 
-        const val PREVIOUS_CABINET = 0x0001
-        const val NEXT_CABINET = 0x0002
-        const val RESERVE_PRESENT = 0x0004
-        const val NAME_IS_UTF8 = 0x80
+        private const val PREVIOUS_CABINET = 0x0001
+        private const val NEXT_CABINET = 0x0002
+        private const val RESERVE_PRESENT = 0x0004
+        private const val NAME_IS_UTF8 = 0x80
 
-        const val CONTINUED_FROM_PREVIOUS = 0xFFFD
-        const val CONTINUED_TO_NEXT = 0xFFFE
-        const val CONTINUED_PREVIOUS_AND_NEXT = 0xFFFF
+        private const val CONTINUED_FROM_PREVIOUS = 0xFFFD
+        private const val CONTINUED_TO_NEXT = 0xFFFE
+        private const val CONTINUED_PREVIOUS_AND_NEXT = 0xFFFF
 
-        const val METHOD_NONE = 0
-        const val METHOD_MSZIP = 1
-        const val METHOD_QUANTUM = 2
-        const val METHOD_LZX = 3
+        private const val METHOD_NONE = 0
+        private const val METHOD_MSZIP = 1
+        private const val METHOD_QUANTUM = 2
+        private const val METHOD_LZX = 3
 
         /**
          * The cabinet checksum: little-endian words XORed together, with a final partial word
          * taken most significant byte first, as Microsoft's code does.
          */
-        fun checksum(data: ByteArray, seed: Long): Long {
+        private fun checksum(data: ByteArray, seed: Long): Long {
             var sum = seed.toInt()
             val words = data.size / 4
             for (w in 0 until words) sum = sum xor readU32Le(data, 4 * w).toInt()

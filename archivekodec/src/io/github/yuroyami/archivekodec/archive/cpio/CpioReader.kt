@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
+import io.github.yuroyami.archivekodec.archive.u8
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -405,8 +409,14 @@ public class CpioReader private constructor(
         return v
     }
 
-    /** Holds the reader's internal format constants; exposes no public operations. */
+    /** The format descriptor, and the reader's internal format constants. */
     public companion object {
+        /** cpio's descriptor: the newc, crc and odc magic numbers, and the old binary one in either byte order. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.CPIO, { header, _ ->
+            (header.hasPrefix(0x30, 0x37, 0x30, 0x37, 0x30) && header.u8(5).let { it == 0x31 || it == 0x32 || it == 0x37 }) ||
+                isBinaryCpioMagic(header)
+        }) { source, options -> CpioReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
         private val TRAILER_BYTES = "TRAILER!!!".encodeToByteArray()
 
         @JvmSynthetic

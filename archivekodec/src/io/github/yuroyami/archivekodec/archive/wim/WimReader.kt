@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.wim
 
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -310,42 +313,47 @@ public class WimReader(
         }
     }
 
-    private companion object {
-        val MAGIC = byteArrayOf(0x4D, 0x53, 0x57, 0x49, 0x4D, 0, 0, 0) // "MSWIM\0\0\0"
-        const val HEADER_SIZE = 208
-        const val ENTRY_SIZE = 50
-        const val DENTRY_SIZE = 102
-        const val STREAM_SIZE = 38
-        const val DEFAULT_CHUNK = 32768
-        const val MAX_CHUNK = 1L shl 26
-        const val MAX_DEPTH = 1024
+    public companion object {
+        /** WIM's descriptor: `MSWIM` and three zero bytes. */
+        @JvmField
+        public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.WIM, { header, _ ->
+            header.hasPrefix(0x4D, 0x53, 0x57, 0x49, 0x4D, 0, 0, 0)
+        }) { source, options -> WimReader(source, options.limits) }
+        private val MAGIC = byteArrayOf(0x4D, 0x53, 0x57, 0x49, 0x4D, 0, 0, 0) // "MSWIM\0\0\0"
+        private const val HEADER_SIZE = 208
+        private const val ENTRY_SIZE = 50
+        private const val DENTRY_SIZE = 102
+        private const val STREAM_SIZE = 38
+        private const val DEFAULT_CHUNK = 32768
+        private const val MAX_CHUNK = 1L shl 26
+        private const val MAX_DEPTH = 1024
 
-        const val FLAG_COMPRESSION = 0x00000002
-        const val FLAG_XPRESS = 0x00020000
-        const val FLAG_LZX = 0x00040000
-        const val FLAG_LZMS = 0x00080000
+        private const val FLAG_COMPRESSION = 0x00000002
+        private const val FLAG_XPRESS = 0x00020000
+        private const val FLAG_LZX = 0x00040000
+        private const val FLAG_LZMS = 0x00080000
 
-        const val FLAG_FREE = 0x01
-        const val FLAG_METADATA = 0x02
-        const val FLAG_COMPRESSED = 0x04
-        const val FLAG_SOLID = 0x10
+        private const val FLAG_FREE = 0x01
+        private const val FLAG_METADATA = 0x02
+        private const val FLAG_COMPRESSED = 0x04
+        private const val FLAG_SOLID = 0x10
 
-        const val ATTRIBUTE_DIRECTORY = 0x10
-        const val ATTRIBUTE_REPARSE_POINT = 0x400
+        private const val ATTRIBUTE_DIRECTORY = 0x10
+        private const val ATTRIBUTE_REPARSE_POINT = 0x400
 
-        const val NONE = 0
-        const val XPRESS = 1
-        const val LZX = 2
-        const val LZMS = 3
+        private const val NONE = 0
+        private const val XPRESS = 1
+        private const val LZX = 2
+        private const val LZMS = 3
 
         /** 100-nanosecond intervals between 1601-01-01 and 1970-01-01. */
 
-        fun readI64(bytes: ByteArray, at: Int): Long = readU32Le(bytes, at) or (readU32Le(bytes, at + 4) shl 32)
+        private fun readI64(bytes: ByteArray, at: Int): Long = readU32Le(bytes, at) or (readU32Le(bytes, at + 4) shl 32)
 
-        fun align8(value: Long): Long = (value + 7) and 7L.inv()
+        private fun align8(value: Long): Long = (value + 7) and 7L.inv()
 
-        fun ByteArray.isZero(): Boolean = all { it.toInt() == 0 }
+        private fun ByteArray.isZero(): Boolean = all { it.toInt() == 0 }
 
-        fun ByteArray.toKey(): String = joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+        private fun ByteArray.toKey(): String = joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
     }
 }

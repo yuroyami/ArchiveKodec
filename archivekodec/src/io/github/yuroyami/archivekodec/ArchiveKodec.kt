@@ -9,9 +9,9 @@ import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
-import io.github.yuroyami.archivekodec.archive.zip.ZipEndRecord
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
@@ -372,10 +372,7 @@ public object ArchiveKodec {
     private fun select(source: RandomAccessSource, formats: FormatRegistry, format: String?): FormatSpec {
         if (format != null) return formats.byName(format)
             ?: throw ArchiveUnsupportedException("no registered format '$format'", offset = 0)
-        return formats.sniff(source)
-            ?: if (ZipEndRecord.find(source) != null) formats.byId(ArchiveFormat.ZIP)
-                ?: throw ArchiveUnsupportedException("no container reader for ZIP", offset = 0)
-            else throw ArchiveFormatException("unrecognized archive format", 0)
+        return formats.detect(source) ?: throw ArchiveFormatException("unrecognized archive format", 0)
     }
 
     private fun openBytes(
@@ -383,31 +380,32 @@ public object ArchiveKodec {
     ): ArchiveReader {
         val source = ByteArrayRandomAccessSource(bytes)
         val spec = select(source, formats, format)
-        if (spec.builtin && spec.id in WRAPPERS) {
-            val content = unwrap(spec.id, bytes, options)
+        if (spec.layer != null) {
+            val content = unwrap(spec, bytes, options)
             return openSource(ByteArrayRandomAccessSource(content), formats, null, options, false)
         }
         return spec.open(source, options)
     }
 
-    /** Compression layers that [open] removes, one at most, before it opens the archive inside. */
-    private val WRAPPERS = setOf(
-        ArchiveFormat.GZIP, ArchiveFormat.BZIP2, ArchiveFormat.XZ, ArchiveFormat.LZIP, ArchiveFormat.COMPRESS, ArchiveFormat.LZOP, ArchiveFormat.ZSTD, ArchiveFormat.LZ4, ArchiveFormat.SNAPPY,
-    )
-
-    /** Decode one compression layer whole under the open options' limits. */
-    private fun unwrap(id: ArchiveFormat, bytes: ByteArray, options: ArchiveOpenOptions): ByteArray =
-        if (id == ArchiveFormat.GZIP) Gzip.decompress(bytes, options.limits)
-        else (Codecs.byFormat(id) ?: throw ArchiveUnsupportedException("no decoder for ${id.id}", offset = 0)).decompress(bytes, options.limits)
+    /**
+     * Decode one compression layer whole under the open options' limits, with the decoder in
+     * [ArchiveOpenOptions.codecs] when it has one for the layer's codec, or else the built-in one.
+     */
+    private fun unwrap(spec: FormatSpec, bytes: ByteArray, options: ArchiveOpenOptions): ByteArray {
+        val codec = spec.layer!!
+        val decoder = options.codecs?.decoder(codec) ?: CodecRegistry.DEFAULT.decoder(codec)
+            ?: throw ArchiveUnsupportedException("no decoder for ${spec.id.id}", offset = 0)
+        return decoder.decompress(bytes, options.limits)
+    }
 
     private fun openSource(
         source: RandomAccessSource, formats: FormatRegistry, format: String?,
         options: ArchiveOpenOptions, unwrapGzip: Boolean,
     ): ArchiveReader {
         val spec = select(source, formats, format)
-        if (spec.builtin && spec.id in WRAPPERS) {
+        if (spec.layer != null) {
             if (!unwrapGzip) throw ArchiveUnsupportedException("no container reader for nested ${spec.id.id.uppercase()}", offset = 0)
-            val content = unwrap(spec.id, source.readFullyChecked(0, source.size), options)
+            val content = unwrap(spec, source.readFullyChecked(0, source.size), options)
             return openSource(GzipContainerSource(content, source), formats, null, options, false)
         }
         return spec.open(source, options)

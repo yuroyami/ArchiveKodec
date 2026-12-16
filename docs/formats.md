@@ -80,7 +80,7 @@ Snappy and brotli have no signature and an LZMA header is not reliable.
 - LZ4 shares its skippable-frame magic with zstd, so a skippable prefix alone does not name
   the format.
 
-Sniffing does not close the source. `open` adds the ZIP footer search for an unknown header.
+Sniffing does not close the source. `open` adds the ZIP footer search, ZIP's fallback probe, for an unknown header.
 
 ## Format notes
 

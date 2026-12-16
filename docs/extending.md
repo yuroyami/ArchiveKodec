@@ -1,8 +1,9 @@
 # Custom codecs and formats
 
 Two immutable registries decide what ArchiveKodec can decode. A `CodecRegistry` maps codec ids
-and ZIP method numbers to codecs, and a `FormatRegistry` maps container formats to readers.
-`with` returns a new registry, so `DEFAULT` and every other registry stay unchanged.
+and ZIP method numbers to decoders and encoders, and a `FormatRegistry` maps container formats
+to readers. `with` and `plus` return a new registry, so `DEFAULT` and every other registry stay
+unchanged. Both have an `EMPTY` registry to build a fixed set from.
 
 ## Add or replace a codec
 
@@ -23,15 +24,27 @@ explicit `zipMethod` binds a new id to any method number from 0 to 65535. Lookup
 name, format and ZIP method all use the registry you pass. The `ArchiveKodec` and `Codecs`
 lookups always use `DEFAULT`.
 
+`with` registers both halves of a `Codec`. A reader needs only the decoding half, so a decoder
+alone can be registered with `withDecoder`, and an encoder with `withEncoder`:
+
+```kotlin
+val codecs = ZipReader.METHODS.withDecoder(myZstdDecoder, zipMethod = 93)
+```
+
+A `ZipReader` made without a registry decodes ZIP's own methods only: STORE, DEFLATE and
+Deflate64, which are `ZipReader.METHODS`. Pass `CodecRegistry.DEFAULT` to read bzip2, LZMA, zstd,
+xz and PPMd members too. `ArchiveKodec.open` does that when `ArchiveOpenOptions.codecs` is null.
+A consumer that reads only ZIP through `ZipReader` then keeps no other codec.
+
 A custom codec must follow the payload framing of its ZIP method, keep its id stable and
 apply the limits that it is given. The reader decrypts and authenticates an encrypted entry
 before the codec sees it, and checks the output size and CRC-32 afterwards. A registry does
 not change the sniffer and does not add a method to `ZipWriter`.
 
 An entry whose ZIP method has no codec reports `CodecId("zip-method-N")`, for example
-`zip-method-11`, and its read throws `ArchiveUnsupportedException`. `entry.zipMethod` keeps the
-method number, so `codecs.byZipMethod(entry.zipMethod!!)` on a `ZipReader` tells whether a
-decoder exists.
+`zip-method-11`, or the built-in name of a method the registry leaves out, such as `bzip2`. Its
+read throws `ArchiveUnsupportedException`, which names the method. `entry.zipMethod` keeps the
+method number.
 
 ## Implement the interfaces
 
@@ -49,7 +62,8 @@ Java and Swift do not check Kotlin opt-in markers, but the same caveat applies.
 ## Add a container format
 
 `ArchiveFormat` is an open value, so `ArchiveFormat("erofs")` names a custom format. Its `id`
-is lowercase ASCII. A `FormatSpec` pairs that id with a detector and a reader factory:
+is lowercase ASCII. A `FormatSpec` pairs that id with a detector and a reader factory. Each
+built-in reader has its own descriptor, such as `TarReader.FORMAT` and `ZipReader.FORMAT`:
 
 ```kotlin
 val erofs = FormatSpec(
@@ -76,15 +90,30 @@ the parts:
 - Closing the returned reader must close the source. A factory that fails must leave the
   source open for the caller.
 
-The newest descriptor runs first and replaces an older one with the same id. When no
-descriptor matches, `open` tries the ZIP footer search. An explicit id skips all detection:
+The newest descriptor runs first and replaces an older one with the same id, so order is
+precedence. `FormatSpec.byHeader` takes a detector that receives the first 512 bytes, which
+the registry reads once for all such detectors. When no descriptor matches, `open` runs each
+descriptor's fallback probe: `ZipReader.FORMAT` has the ZIP footer search, which finds a ZIP
+that starts with other data. `FormatRegistry.detect` runs both stages, and `sniff` the first.
+
+A registry of chosen formats runs only their probes. This one opens TAR and ZIP, and never
+looks at the input as anything else:
+
+```kotlin
+val formats = FormatRegistry.of(TarReader.FORMAT, ZipReader.FORMAT)
+```
+
+An explicit id skips all detection:
 
 ```kotlin
 ArchiveKodec.sniff(bytes, formats)
 ArchiveKodec.open(bytes, formats, format = "erofs", options = options)
 ```
 
-The built-in gzip unwrap applies the same registry and options to the archive inside it.
+`open` removes one compression layer: gzip, bzip2, xz, lzip, Unix compress, lzop, zstd, LZ4 or
+framed Snappy, each described by `FormatSpec.layer`. It decodes the layer with the decoder in
+`ArchiveOpenOptions.codecs` when that registry has one, or else the built-in one, and applies
+the same registry and options to the archive inside it.
 
 ## Build entries
 
