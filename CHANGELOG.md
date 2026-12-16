@@ -2,6 +2,8 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: PPMd streams both ways; the session holds the first MiB, since the model size depends
+  on the input's below that, so it writes exactly what `compress` writes.
 - Changed: `.lzma`, Unix compress and lzop encoders stream, and LZW, PackBits, PalmDOC and framed
   Snappy stream both ways. The LZW, compress, lzop and framed Snappy sessions write exactly what
   `compress` writes for the same input; the PackBits and PalmDOC sessions may break a run or a copy

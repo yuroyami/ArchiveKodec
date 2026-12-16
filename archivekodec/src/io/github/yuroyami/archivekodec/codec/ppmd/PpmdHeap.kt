@@ -119,8 +119,17 @@ internal abstract class PpmdHeap(val size: Int, extraBytes: Int, seeContexts: In
  * Reads a compressed slice. The range coders read input in lockstep with what the encoder
  * wrote, flush included, so a read past the end means the stream is truncated.
  */
-internal class PpmdInput(private val data: ByteArray, private var position: Int, private val end: Int) {
+internal class PpmdInput(
+    private val data: ByteArray, private var position: Int, private val end: Int,
+    /** Read from this instead, when the input streams. */
+    private val source: io.github.yuroyami.archivekodec.codec.SourceBuffer? = null,
+) {
     fun next(): Int {
+        if (source != null) {
+            val b = source.read()
+            if (b < 0) throw ArchiveFormatException("PPMd: truncated stream", source.streamPosition)
+            return b
+        }
         if (position >= end) throw ArchiveFormatException("PPMd: truncated stream", end.toLong())
         return data[position++].toInt() and 0xFF
     }

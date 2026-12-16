@@ -14,11 +14,14 @@ import io.github.yuroyami.archivekodec.codec.Encoder
 internal object PpmdDecoding : Decoder {
     override val id = CodecId.PPMD
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = PpmdZip.decompress(data, limits)
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        PpmdZip.decompress(source, sink, limits)
 }
 
 internal object PpmdEncoding : Encoder {
     override val id = CodecId.PPMD
     override fun compress(data: ByteArray): ByteArray = PpmdZip.compress(data)
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = PpmdZip.EncoderSession(sink)
 }
 
 internal object PpmdCodec : Codec, BuiltinCodec, Decoder by PpmdDecoding, Encoder by PpmdEncoding {

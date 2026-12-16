@@ -70,8 +70,6 @@ class SmallHeapCodecTest {
         val KNOWN: Map<String, String> = mapOf(
             "brotli.decode" to "buffers the whole input",
             "brotli.encode" to "buffers the whole input",
-            "ppmd.decode" to "buffers the whole input",
-            "ppmd.encode" to "buffers the whole input",
             "snappy.decode" to "the length comes first and a copy may reach the start of the output",
             "snappy.encode" to "the length comes first and a copy may reach the start of the output",
         )

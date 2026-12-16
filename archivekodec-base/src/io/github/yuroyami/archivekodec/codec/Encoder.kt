@@ -41,7 +41,7 @@ public interface Encoder {
     /**
      * Open a streaming encoder that writes its compressed output to [sink]; see
      * [EncoderSession]. DEFLATE, Deflate64, zlib, gzip, bzip2, xz, LZMA2, `.lzma`, zstd, LZ4, lzip, Unix
-     * compress, lzop, LZW, PackBits, PalmDOC and framed Snappy encode in pieces as the input
+     * compress, lzop, LZW, PackBits, PalmDOC, framed Snappy and PPMd encode in pieces as the input
      * arrives, so the input may be larger than memory. Other codecs keep the input and
      * compress it at [EncoderSession.finish], which is also this default.
      */
