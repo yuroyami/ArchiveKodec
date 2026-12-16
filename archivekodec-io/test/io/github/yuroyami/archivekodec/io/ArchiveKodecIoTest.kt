@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.archive.readFully
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlinx.io.IOException
@@ -145,7 +145,7 @@ class StreamingAdapterTest {
     @kotlin.test.Test
     fun decompressesIntoARawSinkInChunks() {
         val data = kotlin.random.Random(11).nextBytes(3_000_000)
-        for (codec in listOf(io.github.yuroyami.archivekodec.codec.Codecs.GZIP, io.github.yuroyami.archivekodec.codec.Codecs.LZ4)) {
+        for (codec in listOf(io.github.yuroyami.archivekodec.Codecs.GZIP, io.github.yuroyami.archivekodec.Codecs.LZ4)) {
             val compressed = kotlinx.io.Buffer()
             val size = codec.compress(kotlinx.io.Buffer().apply { write(data) }, compressed)
             kotlin.test.assertEquals(compressed.size, size)
@@ -158,7 +158,7 @@ class StreamingAdapterTest {
             }
             kotlin.test.assertEquals(data.size.toLong(), codec.decompress(compressed, counting))
             kotlin.test.assertContentEquals(data, target.readByteArray())
-            if (codec === io.github.yuroyami.archivekodec.codec.Codecs.GZIP) kotlin.test.assertTrue(writes >= 2, "gzip wrote $writes times")
+            if (codec === io.github.yuroyami.archivekodec.Codecs.GZIP) kotlin.test.assertTrue(writes >= 2, "gzip wrote $writes times")
         }
     }
 

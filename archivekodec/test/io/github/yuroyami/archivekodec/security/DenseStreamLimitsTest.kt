@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.security
 
 import io.github.yuroyami.archivekodec.codec.Codec
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.hex
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

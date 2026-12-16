@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -14,6 +14,7 @@ import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.archive.isRootDirectory
 
 /**
  * Writes a TAR entry by entry to a [ByteSink], reading each file's data from a [ByteSource],

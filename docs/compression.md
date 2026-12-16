@@ -27,7 +27,7 @@ Names are codec ids and not HTTP aliases, so `deflate` means raw DEFLATE and `zl
 the RFC 1950 wrapper.
 
 `CodecId` is an open value: `CodecId("zstd") == CodecId.ZSTD`. Its name is lowercase ASCII.
-To ask whether a codec exists, compare `CodecRegistry.DEFAULT.byId(id)` with `null`, or read
+To ask whether a codec exists, compare `Codecs.REGISTRY.byId(id)` with `null`, or read
 the registry's `implemented` list.
 
 ## Detect the format

@@ -11,7 +11,7 @@ Derive a registry and pass it to the ZIP reader:
 
 ```kotlin
 fun readWithZstd(zipBytes: ByteArray, zstd: Codec): ByteArray {
-    val codecs = CodecRegistry.DEFAULT.with(zstd, zipMethod = 93)
+    val codecs = Codecs.REGISTRY.with(zstd, zipMethod = 93)
     return ZipReader(ByteArrayRandomAccessSource(zipBytes), codecs).use { reader ->
         reader.read(reader.entries().first())
     }
@@ -32,7 +32,7 @@ val codecs = ZipReader.METHODS.withDecoder(myZstdDecoder, zipMethod = 93)
 ```
 
 A `ZipReader` made without a registry decodes ZIP's own methods only: STORE, DEFLATE and
-Deflate64, which are `ZipReader.METHODS`. Pass `CodecRegistry.DEFAULT` to read bzip2, LZMA, zstd,
+Deflate64, which are `ZipReader.METHODS`. Pass `Codecs.REGISTRY` to read bzip2, LZMA, zstd,
 xz and PPMd members too. `ArchiveKodec.open` does that when `ArchiveOpenOptions.codecs` is null.
 A consumer that reads only ZIP through `ZipReader` then keeps no other codec.
 
@@ -42,7 +42,7 @@ comes with properties and a size. A `MethodDecoder` decodes one wire method of o
 lowercase hex and SquashFS compressors by number:
 
 ```kotlin
-val codecs = CodecRegistry.DEFAULT.withMethod("7z", "030101", myLzmaCoder)
+val codecs = Codecs.REGISTRY.withMethod("7z", "030101", myLzmaCoder)
 val reader = SevenZipReader(source, ArchiveOpenOptions { this.codecs = codecs })
 ```
 
@@ -87,7 +87,7 @@ val erofs = FormatSpec(
     },
     open = { source, options -> MyErofsReader(source, options) },
 )
-val formats = FormatRegistry.DEFAULT.with(erofs)
+val formats = Formats.REGISTRY.with(erofs)
 val reader = ArchiveKodec.open(bytes, formats, options = ArchiveOpenOptions { limits = myLimits })
 ```
 

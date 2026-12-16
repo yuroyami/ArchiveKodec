@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.ArchiveAuthenticationException
+import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
@@ -14,11 +14,15 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertSame
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes
+import io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /** The built-in provider: published vectors, agreement with the table-driven [TestCrypto], and archives. */
 class BuiltInCryptoProviderTest {
-    private val crypto = CryptoProvider.DEFAULT
+    private val crypto = BuiltInCryptoProvider
     private val reference = TestCrypto()
 
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
@@ -167,9 +171,10 @@ class BuiltInCryptoProviderTest {
 
     @Test
     fun isTheDefaultEverywhere() {
-        assertSame(crypto, ArchiveOpenOptions.DEFAULT.crypto)
+        // Null options mean the built-in provider; the readers fill it in.
+        assertNull(ArchiveOpenOptions.DEFAULT.crypto)
         assertSame(crypto, ZipEncryption("x".toCharArray()).crypto)
-        assertEquals("CryptoProvider.DEFAULT", crypto.toString())
+        assertEquals("BuiltInCryptoProvider", crypto.toString())
     }
 
     @Test

@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.packbits.PackBits
 import io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions
 import io.github.yuroyami.archivekodec.codec.packbits.PackBitsVariant
@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 class PackBitsTest {
 

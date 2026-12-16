@@ -29,9 +29,10 @@ package io.github.yuroyami.archivekodec.codec.deflate
 
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.codec.EncoderMatchTable
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 
 /**
  * Pure-Kotlin RFC 1951 DEFLATE *deflater*, the inverse of [Inflate].
@@ -54,7 +55,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * through [Inflate] and through stock zlib.
  *
  * This is a supported low-level public API for callers that need a raw RFC 1951
- * stream. Use [io.github.yuroyami.archivekodec.codec.Codecs.DEFLATE] when a
+ * stream. Use [io.github.yuroyami.archivekodec.Codecs.DEFLATE] when a
  * [io.github.yuroyami.archivekodec.codec.Codec] interface is more convenient.
  */
 public object Deflate {
@@ -62,7 +63,7 @@ public object Deflate {
     /**
      * Compress [data] to a bare DEFLATE stream (no zlib/gzip wrapper).
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -73,7 +74,7 @@ public object Deflate {
      * preset dictionary. A dictionary-primed stream decodes only with the same dictionary,
      * as `Inflate.inflate(stream, limits, dictionary)` takes it.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

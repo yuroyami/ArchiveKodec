@@ -62,7 +62,7 @@ public class InflateOptions private constructor(builder: Builder) {
     /**
      * When true, bytes after the end of the stream are ignored and
      * [InflateResult.inputConsumed] tells where the stream ended. When false, they are an
-     * [io.github.yuroyami.archivekodec.ArchiveFormatException].
+     * [io.github.yuroyami.archivekodec.base.ArchiveFormatException].
      */
     public val allowTrailingData: Boolean = builder.allowTrailingData
 
@@ -76,7 +76,7 @@ public class InflateOptions private constructor(builder: Builder) {
     /**
      * When true, a damaged or cut-short stream does not throw. The result holds the output
      * decoded before the damage and [InflateResult.error] holds the failure. This covers
-     * [InflateException] and [io.github.yuroyami.archivekodec.ArchiveFormatException];
+     * [InflateException] and [io.github.yuroyami.archivekodec.base.ArchiveFormatException];
      * [limits], a missing dictionary and an output too large for one array still throw.
      */
     public val keepPartialOutput: Boolean = builder.keepPartialOutput

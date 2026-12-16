@@ -2,9 +2,9 @@
 
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import kotlin.jvm.JvmName
 
 /**

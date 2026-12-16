@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
@@ -23,6 +23,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.codec.deflate.deflateOptions
 
 /** Encoder options (#86). */
 class EncoderOptionsTest {

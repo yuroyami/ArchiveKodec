@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec
+package io.github.yuroyami.archivekodec.base
 
 import kotlin.jvm.JvmOverloads
 

@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.codec.lzma.LzOutput
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder

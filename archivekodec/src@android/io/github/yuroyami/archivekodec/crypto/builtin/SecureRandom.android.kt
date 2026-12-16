@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 import java.security.SecureRandom
 

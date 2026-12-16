@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * RAR 5.0 decompressor (all methods; they differ only in how hard the encoder searched).

@@ -53,8 +53,8 @@ class ZipCodecRegistryInteropTest {
                 }
             }
         }
-        val registry = CodecRegistry.DEFAULT.with(jdk)
-        for (codecs in listOf(registry, CodecRegistry.DEFAULT)) {
+        val registry = Codecs.REGISTRY.with(jdk)
+        for (codecs in listOf(registry, Codecs.REGISTRY)) {
             ZipReader(ByteArrayRandomAccessSource(sink.toByteArray()), codecs).use { reader ->
                 val entries = reader.entries()
                 assertEquals(payloads.size, entries.size)

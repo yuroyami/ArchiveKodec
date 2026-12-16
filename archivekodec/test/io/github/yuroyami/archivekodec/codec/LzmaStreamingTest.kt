@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /** The streaming lzip and `.lzma` decoders against the whole-array ones: same bytes, same failures. */
 class LzmaStreamingTest {

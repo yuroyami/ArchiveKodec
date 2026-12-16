@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.palmdoc
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.DecodeResult
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -131,7 +131,7 @@ public object PalmDoc {
      * Encode [data]. Copies are found with hash chains over the last 2047 bytes, a space before a
      * byte from 0x40 to 0x7F becomes one byte, and bytes that need it go into raw runs.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 
 /**
  * The encoding half of a [Codec]. A writer that only encodes holds an [Encoder]. Register one
@@ -18,7 +18,7 @@ public interface Encoder {
     /**
      * Compress [data] fully in memory.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     public fun compress(data: ByteArray): ByteArray
@@ -32,7 +32,7 @@ public interface Encoder {
      * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions]. The default rejects all options.
      *
      * @throws IllegalArgumentException if this codec does not take [options]' class or a setting.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     public fun compress(data: ByteArray, options: CodecOptions): ByteArray =

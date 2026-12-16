@@ -82,7 +82,7 @@ show the results and how to reproduce them.
 python3 benchmarks/run.py --suite crypto
 ```
 
-The crypto suite measures the built-in provider, `CryptoProvider.DEFAULT`, on random data:
+The crypto suite measures the built-in provider, `BuiltInCryptoProvider`, on random data:
 
 - AES-128 and AES-256 in ECB mode, AES-256 CBC decryption, HMAC-SHA1, and the write and read
   of one stored WinZip AES-256 entry, in MB/s of input.

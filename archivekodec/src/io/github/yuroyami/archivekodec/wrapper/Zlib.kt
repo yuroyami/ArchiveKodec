@@ -3,9 +3,9 @@ package io.github.yuroyami.archivekodec.wrapper
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Adler32
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
@@ -25,7 +25,7 @@ import io.github.yuroyami.archivekodec.util.readU32Be
  *
  * This is a supported low-level public API for callers that specifically need
  * RFC 1950 framing and its compatibility overloads. Use
- * [io.github.yuroyami.archivekodec.codec.Codecs.ZLIB] for the shared
+ * [io.github.yuroyami.archivekodec.Codecs.ZLIB] for the shared
  * [io.github.yuroyami.archivekodec.codec.Codec] interface.
  */
 public object Zlib {
@@ -33,7 +33,7 @@ public object Zlib {
     /**
      * Compress [data] into a zlib stream.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -44,7 +44,7 @@ public object Zlib {
      * a level hint and, with [DeflateOptions.dictionary], the FDICT flag and the
      * dictionary's Adler-32, which [decompress] needs the same dictionary to match.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -73,11 +73,11 @@ public object Zlib {
     /**
      * Decode exactly one complete zlib stream with [ArchiveLimits.DEFAULT].
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -93,7 +93,7 @@ public object Zlib {
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for invalid DEFLATE.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   if the output or whole-input ratio exceeds [limits].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -108,7 +108,7 @@ public object Zlib {
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for invalid DEFLATE.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   if the output or whole-input ratio exceeds [limits].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -129,7 +129,7 @@ public object Zlib {
      *   unless [InflateOptions.keepPartialOutput] is set.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   if the output or the ratio of output to input exceeds [InflateOptions.limits].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -163,7 +163,7 @@ public object Zlib {
      *   unless [InflateOptions.keepPartialOutput] is set.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   if the output or the ratio of output to input exceeds [InflateOptions.limits].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
@@ -240,11 +240,11 @@ public object Zlib {
     /**
      * Compatibility overload. A zero cap accepts only empty output, as [ArchiveLimits] does.
      * @throws IllegalArgumentException if [maximumSize] is negative.
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Deprecated(
         "Pass ArchiveLimits to configure the complete decompression policy",

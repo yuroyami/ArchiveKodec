@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
@@ -45,9 +45,9 @@ public class InitramfsReader(
      * Describe every segment, excluding surrounding zero padding from its bounds.
      * Entry offsets refer to the original source, not to a segment-relative view.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveClosedException if closed.
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for invalid metadata, padding alignment or filename encoding.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for a compressed segment or unsupported CPIO dialect.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveClosedException if closed.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for invalid metadata, padding alignment or filename encoding.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for a compressed segment or unsupported CPIO dialect.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if the entry or segment count exceeds [limits].
      * @throws ArchiveException if the source or custom filename decoder reports another failure.
      */

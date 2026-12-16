@@ -1,45 +1,3 @@
-public final class io/github/yuroyami/archivekodec/ArchiveAuthenticationException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
-public final class io/github/yuroyami/archivekodec/ArchiveClosedException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
-public class io/github/yuroyami/archivekodec/ArchiveException : java/lang/Exception {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun getEntryName ()Ljava/lang/String;
-	public final fun getOffset ()Ljava/lang/Long;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/yuroyami/archivekodec/ArchiveFormatException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
-public final class io/github/yuroyami/archivekodec/ArchiveIOException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
 public final class io/github/yuroyami/archivekodec/ArchiveKodec {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/ArchiveKodec;
 	public static final fun codec (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/codec/Codec;
@@ -95,31 +53,45 @@ public final class io/github/yuroyami/archivekodec/ArchiveKodec {
 	public static final fun sniff ([BLio/github/yuroyami/archivekodec/archive/FormatRegistry;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 }
 
-public final class io/github/yuroyami/archivekodec/ArchivePasswordException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class io/github/yuroyami/archivekodec/Codecs {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/Codecs;
+	public static final field REGISTRY Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public static final fun byFormat (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun byId (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getBZIP2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getCOMPRESS ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getDEFLATE ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getDEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getGZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getImplemented ()Ljava/util/List;
+	public static final fun getLZ4 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZMA ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZMA2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZW ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getPACKBITS ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getPALMDOC ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getPPMD ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getSTORE ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getXZ ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getZLIB ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getZSTD ()Lio/github/yuroyami/archivekodec/codec/Codec;
 }
 
-public final class io/github/yuroyami/archivekodec/ArchiveSizeException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+public final class io/github/yuroyami/archivekodec/Formats {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/Formats;
+	public static final field REGISTRY Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 }
 
-public final class io/github/yuroyami/archivekodec/ArchiveUnsupportedException : io/github/yuroyami/archivekodec/ArchiveException {
-	public fun <init> (Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
-	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-}
-
-public abstract interface annotation class io/github/yuroyami/archivekodec/ExperimentalArchiveImplementation : java/lang/annotation/Annotation {
+public final class io/github/yuroyami/archivekodec/Magic {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/Magic;
+	public static final fun sniff (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public static final fun sniff ([B)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry {
@@ -222,6 +194,10 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry$Builder 
 
 public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry$Companion {
 	public final fun invoke (Ljava/lang/String;JZLkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/ArchiveEntryKt {
+	public static final fun isRootDirectory (Lio/github/yuroyami/archivekodec/security/PathGuard;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)Z
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ArchiveFormat {
@@ -419,7 +395,6 @@ public abstract interface class io/github/yuroyami/archivekodec/archive/FormatRe
 
 public final class io/github/yuroyami/archivekodec/archive/FormatRegistry {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/FormatRegistry$Companion;
-	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 	public static final field EMPTY Lio/github/yuroyami/archivekodec/archive/FormatRegistry;
 	public final fun byId (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
@@ -447,6 +422,7 @@ public final class io/github/yuroyami/archivekodec/archive/FormatSpec {
 	public static final fun layer (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public static final fun recognized (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun toString ()Ljava/lang/String;
+	public final fun withDefaultCodecs (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public final fun withFallback (Lio/github/yuroyami/archivekodec/archive/FormatMatcher;)Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 }
 
@@ -458,12 +434,6 @@ public final class io/github/yuroyami/archivekodec/archive/FormatSpec$Companion 
 
 public abstract interface class io/github/yuroyami/archivekodec/archive/HeaderMatcher {
 	public abstract fun matches ([BLio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Z
-}
-
-public final class io/github/yuroyami/archivekodec/archive/Magic {
-	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/Magic;
-	public static final fun sniff (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
-	public static final fun sniff ([B)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/archive/RandomAccessSource {
@@ -1124,6 +1094,81 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpe
 	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec$Companion;Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
 }
 
+public final class io/github/yuroyami/archivekodec/base/ArchiveAuthenticationException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchiveClosedException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public class io/github/yuroyami/archivekodec/base/ArchiveException : java/lang/Exception {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getEntryName ()Ljava/lang/String;
+	public final fun getOffset ()Ljava/lang/Long;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchiveFormatException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchiveIOException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchivePasswordException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchiveSizeException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class io/github/yuroyami/archivekodec/base/ArchiveUnsupportedException : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public abstract interface annotation class io/github/yuroyami/archivekodec/base/ExperimentalArchiveImplementation : java/lang/annotation/Annotation {
+}
+
+public abstract interface annotation class io/github/yuroyami/archivekodec/base/InternalArchiveKodecApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/base/MalformedInputFailure {
+}
+
 public final class io/github/yuroyami/archivekodec/checksum/Adler32 : io/github/yuroyami/archivekodec/checksum/Checksum {
 	public static final field Companion Lio/github/yuroyami/archivekodec/checksum/Adler32$Companion;
 	public fun <init> ()V
@@ -1279,9 +1324,7 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/CodecOptio
 
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public static final field Companion Lio/github/yuroyami/archivekodec/codec/CodecRegistry$Companion;
-	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public static final field EMPTY Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
-	public final fun byFormat (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byId (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byZipMethod (I)Lio/github/yuroyami/archivekodec/codec/Codec;
@@ -1304,37 +1347,8 @@ public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry$Companion {
 }
 
-public final class io/github/yuroyami/archivekodec/codec/Codecs {
-	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/Codecs;
-	public static final fun byFormat (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun byId (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getBZIP2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getCOMPRESS ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getDEFLATE ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getDEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getGZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getImplemented ()Ljava/util/List;
-	public static final fun getLZ4 ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLZMA ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLZMA2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLZW ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getPACKBITS ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getPALMDOC ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getPPMD ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getSTORE ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getXZ ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getZLIB ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getZSTD ()Lio/github/yuroyami/archivekodec/codec/Codec;
-}
-
 public final class io/github/yuroyami/archivekodec/codec/DecodeResult {
-	public final fun getError ()Lio/github/yuroyami/archivekodec/ArchiveException;
+	public final fun getError ()Lio/github/yuroyami/archivekodec/base/ArchiveException;
 	public final fun getInputConsumed ()I
 	public final fun getOutput ()[B
 	public final fun isComplete ()Z
@@ -1541,7 +1555,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/InflateError : 
 public final class io/github/yuroyami/archivekodec/codec/deflate/InflateError$Companion {
 }
 
-public final class io/github/yuroyami/archivekodec/codec/deflate/InflateException : io/github/yuroyami/archivekodec/ArchiveException {
+public final class io/github/yuroyami/archivekodec/codec/deflate/InflateException : io/github/yuroyami/archivekodec/base/ArchiveException, io/github/yuroyami/archivekodec/base/MalformedInputFailure {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public final fun getError ()Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;
@@ -1599,7 +1613,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/InflateOptions$
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/InflateResult {
-	public final fun getError ()Lio/github/yuroyami/archivekodec/ArchiveException;
+	public final fun getError ()Lio/github/yuroyami/archivekodec/base/ArchiveException;
 	public final fun getInputConsumed ()I
 	public final fun getOutput ()[B
 	public final fun isComplete ()Z
@@ -1853,8 +1867,6 @@ public final class io/github/yuroyami/archivekodec/crypto/ArchivePasswordProvide
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/crypto/CryptoProvider {
-	public static final field Companion Lio/github/yuroyami/archivekodec/crypto/CryptoProvider$Companion;
-	public static final field DEFAULT Lio/github/yuroyami/archivekodec/crypto/CryptoProvider;
 	public abstract fun aesCbcDecrypt ([B[B[B)[B
 	public abstract fun aesEcbEncrypt ([B[B)[B
 	public abstract fun hmacSha1 ([B[B)[B
@@ -1862,7 +1874,14 @@ public abstract interface class io/github/yuroyami/archivekodec/crypto/CryptoPro
 	public abstract fun randomBytes (I)[B
 }
 
-public final class io/github/yuroyami/archivekodec/crypto/CryptoProvider$Companion {
+public final class io/github/yuroyami/archivekodec/crypto/builtin/BuiltInCryptoProvider : io/github/yuroyami/archivekodec/crypto/CryptoProvider {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/crypto/builtin/BuiltInCryptoProvider;
+	public fun aesCbcDecrypt ([B[B[B)[B
+	public fun aesEcbEncrypt ([B[B)[B
+	public fun hmacSha1 ([B[B)[B
+	public fun pbkdf2HmacSha1 ([B[BII)[B
+	public fun randomBytes (I)[B
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/archivekodec/security/ArchiveLimits {
@@ -1914,12 +1933,12 @@ public final class io/github/yuroyami/archivekodec/security/ArchiveLimits$Compan
 	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/security/ArchiveLimits$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
 }
 
-public final class io/github/yuroyami/archivekodec/security/ArchivePathException : io/github/yuroyami/archivekodec/ArchiveException {
+public final class io/github/yuroyami/archivekodec/security/ArchivePathException : io/github/yuroyami/archivekodec/base/ArchiveException {
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 }
 
-public final class io/github/yuroyami/archivekodec/security/DecompressionBombException : io/github/yuroyami/archivekodec/ArchiveException {
+public final class io/github/yuroyami/archivekodec/security/DecompressionBombException : io/github/yuroyami/archivekodec/base/ArchiveException {
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
 }
@@ -1935,7 +1954,7 @@ public final class io/github/yuroyami/archivekodec/security/ExtractionBudget {
 
 public final class io/github/yuroyami/archivekodec/security/PathGuard {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/security/PathGuard;
-	public static final fun isRootDirectory (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)Z
+	public static final fun isRootDirectory (Ljava/lang/String;Z)Z
 	public static final fun isSafe (Ljava/lang/String;)Z
 	public static final fun resolveLink (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public static final fun sanitize (Ljava/lang/String;)Ljava/lang/String;

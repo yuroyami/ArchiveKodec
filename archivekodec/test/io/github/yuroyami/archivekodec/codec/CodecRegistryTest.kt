@@ -12,13 +12,16 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateEncoding
+import io.github.yuroyami.archivekodec.Formats
 
 internal val knownCodecIds = listOf(CodecId.STORE, CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP,
     CodecId.LZ4, CodecId.SNAPPY, CodecId.SNAPPY_FRAMED, CodecId.BZIP2, CodecId.LZMA,
     CodecId.LZMA2, CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.BROTLI, CodecId.PPMD, CodecId.LZW, CodecId.PACKBITS, CodecId.PALMDOC, CodecId.COMPRESS, CodecId.LZOP)
 
 class CodecRegistryTest {
-    private val defaults = CodecRegistry.DEFAULT
+    private val defaults = Codecs.REGISTRY
     private fun codec(name: String): Codec = object : Codec {
         override val id = CodecId(name)
         override fun compress(data: ByteArray) = data.copyOf()
@@ -61,7 +64,7 @@ class CodecRegistryTest {
             assertSame(value, ArchiveKodec.codec(id))
             assertSame(value, ArchiveKodec.codec(id.name))
         }
-        for (format in FormatRegistry.DEFAULT.formats.map { it.id } + ArchiveFormat.UNKNOWN) assertSame(defaults.byFormat(format), ArchiveKodec.codec(format))
+        for (format in Formats.REGISTRY.formats.map { it.id } + ArchiveFormat.UNKNOWN) assertSame(Codecs.byFormat(format), ArchiveKodec.codec(format))
         assertSame(Codecs.STORE, defaults.byZipMethod(0))
         assertSame(Codecs.DEFLATE, defaults.byZipMethod(8))
         assertSame(Codecs.DEFLATE64, defaults.byZipMethod(9))
@@ -119,10 +122,10 @@ class CodecRegistryTest {
             assertSame(engine, defaults.with(engine).byZipMethod(method))
             assertSame(Codecs.byId(id), defaults.byZipMethod(method))
         }
-        // A same-id replacement takes over the format lookup without changing the defaults.
+        // A same-id replacement takes over the id lookup without changing the defaults.
         val zstd = codec("zstd")
-        assertSame(zstd, defaults.with(zstd).byFormat(ArchiveFormat.ZSTD))
-        assertSame(Codecs.ZSTD, defaults.byFormat(ArchiveFormat.ZSTD))
+        assertSame(zstd, defaults.with(zstd).byId(CodecId.ZSTD))
+        assertSame(Codecs.ZSTD, defaults.byId(CodecId.ZSTD))
     }
 
     @Test fun onlyUnsignedSixteenBitMethodsCanBeRegistered() {

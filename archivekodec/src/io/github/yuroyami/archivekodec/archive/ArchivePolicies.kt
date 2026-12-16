@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 /** What a read does when an entry's bytes do not match the CRC-32 the archive stores. */
 public enum class CrcPolicy {
-    /** Throw an [io.github.yuroyami.archivekodec.ArchiveFormatException]. The default. */
+    /** Throw an [io.github.yuroyami.archivekodec.base.ArchiveFormatException]. The default. */
     STRICT,
 
     /**

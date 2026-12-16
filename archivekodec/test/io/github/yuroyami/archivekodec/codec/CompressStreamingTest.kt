@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.codec.lzw.UnixCompress
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /** The streaming Unix compress decoder against the whole-array one. */
 class CompressStreamingTest {

@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Magic
 
 class MagicTest {
 

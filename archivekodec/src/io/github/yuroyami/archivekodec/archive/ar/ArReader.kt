@@ -3,9 +3,9 @@ package io.github.yuroyami.archivekodec.archive.ar
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
@@ -33,7 +33,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  *
  * GNU thin archives (`!<thin>`) store only member headers and paths; their members report
  * a zero [ArchiveEntry.compressedSize] and are read through [externalMembers]. Without a
- * resolver, reading one throws [io.github.yuroyami.archivekodec.ArchiveUnsupportedException].
+ * resolver, reading one throws [io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException].
  *
  * Owns the supplied source; close this reader to release it, including after a
  * failed operation. This reader is not thread-safe. Keep it on one thread or

@@ -16,7 +16,7 @@ import io.github.yuroyami.archivekodec.archive.cpio.InitramfsSegment;
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter;
 import io.github.yuroyami.archivekodec.wrapper.Gzip;
 import io.github.yuroyami.archivekodec.wrapper.GzipHeader;
-import io.github.yuroyami.archivekodec.codec.Codecs;
+import io.github.yuroyami.archivekodec.Codecs;
 import java.util.Collections;
 import kotlinx.io.RawSource;
 
@@ -115,7 +115,7 @@ public final class IoConsumer {
     }
 
     public boolean skipRootDirectory(ArchiveEntry entry) {
-        return PathGuard.isRootDirectory(entry);
+        return PathGuard.isRootDirectory(entry.getName(), entry.isDirectory());
     }
 
     public int entriesInScope(ArchiveReader reader) throws Exception {

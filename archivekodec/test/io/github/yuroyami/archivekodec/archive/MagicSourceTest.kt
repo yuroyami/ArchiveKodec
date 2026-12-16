@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
-import io.github.yuroyami.archivekodec.ArchiveClosedException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveClosedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.hex
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import kotlin.test.Test
@@ -15,6 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Magic
 
 class MagicSourceTest {
     private val sniffers: List<(RandomAccessSource) -> ArchiveFormat> =

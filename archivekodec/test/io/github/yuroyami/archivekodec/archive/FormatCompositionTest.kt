@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
@@ -20,6 +20,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Formats
 
 /** Registries built from each format's own descriptor run only that format's probes. */
 class FormatCompositionTest {
@@ -49,8 +51,8 @@ class FormatCompositionTest {
         assertFailsWith<ArchiveFormatException> { ArchiveKodec.open(Watched(prefixed), tarOnly) }
 
         // The default registry finds it through ZIP's fallback, which sniff alone does not run.
-        assertNull(FormatRegistry.DEFAULT.sniff(Watched(prefixed)))
-        assertSame(ArchiveFormat.ZIP, FormatRegistry.DEFAULT.detect(Watched(prefixed))?.id)
+        assertNull(Formats.REGISTRY.sniff(Watched(prefixed)))
+        assertSame(ArchiveFormat.ZIP, Formats.REGISTRY.detect(Watched(prefixed))?.id)
         ArchiveKodec.open(prefixed).use { assertContentEquals(data, it.read(it.entries().single())) }
     }
 
@@ -72,7 +74,7 @@ class FormatCompositionTest {
         // A duplicate id in of() keeps the first.
         assertEquals(listOf(ArchiveFormat.TAR), FormatRegistry.of(TarReader.FORMAT, TarReader.FORMAT).formats.map { it.id })
         // Every default descriptor is either a reader, a layer, or a recognized stream.
-        assertEquals(FormatRegistry.DEFAULT.formats.map { it.id }.toSet().size, FormatRegistry.DEFAULT.formats.size)
+        assertEquals(Formats.REGISTRY.formats.map { it.id }.toSet().size, Formats.REGISTRY.formats.size)
     }
 
     @Test fun aLayerIsDecodedWithTheCallersDecoder() {
@@ -84,27 +86,27 @@ class FormatCompositionTest {
                 return Gzip.decompress(data, limits)
             }
         }
-        val options = ArchiveOpenOptions { codecs = CodecRegistry.DEFAULT.withDecoder(gzip) }
-        ArchiveKodec.open(Gzip.compress(zip), FormatRegistry.DEFAULT, options = options).use {
+        val options = ArchiveOpenOptions { codecs = Codecs.REGISTRY.withDecoder(gzip) }
+        ArchiveKodec.open(Gzip.compress(zip), Formats.REGISTRY, options = options).use {
             assertContentEquals(data, it.read(it.entries().single()))
         }
         assertEquals(1, calls)
         // A registry without a gzip decoder falls back to the built-in one.
         val bare = ArchiveOpenOptions { codecs = CodecRegistry.EMPTY }
-        assertFailsWith<io.github.yuroyami.archivekodec.ArchiveUnsupportedException> {
+        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException> {
             // The ZIP inside has no decoder for STORE in an empty registry, but the layer opens.
-            ArchiveKodec.open(Gzip.compress(zip), FormatRegistry.DEFAULT, options = bare).use { it.read(it.entries().single()) }
+            ArchiveKodec.open(Gzip.compress(zip), Formats.REGISTRY, options = bare).use { it.read(it.entries().single()) }
         }
     }
 
     @Test fun layerAndFallbackAreVisibleOnTheDescriptors() {
-        val layers = FormatRegistry.DEFAULT.formats.filter { it.layer != null }.map { it.id }
+        val layers = Formats.REGISTRY.formats.filter { it.layer != null }.map { it.id }
         assertEquals(
             listOf(ArchiveFormat.GZIP, ArchiveFormat.XZ, ArchiveFormat.ZSTD, ArchiveFormat.LZIP, ArchiveFormat.COMPRESS,
                 ArchiveFormat.LZOP, ArchiveFormat.LZ4, ArchiveFormat.SNAPPY, ArchiveFormat.BZIP2),
             layers,
         )
-        assertEquals(listOf(ArchiveFormat.ZIP), FormatRegistry.DEFAULT.formats.filter { it.fallback != null }.map { it.id })
+        assertEquals(listOf(ArchiveFormat.ZIP), Formats.REGISTRY.formats.filter { it.fallback != null }.map { it.id })
         assertNull(TarReader.FORMAT.layer)
     }
 }

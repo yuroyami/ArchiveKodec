@@ -2,8 +2,8 @@ package io.github.yuroyami.archivekodec.archive.tar
 
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import kotlin.text.CharacterCodingException
@@ -123,7 +123,7 @@ internal fun paxTime(text: String, key: String, offset: Long): ArchiveTime {
 internal fun ArchiveEntry.Builder.tarMetadata(header: ByteArray, pax: PaxRecords, type: Char, at: Long) {
     val posix = TarHeader.usesUstarPrefix(header)
     val gnu = header.size >= TarHeader.SIZE && header.decodeToString(257, 263) == "ustar " && header[263].toInt() == ' '.code
-    fun <T> lenient(read: () -> T?): T? = try { read() } catch (_: io.github.yuroyami.archivekodec.ArchiveException) { null }
+    fun <T> lenient(read: () -> T?): T? = try { read() } catch (_: io.github.yuroyami.archivekodec.base.ArchiveException) { null }
     fun paxOrNull(key: String) = pax.text(key, at)?.let { paxTime(it, key, at) }
     // Old GNU headers keep atime and ctime where ustar keeps its prefix; zero means unset there.
     fun gnuTime(offset: Int) = if (gnu) lenient { optionalNumeric(header, offset, 12, at) }?.takeIf { it != 0L }?.let { ArchiveTime(it) } else null

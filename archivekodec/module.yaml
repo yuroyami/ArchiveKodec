@@ -38,8 +38,8 @@ apply:
 settings:
   kotlin:
     # The built-in codecs and readers, and the test doubles, implement the interfaces
-    # that outside implementations must opt in to.
-    optIns: [ io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation ]
+    # that outside implementations must opt in to, and share the internal-marked helpers.
+    optIns: [ io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation, io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi ]
   jvm:
     test:
       # The opt-in Silesia corpus test (see CONTRIBUTING.md) holds 50 MB files and their encodings at once.

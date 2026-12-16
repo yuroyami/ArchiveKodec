@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec
 
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream

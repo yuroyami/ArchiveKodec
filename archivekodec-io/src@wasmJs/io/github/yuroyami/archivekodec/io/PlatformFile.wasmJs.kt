@@ -2,8 +2,8 @@
 
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveIOException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 @JsFun("() => (typeof process !== 'undefined' && process.versions && process.versions.node && typeof process.getBuiltinModule === 'function') ? 1 : 0")
 private external fun hasNodeFs(): Int

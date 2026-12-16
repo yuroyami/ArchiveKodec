@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.MalformedInputFailure
 
 /**
  * Error codes for DEFLATE and gzip inflation. The integer [code] is exactly the value
@@ -88,6 +89,6 @@ public enum class InflateError(
 public class InflateException(
     /** Specific DEFLATE failure category for programmatic handling. */
     public val error: InflateError, offset: Long?, entryName: String?, cause: Throwable?,
-) : ArchiveException(error.message, cause, offset, entryName) {
+) : ArchiveException(error.message, cause, offset, entryName), MalformedInputFailure {
     public constructor(error: InflateError) : this(error, null, null, null)
 }

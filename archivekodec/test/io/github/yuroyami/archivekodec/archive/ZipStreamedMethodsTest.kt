@@ -1,14 +1,14 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.Codec
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.StreamParity
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -42,7 +42,7 @@ class ZipStreamedMethodsTest {
     }
 
     private fun outcome(zip: ByteArray, streamed: Boolean, limits: ArchiveLimits = ArchiveLimits.DEFAULT): String = try {
-        ZipReader(ByteArrayRandomAccessSource(zip), CodecRegistry.DEFAULT).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(zip), Codecs.REGISTRY).use { reader ->
             val entry = reader.entries().single()
             if (streamed) {
                 val out = ByteArrayBuilder(1024)
@@ -104,7 +104,7 @@ class ZipStreamedMethodsTest {
         val data = StreamParity.text(300_000, 12)
         for ((method, codec) in methods) {
             val zip = zip(method, codec.compress(data), data.size.toLong(), Crc32.of(data))
-            ZipReader(ByteArrayRandomAccessSource(zip), CodecRegistry.DEFAULT).use { reader ->
+            ZipReader(ByteArrayRandomAccessSource(zip), Codecs.REGISTRY).use { reader ->
                 val entry = reader.entries().single()
                 for (n in listOf(0, 1, 1000, 100_000, data.size, data.size + 5)) {
                     assertContentEquals(data.copyOf(minOf(n, data.size)), reader.readPrefix(entry, n), "$method prefix $n")
@@ -121,7 +121,7 @@ class ZipStreamedMethodsTest {
             val compressed = codec.compress(data)
             assertTrue(compressed.size > 4L * bound, "$method compressed to ${compressed.size}")
             val source = Recording(zip(method, compressed, data.size.toLong(), Crc32.of(data)))
-            ZipReader(source, CodecRegistry.DEFAULT).use { reader ->
+            ZipReader(source, Codecs.REGISTRY).use { reader ->
                 val entry = reader.entries().single()
                 val crc = Crc32()
                 var total = 0L
@@ -143,10 +143,10 @@ class ZipStreamedMethodsTest {
             val zip = zip(method, codec.compress(data), data.size.toLong(), Crc32.of(data))
             ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
                 val entry = reader.entries().single()
-                assertEquals(CodecRegistry.DEFAULT.idForZipMethod(method), entry.codec, "listing names method $method")
+                assertEquals(Codecs.REGISTRY.idForZipMethod(method), entry.codec, "listing names method $method")
                 val error = assertFailsWith<ArchiveUnsupportedException> { reader.read(entry) }
                 assertTrue("method $method (${entry.codec})" in error.message!!, error.message)
-                assertTrue("CodecRegistry.DEFAULT" in error.message!!, error.message)
+                assertTrue("Codecs.REGISTRY" in error.message!!, error.message)
             }
             // The facade reads every built-in method.
             if (method != 14 && method != 98) {

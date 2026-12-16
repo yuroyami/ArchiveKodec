@@ -7,8 +7,12 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec>
-open annotation class io.github.yuroyami.archivekodec/ExperimentalArchiveImplementation : kotlin/Annotation { // io.github.yuroyami.archivekodec/ExperimentalArchiveImplementation|null[0]
-    constructor <init>() // io.github.yuroyami.archivekodec/ExperimentalArchiveImplementation.<init>|<init>(){}[0]
+open annotation class io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation : kotlin/Annotation { // io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation|null[0]
+    constructor <init>() // io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation.<init>|<init>(){}[0]
+}
+
+open annotation class io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi : kotlin/Annotation { // io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi|null[0]
+    constructor <init>() // io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi.<init>|<init>(){}[0]
 }
 
 final enum class io.github.yuroyami.archivekodec.archive.zip/ZipMethod : kotlin/Enum<io.github.yuroyami.archivekodec.archive.zip/ZipMethod> { // io.github.yuroyami.archivekodec.archive.zip/ZipMethod|null[0]
@@ -164,6 +168,10 @@ abstract fun interface io.github.yuroyami.archivekodec.archive/FormatReaderFacto
     abstract fun open(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions): io.github.yuroyami.archivekodec.archive/ArchiveReader // io.github.yuroyami.archivekodec.archive/FormatReaderFactory.open|open(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 }
 
+abstract fun interface io.github.yuroyami.archivekodec.archive/HeaderMatcher { // io.github.yuroyami.archivekodec.archive/HeaderMatcher|null[0]
+    abstract fun matches(kotlin/ByteArray, io.github.yuroyami.archivekodec.archive/RandomAccessSource): kotlin/Boolean // io.github.yuroyami.archivekodec.archive/HeaderMatcher.matches|matches(kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
+}
+
 abstract fun interface io.github.yuroyami.archivekodec.codec.deflate/InflateBlockListener { // io.github.yuroyami.archivekodec.codec.deflate/InflateBlockListener|null[0]
     abstract fun onBlock(kotlin/Int, kotlin/Long) // io.github.yuroyami.archivekodec.codec.deflate/InflateBlockListener.onBlock|onBlock(kotlin.Int;kotlin.Long){}[0]
 }
@@ -219,6 +227,8 @@ abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSource { 
     open fun read(kotlin/Long, kotlin/ByteArray): kotlin/Int // io.github.yuroyami.archivekodec.archive/RandomAccessSource.read|read(kotlin.Long;kotlin.ByteArray){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.base/MalformedInputFailure // io.github.yuroyami.archivekodec.base/MalformedInputFailure|null[0]
+
 abstract interface io.github.yuroyami.archivekodec.checksum/Checksum { // io.github.yuroyami.archivekodec.checksum/Checksum|null[0]
     abstract fun reset() // io.github.yuroyami.archivekodec.checksum/Checksum.reset|reset(){}[0]
     abstract fun update(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...) // io.github.yuroyami.archivekodec.checksum/Checksum.update|update(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
@@ -227,21 +237,32 @@ abstract interface io.github.yuroyami.archivekodec.checksum/Checksum { // io.git
     open fun update(kotlin/ByteArray, kotlin/Int) // io.github.yuroyami.archivekodec.checksum/Checksum.update|update(kotlin.ByteArray;kotlin.Int){}[0]
 }
 
-abstract interface io.github.yuroyami.archivekodec.codec/Codec { // io.github.yuroyami.archivekodec.codec/Codec|null[0]
+abstract interface io.github.yuroyami.archivekodec.codec/Codec : io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec/Codec|null[0]
     abstract val id // io.github.yuroyami.archivekodec.codec/Codec.id|{}id[0]
         abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Codec.id.<get-id>|<get-id>(){}[0]
-
-    abstract fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Codec.compress|compress(kotlin.ByteArray){}[0]
-    abstract fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
-    open fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
-    open fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/Codec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
-    open fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Codec.decompress|decompress(kotlin.ByteArray){}[0]
-    open fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
-    open fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec/Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
-    open fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec/Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
 }
 
 abstract interface io.github.yuroyami.archivekodec.codec/CodecOptions // io.github.yuroyami.archivekodec.codec/CodecOptions|null[0]
+
+abstract interface io.github.yuroyami.archivekodec.codec/Decoder { // io.github.yuroyami.archivekodec.codec/Decoder|null[0]
+    abstract val id // io.github.yuroyami.archivekodec.codec/Decoder.id|{}id[0]
+        abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Decoder.id.<get-id>|<get-id>(){}[0]
+
+    abstract fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Decoder.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    open fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/Decoder.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    open fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Decoder.decompress|decompress(kotlin.ByteArray){}[0]
+    open fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/Decoder.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
+abstract interface io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec/Encoder|null[0]
+    abstract val id // io.github.yuroyami.archivekodec.codec/Encoder.id|{}id[0]
+        abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Encoder.id.<get-id>|<get-id>(){}[0]
+
+    abstract fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Encoder.compress|compress(kotlin.ByteArray){}[0]
+    open fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Encoder.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    open fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec/Encoder.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    open fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec/Encoder.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
 
 abstract interface io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec/EncoderSession|null[0]
     abstract fun finish() // io.github.yuroyami.archivekodec.codec/EncoderSession.finish|finish(){}[0]
@@ -250,17 +271,20 @@ abstract interface io.github.yuroyami.archivekodec.codec/EncoderSession { // io.
     open fun write(kotlin/ByteArray) // io.github.yuroyami.archivekodec.codec/EncoderSession.write|write(kotlin.ByteArray){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.codec/MethodDecoder { // io.github.yuroyami.archivekodec.codec/MethodDecoder|null[0]
+    abstract val id // io.github.yuroyami.archivekodec.codec/MethodDecoder.id|{}id[0]
+        abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/MethodDecoder.id.<get-id>|<get-id>(){}[0]
+
+    abstract fun decode(io.github.yuroyami.archivekodec.codec/MethodInput, io.github.yuroyami.archivekodec.codec/ByteSink): kotlin/Long // io.github.yuroyami.archivekodec.codec/MethodDecoder.decode|decode(io.github.yuroyami.archivekodec.codec.MethodInput;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    open fun decodeToArray(io.github.yuroyami.archivekodec.codec/MethodInput): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodDecoder.decodeToArray|decodeToArray(io.github.yuroyami.archivekodec.codec.MethodInput){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.crypto/CryptoProvider { // io.github.yuroyami.archivekodec.crypto/CryptoProvider|null[0]
     abstract fun aesCbcDecrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.aesCbcDecrypt|aesCbcDecrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
     abstract fun aesEcbEncrypt(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.aesEcbEncrypt|aesEcbEncrypt(kotlin.ByteArray;kotlin.ByteArray){}[0]
     abstract fun hmacSha1(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.hmacSha1|hmacSha1(kotlin.ByteArray;kotlin.ByteArray){}[0]
     abstract fun pbkdf2HmacSha1(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.pbkdf2HmacSha1|pbkdf2HmacSha1(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     abstract fun randomBytes(kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.randomBytes|randomBytes(kotlin.Int){}[0]
-
-    final object Companion { // io.github.yuroyami.archivekodec.crypto/CryptoProvider.Companion|null[0]
-        final val DEFAULT // io.github.yuroyami.archivekodec.crypto/CryptoProvider.Companion.DEFAULT|{}DEFAULT[0]
-            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider // io.github.yuroyami.archivekodec.crypto/CryptoProvider.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.ar/ArReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.ar/ArReader|null[0]
@@ -282,7 +306,10 @@ final class io.github.yuroyami.archivekodec.archive.ar/ArReader : io.github.yuro
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.ar/ArReader.toString|toString(){}[0]
 
-    final object Companion // io.github.yuroyami.archivekodec.archive.ar/ArReader.Companion|null[0]
+    final object Companion { // io.github.yuroyami.archivekodec.archive.ar/ArReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.ar/ArReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.ar/ArReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.ar/ArStreamReader { // io.github.yuroyami.archivekodec.archive.ar/ArStreamReader|null[0]
@@ -317,6 +344,11 @@ final class io.github.yuroyami.archivekodec.archive.cab/CabReader : io.github.yu
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.cab/CabReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cab/CabReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.cab/CabReader.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.cab/CabReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.cab/CabReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.cab/CabReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.cpio/CpioReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.cpio/CpioReader|null[0]
@@ -335,7 +367,10 @@ final class io.github.yuroyami.archivekodec.archive.cpio/CpioReader : io.github.
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.toString|toString(){}[0]
 
-    final object Companion // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.Companion|null[0]
+    final object Companion { // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader { // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader|null[0]
@@ -403,6 +438,11 @@ final class io.github.yuroyami.archivekodec.archive.iso/IsoReader : io.github.yu
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.iso/IsoReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.iso/IsoReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.iso/IsoReader.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.iso/IsoReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.iso/IsoReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.iso/IsoReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.rar/RarReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.rar/RarReader|null[0]
@@ -419,6 +459,11 @@ final class io.github.yuroyami.archivekodec.archive.rar/RarReader : io.github.yu
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.rar/RarReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.rar/RarReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.rar/RarReader.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.rar/RarReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.rar/RarReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.rar/RarReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader|null[0]
@@ -436,7 +481,12 @@ final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader : io
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.toString|toString(){}[0]
 
-    final object Companion // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion|null[0]
+    final object Companion { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+        final val METHODS // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion.METHODS|{}METHODS[0]
+            final fun <get-METHODS>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.Companion.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader|null[0]
@@ -453,6 +503,11 @@ final class io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader : io
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.squashfs/SquashfsReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.tar/TarReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.tar/TarReader|null[0]
@@ -471,7 +526,10 @@ final class io.github.yuroyami.archivekodec.archive.tar/TarReader : io.github.yu
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.tar/TarReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.tar/TarReader.toString|toString(){}[0]
 
-    final object Companion // io.github.yuroyami.archivekodec.archive.tar/TarReader.Companion|null[0]
+    final object Companion { // io.github.yuroyami.archivekodec.archive.tar/TarReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.tar/TarReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.tar/TarReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.tar/TarStreamReader { // io.github.yuroyami.archivekodec.archive.tar/TarStreamReader|null[0]
@@ -513,6 +571,11 @@ final class io.github.yuroyami.archivekodec.archive.wim/WimReader : io.github.yu
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.wim/WimReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.wim/WimReader.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.zip/ZipEncryption { // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption|null[0]
@@ -559,6 +622,15 @@ final class io.github.yuroyami.archivekodec.archive.zip/ZipReader : io.github.yu
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipReader.toString|toString(){}[0]
     final fun verify(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.zip/ZipReader.verify|verify(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
     final fun verify(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.zip/ZipReader.verify|verify(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+        final val HEADER // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.HEADER|{}HEADER[0]
+            final fun <get-HEADER>(): io.github.yuroyami.archivekodec.archive/HeaderMatcher // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.HEADER.<get-HEADER>|<get-HEADER>(){}[0]
+        final val METHODS // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.METHODS|{}METHODS[0]
+            final fun <get-METHODS>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter { // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter|null[0]
@@ -791,13 +863,13 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveFormat { // io.github
 
 final class io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions { // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions|null[0]
     final val codecs // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.codecs|{}codecs[0]
-        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.codecs.<get-codecs>|<get-codecs>(){}[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.codecs.<get-codecs>|<get-codecs>(){}[0]
     final val crcMismatchListener // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crcMismatchListener|{}crcMismatchListener[0]
         final fun <get-crcMismatchListener>(): io.github.yuroyami.archivekodec.archive/CrcMismatchListener? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crcMismatchListener.<get-crcMismatchListener>|<get-crcMismatchListener>(){}[0]
     final val crcPolicy // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crcPolicy|{}crcPolicy[0]
         final fun <get-crcPolicy>(): io.github.yuroyami.archivekodec.archive/CrcPolicy // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crcPolicy.<get-crcPolicy>|<get-crcPolicy>(){}[0]
     final val crypto // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crypto|{}crypto[0]
-        final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crypto.<get-crypto>|<get-crypto>(){}[0]
+        final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.crypto.<get-crypto>|<get-crypto>(){}[0]
     final val externalMembers // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.externalMembers|{}externalMembers[0]
         final fun <get-externalMembers>(): io.github.yuroyami.archivekodec.archive/ExternalMemberResolver? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.externalMembers.<get-externalMembers>|<get-externalMembers>(){}[0]
     final val limits // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.limits|{}limits[0]
@@ -813,8 +885,8 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions { // io.g
         constructor <init>() // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.<init>|<init>(){}[0]
 
         final var codecs // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.codecs|{}codecs[0]
-            final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.codecs.<get-codecs>|<get-codecs>(){}[0]
-            final fun <set-codecs>(io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.codecs.<set-codecs>|<set-codecs>(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+            final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.codecs.<get-codecs>|<get-codecs>(){}[0]
+            final fun <set-codecs>(io.github.yuroyami.archivekodec.codec/CodecRegistry?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.codecs.<set-codecs>|<set-codecs>(io.github.yuroyami.archivekodec.codec.CodecRegistry?){}[0]
         final var crcMismatchListener // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crcMismatchListener|{}crcMismatchListener[0]
             final fun <get-crcMismatchListener>(): io.github.yuroyami.archivekodec.archive/CrcMismatchListener? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crcMismatchListener.<get-crcMismatchListener>|<get-crcMismatchListener>(){}[0]
             final fun <set-crcMismatchListener>(io.github.yuroyami.archivekodec.archive/CrcMismatchListener?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crcMismatchListener.<set-crcMismatchListener>|<set-crcMismatchListener>(io.github.yuroyami.archivekodec.archive.CrcMismatchListener?){}[0]
@@ -822,8 +894,8 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions { // io.g
             final fun <get-crcPolicy>(): io.github.yuroyami.archivekodec.archive/CrcPolicy // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crcPolicy.<get-crcPolicy>|<get-crcPolicy>(){}[0]
             final fun <set-crcPolicy>(io.github.yuroyami.archivekodec.archive/CrcPolicy) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crcPolicy.<set-crcPolicy>|<set-crcPolicy>(io.github.yuroyami.archivekodec.archive.CrcPolicy){}[0]
         final var crypto // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crypto|{}crypto[0]
-            final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crypto.<get-crypto>|<get-crypto>(){}[0]
-            final fun <set-crypto>(io.github.yuroyami.archivekodec.crypto/CryptoProvider) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crypto.<set-crypto>|<set-crypto>(io.github.yuroyami.archivekodec.crypto.CryptoProvider){}[0]
+            final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crypto.<get-crypto>|<get-crypto>(){}[0]
+            final fun <set-crypto>(io.github.yuroyami.archivekodec.crypto/CryptoProvider?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.crypto.<set-crypto>|<set-crypto>(io.github.yuroyami.archivekodec.crypto.CryptoProvider?){}[0]
         final var externalMembers // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.externalMembers|{}externalMembers[0]
             final fun <get-externalMembers>(): io.github.yuroyami.archivekodec.archive/ExternalMemberResolver? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.externalMembers.<get-externalMembers>|<get-externalMembers>(){}[0]
             final fun <set-externalMembers>(io.github.yuroyami.archivekodec.archive/ExternalMemberResolver?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.externalMembers.<set-externalMembers>|<set-externalMembers>(io.github.yuroyami.archivekodec.archive.ExternalMemberResolver?){}[0]
@@ -882,12 +954,17 @@ final class io.github.yuroyami.archivekodec.archive/FormatRegistry { // io.githu
 
     final fun byId(io.github.yuroyami.archivekodec.archive/ArchiveFormat): io.github.yuroyami.archivekodec.archive/FormatSpec? // io.github.yuroyami.archivekodec.archive/FormatRegistry.byId|byId(io.github.yuroyami.archivekodec.archive.ArchiveFormat){}[0]
     final fun byName(kotlin/String): io.github.yuroyami.archivekodec.archive/FormatSpec? // io.github.yuroyami.archivekodec.archive/FormatRegistry.byName|byName(kotlin.String){}[0]
+    final fun detect(io.github.yuroyami.archivekodec.archive/RandomAccessSource): io.github.yuroyami.archivekodec.archive/FormatSpec? // io.github.yuroyami.archivekodec.archive/FormatRegistry.detect|detect(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
+    final fun plus(io.github.yuroyami.archivekodec.archive/FormatRegistry): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec.archive/FormatRegistry.plus|plus(io.github.yuroyami.archivekodec.archive.FormatRegistry){}[0]
     final fun sniff(io.github.yuroyami.archivekodec.archive/RandomAccessSource): io.github.yuroyami.archivekodec.archive/FormatSpec? // io.github.yuroyami.archivekodec.archive/FormatRegistry.sniff|sniff(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/FormatRegistry.toString|toString(){}[0]
     final fun with(io.github.yuroyami.archivekodec.archive/FormatSpec): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec.archive/FormatRegistry.with|with(io.github.yuroyami.archivekodec.archive.FormatSpec){}[0]
 
     final object Companion { // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion|null[0]
-        final val DEFAULT // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion.DEFAULT|{}DEFAULT[0]
-            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val EMPTY // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion.EMPTY|{}EMPTY[0]
+            final fun <get-EMPTY>(): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion.EMPTY.<get-EMPTY>|<get-EMPTY>(){}[0]
+
+        final fun of(kotlin/Array<out io.github.yuroyami.archivekodec.archive/FormatSpec>...): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec.archive/FormatRegistry.Companion.of|of(kotlin.Array<out|io.github.yuroyami.archivekodec.archive.FormatSpec>...){}[0]
     }
 }
 
@@ -895,12 +972,50 @@ final class io.github.yuroyami.archivekodec.archive/FormatSpec { // io.github.yu
     constructor <init>(io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.archive/FormatMatcher, io.github.yuroyami.archivekodec.archive/FormatReaderFactory) // io.github.yuroyami.archivekodec.archive/FormatSpec.<init>|<init>(io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.archive.FormatMatcher;io.github.yuroyami.archivekodec.archive.FormatReaderFactory){}[0]
     constructor <init>(kotlin/String, io.github.yuroyami.archivekodec.archive/FormatMatcher, io.github.yuroyami.archivekodec.archive/FormatReaderFactory) // io.github.yuroyami.archivekodec.archive/FormatSpec.<init>|<init>(kotlin.String;io.github.yuroyami.archivekodec.archive.FormatMatcher;io.github.yuroyami.archivekodec.archive.FormatReaderFactory){}[0]
 
+    final val fallback // io.github.yuroyami.archivekodec.archive/FormatSpec.fallback|{}fallback[0]
+        final fun <get-fallback>(): io.github.yuroyami.archivekodec.archive/FormatMatcher? // io.github.yuroyami.archivekodec.archive/FormatSpec.fallback.<get-fallback>|<get-fallback>(){}[0]
     final val id // io.github.yuroyami.archivekodec.archive/FormatSpec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/FormatSpec.id.<get-id>|<get-id>(){}[0]
+    final val layer // io.github.yuroyami.archivekodec.archive/FormatSpec.layer|{}layer[0]
+        final fun <get-layer>(): io.github.yuroyami.archivekodec.codec/CodecId? // io.github.yuroyami.archivekodec.archive/FormatSpec.layer.<get-layer>|<get-layer>(){}[0]
 
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/FormatSpec.toString|toString(){}[0]
+    final fun withDefaultCodecs(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive/FormatSpec.withDefaultCodecs|withDefaultCodecs(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+    final fun withFallback(io.github.yuroyami.archivekodec.archive/FormatMatcher): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive/FormatSpec.withFallback|withFallback(io.github.yuroyami.archivekodec.archive.FormatMatcher){}[0]
 
-    final object Companion // io.github.yuroyami.archivekodec.archive/FormatSpec.Companion|null[0]
+    final object Companion { // io.github.yuroyami.archivekodec.archive/FormatSpec.Companion|null[0]
+        final fun byHeader(io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.archive/HeaderMatcher, io.github.yuroyami.archivekodec.archive/FormatReaderFactory): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive/FormatSpec.Companion.byHeader|byHeader(io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.archive.HeaderMatcher;io.github.yuroyami.archivekodec.archive.FormatReaderFactory){}[0]
+        final fun layer(io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.archive/HeaderMatcher, io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive/FormatSpec.Companion.layer|layer(io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.archive.HeaderMatcher;io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final fun recognized(io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.archive/HeaderMatcher): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive/FormatSpec.Companion.recognized|recognized(io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.archive.HeaderMatcher){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveAuthenticationException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveAuthenticationException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchiveAuthenticationException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveClosedException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveClosedException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchiveClosedException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveFormatException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveFormatException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchiveFormatException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveIOException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveIOException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable, kotlin/Long? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec.base/ArchiveIOException.<init>|<init>(kotlin.String;kotlin.Throwable;kotlin.Long?;kotlin.String?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchivePasswordException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchivePasswordException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchivePasswordException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveSizeException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveSizeException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchiveSizeException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.base/ArchiveUnsupportedException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.base/ArchiveUnsupportedException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec.base/ArchiveUnsupportedException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.checksum/Adler32 : io.github.yuroyami.archivekodec.checksum/Checksum { // io.github.yuroyami.archivekodec.checksum/Adler32|null[0]
@@ -1025,7 +1140,7 @@ final class io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions : io.gi
     }
 }
 
-final class io.github.yuroyami.archivekodec.codec.deflate/InflateException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec.codec.deflate/InflateException|null[0]
+final class io.github.yuroyami.archivekodec.codec.deflate/InflateException : io.github.yuroyami.archivekodec.base/ArchiveException, io.github.yuroyami.archivekodec.base/MalformedInputFailure { // io.github.yuroyami.archivekodec.codec.deflate/InflateException|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec.deflate/InflateError) // io.github.yuroyami.archivekodec.codec.deflate/InflateException.<init>|<init>(io.github.yuroyami.archivekodec.codec.deflate.InflateError){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec.deflate/InflateError, kotlin/Long?, kotlin/String?, kotlin/Throwable?) // io.github.yuroyami.archivekodec.codec.deflate/InflateException.<init>|<init>(io.github.yuroyami.archivekodec.codec.deflate.InflateError;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
 
@@ -1102,7 +1217,7 @@ final class io.github.yuroyami.archivekodec.codec.deflate/InflateOptions { // io
 
 final class io.github.yuroyami.archivekodec.codec.deflate/InflateResult { // io.github.yuroyami.archivekodec.codec.deflate/InflateResult|null[0]
     final val error // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.error|{}error[0]
-        final fun <get-error>(): io.github.yuroyami.archivekodec/ArchiveException? // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.error.<get-error>|<get-error>(){}[0]
+        final fun <get-error>(): io.github.yuroyami.archivekodec.base/ArchiveException? // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.error.<get-error>|<get-error>(){}[0]
     final val inputConsumed // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.inputConsumed|{}inputConsumed[0]
         final fun <get-inputConsumed>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.inputConsumed.<get-inputConsumed>|<get-inputConsumed>(){}[0]
     final val isComplete // io.github.yuroyami.archivekodec.codec.deflate/InflateResult.isComplete|{}isComplete[0]
@@ -1333,21 +1448,28 @@ final class io.github.yuroyami.archivekodec.codec/CodecRegistry { // io.github.y
     final val implemented // io.github.yuroyami.archivekodec.codec/CodecRegistry.implemented|{}implemented[0]
         final fun <get-implemented>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/CodecId> // io.github.yuroyami.archivekodec.codec/CodecRegistry.implemented.<get-implemented>|<get-implemented>(){}[0]
 
-    final fun byFormat(io.github.yuroyami.archivekodec.archive/ArchiveFormat): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/CodecRegistry.byFormat|byFormat(io.github.yuroyami.archivekodec.archive.ArchiveFormat){}[0]
     final fun byId(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/CodecRegistry.byId|byId(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
     final fun byName(kotlin/String): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/CodecRegistry.byName|byName(kotlin.String){}[0]
     final fun byZipMethod(kotlin/Int): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/CodecRegistry.byZipMethod|byZipMethod(kotlin.Int){}[0]
+    final fun decoder(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Decoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.decoder|decoder(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Encoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.encoder|encoder(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+    final fun method(kotlin/String, kotlin/String): io.github.yuroyami.archivekodec.codec/MethodDecoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.method|method(kotlin.String;kotlin.String){}[0]
+    final fun plus(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.plus|plus(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/CodecRegistry.toString|toString(){}[0]
     final fun with(io.github.yuroyami.archivekodec.codec/Codec, kotlin/Int? = ...): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.with|with(io.github.yuroyami.archivekodec.codec.Codec;kotlin.Int?){}[0]
+    final fun withDecoder(io.github.yuroyami.archivekodec.codec/Decoder, kotlin/Int? = ...): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withDecoder|withDecoder(io.github.yuroyami.archivekodec.codec.Decoder;kotlin.Int?){}[0]
+    final fun withEncoder(io.github.yuroyami.archivekodec.codec/Encoder): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withEncoder|withEncoder(io.github.yuroyami.archivekodec.codec.Encoder){}[0]
+    final fun withMethod(kotlin/String, kotlin/String, io.github.yuroyami.archivekodec.codec/MethodDecoder): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withMethod|withMethod(kotlin.String;kotlin.String;io.github.yuroyami.archivekodec.codec.MethodDecoder){}[0]
 
     final object Companion { // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion|null[0]
-        final val DEFAULT // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion.DEFAULT|{}DEFAULT[0]
-            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val EMPTY // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion.EMPTY|{}EMPTY[0]
+            final fun <get-EMPTY>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion.EMPTY.<get-EMPTY>|<get-EMPTY>(){}[0]
     }
 }
 
 final class io.github.yuroyami.archivekodec.codec/DecodeResult { // io.github.yuroyami.archivekodec.codec/DecodeResult|null[0]
     final val error // io.github.yuroyami.archivekodec.codec/DecodeResult.error|{}error[0]
-        final fun <get-error>(): io.github.yuroyami.archivekodec/ArchiveException? // io.github.yuroyami.archivekodec.codec/DecodeResult.error.<get-error>|<get-error>(){}[0]
+        final fun <get-error>(): io.github.yuroyami.archivekodec.base/ArchiveException? // io.github.yuroyami.archivekodec.codec/DecodeResult.error.<get-error>|<get-error>(){}[0]
     final val inputConsumed // io.github.yuroyami.archivekodec.codec/DecodeResult.inputConsumed|{}inputConsumed[0]
         final fun <get-inputConsumed>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/DecodeResult.inputConsumed.<get-inputConsumed>|<get-inputConsumed>(){}[0]
     final val isComplete // io.github.yuroyami.archivekodec.codec/DecodeResult.isComplete|{}isComplete[0]
@@ -1356,6 +1478,27 @@ final class io.github.yuroyami.archivekodec.codec/DecodeResult { // io.github.yu
         final fun <get-output>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/DecodeResult.output.<get-output>|<get-output>(){}[0]
 
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/DecodeResult.toString|toString(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec/MethodInput { // io.github.yuroyami.archivekodec.codec/MethodInput|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/ByteArray, kotlin/Long, io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/IntArray? = ...) // io.github.yuroyami.archivekodec.codec/MethodInput.<init>|<init>(kotlin.String;kotlin.String;kotlin.ByteArray;kotlin.Long;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.IntArray?){}[0]
+
+    final val blocks // io.github.yuroyami.archivekodec.codec/MethodInput.blocks|{}blocks[0]
+        final fun <get-blocks>(): kotlin/IntArray? // io.github.yuroyami.archivekodec.codec/MethodInput.blocks.<get-blocks>|<get-blocks>(){}[0]
+    final val expectedSize // io.github.yuroyami.archivekodec.codec/MethodInput.expectedSize|{}expectedSize[0]
+        final fun <get-expectedSize>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/MethodInput.expectedSize.<get-expectedSize>|<get-expectedSize>(){}[0]
+    final val format // io.github.yuroyami.archivekodec.codec/MethodInput.format|{}format[0]
+        final fun <get-format>(): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodInput.format.<get-format>|<get-format>(){}[0]
+    final val limits // io.github.yuroyami.archivekodec.codec/MethodInput.limits|{}limits[0]
+        final fun <get-limits>(): io.github.yuroyami.archivekodec.security/ArchiveLimits // io.github.yuroyami.archivekodec.codec/MethodInput.limits.<get-limits>|<get-limits>(){}[0]
+    final val method // io.github.yuroyami.archivekodec.codec/MethodInput.method|{}method[0]
+        final fun <get-method>(): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodInput.method.<get-method>|<get-method>(){}[0]
+    final val properties // io.github.yuroyami.archivekodec.codec/MethodInput.properties|{}properties[0]
+        final fun <get-properties>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodInput.properties.<get-properties>|<get-properties>(){}[0]
+    final val source // io.github.yuroyami.archivekodec.codec/MethodInput.source|{}source[0]
+        final fun <get-source>(): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec/MethodInput.source.<get-source>|<get-source>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodInput.toString|toString(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.crypto/ArchiveEncryption { // io.github.yuroyami.archivekodec.crypto/ArchiveEncryption|null[0]
@@ -1446,12 +1589,12 @@ final class io.github.yuroyami.archivekodec.security/ArchiveLimits { // io.githu
     }
 }
 
-final class io.github.yuroyami.archivekodec.security/ArchivePathException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec.security/ArchivePathException|null[0]
+final class io.github.yuroyami.archivekodec.security/ArchivePathException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.security/ArchivePathException|null[0]
     constructor <init>(kotlin/String) // io.github.yuroyami.archivekodec.security/ArchivePathException.<init>|<init>(kotlin.String){}[0]
     constructor <init>(kotlin/String, kotlin/String) // io.github.yuroyami.archivekodec.security/ArchivePathException.<init>|<init>(kotlin.String;kotlin.String){}[0]
 }
 
-final class io.github.yuroyami.archivekodec.security/DecompressionBombException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec.security/DecompressionBombException|null[0]
+final class io.github.yuroyami.archivekodec.security/DecompressionBombException : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.security/DecompressionBombException|null[0]
     constructor <init>(kotlin/String) // io.github.yuroyami.archivekodec.security/DecompressionBombException.<init>|<init>(kotlin.String){}[0]
     constructor <init>(kotlin/String, kotlin/Long?, kotlin/String?, kotlin/Throwable?) // io.github.yuroyami.archivekodec.security/DecompressionBombException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
 }
@@ -1533,43 +1676,15 @@ final class io.github.yuroyami.archivekodec.wrapper/GzipHeader { // io.github.yu
     }
 }
 
-final class io.github.yuroyami.archivekodec/ArchiveAuthenticationException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveAuthenticationException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchiveAuthenticationException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
+open class io.github.yuroyami.archivekodec.base/ArchiveException : kotlin/Exception { // io.github.yuroyami.archivekodec.base/ArchiveException|null[0]
+    constructor <init>(kotlin/String, kotlin/Throwable? = ..., kotlin/Long? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec.base/ArchiveException.<init>|<init>(kotlin.String;kotlin.Throwable?;kotlin.Long?;kotlin.String?){}[0]
 
-final class io.github.yuroyami.archivekodec/ArchiveClosedException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveClosedException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchiveClosedException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
+    final val entryName // io.github.yuroyami.archivekodec.base/ArchiveException.entryName|{}entryName[0]
+        final fun <get-entryName>(): kotlin/String? // io.github.yuroyami.archivekodec.base/ArchiveException.entryName.<get-entryName>|<get-entryName>(){}[0]
+    final val offset // io.github.yuroyami.archivekodec.base/ArchiveException.offset|{}offset[0]
+        final fun <get-offset>(): kotlin/Long? // io.github.yuroyami.archivekodec.base/ArchiveException.offset.<get-offset>|<get-offset>(){}[0]
 
-final class io.github.yuroyami.archivekodec/ArchiveFormatException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveFormatException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchiveFormatException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
-
-final class io.github.yuroyami.archivekodec/ArchiveIOException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveIOException|null[0]
-    constructor <init>(kotlin/String, kotlin/Throwable, kotlin/Long? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec/ArchiveIOException.<init>|<init>(kotlin.String;kotlin.Throwable;kotlin.Long?;kotlin.String?){}[0]
-}
-
-final class io.github.yuroyami.archivekodec/ArchivePasswordException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchivePasswordException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchivePasswordException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
-
-final class io.github.yuroyami.archivekodec/ArchiveSizeException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveSizeException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchiveSizeException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
-
-final class io.github.yuroyami.archivekodec/ArchiveUnsupportedException : io.github.yuroyami.archivekodec/ArchiveException { // io.github.yuroyami.archivekodec/ArchiveUnsupportedException|null[0]
-    constructor <init>(kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., kotlin/Throwable? = ...) // io.github.yuroyami.archivekodec/ArchiveUnsupportedException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
-}
-
-open class io.github.yuroyami.archivekodec/ArchiveException : kotlin/Exception { // io.github.yuroyami.archivekodec/ArchiveException|null[0]
-    constructor <init>(kotlin/String, kotlin/Throwable? = ..., kotlin/Long? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec/ArchiveException.<init>|<init>(kotlin.String;kotlin.Throwable?;kotlin.Long?;kotlin.String?){}[0]
-
-    final val entryName // io.github.yuroyami.archivekodec/ArchiveException.entryName|{}entryName[0]
-        final fun <get-entryName>(): kotlin/String? // io.github.yuroyami.archivekodec/ArchiveException.entryName.<get-entryName>|<get-entryName>(){}[0]
-    final val offset // io.github.yuroyami.archivekodec/ArchiveException.offset|{}offset[0]
-        final fun <get-offset>(): kotlin/Long? // io.github.yuroyami.archivekodec/ArchiveException.offset.<get-offset>|<get-offset>(){}[0]
-
-    open fun toString(): kotlin/String // io.github.yuroyami.archivekodec/ArchiveException.toString|toString(){}[0]
+    open fun toString(): kotlin/String // io.github.yuroyami.archivekodec.base/ArchiveException.toString|toString(){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.archive.ar/ArWriter { // io.github.yuroyami.archivekodec.archive.ar/ArWriter|null[0]
@@ -1861,11 +1976,6 @@ final object io.github.yuroyami.archivekodec.archive.zip/ZipWriter { // io.githu
     }
 }
 
-final object io.github.yuroyami.archivekodec.archive/Magic { // io.github.yuroyami.archivekodec.archive/Magic|null[0]
-    final fun sniff(io.github.yuroyami.archivekodec.archive/RandomAccessSource): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/Magic.sniff|sniff(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    final fun sniff(kotlin/ByteArray): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/Magic.sniff|sniff(kotlin.ByteArray){}[0]
-}
-
 final object io.github.yuroyami.archivekodec.checksum/XxHash32 { // io.github.yuroyami.archivekodec.checksum/XxHash32|null[0]
     final fun hash(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): kotlin/Long // io.github.yuroyami.archivekodec.checksum/XxHash32.hash|hash(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
 }
@@ -1921,57 +2031,6 @@ final object io.github.yuroyami.archivekodec.codec.snappy/Snappy { // io.github.
     final fun frameDecompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/Snappy.frameDecompress|frameDecompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
-final object io.github.yuroyami.archivekodec.codec/Codecs { // io.github.yuroyami.archivekodec.codec/Codecs|null[0]
-    final val BROTLI // io.github.yuroyami.archivekodec.codec/Codecs.BROTLI|{}BROTLI[0]
-        final fun <get-BROTLI>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.BROTLI.<get-BROTLI>|<get-BROTLI>(){}[0]
-    final val BZIP2 // io.github.yuroyami.archivekodec.codec/Codecs.BZIP2|{}BZIP2[0]
-        final fun <get-BZIP2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.BZIP2.<get-BZIP2>|<get-BZIP2>(){}[0]
-    final val COMPRESS // io.github.yuroyami.archivekodec.codec/Codecs.COMPRESS|{}COMPRESS[0]
-        final fun <get-COMPRESS>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.COMPRESS.<get-COMPRESS>|<get-COMPRESS>(){}[0]
-    final val DEFLATE // io.github.yuroyami.archivekodec.codec/Codecs.DEFLATE|{}DEFLATE[0]
-        final fun <get-DEFLATE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.DEFLATE.<get-DEFLATE>|<get-DEFLATE>(){}[0]
-    final val DEFLATE64 // io.github.yuroyami.archivekodec.codec/Codecs.DEFLATE64|{}DEFLATE64[0]
-        final fun <get-DEFLATE64>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.DEFLATE64.<get-DEFLATE64>|<get-DEFLATE64>(){}[0]
-    final val GZIP // io.github.yuroyami.archivekodec.codec/Codecs.GZIP|{}GZIP[0]
-        final fun <get-GZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.GZIP.<get-GZIP>|<get-GZIP>(){}[0]
-    final val LZ4 // io.github.yuroyami.archivekodec.codec/Codecs.LZ4|{}LZ4[0]
-        final fun <get-LZ4>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZ4.<get-LZ4>|<get-LZ4>(){}[0]
-    final val LZIP // io.github.yuroyami.archivekodec.codec/Codecs.LZIP|{}LZIP[0]
-        final fun <get-LZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZIP.<get-LZIP>|<get-LZIP>(){}[0]
-    final val LZMA // io.github.yuroyami.archivekodec.codec/Codecs.LZMA|{}LZMA[0]
-        final fun <get-LZMA>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZMA.<get-LZMA>|<get-LZMA>(){}[0]
-    final val LZMA2 // io.github.yuroyami.archivekodec.codec/Codecs.LZMA2|{}LZMA2[0]
-        final fun <get-LZMA2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZMA2.<get-LZMA2>|<get-LZMA2>(){}[0]
-    final val LZOP // io.github.yuroyami.archivekodec.codec/Codecs.LZOP|{}LZOP[0]
-        final fun <get-LZOP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZOP.<get-LZOP>|<get-LZOP>(){}[0]
-    final val LZW // io.github.yuroyami.archivekodec.codec/Codecs.LZW|{}LZW[0]
-        final fun <get-LZW>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.LZW.<get-LZW>|<get-LZW>(){}[0]
-    final val PACKBITS // io.github.yuroyami.archivekodec.codec/Codecs.PACKBITS|{}PACKBITS[0]
-        final fun <get-PACKBITS>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.PACKBITS.<get-PACKBITS>|<get-PACKBITS>(){}[0]
-    final val PALMDOC // io.github.yuroyami.archivekodec.codec/Codecs.PALMDOC|{}PALMDOC[0]
-        final fun <get-PALMDOC>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.PALMDOC.<get-PALMDOC>|<get-PALMDOC>(){}[0]
-    final val PPMD // io.github.yuroyami.archivekodec.codec/Codecs.PPMD|{}PPMD[0]
-        final fun <get-PPMD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.PPMD.<get-PPMD>|<get-PPMD>(){}[0]
-    final val SNAPPY // io.github.yuroyami.archivekodec.codec/Codecs.SNAPPY|{}SNAPPY[0]
-        final fun <get-SNAPPY>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.SNAPPY.<get-SNAPPY>|<get-SNAPPY>(){}[0]
-    final val SNAPPY_FRAMED // io.github.yuroyami.archivekodec.codec/Codecs.SNAPPY_FRAMED|{}SNAPPY_FRAMED[0]
-        final fun <get-SNAPPY_FRAMED>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.SNAPPY_FRAMED.<get-SNAPPY_FRAMED>|<get-SNAPPY_FRAMED>(){}[0]
-    final val STORE // io.github.yuroyami.archivekodec.codec/Codecs.STORE|{}STORE[0]
-        final fun <get-STORE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.STORE.<get-STORE>|<get-STORE>(){}[0]
-    final val XZ // io.github.yuroyami.archivekodec.codec/Codecs.XZ|{}XZ[0]
-        final fun <get-XZ>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.XZ.<get-XZ>|<get-XZ>(){}[0]
-    final val ZLIB // io.github.yuroyami.archivekodec.codec/Codecs.ZLIB|{}ZLIB[0]
-        final fun <get-ZLIB>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.ZLIB.<get-ZLIB>|<get-ZLIB>(){}[0]
-    final val ZSTD // io.github.yuroyami.archivekodec.codec/Codecs.ZSTD|{}ZSTD[0]
-        final fun <get-ZSTD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec/Codecs.ZSTD.<get-ZSTD>|<get-ZSTD>(){}[0]
-    final val implemented // io.github.yuroyami.archivekodec.codec/Codecs.implemented|{}implemented[0]
-        final fun <get-implemented>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/CodecId> // io.github.yuroyami.archivekodec.codec/Codecs.implemented.<get-implemented>|<get-implemented>(){}[0]
-
-    final fun byFormat(io.github.yuroyami.archivekodec.archive/ArchiveFormat): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/Codecs.byFormat|byFormat(io.github.yuroyami.archivekodec.archive.ArchiveFormat){}[0]
-    final fun byId(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/Codecs.byId|byId(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-    final fun byName(kotlin/String): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec.codec/Codecs.byName|byName(kotlin.String){}[0]
-}
-
 final object io.github.yuroyami.archivekodec.codec/Store : io.github.yuroyami.archivekodec.codec/Codec { // io.github.yuroyami.archivekodec.codec/Store|null[0]
     final val id // io.github.yuroyami.archivekodec.codec/Store.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Store.id.<get-id>|<get-id>(){}[0]
@@ -1980,8 +2039,17 @@ final object io.github.yuroyami.archivekodec.codec/Store : io.github.yuroyami.ar
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Store.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
+final object io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider : io.github.yuroyami.archivekodec.crypto/CryptoProvider { // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider|null[0]
+    final fun aesCbcDecrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.aesCbcDecrypt|aesCbcDecrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun aesEcbEncrypt(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.aesEcbEncrypt|aesEcbEncrypt(kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun hmacSha1(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.hmacSha1|hmacSha1(kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun pbkdf2HmacSha1(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.pbkdf2HmacSha1|pbkdf2HmacSha1(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final fun randomBytes(kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.randomBytes|randomBytes(kotlin.Int){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.toString|toString(){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.security/PathGuard { // io.github.yuroyami.archivekodec.security/PathGuard|null[0]
-    final fun isRootDirectory(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Boolean // io.github.yuroyami.archivekodec.security/PathGuard.isRootDirectory|isRootDirectory(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
+    final fun isRootDirectory(kotlin/String, kotlin/Boolean): kotlin/Boolean // io.github.yuroyami.archivekodec.security/PathGuard.isRootDirectory|isRootDirectory(kotlin.String;kotlin.Boolean){}[0]
     final fun isSafe(kotlin/String): kotlin/Boolean // io.github.yuroyami.archivekodec.security/PathGuard.isSafe|isSafe(kotlin.String){}[0]
     final fun resolveLink(kotlin/String, kotlin/String): kotlin/String // io.github.yuroyami.archivekodec.security/PathGuard.resolveLink|resolveLink(kotlin.String;kotlin.String){}[0]
     final fun sanitize(kotlin/String): kotlin/String // io.github.yuroyami.archivekodec.security/PathGuard.sanitize|sanitize(kotlin.String){}[0]
@@ -2076,8 +2144,72 @@ final object io.github.yuroyami.archivekodec/ArchiveKodec { // io.github.yuroyam
     final fun sniff(kotlin/ByteArray, io.github.yuroyami.archivekodec.archive/FormatRegistry): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec/ArchiveKodec.sniff|sniff(kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.FormatRegistry){}[0]
 }
 
+final object io.github.yuroyami.archivekodec/Codecs { // io.github.yuroyami.archivekodec/Codecs|null[0]
+    final val BROTLI // io.github.yuroyami.archivekodec/Codecs.BROTLI|{}BROTLI[0]
+        final fun <get-BROTLI>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.BROTLI.<get-BROTLI>|<get-BROTLI>(){}[0]
+    final val BZIP2 // io.github.yuroyami.archivekodec/Codecs.BZIP2|{}BZIP2[0]
+        final fun <get-BZIP2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.BZIP2.<get-BZIP2>|<get-BZIP2>(){}[0]
+    final val COMPRESS // io.github.yuroyami.archivekodec/Codecs.COMPRESS|{}COMPRESS[0]
+        final fun <get-COMPRESS>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.COMPRESS.<get-COMPRESS>|<get-COMPRESS>(){}[0]
+    final val DEFLATE // io.github.yuroyami.archivekodec/Codecs.DEFLATE|{}DEFLATE[0]
+        final fun <get-DEFLATE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.DEFLATE.<get-DEFLATE>|<get-DEFLATE>(){}[0]
+    final val DEFLATE64 // io.github.yuroyami.archivekodec/Codecs.DEFLATE64|{}DEFLATE64[0]
+        final fun <get-DEFLATE64>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.DEFLATE64.<get-DEFLATE64>|<get-DEFLATE64>(){}[0]
+    final val GZIP // io.github.yuroyami.archivekodec/Codecs.GZIP|{}GZIP[0]
+        final fun <get-GZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.GZIP.<get-GZIP>|<get-GZIP>(){}[0]
+    final val LZ4 // io.github.yuroyami.archivekodec/Codecs.LZ4|{}LZ4[0]
+        final fun <get-LZ4>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZ4.<get-LZ4>|<get-LZ4>(){}[0]
+    final val LZIP // io.github.yuroyami.archivekodec/Codecs.LZIP|{}LZIP[0]
+        final fun <get-LZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZIP.<get-LZIP>|<get-LZIP>(){}[0]
+    final val LZMA // io.github.yuroyami.archivekodec/Codecs.LZMA|{}LZMA[0]
+        final fun <get-LZMA>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZMA.<get-LZMA>|<get-LZMA>(){}[0]
+    final val LZMA2 // io.github.yuroyami.archivekodec/Codecs.LZMA2|{}LZMA2[0]
+        final fun <get-LZMA2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZMA2.<get-LZMA2>|<get-LZMA2>(){}[0]
+    final val LZOP // io.github.yuroyami.archivekodec/Codecs.LZOP|{}LZOP[0]
+        final fun <get-LZOP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZOP.<get-LZOP>|<get-LZOP>(){}[0]
+    final val LZW // io.github.yuroyami.archivekodec/Codecs.LZW|{}LZW[0]
+        final fun <get-LZW>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.LZW.<get-LZW>|<get-LZW>(){}[0]
+    final val PACKBITS // io.github.yuroyami.archivekodec/Codecs.PACKBITS|{}PACKBITS[0]
+        final fun <get-PACKBITS>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.PACKBITS.<get-PACKBITS>|<get-PACKBITS>(){}[0]
+    final val PALMDOC // io.github.yuroyami.archivekodec/Codecs.PALMDOC|{}PALMDOC[0]
+        final fun <get-PALMDOC>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.PALMDOC.<get-PALMDOC>|<get-PALMDOC>(){}[0]
+    final val PPMD // io.github.yuroyami.archivekodec/Codecs.PPMD|{}PPMD[0]
+        final fun <get-PPMD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.PPMD.<get-PPMD>|<get-PPMD>(){}[0]
+    final val REGISTRY // io.github.yuroyami.archivekodec/Codecs.REGISTRY|{}REGISTRY[0]
+        final fun <get-REGISTRY>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec/Codecs.REGISTRY.<get-REGISTRY>|<get-REGISTRY>(){}[0]
+    final val SNAPPY // io.github.yuroyami.archivekodec/Codecs.SNAPPY|{}SNAPPY[0]
+        final fun <get-SNAPPY>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.SNAPPY.<get-SNAPPY>|<get-SNAPPY>(){}[0]
+    final val SNAPPY_FRAMED // io.github.yuroyami.archivekodec/Codecs.SNAPPY_FRAMED|{}SNAPPY_FRAMED[0]
+        final fun <get-SNAPPY_FRAMED>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.SNAPPY_FRAMED.<get-SNAPPY_FRAMED>|<get-SNAPPY_FRAMED>(){}[0]
+    final val STORE // io.github.yuroyami.archivekodec/Codecs.STORE|{}STORE[0]
+        final fun <get-STORE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.STORE.<get-STORE>|<get-STORE>(){}[0]
+    final val XZ // io.github.yuroyami.archivekodec/Codecs.XZ|{}XZ[0]
+        final fun <get-XZ>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.XZ.<get-XZ>|<get-XZ>(){}[0]
+    final val ZLIB // io.github.yuroyami.archivekodec/Codecs.ZLIB|{}ZLIB[0]
+        final fun <get-ZLIB>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.ZLIB.<get-ZLIB>|<get-ZLIB>(){}[0]
+    final val ZSTD // io.github.yuroyami.archivekodec/Codecs.ZSTD|{}ZSTD[0]
+        final fun <get-ZSTD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec/Codecs.ZSTD.<get-ZSTD>|<get-ZSTD>(){}[0]
+    final val implemented // io.github.yuroyami.archivekodec/Codecs.implemented|{}implemented[0]
+        final fun <get-implemented>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/CodecId> // io.github.yuroyami.archivekodec/Codecs.implemented.<get-implemented>|<get-implemented>(){}[0]
+
+    final fun byFormat(io.github.yuroyami.archivekodec.archive/ArchiveFormat): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec/Codecs.byFormat|byFormat(io.github.yuroyami.archivekodec.archive.ArchiveFormat){}[0]
+    final fun byId(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec/Codecs.byId|byId(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+    final fun byName(kotlin/String): io.github.yuroyami.archivekodec.codec/Codec? // io.github.yuroyami.archivekodec/Codecs.byName|byName(kotlin.String){}[0]
+}
+
+final object io.github.yuroyami.archivekodec/Formats { // io.github.yuroyami.archivekodec/Formats|null[0]
+    final val REGISTRY // io.github.yuroyami.archivekodec/Formats.REGISTRY|{}REGISTRY[0]
+        final fun <get-REGISTRY>(): io.github.yuroyami.archivekodec.archive/FormatRegistry // io.github.yuroyami.archivekodec/Formats.REGISTRY.<get-REGISTRY>|<get-REGISTRY>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec/Magic { // io.github.yuroyami.archivekodec/Magic|null[0]
+    final fun sniff(io.github.yuroyami.archivekodec.archive/RandomAccessSource): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec/Magic.sniff|sniff(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
+    final fun sniff(kotlin/ByteArray): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec/Magic.sniff|sniff(kotlin.ByteArray){}[0]
+}
+
 final fun (io.github.yuroyami.archivekodec.archive/ArchiveReader).io.github.yuroyami.archivekodec.archive/asAutoCloseable(): kotlin/AutoCloseable // io.github.yuroyami.archivekodec.archive/asAutoCloseable|asAutoCloseable@io.github.yuroyami.archivekodec.archive.ArchiveReader(){}[0]
 final fun (io.github.yuroyami.archivekodec.archive/RandomAccessSource).io.github.yuroyami.archivekodec.archive/readFully(kotlin/Long, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/readFully|readFully@io.github.yuroyami.archivekodec.archive.RandomAccessSource(kotlin.Long;kotlin.Int){}[0]
+final fun (io.github.yuroyami.archivekodec.security/PathGuard).io.github.yuroyami.archivekodec.archive/isRootDirectory(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Boolean // io.github.yuroyami.archivekodec.archive/isRootDirectory|isRootDirectory@io.github.yuroyami.archivekodec.security.PathGuard(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
 final inline fun <#A: io.github.yuroyami.archivekodec.archive/ArchiveReader?, #B: kotlin/Any?> (#A).io.github.yuroyami.archivekodec.archive/use(kotlin/Function1<#A, #B>): #B // io.github.yuroyami.archivekodec.archive/use|use@0:0(kotlin.Function1<0:0,0:1>){0§<io.github.yuroyami.archivekodec.archive.ArchiveReader?>;1§<kotlin.Any?>}[0]
 
 // Targets: [apple]

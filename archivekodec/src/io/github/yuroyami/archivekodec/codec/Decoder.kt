@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
@@ -19,11 +19,11 @@ public interface Decoder {
     /**
      * Decompress [data] fully in memory, enforcing [limits].
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     public fun decompress(data: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT): ByteArray

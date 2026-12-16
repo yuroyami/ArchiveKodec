@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveClosedException
+import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 
 /** Shared source ownership and clearable, typed metadata cache for built-in readers. */
 internal class ReaderSource<T : Any>(source: RandomAccessSource) {

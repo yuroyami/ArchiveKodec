@@ -1,12 +1,13 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.util.readI32Le
+import io.github.yuroyami.archivekodec.util.LzOutput
 
 /** The archive wire methods that LZMA, LZMA2 and the 7z filters decode. */
 internal object LzmaMethods {

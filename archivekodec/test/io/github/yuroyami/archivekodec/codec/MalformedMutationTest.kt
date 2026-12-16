@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.ForeignFacadeFixtures
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
+import io.github.yuroyami.archivekodec.Codecs
 
 class MalformedMutationTest {
     private val limits = ArchiveLimits {

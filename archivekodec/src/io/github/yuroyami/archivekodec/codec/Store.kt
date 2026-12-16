@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /** The identity codec (ZIP method 0): no compression, the baseline fallback. */

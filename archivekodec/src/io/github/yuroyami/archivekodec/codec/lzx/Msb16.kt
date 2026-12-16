@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * Bits as Microsoft's LZX and XPRESS Huffman formats store them: little-endian 16-bit words,

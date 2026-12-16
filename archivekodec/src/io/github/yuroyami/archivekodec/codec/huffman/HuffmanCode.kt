@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.huffman
 
-import io.github.yuroyami.archivekodec.codec.deflate.LengthLimitedHuffman
+import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 import kotlin.jvm.JvmStatic
 
 /**

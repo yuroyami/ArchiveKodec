@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.XxHash64
-import io.github.yuroyami.archivekodec.codec.lzma.LzOutput
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.codec.ByteSource

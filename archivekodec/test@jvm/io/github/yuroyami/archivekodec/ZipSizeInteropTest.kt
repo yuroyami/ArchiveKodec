@@ -10,6 +10,7 @@ import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 class ZipSizeInteropTest {
     @Test

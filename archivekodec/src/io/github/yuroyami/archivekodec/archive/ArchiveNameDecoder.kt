@@ -2,8 +2,8 @@ package io.github.yuroyami.archivekodec.archive
 
 import kotlin.jvm.JvmField
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import kotlin.text.CharacterCodingException
 
 /**

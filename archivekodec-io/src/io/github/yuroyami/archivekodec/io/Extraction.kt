@@ -2,8 +2,8 @@
 
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.EntryType
@@ -35,7 +35,7 @@ public fun interface ProgressSink {
  * and to [extract]: before each encrypted entry, [extract] suspends on [prompt] with the
  * entry's name, and the reader then takes that answer. A null answer leaves the entry
  * without a password, so its read fails with
- * [io.github.yuroyami.archivekodec.ArchivePasswordException]. The prompt is asked once per
+ * [io.github.yuroyami.archivekodec.base.ArchivePasswordException]. The prompt is asked once per
  * encrypted entry; remember an answer inside it to reuse one password for a whole archive.
  * The encrypted header of a 7z archive is asked for while listing, before [extract] runs, so
  * it is not prompted for: supply that password with [ArchivePasswordProvider.of].

@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.Pinned

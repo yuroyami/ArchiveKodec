@@ -26,15 +26,18 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     /**
      * Codec bindings used by built-in ZIP readers, or null for each reader's own methods
      * ([io.github.yuroyami.archivekodec.archive.zip.ZipReader.METHODS] for ZIP).
-     * [io.github.yuroyami.archivekodec.ArchiveKodec.open] replaces null with [CodecRegistry.DEFAULT].
+     * [io.github.yuroyami.archivekodec.ArchiveKodec.open] replaces null with `Codecs.REGISTRY`.
      */
     public val codecs: CodecRegistry? = builder.codecs
     /** Supplies members stored outside the archive, such as GNU thin `ar` members; null refuses them. */
     public val externalMembers: ExternalMemberResolver? = builder.externalMembers
     /** Supplies passwords for encrypted ZIP and 7z members; null refuses encrypted data. */
     public val password: ArchivePasswordProvider? = builder.password
-    /** AES, HMAC and PBKDF2 for WinZip AES and 7z AES. ZipCrypto needs none. */
-    public val crypto: CryptoProvider = builder.crypto
+    /**
+     * AES, HMAC and PBKDF2 for WinZip AES and 7z AES, or null for the built-in provider
+     * (`BuiltInCryptoProvider`). ZipCrypto needs none.
+     */
+    public val crypto: CryptoProvider? = builder.crypto
     /** What a ZIP read does on a CRC-32 mismatch. Other readers stay strict. */
     public val crcPolicy: CrcPolicy = builder.crcPolicy
     /** Told about each mismatch under [CrcPolicy.LENIENT]; null tells no one. */
@@ -52,8 +55,8 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
         public var externalMembers: ExternalMemberResolver? = null
         /** Password source for encrypted members, initially null. */
         public var password: ArchivePasswordProvider? = null
-        /** Crypto primitives for AES-encrypted members, initially the built-in [CryptoProvider.DEFAULT]. */
-        public var crypto: CryptoProvider = CryptoProvider.DEFAULT
+        /** Crypto primitives for AES-encrypted members; initially null, the built-in provider. */
+        public var crypto: CryptoProvider? = null
         /** See [ArchiveOpenOptions.crcPolicy]; initially [CrcPolicy.STRICT]. */
         public var crcPolicy: CrcPolicy = CrcPolicy.STRICT
         /** See [ArchiveOpenOptions.crcMismatchListener]; initially null. */

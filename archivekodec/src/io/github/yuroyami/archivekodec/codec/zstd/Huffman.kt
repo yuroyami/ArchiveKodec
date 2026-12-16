@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * A Huff0 decoding table (RFC 8878 4.2): every code is looked up from [maxBits] bits, giving

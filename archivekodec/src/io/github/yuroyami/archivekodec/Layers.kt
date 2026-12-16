@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec.archive
+package io.github.yuroyami.archivekodec
 
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.lzo.Lzop
@@ -6,9 +6,14 @@ import io.github.yuroyami.archivekodec.codec.snappy.SnappyFraming
 import io.github.yuroyami.archivekodec.util.readU16Be
 import io.github.yuroyami.archivekodec.util.readU32Be
 import io.github.yuroyami.archivekodec.wrapper.hasZlibHeader
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
+import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.archive.FormatSpec
+import io.github.yuroyami.archivekodec.archive.hasPrefix
+import io.github.yuroyami.archivekodec.archive.u8
 
 /**
- * The compressed-stream descriptors of [FormatRegistry.DEFAULT]: the layers that
+ * The compressed-stream descriptors of [Formats.REGISTRY]: the layers that
  * [io.github.yuroyami.archivekodec.ArchiveKodec.open] removes, and the streams it only names.
  */
 internal object Layers {

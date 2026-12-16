@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 /**
  * A streaming encoder: [write] uncompressed bytes in pieces of any size, and the compressed

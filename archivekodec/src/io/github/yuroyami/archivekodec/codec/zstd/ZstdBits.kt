@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /** Highest set bit of a positive value. */

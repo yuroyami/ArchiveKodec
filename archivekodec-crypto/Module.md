@@ -4,7 +4,7 @@
 [cryptography-kotlin](https://github.com/whyoleg/cryptography-kotlin), in the package
 `io.github.yuroyami.archivekodec.crypto.platform`.
 
-This module is optional. The core's built-in `CryptoProvider.DEFAULT` already reads and
+This module is optional. The core's built-in `BuiltInCryptoProvider` already reads and
 writes encrypted archives on every platform. This provider uses each platform's own AES,
 HMAC and PBKDF2, which is faster where the processor has AES instructions:
 

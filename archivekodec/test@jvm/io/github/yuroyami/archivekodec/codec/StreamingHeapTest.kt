@@ -5,6 +5,7 @@ import java.io.File
 import java.util.zip.GZIPOutputStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * #24's check: a gzip stream whose output (1 GiB of zeros) is far larger than the heap

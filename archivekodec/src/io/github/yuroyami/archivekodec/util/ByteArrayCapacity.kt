@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.util
 
-import io.github.yuroyami.archivekodec.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 
 internal fun checkedArraySize(required: Long): Int {
     if (required < 0 || required > Int.MAX_VALUE) {

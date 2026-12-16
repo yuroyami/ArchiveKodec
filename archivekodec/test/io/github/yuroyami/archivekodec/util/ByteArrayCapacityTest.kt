@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.util
 
-import io.github.yuroyami.archivekodec.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateStrategy
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * Deterministic mode (#154, Stage 4): the pure encoders give the same bytes on every platform

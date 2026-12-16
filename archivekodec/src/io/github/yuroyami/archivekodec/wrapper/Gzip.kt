@@ -3,8 +3,8 @@ package io.github.yuroyami.archivekodec.wrapper
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
@@ -25,7 +25,7 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  *
  * This is a supported low-level public API for format-specific gzip operations,
  * including its compatibility overloads. The registered
- * [io.github.yuroyami.archivekodec.codec.Codecs.GZIP] codec offers the shared
+ * [io.github.yuroyami.archivekodec.Codecs.GZIP] codec offers the shared
  * [io.github.yuroyami.archivekodec.codec.Codec] interface.
  */
 public object Gzip {
@@ -49,7 +49,7 @@ public object Gzip {
      * Compress [data] into a complete gzip member with [GzipHeader.DEFAULT].
      * The default ten header bytes remain `1f 8b 08 00 00 00 00 00 00 ff`.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -61,7 +61,7 @@ public object Gzip {
      * Emits optional extra bytes and calculates FHCRC when requested. Metadata
      * does not change the DEFLATE algorithm or perform any filesystem operation.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -73,7 +73,7 @@ public object Gzip {
      * [GzipHeader.extraFlags] are written as given.
      *
      * @throws IllegalArgumentException if [options] carries a dictionary.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
@@ -153,11 +153,11 @@ public object Gzip {
     /**
      * Decode all gzip members with [ArchiveLimits.DEFAULT]. Also accepts one zlib stream.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -174,8 +174,8 @@ public object Gzip {
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for invalid DEFLATE.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   before output growth if the output or whole-input ratio exceeds [limits].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if a zlib input requires a preset dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if a zlib input requires a preset dictionary.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -278,11 +278,11 @@ public object Gzip {
     /**
      * Compatibility overload. A zero cap accepts only empty output, as [ArchiveLimits] does.
      * @throws IllegalArgumentException if [maximumSize] is negative.
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Deprecated(
         "Pass ArchiveLimits to configure the complete decompression policy",

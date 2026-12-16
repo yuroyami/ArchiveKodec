@@ -4,10 +4,11 @@ import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /** The platform provider and the core's built-in provider give the same bytes on random inputs. */
 class MatchesBuiltInProviderTest {
-    private val builtIn = CryptoProvider.DEFAULT
+    private val builtIn = BuiltInCryptoProvider
     private val platform = CryptographyKotlinProvider()
 
     @Test

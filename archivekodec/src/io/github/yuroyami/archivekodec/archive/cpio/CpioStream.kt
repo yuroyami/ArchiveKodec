@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.DuplicateNames
@@ -13,6 +13,7 @@ import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.PathGuard
 import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.archive.isRootDirectory
 
 /**
  * Writes a cpio archive to a [ByteSink] one member at a time, so the archive and its members

@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 class ZipFilenameInteropTest {
     private val legacy = Charset.forName("CP437")

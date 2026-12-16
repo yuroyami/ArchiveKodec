@@ -1,6 +1,6 @@
-import io.github.yuroyami.archivekodec.ArchiveException;
+import io.github.yuroyami.archivekodec.base.ArchiveException;
 import io.github.yuroyami.archivekodec.codec.Codec;
-import io.github.yuroyami.archivekodec.codec.Codecs;
+import io.github.yuroyami.archivekodec.Codecs;
 import io.github.yuroyami.archivekodec.security.ArchiveLimits;
 
 /**

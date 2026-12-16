@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.checksum.Crc32
@@ -17,6 +17,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Magic
 
 /**
  * ISO 9660 (#31). Images from genisoimage 1.1.11 (-r, -J -D, -D, -J -r) and xorriso 1.5.6
@@ -576,7 +577,7 @@ class IsoReaderTest {
         IsoReader(ByteArrayRandomAccessSource(claiming(1L shl 31))).use { reader ->
             val entry = reader.entries().single { it.name == "BIG.BIN" }
             assertEquals(1L shl 31, entry.size)
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchiveSizeException> { reader.read(entry) }
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveSizeException> { reader.read(entry) }
         }
     }
 

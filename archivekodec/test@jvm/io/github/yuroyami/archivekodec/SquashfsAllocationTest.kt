@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /** A SquashFS file's block extents are checked before its output is allocated. */
 @OptIn(ExperimentalEncodingApi::class)

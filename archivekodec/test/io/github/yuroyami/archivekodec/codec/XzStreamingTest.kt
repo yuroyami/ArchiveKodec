@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import io.github.yuroyami.archivekodec.Codecs
 
 /** The streamed xz decoder (#154, Stage 2) on xz 5.4.5 output, read a few bytes at a time. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -353,7 +354,7 @@ class XzStreamingTest {
     fun damageAndLimitsFail() {
         assertFailsWith<ArchiveFormatException> { stream(multi.copyOf(multi.size - 13), 4096) }
         val badCheck = delta.copyOf().also { it[it.size - 40] = (it[it.size - 40].toInt() xor 1).toByte() }
-        assertFailsWith<io.github.yuroyami.archivekodec.ArchiveException> { stream(badCheck, 4096) }
+        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveException> { stream(badCheck, 4096) }
         assertFailsWith<ArchiveFormatException> { stream(multi + byteArrayOf(0, 0, 0), 4096) }
         assertFailsWith<DecompressionBombException> { stream(multi, 4096, ArchiveLimits { maxUncompressedBytes = 100_000 }) }
         assertFailsWith<DecompressionBombException> { stream(multi, 4096, ArchiveLimits { maxDecoderMemory = 1000 }) }

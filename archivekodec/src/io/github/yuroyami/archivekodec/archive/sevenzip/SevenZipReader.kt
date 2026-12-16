@@ -4,15 +4,15 @@ import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
-import io.github.yuroyami.archivekodec.crypto.SevenZipAes
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
-import io.github.yuroyami.archivekodec.ArchivePasswordException
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
@@ -34,6 +34,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.readI64Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.jvm.JvmSynthetic
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /**
  * 7z reader. Lists files from the header, decoding an LZMA-compressed header first, and
@@ -49,7 +50,7 @@ import kotlin.jvm.JvmSynthetic
  * [ArchiveOpenOptions.password] (asked with a null name for encrypted headers) and uses
  * [ArchiveOpenOptions.crypto]. The reader derives the key once for each password and salt.
  * 7z AES has no authentication, so a wrong password surfaces as
- * [io.github.yuroyami.archivekodec.ArchivePasswordException] when the decrypted data fails
+ * [io.github.yuroyami.archivekodec.base.ArchivePasswordException] when the decrypted data fails
  * to decode or to match its CRC. Folder and file CRC-32s are verified.
  * Entries report UTC modification times, Unix modes from p7zip's attribute extension, and
  * for solid folders a share of the packed size proportional to each file's size.
@@ -66,7 +67,7 @@ public class SevenZipReader(
     /** Read with [options]' limits, plus the password and crypto provider encrypted archives need. */
     public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options.limits) {
         passwords = options.password
-        crypto = options.crypto
+        crypto = options.crypto ?: BuiltInCryptoProvider
         codecs = options.codecs ?: METHODS
     }
 
@@ -74,7 +75,7 @@ public class SevenZipReader(
     private var codecs: CodecRegistry = METHODS
 
     private var passwords: ArchivePasswordProvider? = null
-    private var crypto: CryptoProvider = CryptoProvider.DEFAULT
+    private var crypto: CryptoProvider = BuiltInCryptoProvider
     private val keys = SevenZipAes.KeyCache()
 
     private class Coder(val method: String, val inputs: Int, val outputs: Int, val properties: ByteArray)
@@ -302,7 +303,7 @@ public class SevenZipReader(
             else -> "method $method"
         }
         BOUND_ELSEWHERE[method]?.let {
-            return ArchiveUnsupportedException("7z: $name ($it) has no decoder in this reader's registry; pass CodecRegistry.DEFAULT, " +
+            return ArchiveUnsupportedException("7z: $name ($it) has no decoder in this reader's registry; pass Codecs.REGISTRY (the umbrella artifact), " +
                 "or a registry with a $it method bound to 7z coder $method")
         }
         return ArchiveUnsupportedException("7z: $name is not supported")
@@ -701,7 +702,7 @@ public class SevenZipReader(
 
         /**
          * The coders a 7z reader decodes without being given a registry: Copy, LZMA, LZMA2, the
-         * branch filters, Delta and AES. Pass [CodecRegistry.DEFAULT] to read DEFLATE, Deflate64,
+         * branch filters, Delta and AES. Pass `Codecs.REGISTRY` to read DEFLATE, Deflate64,
          * bzip2 and PPMd coders too. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
          */
         /** The coders that the built-in registry binds and [METHODS] leaves out. */

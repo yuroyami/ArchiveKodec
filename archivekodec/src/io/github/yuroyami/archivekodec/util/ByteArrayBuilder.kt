@@ -5,7 +5,7 @@ package io.github.yuroyami.archivekodec.util
  * `ByteArrayOutputStream`, with no `java.io` dependency, so it lives in common code.
  * Amortised O(1) append by doubling. Used to assemble encoded data, decoded LZ4
  * frames, wrapper headers/trailers and ZIP archives.
- * Appends throw [io.github.yuroyami.archivekodec.ArchiveSizeException] when the
+ * Appends throw [io.github.yuroyami.archivekodec.base.ArchiveSizeException] when the
  * result cannot fit in one ByteArray.
  * Instances are mutable and not thread-safe; confine each builder to one thread
  * or externally serialize all access, including snapshots.
@@ -28,14 +28,14 @@ internal class ByteArrayBuilder(initialCapacity: Int = 64) {
     val size: Int get() = len
 
     /** Append a single byte. */
-    @Throws(io.github.yuroyami.archivekodec.ArchiveException::class)
+    @Throws(io.github.yuroyami.archivekodec.base.ArchiveException::class)
     fun append(b: Byte) {
         ensure(1)
         buf[len++] = b
     }
 
     /** Append a slice of [bytes]. */
-    @Throws(io.github.yuroyami.archivekodec.ArchiveException::class, IllegalArgumentException::class)
+    @Throws(io.github.yuroyami.archivekodec.base.ArchiveException::class, IllegalArgumentException::class)
     fun append(bytes: ByteArray, offset: Int = 0, length: Int = bytes.size) {
         require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) {
             "invalid source slice: offset $offset, length $length, size ${bytes.size}"

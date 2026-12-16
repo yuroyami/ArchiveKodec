@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.security
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 /**
  * An archive-wide output budget that a caller shares across reads, so a loop over every

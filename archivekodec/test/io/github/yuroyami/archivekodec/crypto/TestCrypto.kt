@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 
 /**
  * A plain-Kotlin [CryptoProvider] for tests only: table-driven AES, SHA-1, HMAC and PBKDF2

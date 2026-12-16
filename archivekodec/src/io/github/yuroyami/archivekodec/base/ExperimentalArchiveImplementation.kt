@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec
+package io.github.yuroyami.archivekodec.base
 
 /**
  * Marks interfaces whose implementations are not covered by the compatibility

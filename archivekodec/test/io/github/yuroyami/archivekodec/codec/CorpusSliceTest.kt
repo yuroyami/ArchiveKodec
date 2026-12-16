@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * Real-world data on every target (#41): slices of four Canterbury Corpus files, each over

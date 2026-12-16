@@ -1,9 +1,10 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.byteArrayCapacity
+import io.github.yuroyami.archivekodec.util.LzOutput
 
 internal const val NUM_STATES = 12
 internal const val POS_STATES_MAX = 16
@@ -107,143 +108,6 @@ internal fun stateAfterLiteral(state: Int): Int = if (state < 4) 0 else if (stat
 internal fun stateAfterMatch(state: Int): Int = if (state < 7) 7 else 10
 internal fun stateAfterRep(state: Int): Int = if (state < 7) 8 else 11
 internal fun stateAfterShortRep(state: Int): Int = if (state < 7) 9 else 11
-
-/**
- * The decoded output, which is also the dictionary. Growth is bounded by the caller's
- * limits; [dictionaryStart] marks the last LZMA2 dictionary reset, before which no match
- * may reach.
- */
-internal class LzOutput(
-    private val limits: ArchiveLimits, private val compressedSize: Int,
-    /**
-     * With a sink, the output slides: bytes older than [window] are written to the sink and
-     * dropped, so memory stays near the window whatever the output's size. [size] and
-     * [dictionaryStart] are then indices into the current buffer and move together.
-     */
-    private val sink: io.github.yuroyami.archivekodec.codec.ByteSink? = null,
-    var window: Int = 0,
-) {
-    var bytes = ByteArray(256)
-        private set
-    var size = 0
-        private set
-    var dictionaryStart = 0
-    /** Bytes dropped from the front of [bytes]: the output so far is [discarded] + [size] bytes. */
-    var discarded = 0L
-        private set
-    /** Index in [bytes] of the first byte not yet written to the sink. */
-    private var pending = 0
-    /** Sees every byte on its way to the sink, as an xz block's check must. */
-    var onWrite: ((ByteArray, Int, Int) -> Unit)? = null
-    /** For streamed input, the compressed bytes read so far, for the ratio limit. */
-    var compressedProgress: (() -> Long)? = null
-
-    private val maximum: Int = if (sink != null) Int.MAX_VALUE else minOf(
-        Int.MAX_VALUE.toLong(), limits.maxUncompressedBytes,
-        if (compressedSize > 0) compressedSize.toLong() * limits.maxCompressionRatio else Long.MAX_VALUE,
-    ).toInt()
-
-    init {
-        limits.checkOutputSize(0)
-        limits.checkRatio(compressedSize.toLong(), 0)
-    }
-
-    /** All output so far, written or not. */
-    val produced: Long get() = discarded + size
-
-    private fun ensure(extra: Int) {
-        val needed = size.toLong() + extra
-        if (sink != null) {
-            val total = discarded + needed
-            limits.checkOutputSize(total)
-            limits.checkRatio(compressedProgress?.invoke() ?: compressedSize.toLong(), total)
-            if (needed > bytes.size) slide(extra)
-            return
-        }
-        if (needed > maximum) {
-            limits.checkOutputSize(needed)
-            limits.checkRatio(compressedSize.toLong(), needed)
-        }
-        if (needed > bytes.size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra, maximum))
-    }
-
-    /** Make room for [extra] more bytes: write what is pending, keep the last [window] bytes. */
-    private fun slide(extra: Int) {
-        flush()
-        val keep = minOf(size, window)
-        val drop = size - keep
-        if (drop > 0 && keep + extra <= bytes.size) {
-            bytes.copyInto(bytes, 0, drop, size)
-            size = keep
-            pending = keep
-            dictionaryStart -= drop
-            discarded += drop
-            return
-        }
-        // Grow up to the window plus a chunk; a single huge match can need more for a moment.
-        val wanted = maxOf(keep.toLong() + extra, minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L), bytes.size * 2L)
-        val grown = ByteArray(minOf(wanted, Int.MAX_VALUE - 8L).toInt())
-        bytes.copyInto(grown, 0, drop, size)
-        bytes = grown
-        size = keep
-        pending = keep
-        dictionaryStart -= drop
-        discarded += drop
-    }
-
-    /** Write every byte not yet written to the sink. */
-    fun flush() {
-        val target = sink ?: return
-        if (size > pending) {
-            onWrite?.invoke(bytes, pending, size - pending)
-            target.write(bytes, pending, size - pending)
-            pending = size
-        }
-    }
-
-    /** Forget the history, as an xz block boundary does; flush first. */
-    fun dropHistory() {
-        flush()
-        discarded += size
-        dictionaryStart = 0
-        size = 0
-        pending = 0
-    }
-
-    fun put(value: Int) {
-        if (size == bytes.size || size >= maximum) ensure(1)
-        bytes[size++] = value.toByte()
-    }
-
-    fun put(source: ByteArray, offset: Int, length: Int) {
-        ensure(length)
-        source.copyInto(bytes, size, offset, offset + length)
-        size += length
-    }
-
-    /** The byte [distance] + 1 positions back. */
-    fun back(distance: Int): Int = bytes[size - distance - 1].toInt() and 0xFF
-
-    fun hasDistance(distance: Int): Boolean = distance >= 0 && distance < size - dictionaryStart
-
-    /** Copy [length] bytes from [distance] + 1 back, overlapping forward as LZ77 requires. */
-    fun copy(distance: Int, length: Int) {
-        ensure(length)
-        var from = size - distance - 1
-        if (distance + 1 >= length) {
-            bytes.copyInto(bytes, size, from, from + length)
-            size += length
-        } else {
-            repeat(length) { bytes[size++] = bytes[from++] }
-        }
-    }
-
-    fun take(): ByteArray = if (size == bytes.size) bytes else bytes.copyOf(size)
-
-    private companion object {
-        const val SLIDE_CHUNK = 1 shl 20
-    }
-}
 
 /**
  * Decode LZMA symbols from [rc] with [model] into [out]. With [unpackSize] of -1 the

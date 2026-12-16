@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -17,6 +17,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Magic
 
 /**
  * SquashFS 4.0 (#32), gzipped, from mksquashfs 4.6.1 with 4 KiB blocks (`-b 4096 -nopad`).
@@ -472,13 +473,13 @@ class SquashfsReaderTest {
             override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
                 if (!failed && offset == idTable.toLong()) {
                     failed = true
-                    throw io.github.yuroyami.archivekodec.ArchiveIOException("transient failure", IllegalStateException("flaky"))
+                    throw io.github.yuroyami.archivekodec.base.ArchiveIOException("transient failure", IllegalStateException("flaky"))
                 }
                 return delegate.read(offset, into, intoOffset, length)
             }
         }
         SquashfsReader(flaky).use { reader ->
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchiveIOException> { reader.entries() }
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveIOException> { reader.entries() }
             // The failure was not remembered as an empty id table.
             assertEquals(1000L, reader.entries().single { it.name == "f" }.uid)
         }
@@ -494,7 +495,7 @@ class SquashfsReaderTest {
         reader(bytes).use {
             val file = it.entries().single { e -> e.name == "f" }
             assertEquals(1L shl 31, file.size)
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchiveSizeException> { it.read(file) }
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveSizeException> { it.read(file) }
         }
     }
 

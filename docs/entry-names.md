@@ -39,7 +39,9 @@ segments and returns a relative path.
 
 An archive made from the current folder can hold a directory entry named `.` or `./`. Skip it
 with `PathGuard.isRootDirectory(entry)` before you call `sanitize`, because `sanitize` rejects
-a name that resolves to the root:
+a name that resolves to the root. This form is an extension in the `archive` package, so import
+`io.github.yuroyami.archivekodec.archive.isRootDirectory`; Java and Swift call
+`isRootDirectory(entryName, isDirectory)`:
 
 ```kotlin
 for (entry in reader.entries()) {

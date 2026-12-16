@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.crypto.platform
 
-import io.github.yuroyami.archivekodec.ArchiveAuthenticationException
+import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption

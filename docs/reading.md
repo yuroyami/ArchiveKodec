@@ -225,7 +225,7 @@ library never opens files, so a read needs a resolver:
 
 ```kotlin
 val resolver = ExternalMemberResolver { path -> fileBytesBesideTheArchive(path) }
-ArchiveKodec.open(bytes, FormatRegistry.DEFAULT, options = ArchiveOpenOptions { externalMembers = resolver })
+ArchiveKodec.open(bytes, Formats.REGISTRY, options = ArchiveOpenOptions { externalMembers = resolver })
 ```
 
 The `path` comes from the archive, so treat it as untrusted. A read without a resolver throws
@@ -236,6 +236,7 @@ causes `ArchiveFormatException`.
 
 Every failure that the input data causes is an `ArchiveException`. Its `offset` and
 `entryName` locate the problem when they are known, and `cause` keeps the original failure.
+The exception types are in the `io.github.yuroyami.archivekodec.base` package.
 An entry read reports offsets in the archive, not in the entry.
 
 | Exception | Cause |

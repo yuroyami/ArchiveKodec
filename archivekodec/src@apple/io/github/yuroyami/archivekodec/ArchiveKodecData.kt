@@ -18,6 +18,8 @@ import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.posix.memcpy
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 
 /*
  * Foundation bridges for Swift and Objective-C. They extend the ArchiveKodec object, which

@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 

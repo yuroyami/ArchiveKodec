@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.lzw
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.DecodeResult
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -180,7 +180,7 @@ public object Lzw {
      * libtiff does; without it, at 4096 codes.
      *
      * @throws IllegalArgumentException if a byte of [data] is not below `2^literalBits`.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic

@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveIOException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 /** Node's `fs` module, or null outside Node (a browser). */
 private val nodeFs: dynamic = js(

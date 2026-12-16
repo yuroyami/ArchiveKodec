@@ -1,9 +1,13 @@
-package io.github.yuroyami.archivekodec.archive
+package io.github.yuroyami.archivekodec
 
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
+import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
+import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 
 /**
  * Magic-byte format sniffer. It reads a header, or the first 512 bytes of a
@@ -15,7 +19,7 @@ import io.github.yuroyami.archivekodec.ArchiveFormatException
  * identify reliably here, so this object never returns BROTLI or LZMA.
  * SNAPPY identifies the standard framed stream header. A match identifies a format
  * candidate; readers and codecs validate its complete structure and payload.
- * This object runs the header probes of [FormatRegistry.DEFAULT], in its order, and no
+ * This object runs the header probes of [Formats.REGISTRY], in its order, and no
  * fallback probe. Use [FormatRegistry] or
  * [io.github.yuroyami.archivekodec.ArchiveKodec.sniff] with a registry for custom
  * probes, including formats whose signatures occur beyond the header.
@@ -42,5 +46,5 @@ public object Magic {
     }
 
     private fun detect(header: ByteArray, source: RandomAccessSource): ArchiveFormat =
-        FormatRegistry.DEFAULT.formats.firstOrNull { it.matches({ header }, source) }?.id ?: ArchiveFormat.UNKNOWN
+        Formats.REGISTRY.formats.firstOrNull { it.matches({ header }, source) }?.id ?: ArchiveFormat.UNKNOWN
 }

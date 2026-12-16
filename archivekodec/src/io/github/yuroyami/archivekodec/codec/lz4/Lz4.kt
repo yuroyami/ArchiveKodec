@@ -7,9 +7,9 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.XxHash32
 import io.github.yuroyami.archivekodec.codec.EncoderMatchTable
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -248,7 +248,7 @@ public object Lz4 {
     /**
      * Compress [data] into a complete LZ4 frame (no optional checksums, 4 MiB blocks).
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -258,7 +258,7 @@ public object Lz4 {
      * Compress [data] into a complete LZ4 frame shaped by [options]: block size, block and
      * content checksums, the content size in the header, and linked blocks.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -321,7 +321,7 @@ public object Lz4 {
      * @throws ArchiveFormatException for malformed frames, invalid matches or failed size/checksum validation.
      * @throws ArchiveUnsupportedException for unavailable declared dictionary history.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

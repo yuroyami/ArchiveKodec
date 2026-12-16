@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /** LSB-first bit reader over input[[start] until [end]); reading past the end fails. */
 internal class BrotliBits(private val input: ByteArray, start: Int, private val end: Int) {

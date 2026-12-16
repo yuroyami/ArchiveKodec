@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalWasmInterop::class, UnsafeWasmMemoryApi::class)
 
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 import kotlin.wasm.ExperimentalWasmInterop
 import kotlin.wasm.WasmImport

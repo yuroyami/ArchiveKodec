@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -18,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /** 7z (#21). Fixtures come from py7zr 1.1.3: a.txt is "aaa" (mode 0755), b.txt is "bbb", all modified at 1700000001. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -278,7 +279,7 @@ class SevenZipTest {
         "mQY3q1nu3AUispzgAAAAABcGwE1GAQmAiQAHCwEAASEhARgMgKEAAA==")
 
     private fun open(bytes: ByteArray) =
-        SevenZipReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { codecs = io.github.yuroyami.archivekodec.codec.CodecRegistry.DEFAULT })
+        SevenZipReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { codecs = io.github.yuroyami.archivekodec.Codecs.REGISTRY })
 
     @Test
     fun aReaderWithoutARegistryDecodesOnlySevenZipsOwnCoders() {
@@ -288,7 +289,7 @@ class SevenZipTest {
             if (codec in own) assertEquals("aaa", reader.read(entry).decodeToString(), codec.toString())
             else {
                 val error = assertFailsWith<ArchiveUnsupportedException>(codec.toString()) { reader.read(entry) }
-                assertTrue("CodecRegistry.DEFAULT" in error.message!!, error.message)
+                assertTrue("Codecs.REGISTRY" in error.message!!, error.message)
             }
         }
     }
@@ -353,7 +354,7 @@ class SevenZipTest {
         open(aes).use { reader ->
             val entry = reader.entries().first()
             assertTrue(entry.isEncrypted)
-            val error = assertFailsWith<io.github.yuroyami.archivekodec.ArchivePasswordException> { reader.read(entry) }
+            val error = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchivePasswordException> { reader.read(entry) }
             assertTrue(error.message!!.contains("password"), error.message)
         }
     }
@@ -420,7 +421,7 @@ class SevenZipTest {
         // key is the UTF-16LE password, zero-padded; no salt and a zero IV.
         val plain = "sixteen bytes!!\n".encodeToByteArray()
         val key = ByteArray(32).also { k -> "secret".forEachIndexed { i, c -> k[2 * i] = c.code.toByte() } }
-        val packed = io.github.yuroyami.archivekodec.crypto.ConstantTimeAes(key).encryptEcb(plain)
+        val packed = io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes(key).encryptEcb(plain)
         val crc = Crc32.of(plain)
         val header = byteArrayOf(
             0x01, 0x04,
@@ -442,7 +443,7 @@ class SevenZipTest {
         })
         reader("secret").use { assertContentEquals(plain, it.read(it.entries().single())) }
         reader("wrong").use { r ->
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchivePasswordException> { r.read(r.entries().single()) }
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchivePasswordException> { r.read(r.entries().single()) }
         }
     }
 

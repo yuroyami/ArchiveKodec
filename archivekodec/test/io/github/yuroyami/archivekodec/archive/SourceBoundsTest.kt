@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
@@ -71,7 +71,7 @@ class SourceBoundsTest {
             val entry = reader.entries().single()
             assertEquals(large, entry.size)
             // Too large for one ByteArray is a size error, as ArchiveReader.read documents.
-            val e = assertFailsWith<io.github.yuroyami.archivekodec.ArchiveSizeException> { reader.read(entry, ArchiveLimits.UNBOUNDED) }
+            val e = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveSizeException> { reader.read(entry, ArchiveLimits.UNBOUNDED) }
             kotlin.test.assertTrue(e.message!!.contains("ByteArray"), e.message)
             assertEquals(entry.name, e.entryName)
             assertEquals(entry.dataOffset, e.offset)
@@ -138,7 +138,7 @@ class SourceBoundsTest {
         val entry = reader.entries().single()
         assertEquals(large, entry.compressedSize)
         armed = true
-        val error = assertFailsWith<io.github.yuroyami.archivekodec.ArchiveSizeException> { reader.read(entry, ArchiveLimits.UNBOUNDED) }
+        val error = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveSizeException> { reader.read(entry, ArchiveLimits.UNBOUNDED) }
         kotlin.test.assertTrue(error.message!!.contains("ByteArray"), error.message)
         assertEquals("a.txt", error.entryName)
         assertEquals(payloadStart, error.offset)

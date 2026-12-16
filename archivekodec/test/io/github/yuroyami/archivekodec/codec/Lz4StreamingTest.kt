@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.checksum.XxHash32
 import io.github.yuroyami.archivekodec.checksum.XxHash32Streaming
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
@@ -11,6 +11,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /** The streaming LZ4 decoder against the whole-array one: same bytes, same failures. */
 class Lz4StreamingTest {

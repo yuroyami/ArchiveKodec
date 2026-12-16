@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /** bzip2 (#11). Fixtures come from bzip2 1.0.8 and Info-ZIP zip 3.0; encoder output was checked with libbzip2. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -397,7 +398,7 @@ class Bzip2Test {
     fun decodesSystemBzip2Output() {
         assertEquals("hello world, hello world", Codecs.BZIP2.decompress(hello).decodeToString())
         assertContentEquals(generated(1_100_000), Codecs.BZIP2.decompress(multiBlock))
-        assertSame(Codecs.BZIP2, CodecRegistry.DEFAULT.byZipMethod(12))
+        assertSame(Codecs.BZIP2, Codecs.REGISTRY.byZipMethod(12))
         assertSame(Codecs.BZIP2, ArchiveKodec.bzip2)
     }
 
@@ -414,7 +415,7 @@ class Bzip2Test {
 
     @Test
     fun zipMethodTwelveEntriesRead() {
-        ZipReader(ByteArrayRandomAccessSource(zip), CodecRegistry.DEFAULT).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(zip), Codecs.REGISTRY).use { reader ->
             val entry = reader.entries().single()
             assertEquals(12, entry.zipMethod)
             assertEquals(CodecId.BZIP2, entry.codec)

@@ -3,8 +3,8 @@ package io.github.yuroyami.archivekodec.archive.ar
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.checkedArraySize
 import kotlin.jvm.JvmSynthetic
@@ -145,7 +145,7 @@ public object ArWriter {
      * Empty input produces the eight-byte ar magic alone. No compression is applied.
      *
      * @throws ArchiveFormatException for an invalid or reserved basename or malformed Unicode.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -155,7 +155,7 @@ public object ArWriter {
      * Assemble members as [write] does, storing names in [style].
      *
      * @throws ArchiveFormatException for an invalid or reserved basename or malformed Unicode.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

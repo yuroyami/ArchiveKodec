@@ -2,8 +2,7 @@ package io.github.yuroyami.archivekodec.security
 
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.archive.ArchiveEntry
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 /**
  * Zip-Slip / path-traversal defence (Snyk 2018; CVE-2020-8913; CVE-2023-35947;
@@ -33,14 +32,15 @@ public object PathGuard {
     public fun sanitize(entryName: String): String = normalize(entryName, allowRoot = false)
 
     /**
-     * Whether [entry] is a directory naming the extraction root, such as `.` or `./`.
-     * Callers can skip this entry before [sanitize], without creating a file or changing
+     * Whether an entry named [entryName] is a directory naming the extraction root, such as `.`
+     * or `./`. Callers can skip this entry before [sanitize], without creating a file or changing
      * the root directory. Empty or unsafe names and non-directory entries return false.
      * A false result does not imply safety: validate the remaining name with [sanitize].
+     * `PathGuard.isRootDirectory(entry)`, in the `archive` package, passes an entry's name and kind.
      */
     @JvmStatic
-    public fun isRootDirectory(entry: ArchiveEntry): Boolean = entry.isDirectory &&
-        try { normalize(entry.name, allowRoot = true).isEmpty() } catch (_: ArchivePathException) { false }
+    public fun isRootDirectory(entryName: String, isDirectory: Boolean): Boolean = isDirectory &&
+        try { normalize(entryName, allowRoot = true).isEmpty() } catch (_: ArchivePathException) { false }
 
     private fun normalize(entryName: String, allowRoot: Boolean): String {
         if (entryName.isEmpty()) throw ArchivePathException("empty entry name", entryName)

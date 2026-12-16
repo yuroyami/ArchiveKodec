@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
-import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 
 /**
- * The cryptographic primitives encrypted archives need. [DEFAULT] is built into the core and
- * works on every platform, so a reader or writer needs no other artifact for AES.
+ * The cryptographic primitives encrypted archives need. `BuiltInCryptoProvider`, from the
+ * `crypto.builtin` package, works on every platform, so a reader or writer needs no other
+ * artifact for AES.
  * `CryptographyKotlinProvider` from the `archivekodec-crypto` artifact uses the platform's own
  * AES instead, which is faster where the platform has hardware AES.
  *
@@ -38,17 +38,4 @@ public interface CryptoProvider {
     /** [count] bytes from a cryptographically secure random generator. */
     public fun randomBytes(count: Int): ByteArray
 
-    /** The provider built into the core. */
-    public companion object {
-        /**
-         * The provider built into the core, on every platform. AES is bitsliced after BearSSL:
-         * it uses no lookup tables and no branch on the key or the data. HMAC-SHA1 and PBKDF2
-         * run on the library's SHA-1, and random bytes come from the operating system.
-         *
-         * It is the default of `ArchiveOpenOptions.crypto` and of `ZipEncryption`. It is slower
-         * than hardware AES, and each call blocks the calling thread. On JavaScript engines the
-         * timing is best effort, because those engines make no promise about it.
-         */
-        @JvmField public val DEFAULT: CryptoProvider = BuiltInCryptoProvider
-    }
 }

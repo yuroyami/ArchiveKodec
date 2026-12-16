@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * Real-world data (#41): the Canterbury Corpus through every encoder, and the DEFLATE

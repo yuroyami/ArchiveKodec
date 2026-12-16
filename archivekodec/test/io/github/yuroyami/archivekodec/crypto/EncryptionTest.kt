@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.ArchiveAuthenticationException
+import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchivePasswordException
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.use
@@ -13,7 +13,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -24,6 +24,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.archive.zip.ZipCrypto
 
 /** Encryption (#42). Archives were written by 7-Zip 23.01 and Info-ZIP 3.0 with the password SECRET. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -201,7 +202,7 @@ class EncryptionTest {
     private val crypto = TestCrypto()
 
     /** Options with [password]; a null [crypto] leaves the built-in default in place. */
-    private fun options(password: String?, crypto: CryptoProvider? = this.crypto, codecs: CodecRegistry = CodecRegistry.DEFAULT) = ArchiveOpenOptions {
+    private fun options(password: String?, crypto: CryptoProvider? = this.crypto, codecs: CodecRegistry = Codecs.REGISTRY) = ArchiveOpenOptions {
         this.password = password?.let { ArchivePasswordProvider.of(it) }
         if (crypto != null) this.crypto = crypto
         this.codecs = codecs
@@ -275,7 +276,7 @@ class EncryptionTest {
     @Test
     fun tamperedCiphertextFailsAuthenticationBeforeAnyDecompression() {
         val deflate = CountingDeflate()
-        val codecs = CodecRegistry.DEFAULT.with(deflate)
+        val codecs = Codecs.REGISTRY.with(deflate)
         // Local header (30) + name (6) + extended timestamp and AES extra, then salt (16) and verifier (2).
         open(aes256Zip, options("SECRET", codecs = codecs)).use { reader -> assertContentEquals(plain, reader.read(reader.entries().single())) }
         assertEquals(1, deflate.calls)

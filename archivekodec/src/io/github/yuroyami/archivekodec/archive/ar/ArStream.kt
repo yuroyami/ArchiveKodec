@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.ar
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.DuplicateNames
@@ -15,6 +15,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.PathGuard
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.archive.isRootDirectory
 
 /** The largest GNU `//` name table [ArStreamReader] reads, in bytes. GNU `ar` writes a few kilobytes. */
 private const val MAX_NAME_TABLE: Long = 16L * 1024 * 1024

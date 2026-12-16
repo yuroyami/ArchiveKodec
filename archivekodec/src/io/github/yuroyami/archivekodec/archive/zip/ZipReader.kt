@@ -5,10 +5,10 @@ import io.github.yuroyami.archivekodec.archive.HeaderMatcher
 import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.archive.u8
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchivePasswordException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
@@ -39,12 +39,8 @@ import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.codec.Store
-import io.github.yuroyami.archivekodec.codec.DeflateDecoding
-import io.github.yuroyami.archivekodec.codec.Deflate64Decoding
-import io.github.yuroyami.archivekodec.codec.Bzip2Decoding
-import io.github.yuroyami.archivekodec.codec.ZstdDecoding
-import io.github.yuroyami.archivekodec.codec.XzDecoding
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateDecoding
+import io.github.yuroyami.archivekodec.codec.deflate.Deflate64Decoding
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.codec.deflate.InflateError
 import io.github.yuroyami.archivekodec.codec.deflate.InflateException
@@ -52,8 +48,8 @@ import io.github.yuroyami.archivekodec.codec.deflate.InflateOptions
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
-import io.github.yuroyami.archivekodec.crypto.WinZipAes
-import io.github.yuroyami.archivekodec.crypto.ZipCrypto
+import io.github.yuroyami.archivekodec.archive.zip.WinZipAes
+import io.github.yuroyami.archivekodec.archive.zip.ZipCrypto
 import io.github.yuroyami.archivekodec.crypto.utf8
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -62,6 +58,7 @@ import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.text.CharacterCodingException
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /**
  * ZIP reader over a seekable [RandomAccessSource] (+ZIP64). Reads the central
@@ -132,13 +129,13 @@ public class ZipReader(
     public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
         this(source, options.nameDecoder ?: ArchiveNameDecoder.CP437, options.limits, options.codecs ?: METHODS) {
         passwords = options.password
-        crypto = options.crypto
+        crypto = options.crypto ?: BuiltInCryptoProvider
         crcPolicy = options.crcPolicy
         crcListener = options.crcMismatchListener
     }
 
     private var passwords: ArchivePasswordProvider? = null
-    private var crypto: CryptoProvider = CryptoProvider.DEFAULT
+    private var crypto: CryptoProvider = BuiltInCryptoProvider
     private var crcPolicy: CrcPolicy = CrcPolicy.STRICT
     private var crcListener: CrcMismatchListener? = null
 
@@ -210,13 +207,13 @@ public class ZipReader(
      * Read an entry this reader listed, or an unchanged copy of one; altered metadata
      * and entries from elsewhere are rejected.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveClosedException if the reader is closed.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveClosedException if the reader is closed.
      * @throws ArchiveFormatException for an entry this reader did not list, changed entry metadata, malformed headers, failed integrity checks,
      *   or malformed or truncated compressed data. For such data the codec's own exception, for example
      *   [io.github.yuroyami.archivekodec.codec.deflate.InflateException], is the cause.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for an unsupported encryption scheme, ZIP method or feature.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for an unsupported encryption scheme, ZIP method or feature.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      * @throws ArchiveException if the underlying source or directory listing reports another archive failure.
      */
     @Throws(ArchiveException::class)
@@ -343,25 +340,25 @@ public class ZipReader(
         val listed = directory.entries.resolveIssued(this, entry, "ZIP")
         val member = directory.memberOf(this, listed)
         val method = member.method
-        // Only the built-in engines stream. A registry that replaces one decodes in memory, through it.
-        // Each reads its input from the archive as it decodes.
-        val builtIn = when (method) {
+        // STORE and DEFLATE stream through the reader's own engines; a registry that replaces one
+        // decodes in memory, through it. Another method streams through the decoder registered
+        // for it, unless a method binding owns its framing. Each reads the archive as it decodes.
+        val own = when (method) {
             0 -> Store
             8 -> DeflateDecoding
             9 -> Deflate64Decoding
-            12 -> Bzip2Decoding
-            93 -> ZstdDecoding
-            95 -> XzDecoding
             else -> null
         }
-        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.decoderForZipMethod(method) !== builtIn || codecs.method("zip", method.toString()) != null ||
+        val registered = codecs.decoderForZipMethod(method)
+        val streaming = if (own != null) own.takeIf { registered === it } else registered
+        if (listed.isEncrypted || member.flags and 0x20 != 0 || streaming == null || codecs.method("zip", method.toString()) != null ||
             member.sizedByDescriptor
         ) {
             val bytes = readListed(member, limits, check)
             if (bytes.isNotEmpty()) sink.write(bytes, 0, bytes.size)
             return bytes.size.toLong()
         }
-        return withEntryContext(listed.name, listed.dataOffset) { stream(member, builtIn, sink, limits, check) }
+        return withEntryContext(listed.name, listed.dataOffset) { stream(member, streaming, sink, limits, check) }
     }
 
     /**
@@ -1017,7 +1014,7 @@ public class ZipReader(
 
         /**
          * The methods a ZIP reader decodes without being given a registry: STORE (0), DEFLATE (8)
-         * and Deflate64 (9). Pass [CodecRegistry.DEFAULT], or a registry built from
+         * and Deflate64 (9). Pass `Codecs.REGISTRY`, or a registry built from
          * [CodecRegistry.EMPTY], to read bzip2 (12), LZMA (14), zstd (93), xz (95) or PPMd (98)
          * members. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
          */
@@ -1029,7 +1026,7 @@ public class ZipReader(
         private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
 
         private fun missingMethod(method: Int): String = BOUND_ELSEWHERE[method]?.name?.let {
-            "ZIP method $method ($it) has no decoder in this reader's registry; pass CodecRegistry.DEFAULT, " +
+            "ZIP method $method ($it) has no decoder in this reader's registry; pass Codecs.REGISTRY (the umbrella artifact), " +
                 "or a registry with a $it decoder bound to method $method"
         } ?: "ZIP method $method not supported"
     }

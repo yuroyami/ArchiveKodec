@@ -1,21 +1,13 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.archive.ArchiveFormat
-import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Methods
-import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
-import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
-import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
-import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
-import io.github.yuroyami.archivekodec.codec.ppmd.PpmdMethods
-import io.github.yuroyami.archivekodec.codec.zstd.ZstdMethods
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmSynthetic
 
 /**
- * Immutable codec and ZIP-method bindings. Start with [DEFAULT] or [EMPTY], then use [with]
+ * Immutable codec and ZIP-method bindings. Start with [EMPTY], or with `Codecs.REGISTRY` from the umbrella artifact,, then use [with]
  * to add or replace codecs without changing another reader or the global defaults:
- * `val codecs = CodecRegistry.DEFAULT.with(custom, zipMethod = 93)`.
+ * `val codecs = Codecs.REGISTRY.with(custom, zipMethod = 93)`.
  * Pass the result to [io.github.yuroyami.archivekodec.archive.zip.ZipReader].
  *
  * Decoders and encoders are registered separately. [with] registers both halves of a [Codec];
@@ -62,19 +54,13 @@ public class CodecRegistry private constructor(
      */
     public fun byZipMethod(method: Int): Codec? = zipMethods[method]?.let { byId(it) }
 
-    /**
-     * Codec for a recognized compressed-stream [format], or null for containers,
-     * unknown formats and unavailable implementations. SNAPPY means framed Snappy.
-     */
-    @Deprecated("Use Codecs.byFormat, or decoder(id) with the format's codec id")
-    public fun byFormat(format: ArchiveFormat): Codec? = formatCodec(format)?.let { byId(it) }
 
     /**
      * Return a new registry containing [codec], replacing any implementation with
      * the same id in both directions. Existing ZIP bindings for that id use the replacement,
      * including known methods whose engines were previously unavailable. An explicit
      * [zipMethod] adds or replaces that number's binding; other bindings remain.
-     * This registry and [DEFAULT] stay unchanged. The codec instance is shared.
+     * This registry stays unchanged. The codec instance is shared.
      *
      * @throws IllegalArgumentException if [zipMethod] is outside `0..65535`.
      */
@@ -170,60 +156,11 @@ public class CodecRegistry private constructor(
     override fun toString(): String =
         "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods, methods=${methods.keys.map { it.replace('\u0000', ':') }})"
 
-    /** Built-in defaults; deriving a registry never mutates these bindings. */
+    /** The empty registry; deriving a registry never mutates it. */
     public companion object {
         /** No codecs and no ZIP bindings. Build a registry for a fixed set of methods from here. */
         @JvmField
         public val EMPTY: CodecRegistry = CodecRegistry(emptyMap(), emptyMap(), emptyMap(), emptyMap())
-
-        /**
-         * Built-in engines and known ZIP wire mappings. STORE (0), DEFLATE (8),
-         * DEFLATE64 (9), BZIP2 (12), LZMA (14), ZSTD (93), XZ (95) and PPMD (98) are all available,
-         * and so is every 7z coder and SquashFS compressor the built-in readers know.
-         */
-        @JvmField
-        public val DEFAULT: CodecRegistry = listOf(
-            Codecs.STORE, Codecs.DEFLATE, Codecs.DEFLATE64, Codecs.BZIP2, Codecs.LZMA, Codecs.LZMA2, Codecs.XZ,
-            Codecs.LZIP, Codecs.ZSTD, Codecs.BROTLI, Codecs.PPMD, Codecs.GZIP, Codecs.ZLIB, Codecs.LZ4, Codecs.SNAPPY,
-            Codecs.SNAPPY_FRAMED, Codecs.LZW, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.COMPRESS, Codecs.LZOP,
-        ).fold(EMPTY) { registry, codec -> registry.with(codec) }.let {
-            mapOf(0 to Codecs.STORE, 8 to Codecs.DEFLATE, 9 to Codecs.DEFLATE64, 12 to Codecs.BZIP2,
-                14 to Codecs.LZMA, 93 to Codecs.ZSTD, 95 to Codecs.XZ, 98 to Codecs.PPMD)
-                .entries.fold(it) { registry, (method, codec) -> registry.with(codec, method) }
-        }.withMethod("zip", "14", LzmaMethods.ZIP_LZMA)
-            .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
-            .withMethod("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA)
-            .withMethod("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2)
-            .withMethod("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA)
-            .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
-            .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
-            .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
-            .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
-            .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
-            .withMethod("squashfs", "2", LzmaMethods.SQUASHFS_LZMA)
-            .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
-            .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ)
-            .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
-            .withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
-            .let { registry -> LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(registry) { r, (id, filter) -> r.withMethod("7z", id, filter) } }
-
-        /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */
-        @JvmSynthetic
-        internal fun formatCodec(format: ArchiveFormat): CodecId? = when (format) {
-            ArchiveFormat.GZIP -> CodecId.GZIP
-            ArchiveFormat.ZLIB -> CodecId.ZLIB
-            ArchiveFormat.LZ4 -> CodecId.LZ4
-            ArchiveFormat.SNAPPY -> CodecId.SNAPPY_FRAMED
-            ArchiveFormat.BZIP2 -> CodecId.BZIP2
-            ArchiveFormat.XZ -> CodecId.XZ
-            ArchiveFormat.LZIP -> CodecId.LZIP
-            ArchiveFormat.COMPRESS -> CodecId.COMPRESS
-            ArchiveFormat.LZOP -> CodecId.LZOP
-            ArchiveFormat.LZMA -> CodecId.LZMA
-            ArchiveFormat.ZSTD -> CodecId.ZSTD
-            ArchiveFormat.BROTLI -> CodecId.BROTLI
-            else -> null
-        }
     }
 }
 

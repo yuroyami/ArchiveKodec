@@ -9,11 +9,10 @@
   a reader that holds it no longer keeps the encoder.
 - Changed: a `ZipReader` made without a registry decodes only ZIP's own methods, STORE, DEFLATE
   and Deflate64 (`ZipReader.METHODS`). A bzip2, LZMA, zstd, xz or PPMd member then throws
-  `ArchiveUnsupportedException` that names the method and says to pass `CodecRegistry.DEFAULT`.
+  `ArchiveUnsupportedException` that names the method and says to pass `Codecs.REGISTRY`.
   `ArchiveKodec.open` still reads every method. The listing still names those methods.
   `ArchiveOpenOptions.codecs` is now nullable and defaults to null, which means each reader's
   own methods. A consumer that reads only ZIP no longer keeps every codec.
-- Deprecated: `CodecRegistry.byFormat`. Use `Codecs.byFormat`.
 - Changed: each format owns its detection. Every reader has a public descriptor, such as
   `TarReader.FORMAT` and `ZipReader.FORMAT`, with its own header probe; ZIP's footer search is
   ZIP's fallback probe (`FormatSpec.fallback`). `FormatRegistry` gains `EMPTY`, `of`, `plus` and
@@ -21,8 +20,33 @@
   `FormatRegistry.of(TarReader.FORMAT)`, runs only their probes. `FormatSpec.byHeader`,
   `FormatSpec.layer` and `FormatSpec.recognized` describe header-matched containers, compression
   layers and reader-less streams. `Magic` runs the default registry's header probes and returns
-  the same answers as before. `FormatRegistry.DEFAULT.formats` now lists descriptors in
+  the same answers as before. `Formats.REGISTRY.formats` now lists descriptors in
   detection order, ISO 9660 and TAR first.
+- Changed: packages now follow the modules that 0.3 splits the library into
+  (design/stage-1-module-boundaries.md). Moved, old package to new:
+  - `ArchiveException` and its subclasses `ArchiveFormatException`, `ArchiveSizeException`,
+    `ArchiveUnsupportedException`, `ArchiveIOException`, `ArchiveClosedException`,
+    `ArchivePasswordException` and `ArchiveAuthenticationException`, and
+    `ExperimentalArchiveImplementation`: `io.github.yuroyami.archivekodec` to
+    `io.github.yuroyami.archivekodec.base`. Deprecated Kotlin aliases stay in the old package;
+    Java and Swift name the new one.
+  - `Codecs`: `codec` to the root package.
+  - `Magic`: `archive` to the root package.
+  - `CodecRegistry.DEFAULT` is now `Codecs.REGISTRY`, and `FormatRegistry.DEFAULT` is now
+    `Formats.REGISTRY`, in the root package. `CodecRegistry.byFormat` is removed; use
+    `Codecs.byFormat`.
+  - `CryptoProvider.DEFAULT` is now `BuiltInCryptoProvider`, a public object in
+    `io.github.yuroyami.archivekodec.crypto.builtin`. `ArchiveOpenOptions.crypto` is now
+    nullable and defaults to null, which means the built-in provider.
+  - `PathGuard.isRootDirectory(entry)` is now an extension in the `archive` package; import
+    `io.github.yuroyami.archivekodec.archive.isRootDirectory`. `PathGuard` itself gains
+    `isRootDirectory(entryName, isDirectory)`, which Java and Swift call instead.
+  - `FormatSpec.withDefaultCodecs` is public.
+- Added: `InternalArchiveKodecApi`, an opt-in marker for declarations that are public only so
+  that ArchiveKodec's modules can share them. They carry no compatibility promise.
+- Changed: a ZIP member of a method other than STORE and DEFLATE streams through the decoder
+  registered for it, such as a custom zstd decoder, when no method binding owns the method. It
+  was decoded in memory unless the decoder was the built-in one.
 - Added: `MethodDecoder` and `MethodInput`, a contract for one wire method of one format, such
   as ZIP's method 14 or 7z's coder `030101`. It carries the format's own framing, the coder
   properties and the expected size. `CodecRegistry.withMethod` binds one and `method` resolves
@@ -31,7 +55,7 @@
 - Changed: a `SevenZipReader` made without a registry decodes only 7z's own coders: Copy, LZMA,
   LZMA2, the branch filters, Delta and AES (`SevenZipReader.METHODS`). A DEFLATE, Deflate64,
   bzip2 or PPMd coder then throws `ArchiveUnsupportedException` that says to pass
-  `CodecRegistry.DEFAULT` in `ArchiveOpenOptions.codecs`. `ArchiveKodec.open` still reads every
+  `Codecs.REGISTRY` in `ArchiveOpenOptions.codecs`. `ArchiveKodec.open` still reads every
   coder.
 - Fixed: `ArchiveKodec.open` decodes a compression layer with the decoder in
   `ArchiveOpenOptions.codecs` when that registry has one. It used the built-in decoder always.

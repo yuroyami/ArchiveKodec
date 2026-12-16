@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.xpress
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.lzx.Msb16Reader
 import io.github.yuroyami.archivekodec.codec.lzx.PrefixCode
 

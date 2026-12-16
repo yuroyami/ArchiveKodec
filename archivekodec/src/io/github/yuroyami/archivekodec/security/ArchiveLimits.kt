@@ -4,7 +4,7 @@ import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 /**
  * Immutable decompression policy. Create one with `ArchiveLimits { ... }`, or

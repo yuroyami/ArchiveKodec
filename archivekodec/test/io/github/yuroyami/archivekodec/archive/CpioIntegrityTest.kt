@@ -1,15 +1,16 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.*
+import io.github.yuroyami.archivekodec.Magic
 
 @OptIn(ExperimentalEncodingApi::class)
 class CpioIntegrityTest {
@@ -456,7 +457,7 @@ class CpioIntegrityTest {
         CpioReader(s).use { r ->
             val e = r.entries().first(); assertEquals(size, e.size)
             assertFailsWith<DecompressionBombException> { r.read(e, ArchiveLimits { maxUncompressedBytes = 8 }) }
-            val tooLarge = assertFailsWith<io.github.yuroyami.archivekodec.ArchiveSizeException> { r.read(e, ArchiveLimits.UNBOUNDED) }
+            val tooLarge = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveSizeException> { r.read(e, ArchiveLimits.UNBOUNDED) }
             assertTrue(tooLarge.message!!.contains("ByteArray"))
             assertEquals("alias", tooLarge.entryName)
             assertEquals(e.dataOffset, tooLarge.offset)

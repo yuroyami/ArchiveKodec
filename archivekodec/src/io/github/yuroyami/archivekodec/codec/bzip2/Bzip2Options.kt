@@ -6,7 +6,7 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
- * bzip2 encoder settings for [io.github.yuroyami.archivekodec.codec.Codecs.BZIP2]. Create one
+ * bzip2 encoder settings for [io.github.yuroyami.archivekodec.Codecs.BZIP2]. Create one
  * with `Bzip2Options { level = 1 }`. [level] is the block size in units of 100 kB, as
  * `bzip2 -1` to `bzip2 -9` set it: a smaller block needs less memory to write and to read,
  * and usually compresses a little worse. The default is 9. Instances are immutable.

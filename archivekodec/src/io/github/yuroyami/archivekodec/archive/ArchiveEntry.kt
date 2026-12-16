@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.security.PathGuard
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.util.describeName
@@ -19,7 +20,7 @@ import kotlin.jvm.JvmSynthetic
  * Built-in readers only read entries they listed themselves, or unchanged [copy]
  * results of them. An entry built with a public constructor or builder, an entry from
  * another reader, or a copy with changed metadata is rejected with
- * [io.github.yuroyami.archivekodec.ArchiveFormatException] naming the entry. Public
+ * [io.github.yuroyami.archivekodec.base.ArchiveFormatException] naming the entry. Public
  * construction exists for custom [ArchiveReader] implementations, which locate their
  * own payloads.
  *
@@ -432,3 +433,11 @@ public class ArchiveEntry private constructor(builder: Builder) {
         ): ArchiveEntry = Builder(name, size, isDirectory).apply(configure).build()
     }
 }
+
+/**
+ * Whether [entry] is a directory naming the extraction root, such as `.` or `./`. Callers can
+ * skip this entry before [PathGuard.sanitize], without creating a file or changing the root
+ * directory. Empty or unsafe names and non-directory entries return false. A false result does
+ * not imply safety: validate the remaining name with [PathGuard.sanitize].
+ */
+public fun PathGuard.isRootDirectory(entry: ArchiveEntry): Boolean = isRootDirectory(entry.name, entry.isDirectory)

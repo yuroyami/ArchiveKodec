@@ -1,18 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.archive.ar.ArReader
-import io.github.yuroyami.archivekodec.archive.cab.CabReader
-import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
-import io.github.yuroyami.archivekodec.archive.iso.IsoReader
-import io.github.yuroyami.archivekodec.archive.rar.RarReader
-import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
-import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
-import io.github.yuroyami.archivekodec.archive.tar.TarReader
-import io.github.yuroyami.archivekodec.archive.wim.WimReader
-import io.github.yuroyami.archivekodec.archive.zip.ZipReader
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmSynthetic
@@ -24,7 +13,7 @@ import kotlin.jvm.JvmSynthetic
  * override a short built-in signature. Probe failures propagate and never trigger a fallback.
  *
  * Order is precedence: the first descriptor that matches wins. [DEFAULT] lists the built-in
- * formats in [Magic]'s order, ISO 9660 first and TAR second, because their headers can hold
+ * formats in `Magic`'s order, ISO 9660 first and TAR second, because their headers can hold
  * the shorter signatures of other formats.
  *
  * Header probes share one read of up to 512 bytes. Custom probes receive the complete source
@@ -91,32 +80,6 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
         /** A registry of [specs] in this order; a later descriptor with the same id as an earlier one is dropped. */
         @JvmStatic
         public fun of(vararg specs: FormatSpec): FormatRegistry = FormatRegistry(specs.distinctBy { it.id })
-
-        /**
-         * Built-in header rules; TAR, ZIP, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM and SquashFS
-         * readers, with ZIP's footer search as a fallback; and the compression layers that
-         * [io.github.yuroyami.archivekodec.ArchiveKodec.open] removes, one at most: gzip, bzip2,
-         * xz, lzip, Unix compress, lzop, zstd, LZ4 and framed Snappy. A zlib stream is detected
-         * but not opened. LZMA and BROTLI never sniff automatically, but can be replaced and
-         * selected explicitly by id.
-         */
-        @JvmField
-        public val DEFAULT: FormatRegistry = of(
-            IsoReader.FORMAT,
-            TarReader.FORMAT,
-            Layers.GZIP,
-            // The facade reads every method it has a codec for, not only each format's own.
-            ZipReader.FORMAT.withDefaultCodecs(CodecRegistry.DEFAULT),
-            Layers.XZ, Layers.ZSTD, Layers.LZIP, Layers.COMPRESS, Layers.LZOP, Layers.LZ4, Layers.SNAPPY, Layers.BZIP2,
-            SevenZipReader.FORMAT.withDefaultCodecs(CodecRegistry.DEFAULT),
-            ArReader.FORMAT,
-            CpioReader.FORMAT,
-            RarReader.FORMAT,
-            CabReader.FORMAT,
-            SquashfsReader.FORMAT,
-            WimReader.FORMAT,
-            Layers.ZLIB, Layers.LZMA, Layers.BROTLI,
-        )
 
         /** The first 512 bytes of [source], or all of it when shorter. */
         @JvmSynthetic

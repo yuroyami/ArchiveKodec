@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * The memory both PPMd models live in. Contexts, symbol states and free-list nodes sit at

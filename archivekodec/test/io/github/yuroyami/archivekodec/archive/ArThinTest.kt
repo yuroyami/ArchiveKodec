@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Formats
 
 /** GNU thin ar archives (#125): `ar rcT thin.a member.o sub/data.txt` from GNU binutils. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -49,7 +50,7 @@ class ArThinTest {
             assertContentEquals(data, reader.read(text))
         }
         assertEquals(listOf("member.o", "sub/data.txt"), requested)
-        ArchiveKodec.open(thin, FormatRegistry.DEFAULT, options = ArchiveOpenOptions { externalMembers = resolver }).use { reader ->
+        ArchiveKodec.open(thin, Formats.REGISTRY, options = ArchiveOpenOptions { externalMembers = resolver }).use { reader ->
             assertContentEquals(data, reader.read(reader.entries()[1]))
         }
     }

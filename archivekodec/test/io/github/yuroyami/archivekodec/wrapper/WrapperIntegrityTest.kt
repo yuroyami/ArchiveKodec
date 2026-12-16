@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.wrapper
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.hex
 import kotlin.test.Test
@@ -55,7 +55,7 @@ class WrapperIntegrityTest {
         val broken = second.copyOf().also { it[it.size - 8] = (it[it.size - 8].toInt() xor 1).toByte() }
         assertFailsWith<ArchiveFormatException> { Gzip.decompress(first + broken) }
         for (n in 1 until second.size) {
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchiveException> {
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveException> {
                 Gzip.decompress(first + second.copyOf(n))
             }
         }

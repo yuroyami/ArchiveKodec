@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
-import io.github.yuroyami.archivekodec.codec.deflate.LengthLimitedHuffman
+import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**

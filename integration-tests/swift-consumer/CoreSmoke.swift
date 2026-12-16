@@ -455,24 +455,21 @@ try rawDirectoryReader.close()
 precondition(rawDirectorySource.closes == 1)
 
 // Root directory entries are skipped explicitly; strict file destinations still fail.
-func pathEntry(_ name: String, directory: Bool) -> ArchiveEntry {
-    try! ArchiveEntry(name: name, size: 0, isDirectory: directory)
-}
 for name in [".", "./", "./.", ".\\.\\"] {
-    precondition(PathGuard.shared.isRootDirectory(entry: pathEntry(name, directory: true)))
-    precondition(!PathGuard.shared.isRootDirectory(entry: pathEntry(name, directory: false)))
+    precondition(PathGuard.shared.isRootDirectory(entryName: name, isDirectory: true))
+    precondition(!PathGuard.shared.isRootDirectory(entryName: name, isDirectory: false))
     precondition(!PathGuard.shared.isSafe(entryName: name))
     expectFailure("root file path \(name)", check: { $0 is ArchivePathException && $0.entryName == name }) {
         _ = try PathGuard.shared.sanitize(entryName: name)
     }
 }
 for name in ["", "/", "../", "./C:/", ".\\..\\.", ".\u{0}/"] {
-    precondition(!PathGuard.shared.isRootDirectory(entry: pathEntry(name, directory: true)))
+    precondition(!PathGuard.shared.isRootDirectory(entryName: name, isDirectory: true))
     expectFailure("invalid directory path \(name.debugDescription)", check: { $0 is ArchivePathException && $0.entryName == name }) {
         _ = try PathGuard.shared.sanitize(entryName: name)
     }
 }
-precondition(!PathGuard.shared.isRootDirectory(entry: pathEntry("./sub/", directory: true)))
+precondition(!PathGuard.shared.isRootDirectory(entryName: "./sub/", isDirectory: true))
 
 // Frozen BSD tar/cpio archives exercise the documented loop through Objective-C short reads.
 let rootArchives: [String] = [
@@ -562,7 +559,7 @@ for encoded in rootArchives {
     var names = Set<String>()
     var skipped = 0
     for entry in try reader.entries() {
-        if PathGuard.shared.isRootDirectory(entry: entry) { skipped += 1; continue }
+        if PathGuard.shared.isRootDirectory(entryName: entry.name, isDirectory: entry.isDirectory) { skipped += 1; continue }
         let name = try PathGuard.shared.sanitize(entryName: entry.name)
         names.insert(name)
         let payload = try reader.read(entry: entry, limits: limits)

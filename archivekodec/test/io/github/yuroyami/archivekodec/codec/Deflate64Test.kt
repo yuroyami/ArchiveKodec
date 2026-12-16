@@ -19,6 +19,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
+import io.github.yuroyami.archivekodec.Codecs
 
 /** Deflate64, ZIP method 9 (#127). */
 @OptIn(ExperimentalEncodingApi::class)
@@ -62,7 +63,7 @@ class Deflate64Test {
         assertEquals(116_542, output.size)
         assertEquals(0xDC84A295L, Crc32.of(output))
         assertContentEquals(expected, output)
-        assertSame(Codecs.DEFLATE64, CodecRegistry.DEFAULT.byZipMethod(9))
+        assertSame(Codecs.DEFLATE64, Codecs.REGISTRY.byZipMethod(9))
         assertSame(Codecs.DEFLATE64, Codecs.byId(CodecId.DEFLATE64))
     }
 

@@ -12,11 +12,16 @@ import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.base.ArchiveClosedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 /**
  * Top-level entry point for the library. Use it to detect an archive format, get a
@@ -48,7 +53,7 @@ public object ArchiveKodec {
     /** Detect the format of a header buffer. */
     @JvmStatic
     public fun sniff(header: ByteArray): ArchiveFormat =
-        FormatRegistry.DEFAULT.sniff(ByteArrayRandomAccessSource(header))?.id ?: ArchiveFormat.UNKNOWN
+        Formats.REGISTRY.sniff(ByteArrayRandomAccessSource(header))?.id ?: ArchiveFormat.UNKNOWN
 
     /**
      * Detect the format of a seekable source. Reads up to the first 512 bytes, plus the
@@ -59,7 +64,7 @@ public object ArchiveKodec {
      */
     @Throws(ArchiveException::class)
     @JvmStatic
-    public fun sniff(source: RandomAccessSource): ArchiveFormat = sniff(source, FormatRegistry.DEFAULT)
+    public fun sniff(source: RandomAccessSource): ArchiveFormat = sniff(source, Formats.REGISTRY)
 
     /**
      * Detect with [formats], including custom probes beyond the built-in header.
@@ -205,7 +210,7 @@ public object ArchiveKodec {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun open(bytes: ByteArray, limits: ArchiveLimits): ArchiveReader =
-        openBytes(bytes, FormatRegistry.DEFAULT, null, options(null, limits))
+        openBytes(bytes, Formats.REGISTRY, null, options(null, limits))
 
     /**
      * Open archive [bytes] with explicit filename decoding and default limits.
@@ -230,7 +235,7 @@ public object ArchiveKodec {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun open(bytes: ByteArray, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits): ArchiveReader =
-        openBytes(bytes, FormatRegistry.DEFAULT, null, options(nameDecoder, limits))
+        openBytes(bytes, Formats.REGISTRY, null, options(nameDecoder, limits))
 
     /**
      * Open a container reader for a seekable [source], dispatching on the sniffed
@@ -269,7 +274,7 @@ public object ArchiveKodec {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun open(source: RandomAccessSource, limits: ArchiveLimits): ArchiveReader =
-        openSource(source, FormatRegistry.DEFAULT, null, options(null, limits), true)
+        openSource(source, Formats.REGISTRY, null, options(null, limits), true)
 
     /**
      * Open with explicit filename decoding; ZIP Unicode metadata still takes precedence.
@@ -301,7 +306,7 @@ public object ArchiveKodec {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun open(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits): ArchiveReader =
-        openSource(source, FormatRegistry.DEFAULT, null, options(nameDecoder, limits), true)
+        openSource(source, Formats.REGISTRY, null, options(nameDecoder, limits), true)
 
     /**
      * Open using [formats] and [options]. A non-null [format] selects its identifier
@@ -351,7 +356,7 @@ public object ArchiveKodec {
     @JvmOverloads
     public fun open(
         source: RandomAccessSource, format: String?, options: ArchiveOpenOptions = ArchiveOpenOptions.DEFAULT,
-    ): ArchiveReader = open(source, FormatRegistry.DEFAULT, format, options)
+    ): ArchiveReader = open(source, Formats.REGISTRY, format, options)
 
     /**
      * Open borrowed archive bytes as a default-registered format, or detect when null.
@@ -363,7 +368,7 @@ public object ArchiveKodec {
     @JvmOverloads
     public fun open(
         bytes: ByteArray, format: String?, options: ArchiveOpenOptions = ArchiveOpenOptions.DEFAULT,
-    ): ArchiveReader = open(bytes, FormatRegistry.DEFAULT, format, options)
+    ): ArchiveReader = open(bytes, Formats.REGISTRY, format, options)
 
     private fun options(names: ArchiveNameDecoder?, policy: ArchiveLimits): ArchiveOpenOptions =
         if (names == null && policy === ArchiveLimits.DEFAULT) ArchiveOpenOptions.DEFAULT
@@ -393,7 +398,7 @@ public object ArchiveKodec {
      */
     private fun unwrap(spec: FormatSpec, bytes: ByteArray, options: ArchiveOpenOptions): ByteArray {
         val codec = spec.layer!!
-        val decoder = options.codecs?.decoder(codec) ?: CodecRegistry.DEFAULT.decoder(codec)
+        val decoder = options.codecs?.decoder(codec) ?: Codecs.REGISTRY.decoder(codec)
             ?: throw ArchiveUnsupportedException("no decoder for ${spec.id.id}", offset = 0)
         return decoder.decompress(bytes, options.limits)
     }

@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.io.encoding.Base64
@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /** Zstandard (#12, #13). Fixtures come from libzstd 1.5 through python-zstandard; encoder output was checked with it. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -410,7 +411,7 @@ class ZstdTest {
     fun facadeAndRegistry() {
         assertContentEquals(hello, ArchiveKodec.decompress(checked))
         assertSame(Codecs.ZSTD, ArchiveKodec.zstd)
-        assertSame(Codecs.ZSTD, CodecRegistry.DEFAULT.byZipMethod(93))
+        assertSame(Codecs.ZSTD, Codecs.REGISTRY.byZipMethod(93))
     }
 
     @Test

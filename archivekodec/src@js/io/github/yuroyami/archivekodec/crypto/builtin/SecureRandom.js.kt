@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 // A Kotlin/JS ByteArray is an Int8Array. getRandomValues fills at most 65,536 bytes per call.
 internal actual fun secureRandomBytes(count: Int): ByteArray {

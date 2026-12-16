@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * LZX decoder, as used by Microsoft cabinets and WIM images. An LZX stream is a series of

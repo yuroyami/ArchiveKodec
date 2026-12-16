@@ -16,6 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 class ArchiveErrorContractTest {
     @Test
@@ -34,7 +36,7 @@ class ArchiveErrorContractTest {
     fun unsupportedFormatsHaveASeparateTypedCategory() {
         assertFailsWith<ArchiveUnsupportedException> {
             // A zlib stream is recognized, but open removes no zlib layer and no reader opens it.
-            ArchiveKodec.open(ByteArrayRandomAccessSource(io.github.yuroyami.archivekodec.codec.Codecs.ZLIB.compress(ByteArray(14))))
+            ArchiveKodec.open(ByteArrayRandomAccessSource(io.github.yuroyami.archivekodec.Codecs.ZLIB.compress(ByteArray(14))))
         }
     }
 

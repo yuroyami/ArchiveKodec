@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import java.io.IOException
 import java.io.RandomAccessFile
 

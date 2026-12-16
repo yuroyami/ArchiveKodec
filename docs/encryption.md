@@ -2,7 +2,7 @@
 
 The core reads encrypted ZIP and 7z archives and writes encrypted ZIP archives on every
 platform, with no extra artifact. It has no 7z writer, so it cannot write encrypted 7z. Give
-the reader a password. AES comes from `CryptoProvider.DEFAULT`, the built-in provider.
+the reader a password. AES comes from `BuiltInCryptoProvider`, the built-in provider.
 
 ## Read
 
@@ -62,7 +62,7 @@ RAR archives with encrypted members or headers are refused, as
 
 ## The built-in provider
 
-`CryptoProvider.DEFAULT` holds AES, HMAC-SHA1, PBKDF2 and a secure random source, all in
+`BuiltInCryptoProvider` holds AES, HMAC-SHA1, PBKDF2 and a secure random source, all in
 common Kotlin:
 
 - The AES is a port of the constant-time AES of [BearSSL](https://bearssl.org). It uses no

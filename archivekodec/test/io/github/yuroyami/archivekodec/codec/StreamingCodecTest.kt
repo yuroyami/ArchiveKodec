@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -12,6 +12,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /** Streaming DEFLATE, zlib and gzip (#154, Stage 2): sessions out, sources in, any chunking. */
 class StreamingCodecTest {
@@ -119,7 +120,7 @@ class StreamingCodecTest {
         val input = data(200_000, 5)
         for (codec in codecs) {
             val stream = codec.compress(input)
-            assertFailsWith<io.github.yuroyami.archivekodec.ArchiveException>("${codec.id} cut") { decode(codec, stream.copyOf(stream.size - 3), 1000) }
+            assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveException>("${codec.id} cut") { decode(codec, stream.copyOf(stream.size - 3), 1000) }
             assertFailsWith<DecompressionBombException>("${codec.id} size") { decode(codec, stream, 1000, ArchiveLimits { maxUncompressedBytes = 100_000 }) }
         }
         assertFailsWith<ArchiveFormatException> { decode(Codecs.ZLIB, Codecs.ZLIB.compress(input) + byteArrayOf(1), 1000) }

@@ -1,13 +1,14 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.checksum.Crc64
 import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.readU32Le
+import io.github.yuroyami.archivekodec.util.LzOutput
 
 /**
  * The .xz container (Tukaani "The .xz File Format" 1.1.0): stream header, blocks whose

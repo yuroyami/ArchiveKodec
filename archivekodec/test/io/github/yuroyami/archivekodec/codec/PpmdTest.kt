@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7z
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdZip
@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * PPMd (#15). The archives were written by 7-Zip 23.01; the inputs come from the generators
@@ -549,8 +550,8 @@ class PpmdTest {
     @Test
     fun facadeAndRegistry() {
         assertSame(Codecs.PPMD, ArchiveKodec.ppmd)
-        assertSame(Codecs.PPMD, CodecRegistry.DEFAULT.byZipMethod(98))
-        assertSame(Codecs.PPMD, CodecRegistry.DEFAULT.byName("PPMd"))
+        assertSame(Codecs.PPMD, Codecs.REGISTRY.byZipMethod(98))
+        assertSame(Codecs.PPMD, Codecs.REGISTRY.byName("PPMd"))
     }
 
     @Test

@@ -20,6 +20,7 @@ import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.ceil
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 internal expect fun cpuNanos(): Double
 internal expect fun consume(value: Any)
@@ -136,7 +137,7 @@ private fun runCryptoBenchmarks(platform: String, profile: String) {
     val samples = if (profile == "smoke") 3 else 5
     println("BENCHMARK_META {\"platform\":${quote(platform)},\"runtime\":${quote(runtime())}," +
         "\"profile\":${quote(profile)},\"suite\":\"crypto\",\"corpus_version\":1,\"samples\":$samples}")
-    val crypto = CryptoProvider.DEFAULT
+    val crypto = BuiltInCryptoProvider
     val key128 = ByteArray(16) { it.toByte() }
     val key256 = ByteArray(32) { it.toByte() }
     val iv = ByteArray(16) { (3 * it).toByte() }

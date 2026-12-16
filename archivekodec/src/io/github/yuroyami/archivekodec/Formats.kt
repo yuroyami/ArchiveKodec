@@ -1,0 +1,46 @@
+package io.github.yuroyami.archivekodec
+
+import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.archive.ar.ArReader
+import io.github.yuroyami.archivekodec.archive.cab.CabReader
+import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
+import io.github.yuroyami.archivekodec.archive.iso.IsoReader
+import io.github.yuroyami.archivekodec.archive.rar.RarReader
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
+import io.github.yuroyami.archivekodec.archive.tar.TarReader
+import io.github.yuroyami.archivekodec.archive.wim.WimReader
+import io.github.yuroyami.archivekodec.archive.zip.ZipReader
+import kotlin.jvm.JvmField
+
+/**
+ * The formats built into the umbrella artifact. A format module alone offers only its own
+ * descriptor, such as `TarReader.FORMAT`; combine descriptors with [FormatRegistry.of].
+ */
+public object Formats {
+    /**
+     * Built-in header rules; TAR, ZIP, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM and SquashFS
+     * readers, with ZIP's footer search as a fallback; and the compression layers that
+     * [ArchiveKodec.open] removes, one at most: gzip, bzip2,
+     * xz, lzip, Unix compress, lzop, zstd, LZ4 and framed Snappy. A zlib stream is detected
+     * but not opened. LZMA and BROTLI never sniff automatically, but can be replaced and
+     * selected explicitly by id.
+     */
+    @JvmField
+    public val REGISTRY: FormatRegistry = FormatRegistry.of(
+        IsoReader.FORMAT,
+        TarReader.FORMAT,
+        Layers.GZIP,
+        // The facade reads every method it has a codec for, not only each format's own.
+        ZipReader.FORMAT.withDefaultCodecs(Codecs.REGISTRY),
+        Layers.XZ, Layers.ZSTD, Layers.LZIP, Layers.COMPRESS, Layers.LZOP, Layers.LZ4, Layers.SNAPPY, Layers.BZIP2,
+        SevenZipReader.FORMAT.withDefaultCodecs(Codecs.REGISTRY),
+        ArReader.FORMAT,
+        CpioReader.FORMAT,
+        RarReader.FORMAT,
+        CabReader.FORMAT,
+        SquashfsReader.FORMAT,
+        WimReader.FORMAT,
+        Layers.ZLIB, Layers.LZMA, Layers.BROTLI,
+    )
+}

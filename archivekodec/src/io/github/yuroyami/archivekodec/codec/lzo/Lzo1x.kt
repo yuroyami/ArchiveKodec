@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzo
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /**
  * LZO1X decoder, for every LZO1X compression level (they share one format), as SquashFS

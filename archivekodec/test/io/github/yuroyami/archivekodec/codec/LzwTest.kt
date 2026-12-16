@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.lzw.Lzw
 import io.github.yuroyami.archivekodec.codec.lzw.LzwBitOrder
 import io.github.yuroyami.archivekodec.codec.lzw.LzwOptions
@@ -15,6 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 class LzwTest {
 

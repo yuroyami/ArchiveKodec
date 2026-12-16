@@ -9,10 +9,11 @@ import javax.crypto.spec.SecretKeySpec
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /** The test provider and the built-in provider agree with javax.crypto, so the common tests rest on correct primitives. */
 class TestCryptoJvmTest {
-    private val providers = listOf(TestCrypto(), CryptoProvider.DEFAULT)
+    private val providers = listOf(TestCrypto(), BuiltInCryptoProvider)
     private val random = Random(42)
 
     @Test

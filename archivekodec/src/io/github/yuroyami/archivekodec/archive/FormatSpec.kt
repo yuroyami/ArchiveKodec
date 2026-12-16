@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
@@ -97,10 +97,11 @@ public class FormatSpec private constructor(
 
     /**
      * This descriptor with a factory that gives the reader [codecs] when the options give none,
-     * so the facade reads every method it has a codec for, not only the format's own.
+     * so a registry can read every method it has a codec for, not only the format's own.
+     * `Formats.REGISTRY` gives ZIP and 7z the umbrella's `Codecs.REGISTRY` this way.
+     * A descriptor without a reader is returned unchanged.
      */
-    @JvmSynthetic
-    internal fun withDefaultCodecs(codecs: CodecRegistry): FormatSpec = FormatSpec(id, matcher, header,
+    public fun withDefaultCodecs(codecs: CodecRegistry): FormatSpec = FormatSpec(id, matcher, header,
         factory?.let { open -> FormatReaderFactory { source, options -> open.open(source, if (options.codecs == null) options.copy { this.codecs = codecs } else options) } },
         layer, fallback)
 

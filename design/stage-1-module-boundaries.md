@@ -105,7 +105,7 @@ object becomes a thin `Codec` that delegates to both. It is what the `Codecs` fa
 facade, which already has the same function. Method keys use the format's string id, not
 `ArchiveFormat`.
 
-`CodecRegistry.DEFAULT` keeps its meaning (every built-in codec and binding) until Step 5. It
+`CodecRegistry.DEFAULT` keeps its meaning (every built-in codec and binding) until Step 4. It
 then moves to the umbrella as `Codecs.REGISTRY`, because a class in `base` cannot list codecs
 from modules that depend on `base`.
 
@@ -179,7 +179,7 @@ public class MethodInput(
   a layer decodes it with `options.codecs?.decoder(codecId)`, then the umbrella's registry. The
   one-layer rule stays.
 - `FormatRegistry.EMPTY`, `FormatRegistry.of(vararg specs)` and `plus` compose registries.
-  `FormatRegistry.DEFAULT` moves to the umbrella in Step 5 as `Formats.REGISTRY`.
+  `FormatRegistry.DEFAULT` moves to the umbrella in Step 4 as `Formats.REGISTRY`.
 - **Order.** Today `Magic.sniff` decides precedence: ISO before TAR, TAR before short
   signatures, then the rest. `FormatRegistry.DEFAULT` lists specs in that order, and every header
   matcher receives the same 512-byte header. A test asserts that the registry and `Magic.sniff`
@@ -295,6 +295,34 @@ changelog line.
 3. Update `jvm-module` so that each module writes its own `module-info` with `requires` and
    `exports`.
 4. Add the classpath test, the ABI dumps and the publication of the new modules.
+
+## Step 4 as built
+
+Step 4 found these, which the table above did not foresee:
+
+- **Two more module edges.** Brotli inflates its static dictionary, which ships DEFLATE-packed,
+  so `brotli` depends on `flate`. RAR 2.9 blocks may be PPMd var.H, which the RAR unpacker
+  decodes with `Ppmd7`, so `rar` depends on `ppmd`. Both are small, and the alternative (a
+  second copy of the dictionary or of the model) costs more than the edge.
+- **The defaults moved in Step 4, not Step 5.** `CodecRegistry.DEFAULT` and
+  `FormatRegistry.DEFAULT` named every module, so the package map could not hold while they
+  stayed in `codec` and `archive`. They are now `Codecs.REGISTRY` and `Formats.REGISTRY`.
+  `FormatSpec.withDefaultCodecs` is public, because the umbrella builds `Formats.REGISTRY` with
+  it.
+- **Shared helpers moved down.** `LzOutput` (used by LZMA, zstd, brotli and PPMd) moved to
+  `util`, and `LengthLimitedHuffman` (used by DEFLATE, bzip2 and brotli) to `codec.huffman`.
+- **Format-specific ciphers moved up.** ZipCrypto and WinZip AES moved to `archive.zip`, and 7z
+  AES to `archive.sevenzip`. `crypto` keeps the provider API and two small helpers.
+- **`PathGuard.isRootDirectory(entry)`** took an `ArchiveEntry`, so `PathGuard` (in `security`)
+  named `archive`. `PathGuard` now takes the name and kind, and the entry form is an extension in
+  `archive`.
+- **Error mapping.** Adding entry context mapped `InflateException` to `ArchiveFormatException`
+  by naming it. A marker interface in `base`, `MalformedInputFailure`, now carries that.
+- **ZIP streaming.** ZIP streamed bzip2, zstd and xz members only through the built-in decoders,
+  which it named. It now streams through whatever decoder the registry holds for the method,
+  unless a method binding owns it. Output is still capped at the declared size and CRC-checked.
+- `ModuleMapTest` (JVM) holds the package table and the dependency table and checks both on
+  every test run.
 
 ## Risks
 

@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
+import io.github.yuroyami.archivekodec.Codecs
 
 class CodecRatioTest {
     private val codecs = Codecs.implemented.map { Codecs.byId(it)!! }

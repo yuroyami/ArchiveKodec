@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 /**
  * What an [Inflate.inflate] or

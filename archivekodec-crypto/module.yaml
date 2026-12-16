@@ -34,7 +34,7 @@ dependencies:
 
 settings:
   kotlin:
-    optIns: [ io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation ]
+    optIns: [ io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation ]
   android:
     namespace: io.github.yuroyami.archivekodec.crypto.platform
   publishing:

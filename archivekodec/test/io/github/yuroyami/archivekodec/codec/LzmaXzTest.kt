@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /** LZMA, LZMA2 and xz (#18, #19, #20). Fixtures come from xz 5.4 and CPython's lzma; encoder output was checked with liblzma. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -505,7 +506,7 @@ class LzmaXzTest {
         assertSame(Codecs.XZ, ArchiveKodec.xz)
         assertSame(Codecs.LZMA, ArchiveKodec.lzma)
         assertSame(Codecs.LZMA2, ArchiveKodec.lzma2)
-        assertSame(Codecs.LZMA, CodecRegistry.DEFAULT.byZipMethod(14))
+        assertSame(Codecs.LZMA, Codecs.REGISTRY.byZipMethod(14))
     }
 
     @Test
@@ -517,7 +518,7 @@ class LzmaXzTest {
 
     @Test
     fun zipMethodFourteenEntriesRead() {
-        ZipReader(ByteArrayRandomAccessSource(zip14), CodecRegistry.DEFAULT).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(zip14), Codecs.REGISTRY).use { reader ->
             val entry = reader.entries().single()
             assertEquals(14, entry.zipMethod)
             assertEquals(CodecId.LZMA, entry.codec)

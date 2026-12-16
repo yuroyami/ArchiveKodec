@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /** An FSE decoding table (RFC 8878 4.1.1): per state, a symbol, a bit count and a baseline. */
 internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: IntArray, val baselines: IntArray) {

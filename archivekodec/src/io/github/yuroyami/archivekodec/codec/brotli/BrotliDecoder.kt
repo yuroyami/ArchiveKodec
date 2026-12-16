@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.codec.lzma.LzOutput
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**

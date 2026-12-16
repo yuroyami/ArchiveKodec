@@ -27,9 +27,9 @@ package io.github.yuroyami.archivekodec.codec.deflate
 
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import io.github.yuroyami.archivekodec.checksum.Checksum
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -66,7 +66,7 @@ import io.github.yuroyami.archivekodec.util.readU16Le
  * private [State] created per call.
  *
  * This is a supported low-level public API for callers handling raw RFC 1951
- * streams. The registered [io.github.yuroyami.archivekodec.codec.Codecs.DEFLATE]
+ * streams. The registered [io.github.yuroyami.archivekodec.Codecs.DEFLATE]
  * codec provides the common [io.github.yuroyami.archivekodec.codec.Codec] interface.
  */
 public object Inflate {
@@ -116,7 +116,7 @@ public object Inflate {
      *
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
      * @throws ArchiveFormatException if bytes remain after the DEFLATE stream.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
      */
     @Throws(ArchiveException::class)

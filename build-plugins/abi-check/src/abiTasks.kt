@@ -81,6 +81,7 @@ fun updateJvmAbi(
 /**
  * Writes the merged klib ABI dump of [platforms], in the same format as the Kotlin Gradle plugin.
  * No plugin reference gives the klibs, so this reads them from the build folder: run `./kotlin build` first.
+ * Every platform must have a klib, so the check compares what was really compiled.
  */
 @TaskAction(ExecutionAvoidance.Disabled)
 fun dumpKlibAbi(
@@ -90,18 +91,60 @@ fun dumpKlibAbi(
     buildDir: String,
     @Output dumpFile: Path,
 ) {
+    mergeKlibDumps(moduleName, platforms, buildDir, baseline = null).print(dumpFile.createParentDirectories().toFile())
+}
+
+/**
+ * Like [dumpKlibAbi], but a platform this host cannot compile, such as an Apple target on Linux,
+ * is inferred from the compiled ones and from [baseline], the committed dump, as the Kotlin Gradle
+ * plugin does. Only `updateKlibAbi` uses it; the check still needs every klib.
+ */
+@TaskAction(ExecutionAvoidance.Disabled)
+fun dumpKlibAbiInferring(
+    moduleName: String,
+    platforms: List<String>,
+    buildDir: String,
+    @Input(inferTaskDependency = false) baseline: Path,
+    @Output dumpFile: Path,
+) {
+    mergeKlibDumps(moduleName, platforms, buildDir, baseline).print(dumpFile.createParentDirectories().toFile())
+}
+
+private fun mergeKlibDumps(moduleName: String, platforms: List<String>, buildDir: String, baseline: Path?): KlibDump {
     val tools = AbiTools.getInstance(AbiTools::class.java.classLoader)
     val merged: KlibDump = tools.createKlibDump()
+    val missing = ArrayList<String>()
     for (platform in platforms) {
         val task = platform.replaceFirstChar { it.uppercase() }
         // Native platforms compile a debug and a release klib. Web platforms compile one.
         val klib = listOf("_${moduleName}_compile${task}Debug", "_${moduleName}_compile$task")
             .map { Path(buildDir, "tasks", it, "$moduleName.klib") }
             .firstOrNull { it.exists() }
-            ?: error("No $platform klib of $moduleName. Run `./kotlin build -p $platform` first.")
+        if (klib == null) {
+            check(baseline != null && isAppleTarget(platform) && !isMacHost()) {
+                "No $platform klib of $moduleName. Run `./kotlin build -p $platform` first."
+            }
+            missing += platform
+            continue
+        }
         val dump = tools.extractKlibAbi(klib.toFile())
         println("$platform: ${dump.targets}")
         merged.merge(dump)
     }
-    merged.print(dumpFile.createParentDirectories().toFile())
+    if (missing.isNotEmpty()) {
+        check(merged.targets.isNotEmpty()) { "No klib of $moduleName to infer ${missing.joinToString()} from." }
+        val old = tools.loadKlibDump(baseline!!.toFile())
+        for (platform in missing) {
+            val target = old.targets.firstOrNull { it.configurableName == platform }
+                ?: error("$baseline has no $platform target to infer from.")
+            merged.merge(merged.inferAbiForUnsupportedTarget(old, target))
+            println("$platform: inferred, because this host cannot compile it. Check it with `./kotlin check klibAbi` on macOS.")
+        }
+    }
+    return merged
 }
+
+private fun isAppleTarget(platform: String): Boolean =
+    listOf("ios", "macos", "tvos", "watchos").any { platform.startsWith(it) }
+
+private fun isMacHost(): Boolean = System.getProperty("os.name").startsWith("Mac")

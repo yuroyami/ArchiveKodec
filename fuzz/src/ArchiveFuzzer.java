@@ -1,10 +1,11 @@
-import io.github.yuroyami.archivekodec.ArchiveException;
+import io.github.yuroyami.archivekodec.base.ArchiveException;
 import io.github.yuroyami.archivekodec.ArchiveKodec;
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry;
 import io.github.yuroyami.archivekodec.archive.FormatRegistry;
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions;
 import io.github.yuroyami.archivekodec.archive.ArchiveReader;
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider;
+import io.github.yuroyami.archivekodec.Formats;
 
 /**
  * Opens the input as the archive format named by the {@code fuzz.format} system property, or
@@ -25,7 +26,7 @@ public final class ArchiveFuzzer {
 
     public static void fuzzerTestOneInput(byte[] data) {
         try {
-            ArchiveReader reader = ArchiveKodec.open(data, FormatRegistry.DEFAULT, FORMAT, OPTIONS);
+            ArchiveReader reader = ArchiveKodec.open(data, Formats.REGISTRY, FORMAT, OPTIONS);
             try {
                 for (ArchiveEntry entry : reader.entries()) {
                     try {

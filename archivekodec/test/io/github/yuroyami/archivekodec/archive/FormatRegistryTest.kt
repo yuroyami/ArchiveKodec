@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.ForeignFacadeFixtures
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -11,7 +11,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.wrapper.Gzip
@@ -25,6 +25,7 @@ import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Formats
 
 class FormatRegistryTest {
     private val squash = ArchiveFormat("myfs")
@@ -33,7 +34,7 @@ class FormatRegistryTest {
     private val descriptor = FormatSpec(squash,
         matches = { source -> source.size >= 4 && source.readFully(0, 4).decodeToString() == "MYFS" },
         open = { source, options -> TestReader(source, squash, options) })
-    private val registry = FormatRegistry.DEFAULT.with(descriptor)
+    private val registry = Formats.REGISTRY.with(descriptor)
 
     private class TestReader(
         private val source: RandomAccessSource, override val format: ArchiveFormat,
@@ -84,7 +85,7 @@ class FormatRegistryTest {
     @Test fun customReaderIsReachableFromBytesAndSourcesWithoutChangingDefaults() {
         assertSame(descriptor, registry.byId(ArchiveFormat("MYFS")))
         assertSame(descriptor, registry.byName("MYFS"))
-        assertNull(FormatRegistry.DEFAULT.byId(squash))
+        assertNull(Formats.REGISTRY.byId(squash))
         assertNull(registry.byName("missing"))
         assertEquals(ArchiveFormat.UNKNOWN, ArchiveKodec.sniff(bytes))
         assertEquals(squash, ArchiveKodec.sniff(bytes, registry))
@@ -133,7 +134,7 @@ class FormatRegistryTest {
         val iso = FormatSpec("iso9660", { source ->
             source.size >= 32774 && source.readFully(32769, 5).decodeToString() == "CD001"
         }, { s, o -> TestReader(s, ArchiveFormat("iso9660"), o) })
-        val formats = FormatRegistry.DEFAULT.with(iso)
+        val formats = Formats.REGISTRY.with(iso)
         // The built-in rule finds ISO 9660 at byte 32769 behind a zero system area.
         assertEquals(ArchiveFormat.ISO9660, ArchiveKodec.sniff(image))
         assertEquals(ArchiveFormat.TAR, ArchiveKodec.sniff(image.copyOf(32768)))
@@ -145,13 +146,13 @@ class FormatRegistryTest {
     @Test fun allBuiltInRulesShareOneBoundedHeaderRead() {
         for ((content, expected) in listOf(ByteArray(1024) { 65 } to null, ForeignFacadeFixtures.v7 to ArchiveFormat.TAR)) {
             val source = Source(content)
-            val spec = FormatRegistry.DEFAULT.sniff(source)
+            val spec = Formats.REGISTRY.sniff(source)
             assertEquals(expected, spec?.id)
             assertEquals(1, source.reads)
             assertEquals(0, source.closes)
         }
         val source = Source(byteArrayOf())
-        assertNull(FormatRegistry.DEFAULT.sniff(source)); assertEquals(0, source.reads)
+        assertNull(Formats.REGISTRY.sniff(source)); assertEquals(0, source.reads)
     }
 
     @Test fun explicitSelectionSkipsAllProbesAndFooterSearch() {
@@ -223,7 +224,7 @@ class FormatRegistryTest {
         val gzip = FormatSpec(ArchiveFormat.GZIP, { true }, { s, o -> TestReader(s, ArchiveFormat.GZIP, o) })
         val malformed = byteArrayOf(0x1f, 0x8b.toByte(), 8)
         assertFailsWith<ArchiveException> { ArchiveKodec.open(malformed) }
-        ArchiveKodec.open(malformed, FormatRegistry.DEFAULT.with(gzip)).use { assertEquals(ArchiveFormat.GZIP, it.format) }
+        ArchiveKodec.open(malformed, Formats.REGISTRY.with(gzip)).use { assertEquals(ArchiveFormat.GZIP, it.format) }
     }
 
     @Test fun optionsAreSnapshotsAndFactoriesEnforceTheirPolicies() {
@@ -251,10 +252,10 @@ class FormatRegistryTest {
             }
         }
         val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.STORED)))
-        val options = ArchiveOpenOptions { codecs = CodecRegistry.DEFAULT.with(codec) }
+        val options = ArchiveOpenOptions { codecs = Codecs.REGISTRY.with(codec) }
         for (content in listOf(zip, Gzip.compress(zip))) {
-            ArchiveKodec.open(content, FormatRegistry.DEFAULT, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
-            ArchiveKodec.open(Source(content), FormatRegistry.DEFAULT, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
+            ArchiveKodec.open(content, Formats.REGISTRY, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
+            ArchiveKodec.open(Source(content), Formats.REGISTRY, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
         }
         assertEquals(4, calls)
         assertNull(ArchiveOpenOptions.DEFAULT.codecs)

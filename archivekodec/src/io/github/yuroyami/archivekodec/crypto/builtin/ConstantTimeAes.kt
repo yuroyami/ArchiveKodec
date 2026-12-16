@@ -27,7 +27,7 @@
  * SOFTWARE.
  */
 
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 /**
  * AES (FIPS 197) in BearSSL's bitsliced form: no lookup tables and no branch on the key or the

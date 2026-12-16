@@ -1,14 +1,14 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveAuthenticationException
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchivePasswordException
-import io.github.yuroyami.archivekodec.ArchiveClosedException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveIOException
-import io.github.yuroyami.archivekodec.ArchiveSizeException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.codec.deflate.InflateException
+import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchiveClosedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.MalformedInputFailure
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -34,7 +34,7 @@ internal fun ArchiveException.withEntryContext(name: String, fallbackOffset: Lon
         is ArchivePasswordException -> ArchivePasswordException(text, position, label, this)
         is ArchiveAuthenticationException -> ArchiveAuthenticationException(text, position, label, this)
         is ArchiveSizeException -> ArchiveSizeException(text, position, label, this)
-        is ArchiveFormatException, is InflateException -> ArchiveFormatException(text, position, label, this)
+        is ArchiveFormatException, is MalformedInputFailure -> ArchiveFormatException(text, position, label, this)
         else -> ArchiveException(text, this, position, label)
     }
 }

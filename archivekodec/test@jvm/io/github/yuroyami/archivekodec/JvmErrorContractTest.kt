@@ -10,6 +10,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveException
 
 class JvmErrorContractTest {
     @Test

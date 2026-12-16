@@ -3,7 +3,7 @@
 package io.github.yuroyami.archivekodec.wrapper
 
 import io.github.yuroyami.archivekodec.codec.Codec
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException

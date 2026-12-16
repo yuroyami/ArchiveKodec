@@ -1,9 +1,10 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.readI32Le
+import io.github.yuroyami.archivekodec.util.LzOutput
 
 /** Default properties for writing: lc=3, lp=0, pb=2, as xz and 7-Zip use. */
 internal val DEFAULT_PROPERTIES = LzmaProperties(3, 0, 2)

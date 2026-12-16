@@ -6,7 +6,7 @@ import kotlin.jvm.JvmStatic
  * Supplies passwords for encrypted members. Readers call it when they meet encrypted
  * data: with the member's name, or with null for archive-wide encryption such as 7z's
  * encrypted headers. Returning null means no password is known, which fails that read
- * with [io.github.yuroyami.archivekodec.ArchivePasswordException].
+ * with [io.github.yuroyami.archivekodec.base.ArchivePasswordException].
  *
  * The returned array is read and not retained; the caller may clear it afterwards.
  */

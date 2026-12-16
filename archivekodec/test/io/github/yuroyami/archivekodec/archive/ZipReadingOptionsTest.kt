@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
@@ -20,6 +20,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Formats
 
 /** CRC-32 policy, prefix reads, lookup by name, descriptor-sized entries and the mixed name decoder. */
 class ZipReadingOptionsTest {
@@ -250,7 +251,7 @@ class ZipReadingOptionsTest {
             .entries().map { it.name }
         assertEquals(listOf("café.xhtml", "é.t", "ü.txt"), names)
         assertEquals("caf├⌐.xhtml", ZipReader(ByteArrayRandomAccessSource(zip)).entries()[0].name, "CP437 stays the default")
-        val opened = ArchiveKodec.open(zip, FormatRegistry.DEFAULT, options = ArchiveOpenOptions { nameDecoder = ArchiveNameDecoder.UTF8_OR_CP437 })
+        val opened = ArchiveKodec.open(zip, Formats.REGISTRY, options = ArchiveOpenOptions { nameDecoder = ArchiveNameDecoder.UTF8_OR_CP437 })
         assertEquals("café.xhtml", opened.entries()[0].name)
     }
 

@@ -3,8 +3,8 @@ package io.github.yuroyami.archivekodec.archive.tar
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.checkedArraySize
 import kotlin.jvm.JvmSynthetic
@@ -142,7 +142,7 @@ public object TarWriter {
      * Empty input produces exactly two zero blocks. No compression is applied.
      *
      * @throws ArchiveFormatException for invalid names, malformed Unicode, or a regular-file name ending in slash.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if output cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if output cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

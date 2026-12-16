@@ -5,7 +5,7 @@ import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamReader
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
 import io.github.yuroyami.archivekodec.codec.ByteSource
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

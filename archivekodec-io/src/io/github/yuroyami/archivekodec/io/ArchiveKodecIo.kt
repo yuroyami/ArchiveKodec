@@ -2,8 +2,8 @@
 
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -74,7 +74,7 @@ public fun RawSource.toRandomAccessSource(): RandomAccessSource =
  * @throws ArchiveIOException if the source reports an IO failure.
  * @throws IllegalStateException if the source is closed or the input cannot be
  *   materialized by [readAllBytes].
- * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if compressed output cannot fit in one ByteArray.
+ * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if compressed output cannot fit in one ByteArray.
  * @throws ArchiveException if a custom codec reports another archive failure.
  */
 @Throws(ArchiveException::class)
@@ -90,11 +90,11 @@ public fun Codec.compress(source: RawSource): ByteArray = compress(source.readAl
  * @throws ArchiveIOException if the source reports an IO failure.
  * @throws IllegalStateException if the source is closed or the input cannot be
  *   materialized by [readAllBytes].
- * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed framing, invalid sizes or failed integrity checks.
+ * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, invalid sizes or failed integrity checks.
  * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed DEFLATE data.
- * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for an unsupported format feature or dictionary.
+ * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for an unsupported format feature or dictionary.
  * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if decoding exceeds [limits].
- * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if decoded output cannot fit in one ByteArray.
+ * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if decoded output cannot fit in one ByteArray.
  * @throws ArchiveException if a custom codec reports another archive failure.
  */
 @Throws(ArchiveException::class)
@@ -145,7 +145,7 @@ public fun Codec.decompress(
  * memory. The caller owns both and must close them; the sink is flushed but not closed.
  *
  * @throws ArchiveIOException if the source or sink reports an IO failure.
- * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the output cannot fit in one ByteArray.
+ * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the output cannot fit in one ByteArray.
  */
 @Throws(ArchiveException::class)
 public fun Codec.compress(source: RawSource, sink: RawSink): Long {

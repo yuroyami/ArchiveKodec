@@ -2,8 +2,8 @@
 
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -45,9 +45,9 @@ public interface ArchiveReader {
      * metadata cache. Do not cast it to a mutable collection or modify it through
      * Java collection methods; use `toMutableList()` for an independently editable list.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveClosedException if the reader is closed.
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for malformed metadata or invalid filename encoding.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for an unsupported container dialect or directory feature.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveClosedException if the reader is closed.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed metadata or invalid filename encoding.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for an unsupported container dialect or directory feature.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if the entry count exceeds this reader's policy.
      * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe name when the policy's `rejectUnsafeNames` is set.
      * @throws ArchiveException if the source or a custom filename decoder reports another archive failure.
@@ -58,15 +58,15 @@ public interface ArchiveReader {
     /**
      * Read one entry's uncompressed bytes, using this reader's policy unless [limits] overrides it.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveClosedException if the reader is closed.
-     * @throws io.github.yuroyami.archivekodec.ArchiveFormatException for invalid entry metadata, truncated data or a failed integrity check.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for an unsupported encryption scheme, an unavailable codec or an unsupported format feature.
-     * @throws io.github.yuroyami.archivekodec.ArchivePasswordException if a member is encrypted and no password, or a wrong one, was supplied.
-     * @throws io.github.yuroyami.archivekodec.ArchiveAuthenticationException if encrypted data fails its authentication code.
-     *   Built-in readers report malformed or truncated compressed data as an [io.github.yuroyami.archivekodec.ArchiveFormatException]
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveClosedException if the reader is closed.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for invalid entry metadata, truncated data or a failed integrity check.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for an unsupported encryption scheme, an unavailable codec or an unsupported format feature.
+     * @throws io.github.yuroyami.archivekodec.base.ArchivePasswordException if a member is encrypted and no password, or a wrong one, was supplied.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException if encrypted data fails its authentication code.
+     *   Built-in readers report malformed or truncated compressed data as an [io.github.yuroyami.archivekodec.base.ArchiveFormatException]
      *   whose cause is the codec's own exception, such as [io.github.yuroyami.archivekodec.codec.deflate.InflateException].
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      * @throws ArchiveException if listing or reading the underlying source reports another archive failure.
      */
     @Throws(ArchiveException::class)
@@ -168,7 +168,7 @@ public interface ArchiveReader {
      * Release the underlying source and cached metadata. Built-in readers mark
      * themselves closed before attempting source cleanup; repeated calls are
      * no-ops, including after cleanup throws. Subsequent [entries] and [read]
-     * calls throw [io.github.yuroyami.archivekodec.ArchiveClosedException].
+     * calls throw [io.github.yuroyami.archivekodec.base.ArchiveClosedException].
      *
      * The default is for resource-free custom readers. Custom implementations
      * retaining a source or handle must override this method to release it.

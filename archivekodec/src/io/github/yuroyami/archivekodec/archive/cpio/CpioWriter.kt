@@ -3,8 +3,8 @@ package io.github.yuroyami.archivekodec.archive.cpio
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.checkedArraySize
 import kotlin.jvm.JvmSynthetic
@@ -199,7 +199,7 @@ public object CpioWriter {
     /**
      * Write [Dialect.NEWC] members in the supplied order, followed by the trailer.
      * @throws ArchiveFormatException for an invalid name or conflicting hard-link file types.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if output cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if output cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -212,7 +212,7 @@ public object CpioWriter {
      *
      * @throws ArchiveFormatException for an empty/reserved name, NUL, malformed Unicode,
      * or conflicting file types in a hard-link group.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if output cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if output cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

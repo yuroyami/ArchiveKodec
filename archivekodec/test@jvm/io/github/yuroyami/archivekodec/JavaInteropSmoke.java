@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec;
 
+import io.github.yuroyami.archivekodec.base.*;
 import io.github.yuroyami.archivekodec.archive.*;
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter;
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter;
@@ -88,10 +89,10 @@ public final class JavaInteropSmoke {
         bytes(DATA, custom.decompress(DATA));
         check(supplied[0] == ArchiveLimits.DEFAULT, "Java implementation inherits default policy");
         check(new CodecId("STORE").equals(CodecId.STORE), "open codec value identity");
-        CodecRegistry registry = CodecRegistry.DEFAULT.with(custom);
+        CodecRegistry registry = Codecs.REGISTRY.with(custom);
         check(registry.byName("STORE") == custom, "Java registry name lookup");
         check(registry.byZipMethod(0) == custom, "Java registry default method binding");
-        check(CodecRegistry.DEFAULT.byZipMethod(0) == Codecs.getSTORE(), "immutable default registry");
+        check(Codecs.REGISTRY.byZipMethod(0) == Codecs.getSTORE(), "immutable default registry");
         check(registry.with(custom, 65535).byZipMethod(65535) == custom, "Java explicit method registration");
         byte[] stored = ZipWriter.write(Collections.singletonList(new ZipWriter.FileSpec("a.txt", DATA, ZipMethod.STORED)));
         ZipReader customReader = new ZipReader(new ByteArrayRandomAccessSource(stored), registry);
@@ -123,9 +124,9 @@ public final class JavaInteropSmoke {
                 }
                 @Override public void close() throws ArchiveException { source.close(); }
             });
-        FormatRegistry formats = FormatRegistry.DEFAULT.with(spec);
+        FormatRegistry formats = Formats.REGISTRY.with(spec);
         check(formats.byId(format) == spec, "Java format lookup");
-        check(FormatRegistry.DEFAULT.byId(format) == null, "independent default format registry");
+        check(Formats.REGISTRY.byId(format) == null, "independent default format registry");
         byte[] data = {'C', 'U', 'S', 'T'};
         check(ArchiveKodec.sniff(data, formats).equals(format), "Java custom detection");
         ArchiveOpenOptions.Builder settings = new ArchiveOpenOptions.Builder();
@@ -167,7 +168,7 @@ public final class JavaInteropSmoke {
             bytes(DATA, reader.read(entry, ArchiveLimits.UNBOUNDED));
             check(PathGuard.isSafe(entry.getName()), "static path check");
             check("file.txt".equals(PathGuard.sanitize("./file.txt")), "static path sanitizer");
-            check(!PathGuard.isRootDirectory(entry), "static directory check");
+            check(!PathGuard.isRootDirectory(entry.getName(), entry.isDirectory()), "static directory check");
         }
         check(source.closed, "try-with-resources closes owned source");
         try {

@@ -3,13 +3,13 @@ package io.github.yuroyami.archivekodec.archive.zip
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
-import io.github.yuroyami.archivekodec.crypto.WinZipAes
-import io.github.yuroyami.archivekodec.crypto.ZipCrypto
+import io.github.yuroyami.archivekodec.archive.zip.WinZipAes
+import io.github.yuroyami.archivekodec.archive.zip.ZipCrypto
 import io.github.yuroyami.archivekodec.crypto.utf8
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.DosTime
@@ -322,7 +322,7 @@ public object ZipWriter {
      *
      * @throws ArchiveFormatException if a name violates the path or Unicode rules
      * documented above, or its UTF-8 encoding exceeds 65535 bytes.
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -333,7 +333,7 @@ public object ZipWriter {
      *
      * @throws IllegalArgumentException if [comment] is not valid Unicode or its UTF-8 form exceeds 65535 bytes.
      * @throws ArchiveFormatException if a name violates the rules documented on [write].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
@@ -343,7 +343,7 @@ public object ZipWriter {
      * Write [files] with WinZip AES [encryption]; see [ZipEncryption].
      *
      * @throws ArchiveFormatException if a name violates the rules documented on [write].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -354,7 +354,7 @@ public object ZipWriter {
      *
      * @throws IllegalArgumentException if [comment] is not valid Unicode or its UTF-8 form exceeds 65535 bytes.
      * @throws ArchiveFormatException if a name violates the rules documented on [write].
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic

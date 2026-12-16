@@ -3,8 +3,8 @@ package io.github.yuroyami.archivekodec.codec.snappy
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -144,7 +144,7 @@ public object Snappy {
      * One candidate is kept per hash slot; the table uses at most 64 KiB regardless
      * of input size. No external dictionary or stream framing is produced.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
@@ -205,7 +205,7 @@ public object Snappy {
      * [limits] apply to the combined output and the complete input/output ratio.
      *
      * @throws ArchiveFormatException for malformed framing, invalid raw blocks, oversized chunks or bad checksums.
-     * @throws io.github.yuroyami.archivekodec.ArchiveUnsupportedException for reserved unskippable chunk types.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for reserved unskippable chunk types.
      * @throws DecompressionBombException if combined output exceeds [limits] or the maximum ByteArray size.
      */
     @Throws(ArchiveException::class)
@@ -219,7 +219,7 @@ public object Snappy {
      * chunks of at most 64 KiB, each protected by a masked CRC-32C. Chunks that
      * do not shrink are stored uncompressed. Empty input produces an identifier.
      *
-     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class)
     @JvmStatic

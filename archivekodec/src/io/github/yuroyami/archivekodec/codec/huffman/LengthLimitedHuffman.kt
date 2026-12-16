@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec.codec.deflate
+package io.github.yuroyami.archivekodec.codec.huffman
 
 /**
  * Optimal length-limited Huffman lengths using binary package-merge. At each

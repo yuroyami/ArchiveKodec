@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.test.Test
@@ -237,9 +237,9 @@ class ZipHeaderConsistencyTest {
                 assertEquals(number, entry.copy().zipMethod)
                 source.armed = true
                 // ZipCrypto asks for a password; strong encryption and AES without its extra field are unsupported.
-                val error = assertFailsWith<io.github.yuroyami.archivekodec.ArchiveException> { reader.read(entry) }
+                val error = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveException> { reader.read(entry) }
                 if (flag == 0x801 && number != 99) {
-                    assertTrue(error is io.github.yuroyami.archivekodec.ArchivePasswordException, "$error")
+                    assertTrue(error is io.github.yuroyami.archivekodec.base.ArchivePasswordException, "$error")
                 } else {
                     assertTrue(error is ArchiveUnsupportedException, "$error")
                 }
@@ -287,7 +287,7 @@ class ZipHeaderConsistencyTest {
         assertTrue(entry.isEncrypted)
         assertEquals(io.github.yuroyami.archivekodec.crypto.ArchiveEncryption.ZIP_CRYPTO_INSECURE, entry.encryption)
         source.armed = true
-        val error = assertFailsWith<io.github.yuroyami.archivekodec.ArchivePasswordException> { reader.read(entry) }
+        val error = assertFailsWith<io.github.yuroyami.archivekodec.base.ArchivePasswordException> { reader.read(entry) }
         assertEquals("a.txt", error.entryName)
         assertEquals(6L, error.offset)
         assertTrue(error.message!!.contains("no password"))

@@ -11,9 +11,11 @@ import kotlin.test.assertTrue
  */
 class DecoderReachabilityTest {
     private val decoders = listOf(
-        "Deflate", "Deflate64", "Bzip2", "Lzma", "Lzma2", "Xz", "Zstd", "Brotli", "Ppmd", "Gzip", "Zlib",
-        "Lz4", "Snappy", "SnappyFramed", "Lzw", "Packbits", "Palmdoc", "Lzip", "Compress", "Lzop",
-    ).map { "io/github/yuroyami/archivekodec/codec/${it}Decoding" }
+        "codec/deflate/Deflate", "codec/deflate/Deflate64", "codec/bzip2/Bzip2", "codec/lzma/Lzma", "codec/lzma/Lzma2",
+        "codec/lzma/Xz", "codec/zstd/Zstd", "codec/brotli/Brotli", "codec/ppmd/Ppmd", "wrapper/Gzip", "wrapper/Zlib",
+        "codec/lz4/Lz4", "codec/snappy/Snappy", "codec/snappy/SnappyFramed", "codec/lzw/Lzw", "codec/packbits/Packbits",
+        "codec/palmdoc/Palmdoc", "codec/lzma/Lzip", "codec/lzw/Compress", "codec/lzo/Lzop",
+    ).map { "io/github/yuroyami/archivekodec/${it}Decoding" }
 
     private val encoderNames = Regex("(Encoder|Encoding|EncoderSession|EncoderMatchTable)(\\$|$)|/deflate/Deflate$")
 

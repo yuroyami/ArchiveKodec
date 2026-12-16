@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
 import io.github.yuroyami.archivekodec.codec.rar.RarFilter
 import io.github.yuroyami.archivekodec.security.ArchiveLimits

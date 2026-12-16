@@ -13,7 +13,7 @@ import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.knownCodecIds
-import io.github.yuroyami.archivekodec.codec.Codecs
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.wrapper.Gzip
@@ -24,6 +24,11 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.base.ArchiveClosedException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 class ArchiveFacadeConvenienceTest {
     private val data = "hello".encodeToByteArray()
@@ -38,7 +43,7 @@ class ArchiveFacadeConvenienceTest {
         val supported = mapOf(ArchiveFormat.GZIP to Codecs.GZIP, ArchiveFormat.ZLIB to Codecs.ZLIB, ArchiveFormat.BZIP2 to Codecs.BZIP2,
             ArchiveFormat.XZ to Codecs.XZ, ArchiveFormat.LZIP to Codecs.LZIP, ArchiveFormat.COMPRESS to Codecs.COMPRESS, ArchiveFormat.LZOP to Codecs.LZOP, ArchiveFormat.LZMA to Codecs.LZMA, ArchiveFormat.ZSTD to Codecs.ZSTD, ArchiveFormat.BROTLI to Codecs.BROTLI,
             ArchiveFormat.LZ4 to Codecs.LZ4, ArchiveFormat.SNAPPY to Codecs.SNAPPY_FRAMED)
-        for (format in FormatRegistry.DEFAULT.formats.map { it.id } + ArchiveFormat.UNKNOWN) {
+        for (format in Formats.REGISTRY.formats.map { it.id } + ArchiveFormat.UNKNOWN) {
             assertSame(supported[format], ArchiveKodec.codec(format), format.toString())
             assertSame(supported[format], Codecs.byFormat(format), format.toString())
         }

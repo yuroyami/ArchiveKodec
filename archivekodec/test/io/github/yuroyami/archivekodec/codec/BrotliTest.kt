@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.ArchiveException
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -13,6 +13,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * Brotli (#14). Fixtures come from the reference brotli 1.2 library through its Python
@@ -202,9 +203,9 @@ class BrotliTest {
     @Test
     fun facadeAndRegistry() {
         assertSame(Codecs.BROTLI, ArchiveKodec.brotli)
-        assertSame(Codecs.BROTLI, CodecRegistry.DEFAULT.byId(CodecId.BROTLI))
-        assertSame(Codecs.BROTLI, CodecRegistry.DEFAULT.byFormat(ArchiveFormat.BROTLI))
-        assertSame(Codecs.BROTLI, CodecRegistry.DEFAULT.byName("Brotli"))
+        assertSame(Codecs.BROTLI, Codecs.REGISTRY.byId(CodecId.BROTLI))
+        assertSame(Codecs.BROTLI, Codecs.byFormat(ArchiveFormat.BROTLI))
+        assertSame(Codecs.BROTLI, Codecs.REGISTRY.byName("Brotli"))
     }
 
     @Test

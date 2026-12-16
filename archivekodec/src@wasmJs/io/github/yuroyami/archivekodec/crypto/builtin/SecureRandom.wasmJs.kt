@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalWasmJsInterop::class)
 
-package io.github.yuroyami.archivekodec.crypto
+package io.github.yuroyami.archivekodec.crypto.builtin
 
 @JsFun("() => (typeof globalThis.crypto === 'object' && globalThis.crypto !== null) ? 1 : 0")
 private external fun hasCrypto(): Int

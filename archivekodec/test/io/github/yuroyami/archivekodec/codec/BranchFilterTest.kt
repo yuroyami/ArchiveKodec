@@ -5,6 +5,7 @@ import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Codecs
 
 /**
  * The xz branch filters (#154, Stage 7) on every target. Each fixture is xz 5.4.5 output of

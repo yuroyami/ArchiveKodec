@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.archive.isRootDirectory
 
 class PathGuardRootTest {
     private fun documentedLoop(bytes: ByteArray, rawNames: List<String>) {

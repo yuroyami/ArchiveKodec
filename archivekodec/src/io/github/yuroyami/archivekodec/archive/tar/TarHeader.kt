@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
-import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /** Checks for a complete TAR header record. */
 internal object TarHeader {
