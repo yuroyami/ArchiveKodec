@@ -1,0 +1,115 @@
+# Stage 3: the physical module split
+
+Issue #154, Stage 3. Stage 1 drew the boundaries inside one artifact and split out `base`,
+`flate`, `archive-api` and `unix`. Stage 3 splits out the rest, so a consumer carries only the
+codecs and formats it uses.
+
+**Done when**, all in CI:
+
+1. Staged consumers resolve the expected artifacts: a plain JVM zlib app has no archive parser
+   on its classpath, and a basic ZIP app has no brotli, PPMd or LZMA classes.
+2. The linked sizes of the empty, zlib, ZIP and facade profiles stay under budgets, and changing
+   a budget needs a before and after report.
+3. An unused Kotlin/JS dependency costs nothing over the empty baseline, a reader-only profile
+   registers no encoder, and a TAR-only registry runs no ZIP probe.
+4. The full ZIP profile reads fixtures for all seven methods and encrypted archives, and the
+   basic profile reports the exact missing module.
+
+## Where it is
+
+- Seven library modules: `base`, `flate`, `archive-api`, `unix`, the core `archivekodec`
+  (every other codec and format, and the facade), `io` and `crypto` (platform crypto).
+- Packages already map one to one onto the target modules (`ModuleMapTest` holds the table), so
+  a split is a move of directories, not of files between packages.
+- Each `module.yaml` is about 200 lines, nearly all of it per-platform module names that repeat
+  the artifact name. The `jvm-module`, `abi-check` and `dokka` plugin settings repeat the
+  dependency list.
+
+## Design
+
+### D1. One manifest
+
+`modules.toml` at the root lists each published library module: its directory, artifact id,
+description, POM name, Android namespace, JVM module name, dependencies (with `exported`), and
+the packages it holds. `scripts/modules.py` generates each `module.yaml` from it and the
+template, and `--check` fails when a generated file is stale (run in CI). `ModuleMapTest` reads
+the package and dependency tables from the manifest instead of holding its own copy. The
+umbrella, `io`, `crypto` and `js` stay hand-written where they carry settings the generator does
+not model, but their dependency lists come from the manifest too.
+
+### D2. The modules
+
+| Artifact | Packages (`io.github.yuroyami.archivekodec.` omitted) | Depends on |
+|---|---|---|
+| `archivekodec-document` | `codec.lzw`, `codec.packbits`, `codec.palmdoc`, `codec.huffcdic` | base |
+| `archivekodec-brotli` | `codec.brotli` | base, flate (the static dictionary) |
+| `archivekodec-zstd` | `codec.zstd` | base |
+| `archivekodec-bzip2` | `codec.bzip2` | base |
+| `archivekodec-ppmd` | `codec.ppmd` | base |
+| `archivekodec-lzma` | `codec.lzma` | base |
+| `archivekodec-fast` | `codec.lz4`, `codec.snappy`, `codec.lzo` | base |
+| `archivekodec-crypto-builtin` | `crypto.builtin` (with its platform sources) | base |
+| `archivekodec-zip` | `archive.zip` | archive-api, flate, crypto-builtin |
+| `archivekodec-sevenzip` | `archive.sevenzip` | archive-api, lzma, crypto-builtin |
+| `archivekodec-rar` | `archive.rar`, `codec.rar` | archive-api, ppmd |
+| `archivekodec-iso` | `archive.iso` | archive-api |
+| `archivekodec-cab-wim` | `archive.cab`, `archive.wim`, `codec.lzx`, `codec.xpress` | archive-api, flate |
+| `archivekodec-squashfs` | `archive.squashfs` | archive-api, flate, lzma, fast, zstd |
+| `archivekodec` (umbrella) | root package: `ArchiveKodec`, `Codecs`, `Formats`, `Magic`, layers | all of the above, exported |
+
+The umbrella keeps its coordinates and exports every module, so today's consumers see no
+change. Where a compile error shows an edge the table lacks, the fix is a contract from Stage 1
+(a registry, a method binding, a format spec) or an `@InternalArchiveKodecApi` helper moved
+down to `base`, never a new edge, unless the edge is recorded here with its reason.
+
+### D3. Failure names the module
+
+A reader that meets a method its registry lacks lists the entry and throws
+`ArchiveUnsupportedException` on read. Its message names the format, the method and the
+artifact to add (`io.github.yuroyami:archivekodec-zstd`), from one table in `base`
+(`MethodModules`) keyed by codec id, and says "not implemented" for a method no module
+implements. ZIP, 7z, SquashFS and CAB already route through registries; their missing-method
+messages move to the table.
+
+### D4. Composition
+
+Lean consumers build registries from the module objects, in Kotlin and in Java alike:
+`CodecRegistry.EMPTY.withDecoder(ZstdDecoding)`, `FormatRegistry.of(ZipReader.FORMAT)`, and
+each format module exposes a `METHODS` registry and a `FORMAT` spec. A Java test composes a
+ZIP-and-zstd reader through those static members, with no reflection and no DSL. Each codec
+module gets a `<Name>Codecs` object listing its decoders and encoders, for registry building.
+
+### D5. Versions
+
+- Every module publishes from one revision under one version (the template already does).
+- `archivekodec-bom`: a POM-only artifact whose `dependencyManagement` pins every module, if the
+  toolchain publishes POM-only modules; else generated by `scripts/modules.py` and published
+  from CI.
+- `docs/` gets a version catalog example.
+- CI builds a consumer with a deliberately mixed version (one module one release behind) and
+  checks the umbrella's metadata pins exact sibling versions, so the mix is resolved upward or
+  rejected, never silently linked.
+
+### D6. Proof
+
+- Each new module gets the Stage 1 proof test: its classpath reaches no class of a module it
+  does not depend on, and its own parts work.
+- `size-probes` gains a basic-ZIP profile and budgets per profile in a checked-in file; the
+  existing 5% growth check reads them, and the report prints before and after.
+- A JVM test runs the basic ZIP profile (`archivekodec-zip` alone) over the seven-method
+  fixtures and checks each missing method names its artifact; the full profile reads them all.
+- The module-path integration test covers every jar.
+
+## Plan
+
+1. **Manifest and generator** (D1). Generate today's seven modules' YAML byte-for-byte
+   equivalent (no behavior change), switch `ModuleMapTest` to the manifest.
+2. **Codec modules** (D2): document, bzip2, zstd, ppmd, lzma, fast, brotli, crypto-builtin, one
+   commit each where possible, each with its proof test and ABI dump.
+3. **Format modules** (D2): iso, rar, cab-wim, squashfs, sevenzip, zip.
+4. **Failure and composition** (D3, D4), with the Java test.
+5. **Versions** (D5): BOM, catalog example, mixed-version check.
+6. **Proof** (D6): staged classpaths, size budgets, basic and full ZIP profiles.
+
+Out of reach here: moving ImageKodec and KitePDF onto the new modules (other repositories), and
+running the size probes for Apple targets.
