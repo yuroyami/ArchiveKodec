@@ -72,6 +72,59 @@ the platform artifact (`archivekodec-io-jvm` for the files module):
 </dependency>
 ```
 
+### Keeping the modules at one version
+
+Every module is released together, under one version, and each asks for its siblings at that
+version. From the release after 0.2.0, `io.github.yuroyami:archivekodec-bom` pins all of
+them, platform artifacts included. Gradle resolves a mix upward on its own: a build that asks for
+an older `archivekodec-zstd` beside a newer `archivekodec` gets the newer `archivekodec-zstd`.
+A version catalog keeps the version in one place:
+
+```toml
+# gradle/libs.versions.toml
+[versions]
+archivekodec = "0.2.1"
+
+[libraries]
+archivekodec-bom = { module = "io.github.yuroyami:archivekodec-bom", version.ref = "archivekodec" }
+archivekodec-zip = { module = "io.github.yuroyami:archivekodec-zip" }
+archivekodec-zstd = { module = "io.github.yuroyami:archivekodec-zstd" }
+```
+
+```kotlin
+dependencies {
+    implementation(platform(libs.archivekodec.bom))
+    implementation(libs.archivekodec.zip)
+    implementation(libs.archivekodec.zstd)
+}
+```
+
+Maven takes the version nearest the project, so a module named with an older version would
+win over the version the others need. Import the BOM and name the modules without versions, and
+add the enforcer's `requireUpperBoundDeps` rule to fail a build that mixes them:
+
+```xml
+<dependencyManagement>
+  <dependencies>
+    <dependency>
+      <groupId>io.github.yuroyami</groupId>
+      <artifactId>archivekodec-bom</artifactId>
+      <version>0.2.1</version>
+      <type>pom</type>
+      <scope>import</scope>
+    </dependency>
+  </dependencies>
+</dependencyManagement>
+<dependencies>
+  <dependency>
+    <groupId>io.github.yuroyami</groupId>
+    <artifactId>archivekodec-zip-jvm</artifactId>
+  </dependency>
+</dependencies>
+```
+
+CI checks all of this against a local publication of every module (`integration-tests/versions`).
+
 The requirements:
 
 - Kotlin 2.1 or newer. The libraries are compiled at language and API version 2.2, which a

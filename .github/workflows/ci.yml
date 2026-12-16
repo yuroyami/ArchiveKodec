@@ -289,6 +289,33 @@ jobs:
       - name: Run the common tests on the device
         run: python3 integration-tests/android-device/run.py
 
+  versions:
+    name: Module versions, the BOM, and Gradle and Maven consumers
+    runs-on: ubuntu-24.04
+    # Publishing every module builds every platform's artifacts, sources and docs.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Install the required Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      # Maven Local takes signed artifacts only, so the job signs with a key it makes and throws away.
+      - name: Publish every module to Maven Local and check the versions
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          gpg --batch --pinentry-mode loopback --passphrase ci --quick-gen-key "ArchiveKodec CI <ci@example.invalid>" rsa3072 sign never
+          KOTLIN_TOOLCHAIN_SIGNING_KEY="$(gpg --batch --pinentry-mode loopback --passphrase ci --armor --export-secret-keys)"
+          export KOTLIN_TOOLCHAIN_SIGNING_KEY KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE=ci
+          ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
+          python3 integration-tests/versions/run.py
+
   small-heap:
     name: Codecs and readers in a small heap
     runs-on: ubuntu-24.04
@@ -321,12 +348,12 @@ jobs:
 
   verification:
     name: Verification
-    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes, small-heap]
+    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes, small-heap, versions]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every platform lane, the browser and device tests, the benchmark check, the conformance corpora, the differential lane and the size probes to pass
+      - name: Require every platform lane, the browser and device tests, the benchmark check, the conformance corpora, the differential lane, the size probes, the small-heap tests and the version check to pass
         env:
           PORTABLE_RESULT: ${{ needs.portable.result }}
           APPLE_RESULT: ${{ needs.apple.result }}
@@ -338,6 +365,7 @@ jobs:
           DIFFERENTIAL_RESULT: ${{ needs.differential.result }}
           SIZE_PROBES_RESULT: ${{ needs.size-probes.result }}
           SMALL_HEAP_RESULT: ${{ needs.small-heap.result }}
+          VERSIONS_RESULT: ${{ needs.versions.result }}
         run: |
           test "$PORTABLE_RESULT" = success
           test "$APPLE_RESULT" = success
@@ -349,6 +377,7 @@ jobs:
           test "$DIFFERENTIAL_RESULT" = success
           test "$SIZE_PROBES_RESULT" = success
           test "$SMALL_HEAP_RESULT" = success
+          test "$VERSIONS_RESULT" = success
 
   docs:
     name: Build documentation

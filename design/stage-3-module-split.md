@@ -173,3 +173,26 @@ running the size probes for Apple targets.
   does the same for DEFLATE, Deflate64, bzip2 and PPMd coders; `ZipAloneTest` checks the
   message on the ZIP module's own classpath; and `JavaInteropSmoke.moduleComposition` builds a
   ZIP-and-zstd reader from `ZstdCodecs.register(ZipReader.METHODS)` in Java.
+
+- **Step 5 is done.** The toolchain has no POM-only module (its product types are libraries and
+  apps), so `scripts/bom.py` writes `archivekodec-bom`: a POM whose `dependencyManagement` pins
+  each published module and each platform artifact (460 entries, from `modules.toml` and each
+  module's platform list), with the POM details from the module template. `install` signs it into
+  Maven Local; `central` signs it and uploads it through the Central Portal API, and the
+  `Publish` workflow runs both. `docs/index.md` gains a version catalog example and the Maven
+  setup.
+
+  Decisions:
+  - The published metadata asks for siblings with a plain `requires` (Gradle) and a plain
+    version (Maven); the toolchain offers no `strictly`. Gradle resolves a mix upward. Maven
+    takes the nearest version, so a module pinned older in the consumer's POM would win
+    silently; the docs tell Maven users to import the BOM and add `requireUpperBoundDeps`, and
+    the check proves that rule rejects the mix. That is D5's "resolved upward or rejected".
+  - No earlier release has split modules, so the "one release behind" module is synthetic:
+    `archivekodec-zstd` copied as 0.0.1 with its dependencies left at the release.
+  - The check runs in its own CI job, `versions`, not the portable lane: publishing every module
+    builds every platform's artifacts, sources and docs, which would overrun the lane's 45
+    minutes. Verified here by publishing from a copy without the Android target (this machine
+    has no accepted Android SDK license): 438 artifacts pinned, Gradle with and without the BOM
+    upward, Maven with the BOM at one version across 19 modules, and the enforcer rejecting
+    zstd 0.0.1 beside the umbrella; a POM edited to ask for an older sibling fails the check.

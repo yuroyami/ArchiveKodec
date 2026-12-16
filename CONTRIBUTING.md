@@ -117,7 +117,9 @@ A release takes four steps:
 2. Run `./kotlin do updateVersion`, then `./kotlin check version` and the tests, and commit.
 3. Publish a GitHub release whose tag is the version, with or without a leading `v`. The
    `Publish` workflow then builds every platform, runs the ABI and version checks, signs the
-   artifacts and publishes them to Maven Central.
+   artifacts and publishes them to Maven Central. `scripts/bom.py` then writes, signs and
+   uploads `archivekodec-bom`, which pins every module and platform artifact to the release:
+   the toolchain has no POM-only module.
 4. Set the next `-SNAPSHOT` in both places, run `./kotlin do updateVersion`, and update the
    coordinates in `README.md` and `docs/index.md` in the same commit.
 
@@ -155,6 +157,13 @@ branch protection. Each lane runs `integration-tests/ci/run.py`:
   the klib ABI check. Runs the Swift consumers and the Swift package over the release
   XCFrameworks.
 - **Windows:** runs the `mingwX64` tests.
+
+The `versions` job publishes every module to Maven Local, signed with a key it makes and throws
+away, and runs `integration-tests/versions/run.py`: the BOM lists exactly what was published,
+every POM and Gradle module file asks for its siblings at the release version, a Gradle consumer
+that asks for an older `archivekodec-zstd` beside the umbrella gets the release, a Maven consumer
+of the BOM gets every module at the release, and Maven's `requireUpperBoundDeps` rejects the
+older module. It needs Gradle and Maven on `PATH`.
 
 The docs site and the API reference deploy to GitHub Pages only after `Verification` passes on
 the same commit of `main`.

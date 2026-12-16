@@ -18,6 +18,11 @@
   module alone: `ZstdCodecs.ZSTD`, `LzmaCodecs.XZ`, `FastCodecs.LZ4`, `DocumentCodecs.LZW`,
   `FlateCodecs.GZIP` and the rest, each with `ALL` for `CodecRegistry.EMPTY.with(codec)`. They
   are the same objects as the `Codecs` members of the same name.
+- Added: `io.github.yuroyami:archivekodec-bom`, which pins every module and each of its platform
+  artifacts to one version. `docs/index.md` shows it in a Gradle version catalog and in Maven,
+  with the enforcer rule that rejects a module left at an older version. A CI job publishes every
+  module locally and checks that the modules ask for each other at one version, that Gradle
+  resolves a mix upward, and that Maven with the BOM resolves one version.
 - Added: each codec module's object has `register(registry)`, which adds the module's codecs and
   their ZIP, 7z and SquashFS method bindings to a registry. A ZIP reader with zstd is
   `ZipReader(source, ZstdCodecs.register(ZipReader.METHODS))`, in Java as in Kotlin. The
