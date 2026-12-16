@@ -286,7 +286,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | Stored and MSZIP folders | Accepted | `CabReaderTest.foldersReservesHistoryAndNames`, `CabReaderTest.gcabStoredAndMszipFolders` |
-| LZX folders | Accepted | `CabReaderTest.lzxFolder` |
+| LZX folders | Accepted | `CabReaderTest.lzxFolder`, `CabReaderTest.lzxFolderLongerThanItsWindowSlides` |
 | Quantum folders | Refused | `CabReaderTest.unsupportedMethods` |
 | Files that span cabinets | Refused | `CabReaderTest.cabinetSetMembers` |
 
@@ -312,9 +312,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | RAR4 stored members | Accepted | `RarReaderTest.rar4StoredMembersLinksAndDirectories` |
-| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, `Rar29Test.theVirtualMachineRunsRarsOwnFilterBytecode`, `RarReaderTest.rar4UnicodeNamesCompressedMembersAndRefusals` |
-| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarReaderTest.rar5Refusals`, `RarReaderTest.rar5SolidStreamsAndFilters` |
-| Solid archives | Accepted | `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters` |
+| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 2 more |
+| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarReaderTest.rar5Refusals`, `RarReaderTest.rar5SolidStreamsAndFilters`, `RarReaderTest.rar5StreamsThroughItsWindowAndHeldBackFilters` |
+| Solid archives | Accepted | `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters`, `RarReaderTest.rar5StreamsThroughItsWindowAndHeldBackFilters` |
 | RAR 1.5 and 2.0 compression | Untested |  |
 | Encrypted members and headers | Refused | `RarReaderTest.rar4UnicodeNamesCompressedMembersAndRefusals`, `RarReaderTest.rar5Refusals` |
 | Multi-volume members | Refused | `RarReaderTest.rar5Refusals` |
