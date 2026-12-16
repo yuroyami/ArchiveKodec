@@ -109,6 +109,50 @@
       "goal": 1.01,
       "allowed": 1.289
     },
+    "lz4 level=10 / lz4 -10": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=11 / lz4 -11": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=12 / lz4 -12": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=2 / lz4 -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=3 / lz4 -3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=4 / lz4 -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=5 / lz4 -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=6 / lz4 -6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=7 / lz4 -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=8 / lz4 -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 level=9 / lz4 -9": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
     "lz4 linked / lz4 -1 -BD": {
       "goal": 1.01,
       "allowed": 1.01

@@ -49,7 +49,9 @@ signature, so they need an explicit codec.
 `DeflateOptions` sets the level (0 to 9, default 6), the strategy, the window bits and a
 preset dictionary. `Deflate.encode`, `Zlib.compress`, `Gzip.compress` and the
 `deflateOptions` of `ZipWriter.FileSpec` take it. `Lz4Options` sets the block size, the
-checksums, the content size and linked blocks for `Lz4.frameCompress`.
+checksums, the content size, linked blocks and the level for `Lz4.frameCompress`: 1 (the
+default) and 2 are the fast parser of `lz4 -1`, 3 to 9 LZ4HC's hash chain and 10 to 12 its
+optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus.
 
 ```kotlin
 val fast = Deflate.encode(bytes, DeflateOptions { level = 1 })
@@ -64,7 +66,7 @@ output is within a few bytes of zlib's at the same level.
 
 `LevelOptions(level)` asks any encoder for a level by the reference tool's numbering, so a loop
 over a registry needs no options class per codec. `Encoder.levels` is the range an encoder takes
-(0 to 9 for DEFLATE, zlib and gzip, 1 to 9 for bzip2) or null for one without levels, which
+(0 to 9 for DEFLATE, zlib and gzip, 1 to 9 for bzip2, 1 to 12 for LZ4) or null for one without levels, which
 rejects `LevelOptions`; a level outside the range throws `IllegalArgumentException`.
 `LevelOptions(9)` gives the same bytes as `DeflateOptions { level = 9 }`.
 

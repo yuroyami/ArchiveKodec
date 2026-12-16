@@ -28,7 +28,10 @@
   resolves a mix upward, and that Maven with the BOM resolves one version.
 - Added: `LevelOptions(level)`, which every encoder with levels takes by its reference tool's
   numbering, and `Encoder.levels`, the range it takes (null for an encoder without levels, which
-  rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9 and bzip2 1 to 9.
+  rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to 9 and LZ4 1 to 12.
+- Added: LZ4 levels 3 to 12 (`Lz4Options { level = N }`), LZ4HC's hash-chain parser (3 to 9)
+  and optimal parser (10 to 12), each within 1% of `lz4 -N` on the Canterbury Corpus. Level 1,
+  the default, is unchanged.
 - Added: a test holds each encoder's output at each level to a CRC-64 on every platform, and the
   CI differential lane holds each encoder's size on the Canterbury Corpus, relative to its
   reference tool's, to `benchmarks/ratio-targets.json`.

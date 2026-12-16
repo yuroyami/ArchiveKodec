@@ -140,8 +140,9 @@ CODECS = {
         "decode": ["zstd", "-q", "-dc"],
     },
     "lz4": {
-        "variants": ["default", "linked", "session"],
-        "pairs": [("default", tool("lz4 -1 (default)", ["lz4", "-q", "-c", "-1"])),
+        "variants": ["default"] + [f"level={n}" for n in range(2, 13)] + ["linked", "session"],
+        "pairs": [("default", tool("lz4 -1 (default)", ["lz4", "-q", "-c", "-1"]))]
+                 + [(f"level={n}", tool(f"lz4 -{n}", ["lz4", "-q", "-c", f"-{n}"])) for n in range(2, 13)] + [
                   ("default", tool("lz4 -9", ["lz4", "-q", "-c", "-9"])),
                   ("linked", tool("lz4 -1 -BD", ["lz4", "-q", "-c", "-1", "-BD"])),
                   ("session", "lz4 -1 (default)")],

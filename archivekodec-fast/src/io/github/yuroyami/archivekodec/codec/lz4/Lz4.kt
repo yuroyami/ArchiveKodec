@@ -256,7 +256,7 @@ public object Lz4 {
 
     /**
      * Compress [data] into a complete LZ4 frame shaped by [options]: block size, block and
-     * content checksums, the content size in the header, and linked blocks.
+     * content checksums, the content size in the header, linked blocks and the level.
      *
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
      */
@@ -278,11 +278,17 @@ public object Lz4 {
 
         val maxBlock = options.blockSize.bytes
         // Linked blocks share one match table, so a block can match the 64 KiB before it.
-        val shared = if (options.linkedBlocks && data.size > maxBlock) EncoderMatchTable(HASH_BITS, data.size) else null
+        val highCompression = options.level >= Lz4Hc.MIN_LEVEL
+        val shared = if (!highCompression && options.linkedBlocks && data.size > maxBlock) EncoderMatchTable(HASH_BITS, data.size) else null
+        val linkedMatcher = if (highCompression && options.linkedBlocks) Lz4Hc.matcher(data, options.level, 0) else null
         var pos = 0
         while (pos < data.size) {
             val chunkLength = minOf(data.size - pos, maxBlock)
-            val comp = blockCompress(data, pos, chunkLength, shared)
+            val comp = if (highCompression) {
+                Lz4Hc.blockCompress(data, pos, chunkLength, options.level, linkedMatcher ?: Lz4Hc.matcher(data, options.level, pos))
+            } else {
+                blockCompress(data, pos, chunkLength, shared)
+            }
             val blockStart = out.size
             if (comp.size < chunkLength) {
                 out.le32(comp.size.toLong())

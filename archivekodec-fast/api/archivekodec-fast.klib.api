@@ -32,6 +32,8 @@ final class io.github.yuroyami.archivekodec.codec.lz4/Lz4Options : io.github.yur
         final fun <get-contentChecksum>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentChecksum.<get-contentChecksum>|<get-contentChecksum>(){}[0]
     final val contentSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentSize|{}contentSize[0]
         final fun <get-contentSize>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentSize.<get-contentSize>|<get-contentSize>(){}[0]
+    final val level // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.level.<get-level>|<get-level>(){}[0]
     final val linkedBlocks // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.linkedBlocks|{}linkedBlocks[0]
         final fun <get-linkedBlocks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.linkedBlocks.<get-linkedBlocks>|<get-linkedBlocks>(){}[0]
 
@@ -55,6 +57,9 @@ final class io.github.yuroyami.archivekodec.codec.lz4/Lz4Options : io.github.yur
         final var contentSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize|{}contentSize[0]
             final fun <get-contentSize>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize.<get-contentSize>|<get-contentSize>(){}[0]
             final fun <set-contentSize>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize.<set-contentSize>|<set-contentSize>(kotlin.Boolean){}[0]
+        final var level // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
         final var linkedBlocks // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks|{}linkedBlocks[0]
             final fun <get-linkedBlocks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks.<get-linkedBlocks>|<get-linkedBlocks>(){}[0]
             final fun <set-linkedBlocks>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks.<set-linkedBlocks>|<set-linkedBlocks>(kotlin.Boolean){}[0]
@@ -65,6 +70,8 @@ final class io.github.yuroyami.archivekodec.codec.lz4/Lz4Options : io.github.yur
     final object Companion { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion|null[0]
         final val DEFAULT // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.DEFAULT|{}DEFAULT[0]
             final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val LEVELS // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.LEVELS|{}LEVELS[0]
+            final fun <get-LEVELS>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.LEVELS.<get-LEVELS>|<get-LEVELS>(){}[0]
 
         final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.Builder,kotlin.Unit>){}[0]
     }

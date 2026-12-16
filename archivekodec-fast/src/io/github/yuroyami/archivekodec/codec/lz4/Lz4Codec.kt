@@ -15,6 +15,8 @@ import io.github.yuroyami.archivekodec.codec.CodecOptions
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.checkedLevel
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
@@ -29,9 +31,15 @@ internal object Lz4Decoding : Decoder, io.github.yuroyami.archivekodec.codec.Mem
 
 internal object Lz4Encoding : Encoder {
     override val id = CodecId.LZ4
+    override val levels: IntRange get() = Lz4Options.LEVELS
     override fun compress(data: ByteArray): ByteArray = Lz4.frameCompress(data)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lz4.frameCompress(
-        data, options as? Lz4Options ?: throw IllegalArgumentException("$id takes Lz4Options, not ${options::class.simpleName}"),
+        data,
+        when (options) {
+            is Lz4Options -> options
+            is LevelOptions -> Lz4Options { level = checkedLevel(options) }
+            else -> throw IllegalArgumentException("$id takes Lz4Options or LevelOptions, not ${options::class.simpleName}")
+        },
     )
     override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(4 shl 20, { compress(it) }, sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {

@@ -35,6 +35,7 @@ public enum class Lz4BlockSize(
  * - [contentSize] false: no 64-bit content size in the header.
  * - [linkedBlocks] false: each block is independent. Linked blocks may match into the
  *   previous 64 KiB of earlier blocks, which compresses small blocks better.
+ * - [level] 1: the fast parser of `lz4 -1`. Levels 3 to 12 are LZ4HC's, as `lz4 -3` to `lz4 -12`.
  *
  * Instances are immutable.
  */
@@ -54,6 +55,17 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
     /** Whether blocks may refer to data in the blocks before them. */
     public val linkedBlocks: Boolean = builder.linkedBlocks
 
+    /**
+     * The level, 1 to 12, numbered as the `lz4` tool's: 1 and 2 are the fast parser, 3 to 9
+     * search a hash chain of 4 to 256 candidates per position, and 10 to 12 add an optimal
+     * parser. Higher levels give smaller output and take longer; decoding speed is the same.
+     */
+    public val level: Int = builder.level
+
+    init {
+        require(level in LEVELS) { "LZ4 level $level is outside $LEVELS" }
+    }
+
     /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
     public class Builder public constructor() {
         /** See [Lz4Options.blockSize]; initially [Lz4BlockSize.MB_4]. */
@@ -71,12 +83,16 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
         /** See [Lz4Options.linkedBlocks]; initially false. */
         public var linkedBlocks: Boolean = false
 
+        /** See [Lz4Options.level]; initially 1. */
+        public var level: Int = 1
+
         internal constructor(source: Lz4Options) : this() {
             blockSize = source.blockSize
             blockChecksum = source.blockChecksum
             contentChecksum = source.contentChecksum
             contentSize = source.contentSize
             linkedBlocks = source.linkedBlocks
+            level = source.level
         }
 
         /** Snapshot the settings. */
@@ -90,18 +106,21 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
     /** Compare every setting. */
     override fun equals(other: Any?): Boolean = other is Lz4Options && blockSize == other.blockSize &&
         blockChecksum == other.blockChecksum && contentChecksum == other.contentChecksum &&
-        contentSize == other.contentSize && linkedBlocks == other.linkedBlocks
+        contentSize == other.contentSize && linkedBlocks == other.linkedBlocks && level == other.level
 
     /** Hash every setting. */
-    override fun hashCode(): Int = listOf(blockSize, blockChecksum, contentChecksum, contentSize, linkedBlocks).hashCode()
+    override fun hashCode(): Int = listOf(blockSize, blockChecksum, contentChecksum, contentSize, linkedBlocks, level).hashCode()
 
     /** Describe every setting. */
     override fun toString(): String = "Lz4Options(blockSize=$blockSize, blockChecksum=$blockChecksum, " +
-        "contentChecksum=$contentChecksum, contentSize=$contentSize, linkedBlocks=$linkedBlocks)"
+        "contentChecksum=$contentChecksum, contentSize=$contentSize, linkedBlocks=$linkedBlocks, level=$level)"
 
     /** Defaults and builder-based construction. */
     public companion object {
-        /** 4 MiB independent blocks without checksums or content size. */
+        /** The levels [level] takes. */
+        @JvmField public val LEVELS: IntRange = 1..12
+
+        /** 4 MiB independent blocks without checksums or content size, at level 1. */
         @JvmField public val DEFAULT: Lz4Options = Builder().build()
 
         /** Build options, for example `Lz4Options { blockSize = Lz4BlockSize.KB_64 }`. */

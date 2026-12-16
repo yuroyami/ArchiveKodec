@@ -58,6 +58,7 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Methods {
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options : io/github/yuroyami/archivekodec/codec/CodecOptions {
 	public static final field Companion Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Companion;
 	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
+	public static final field LEVELS Lkotlin/ranges/IntRange;
 	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
 	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
 	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
@@ -66,6 +67,7 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options : io/git
 	public final fun getBlockSize ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;
 	public final fun getContentChecksum ()Z
 	public final fun getContentSize ()Z
+	public final fun getLevel ()I
 	public final fun getLinkedBlocks ()Z
 	public fun hashCode ()I
 	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
@@ -80,11 +82,13 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Builder 
 	public final fun getBlockSize ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;
 	public final fun getContentChecksum ()Z
 	public final fun getContentSize ()Z
+	public final fun getLevel ()I
 	public final fun getLinkedBlocks ()Z
 	public final fun setBlockChecksum (Z)V
 	public final fun setBlockSize (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;)V
 	public final fun setContentChecksum (Z)V
 	public final fun setContentSize (Z)V
+	public final fun setLevel (I)V
 	public final fun setLinkedBlocks (Z)V
 }
 

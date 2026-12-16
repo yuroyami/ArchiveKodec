@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.checksum.Crc64
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -39,10 +40,13 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.last + 1)) }
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
-        assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2), levelled)
+        assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
+        }
+        for (level in 1..12) {
+            assertContentEquals(Codecs.LZ4.compress(data, Lz4Options { this.level = level }), Codecs.LZ4.compress(data, LevelOptions(level)))
         }
         for (level in 1..9) {
             assertContentEquals(Codecs.BZIP2.compress(data, Bzip2Options { this.level = level }), Codecs.BZIP2.compress(data, LevelOptions(level)))
@@ -151,6 +155,18 @@ class EncoderLevelsTest {
             "brotli default" to "c85b2039b20026a1",
             "ppmd default" to "3f290a22fb610bde",
             "lz4 default" to "f57ec0b9652bf212",
+            "lz4 1" to "f57ec0b9652bf212",
+            "lz4 2" to "f57ec0b9652bf212",
+            "lz4 3" to "f8c1fbc8698b024c",
+            "lz4 4" to "0d1d2eef63f240b3",
+            "lz4 5" to "1c02ac7664be1673",
+            "lz4 6" to "11d3ab95c5e11c93",
+            "lz4 7" to "0007e6cbf9cb5bdf",
+            "lz4 8" to "2c582f640249b1f5",
+            "lz4 9" to "84726a80b210bdb5",
+            "lz4 10" to "b28a891aeeccced5",
+            "lz4 11" to "2a21a7e06081b2b5",
+            "lz4 12" to "2a21a7e06081b2b5",
             "snappy default" to "199a9bc497317fcf",
             "snappy-framed default" to "a7d95a93ce4cffde",
             "lzop default" to "bc090834609997fc",

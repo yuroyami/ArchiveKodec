@@ -107,6 +107,35 @@ past twice its Stage 3 size; that is measured at the end of each codec's step.
 8. **Close**: defaults moved to the references', `docs/compression.md` regenerated on Silesia,
    module sizes checked against D5.
 
+### Step 3 in detail: LZMA, LZMA2, xz and lzip
+
+Today's encoder is a hash chain of depth 48 with one step of lazy matching, and LZMA2 resets the
+state at every chunk. The gap to `xz -6` is 15% on Canterbury.
+
+1. **LZMA2 keeps its state** across chunks (control 0x80), as liblzma does, and resets it
+   (0xA0) only after a chunk stored uncompressed.
+2. **Match finders** behind one interface that returns every match at a position, shortest
+   distance per length, in rising length: `hc4` (a hash chain of 2-, 3- and 4-byte heads) and
+   `bt4` (a binary tree of the window, 8 bytes per window byte), each with a depth and a nice
+   length.
+3. **The optimal parser** of the LZMA SDK's design: prices in 1/16 bit from each probability,
+   tables for lengths, distance slots and the align bits refreshed as the model adapts, and a
+   forward search of up to 4096 positions over literal, short rep, rep 0 to 3, match, and the
+   two-step choices (literal then rep 0, rep then literal then rep 0, match then literal then
+   rep 0). A match of the nice length or longer is taken at once.
+4. **`LzmaOptions`** in `archivekodec-lzma`: `level` 0 to 9 and `extreme`, xz's presets.
+   Levels 0 to 3 use `hc4` with depths 4, 8, 24 and 48 and the parser of today (xz's fast
+   mode); 4 to 9 `bt4` and the optimal parser, nice lengths 16, 32, 64, 64, 64, 64 (273 when
+   extreme); dictionaries 256 KiB, 1, 2, 4, 4, 8, 8, 16, 32 and 64 MiB, never larger than the
+   input rounded up. LZMA, LZMA2, xz and lzip take it, and `LevelOptions`.
+5. **Memory**: `compress` holds the input and the finder (`bt4`: 8 bytes per byte of the
+   dictionary). The default sessions stay within Stage 2's bound: a 4 MiB window with `hc4`
+   and the optimal parser. A session made with `LzmaOptions` uses its preset, and its memory is
+   documented: about 11 times the dictionary for `bt4`.
+6. **Done when** each level of xz, LZMA and lzip is within 1% of `xz -N`/`lzip -N` on Canterbury
+   (levels 0 to 3 are recorded with their gap if xz's fast mode is not reached), the golden table
+   and ratio targets are updated, and the small-heap job still streams 128 MiB in 40 MiB.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
@@ -117,3 +146,7 @@ past twice its Stage 3 size; that is measured at the end of each codec's step.
   (ArchiveKodec / reference): gzip and bzip2 at every level 0.989 to 1.000, PPMd 1.004 to 1.014,
   compress 1.007, LZ4 0.987 vs `-1` and 1.288 vs `-9`, LZMA/xz/lzip 1.14 to 1.15, zstd 1.456 vs
   `-1` and 1.575 vs `-3`, brotli 1.505 vs `-q 11`, Deflate64 1.084, LZO 1.033 vs `-3`.
+- Step 2 (LZ4HC) is done. `Lz4Options.level` 1 to 12; 3 to 9 parse with a hash chain of
+  4 to 256 candidates and LZ4HC's look-ahead for wider matches, 10 to 12 with a windowed optimal
+  parser over byte prices (96, 512 and 16384 candidates; 64, 128 and 4096 bytes taken at once).
+  Canterbury, ArchiveKodec / `lz4 -N`: levels 3 to 9 1.000, 10 1.006, 11 1.002, 12 1.000.
