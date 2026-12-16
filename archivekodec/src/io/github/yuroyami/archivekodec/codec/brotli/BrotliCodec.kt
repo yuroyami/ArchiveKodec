@@ -15,11 +15,14 @@ import io.github.yuroyami.archivekodec.codec.Encoder
 internal object BrotliDecoding : Decoder {
     override val id = CodecId.BROTLI
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = BrotliDecoder.decompress(data, limits)
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        BrotliDecoder.decompress(source, sink, limits)
 }
 
 internal object BrotliEncoding : Encoder {
     override val id = CodecId.BROTLI
     override fun compress(data: ByteArray): ByteArray = BrotliEncoder.compress(data)
+    override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = BrotliEncoder.Session(sink)
 }
 
 internal object BrotliCodec : Codec, BuiltinCodec, Decoder by BrotliDecoding, Encoder by BrotliEncoding {

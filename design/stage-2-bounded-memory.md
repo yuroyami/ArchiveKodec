@@ -26,8 +26,8 @@ entry first. There is no `RandomAccessSink`.
 
 ## Progress
 
-- Steps 1 to 5 are done: every codec but brotli streams both ways in the 40 MiB heap,
-  and raw snappy stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list.
+- Steps 1 to 6 are done: every codec streams both ways in the 40 MiB heap, and raw snappy
+  stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list.
 - Decisions made on the way: the acceptance test decodes with `maxDecoderMemory` at 16 MiB, since
   raw LZMA2 names no dictionary and keeps that much history; the `.lzma` session uses a 4 MiB
   dictionary and an end marker; `LzOutput` grows by doubling, so a large window costs memory only

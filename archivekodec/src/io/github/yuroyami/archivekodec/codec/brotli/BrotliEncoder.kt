@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
 import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
+import io.github.yuroyami.archivekodec.codec.ringSize
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
@@ -49,6 +50,85 @@ internal object BrotliEncoder {
         fun align() { if (count > 0) write(0, 8 - count) }
     }
 
+    /** A growable list of ints, so a meta-block's commands are not boxed. */
+    private class IntList {
+        private var values = IntArray(1024)
+        var size = 0
+            private set
+
+        fun add(value: Int) {
+            if (size == values.size) values = values.copyOf(size * 2)
+            values[size++] = value
+        }
+
+        operator fun get(index: Int): Int = values[index]
+    }
+
+    /**
+     * Streaming [compress], with the same output: each 1 MiB meta-block is written once it is
+     * full, over a buffer that keeps the 4 MiB window before it and slides by the chains' ring.
+     */
+    class Session(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val matcher = Matcher(ByteArray(2 * RING + BLOCK), valid = 0, ring = RING)
+        private val out = ByteArrayBuilder(BLOCK / 2)
+        private val w = Writer(out)
+        /** Where the next meta-block starts. */
+        private var start = 0
+        private var finished = false
+
+        init {
+            w.write(1, 1); w.write(WINDOW_BITS - 17, 3)
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, start + BLOCK - matcher.valid)
+                matcher.append(bytes, at, n)
+                at += n
+                if (matcher.valid == start + BLOCK) {
+                    metaBlock(w, matcher.data, start, start + BLOCK, matcher)
+                    start += BLOCK
+                    drain()
+                    // Room for the next block; what slides out is a ring behind, past the window.
+                    if (start + BLOCK > matcher.data.size) {
+                        matcher.slide()
+                        start -= RING
+                    }
+                }
+            }
+        }
+
+        /** Writes the meta-blocks finished so far; a block ends only when full, as in [compress]. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            drain()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            if (matcher.valid > start) metaBlock(w, matcher.data, start, matcher.valid, matcher)
+            w.write(1, 1); w.write(1, 1) // ISLAST, ISLASTEMPTY
+            w.align()
+            drain()
+        }
+
+        private fun drain() {
+            if (out.size == 0) return
+            val bytes = out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+
+        private companion object {
+            /** The chains' ring: a power of two past the window. */
+            const val RING = 1 shl WINDOW_BITS
+        }
+    }
+
     fun compress(data: ByteArray): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         val w = Writer(out)
@@ -80,7 +160,7 @@ internal object BrotliEncoder {
     }
 
     private fun metaBlock(w: Writer, data: ByteArray, start: Int, end: Int, matcher: Matcher) {
-        val commands = ArrayList<Int>() // insert, copy, distance triples
+        val commands = IntList() // insert, copy, distance triples
         var anchor = start
         var p = start
         while (p < end) {
@@ -235,13 +315,32 @@ internal object BrotliEncoder {
         return canonical(lengths)
     }
 
-    /** Hash-chain match finder over the whole input, bounded by the window. */
-    private class Matcher(private val data: ByteArray) {
+    /**
+     * Hash-chain match finder over [data], bounded by the window. The chains are a ring of
+     * [ring] slots, a power of two past the window, so a slot is reused only once out of reach.
+     */
+    private class Matcher(val data: ByteArray, var valid: Int = data.size, ring: Int = ringSize(minOf(data.size, 1 shl WINDOW_BITS))) {
         private val head = IntArray(1 shl HASH_BITS) { -1 }
-        private val chain = IntArray(data.size)
+        private val chain = IntArray(ring)
+        private val mask = ring - 1
         private var inserted = 0
         var distance = 0
             private set
+
+        fun append(bytes: ByteArray, offset: Int, length: Int) {
+            bytes.copyInto(data, valid, offset, offset + length)
+            valid += length
+        }
+
+        /** Drop the buffer's first ring of bytes; positions move back by the ring, slots stay put. */
+        fun slide() {
+            val drop = chain.size
+            data.copyInto(data, 0, drop, valid)
+            valid -= drop
+            inserted -= drop
+            for (i in head.indices) head[i] = if (head[i] < drop) -1 else head[i] - drop
+            for (i in chain.indices) chain[i] = if (chain[i] < drop) -1 else chain[i] - drop
+        }
 
         private fun hash(p: Int): Int {
             val v = (data[p].toInt() and 0xFF) or ((data[p + 1].toInt() and 0xFF) shl 8) or
@@ -250,12 +349,11 @@ internal object BrotliEncoder {
         }
 
         fun find(p: Int, end: Int): Int {
-            while (inserted < p) {
-                if (inserted + 3 < data.size) {
-                    val h = hash(inserted)
-                    chain[inserted] = head[h]
-                    head[h] = inserted
-                }
+            // A position is hashed once its four bytes are input.
+            while (inserted < p && inserted + 3 < valid) {
+                val h = hash(inserted)
+                chain[inserted and mask] = head[h]
+                head[h] = inserted
                 inserted++
             }
             val limit = minOf(MAX_MATCH, end - p)
@@ -270,7 +368,7 @@ internal object BrotliEncoder {
                     while (n < limit && data[candidate + n] == data[p + n]) n++
                     if (n > best) { best = n; distance = p - candidate; if (n == limit) break }
                 }
-                candidate = chain[candidate]
+                candidate = chain[candidate and mask]
             }
             return if (best >= MIN_MATCH) best else 0
         }

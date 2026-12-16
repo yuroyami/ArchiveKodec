@@ -16,7 +16,7 @@ import io.github.yuroyami.archivekodec.Codecs
 
 /** Streaming DEFLATE, zlib and gzip (#154, Stage 2): sessions out, sources in, any chunking. */
 class StreamingCodecTest {
-    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP, Codecs.LZMA2, Codecs.DEFLATE64, Codecs.LZOP, Codecs.LZMA, Codecs.SNAPPY_FRAMED, Codecs.PPMD)
+    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP, Codecs.LZMA2, Codecs.DEFLATE64, Codecs.LZOP, Codecs.LZMA, Codecs.SNAPPY_FRAMED, Codecs.PPMD, Codecs.BROTLI)
     /** These have no end marker or check, so a cut stream may read as a shorter one: no damage test. */
     private val lenient = listOf(Codecs.LZW, Codecs.PACKBITS, Codecs.COMPRESS, Codecs.PALMDOC)
 
@@ -200,6 +200,8 @@ class StreamingCodecTest {
             // Below 1 MiB the session holds the input; past it, the model is the largest.
             Triple(Codecs.PPMD, null, input),
             Triple(Codecs.PPMD, null, data(1_300_000, 14)),
+            // Past two meta-blocks, so matches reach back across them.
+            Triple(Codecs.BROTLI, null, data(2_500_000, 15)),
         )
         for ((codec, options, bytes) in cases) {
             val expected = if (options == null) codec.compress(bytes) else codec.compress(bytes, options)
@@ -209,7 +211,7 @@ class StreamingCodecTest {
             }
             assertContentEquals(expected, encode(codec, bytes, bytes.size, options), "${codec.id} whole")
         }
-        for (empty in listOf(Codecs.LZW, Codecs.COMPRESS, Codecs.LZOP, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.SNAPPY_FRAMED, Codecs.PPMD)) {
+        for (empty in listOf(Codecs.LZW, Codecs.COMPRESS, Codecs.LZOP, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.SNAPPY_FRAMED, Codecs.PPMD, Codecs.BROTLI)) {
             assertContentEquals(empty.compress(ByteArray(0)), encode(empty, ByteArray(0), 1), empty.id.toString())
         }
         // PackBits breaks runs at its 64 KiB pieces, so only its decoding matches. PDF's variant
@@ -246,13 +248,7 @@ class StreamingCodecTest {
     }
 
     @Test
-    fun otherCodecsUseTheBufferingDefaults() {
-        val input = data(50_000, 6)
-        for (codec in listOf(Codecs.BROTLI)) {
-            val stream = encode(codec, input, 7000)
-            assertContentEquals(input, codec.decompress(stream))
-            assertContentEquals(input, decode(codec, stream, 999))
-        }
+    fun encoderOptionsAreCheckedWhenASessionOpens() {
         assertFailsWith<IllegalArgumentException> { Codecs.XZ.encoder(Collector(), DeflateOptions.DEFAULT) }
         assertFailsWith<IllegalArgumentException> { Codecs.BZIP2.encoder(Collector(), DeflateOptions.DEFAULT) }
     }

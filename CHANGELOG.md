@@ -2,6 +2,9 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: Brotli streams both ways, so every built-in codec but raw Snappy now holds a window, a
+  block or a model instead of the whole input. The Brotli session writes exactly what `compress`
+  writes; the streaming decoder keeps the stream's window, at most 16 MiB, within `maxDecoderMemory`.
 - Changed: PPMd streams both ways; the session holds the first MiB, since the model size depends
   on the input's below that, so it writes exactly what `compress` writes.
 - Changed: `.lzma`, Unix compress and lzop encoders stream, and LZW, PackBits, PalmDOC and framed

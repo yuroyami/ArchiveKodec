@@ -40,7 +40,30 @@ internal object BrotliDecoder {
     fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
         val bits = BrotliBits(input, 0, input.size)
         val out = LzOutput(limits, input.size)
+        decode(bits, out, readWindowBits(bits))
+        return out.take()
+    }
+
+    /**
+     * Decode the stream read from [source] to [sink] and return the byte count. Output leaves
+     * through a window of the stream's own, at most 16 MiB, which [ArchiveLimits.maxDecoderMemory] bounds.
+     */
+    fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
+        val bits = BrotliBits(ByteArray(0), 0, 0, io.github.yuroyami.archivekodec.codec.SourceBuffer(source))
         val windowBits = readWindowBits(bits)
+        val window = 1L shl windowBits
+        if (window > limits.maxDecoderMemory) {
+            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                "brotli: a $window B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
+        out.compressedProgress = { bits.offset }
+        decode(bits, out, windowBits)
+        out.flush()
+        return out.produced
+    }
+
+    private fun decode(bits: BrotliBits, out: LzOutput, windowBits: Int) {
         val maxBackward = (1 shl windowBits) - 16
         val distances = intArrayOf(16, 15, 11, 4)
         var distanceIndex = 3 // distances[distanceIndex] is the last distance
@@ -59,7 +82,7 @@ internal object BrotliDecoder {
                 }
                 if (skipBytes > 0) skip++
                 bits.alignToByte()
-                bits.resumeAt(bits.releaseBytes() + skip)
+                bits.bytes(skip) { _, _, _ -> }
                 if (last) break
                 continue
             }
@@ -73,10 +96,7 @@ internal object BrotliDecoder {
             length++
             if (!last && bits.read(1) == 1) {
                 bits.alignToByte()
-                val from = bits.releaseBytes()
-                if (length > input.size - from) bits.fail("truncated uncompressed meta-block")
-                out.put(input, from, length)
-                bits.resumeAt(from + length)
+                bits.bytes(length) { b, o, n -> out.put(b, o, n) }
                 continue
             }
             distanceIndex = MetaBlock(bits, out, length, maxBackward, distances, distanceIndex).decode()
@@ -84,7 +104,6 @@ internal object BrotliDecoder {
         }
         bits.alignToByte()
         if (!bits.atEnd) bits.fail("data follows the end of the stream")
-        return out.take()
     }
 
     private fun readWindowBits(bits: BrotliBits): Int {
@@ -274,7 +293,7 @@ internal object BrotliDecoder {
                 if (insert > remaining) bits.fail("insert length passes the meta-block end")
                 repeat(insert) {
                     literalBlocks.next(bits)
-                    val size = out.size
+                    val size = out.produced
                     val p1 = if (size > 0) out.back(0) else 0
                     val p2 = if (size > 1) out.back(1) else 0
                     val type = literalBlocks.type
@@ -298,7 +317,7 @@ internal object BrotliDecoder {
                     distanceCode = distanceCodes[distanceMap[4 * distanceBlocks.type + context]].decode(bits)
                 }
                 val distance = distance(distanceCode, direct, postfix, postfixMask)
-                val maxDistance = minOf(out.size, maxBackward)
+                val maxDistance = minOf(out.produced, maxBackward.toLong()).toInt()
                 if (distance > maxDistance) {
                     if (distance > MAX_DISTANCE) bits.fail("invalid distance")
                     val written = dictionaryWord(copy, distance - maxDistance - 1)

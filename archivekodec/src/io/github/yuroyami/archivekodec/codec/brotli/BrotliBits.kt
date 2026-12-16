@@ -2,18 +2,33 @@ package io.github.yuroyami.archivekodec.codec.brotli
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
-/** LSB-first bit reader over input[[start] until [end]); reading past the end fails. */
-internal class BrotliBits(private val input: ByteArray, start: Int, private val end: Int) {
+/**
+ * LSB-first bit reader over input[[start] until [end]), or over [source] when the input streams;
+ * reading past the end fails.
+ */
+internal class BrotliBits(
+    private val input: ByteArray, start: Int, private val end: Int,
+    private val source: io.github.yuroyami.archivekodec.codec.SourceBuffer? = null,
+) {
     private var position = start
     private var buffer = 0L
     private var count = 0
 
-    /** Offset of the next unread byte, for error reports. */
-    val offset: Long get() = (position - count / 8).toLong()
+    /** Offset of the next unread byte, for error reports and the ratio limit. */
+    val offset: Long get() = (source?.streamPosition ?: position.toLong()) - count / 8
 
     fun fail(message: String): Nothing = throw ArchiveFormatException("brotli: $message", offset)
 
     private fun fill() {
+        if (source != null) {
+            while (count <= 56) {
+                val b = source.read()
+                if (b < 0) break
+                buffer = buffer or (b.toLong() shl count)
+                count += 8
+            }
+            return
+        }
         while (count <= 56 && position < end) {
             buffer = buffer or ((input[position++].toLong() and 0xFF) shl count)
             count += 8
@@ -47,22 +62,35 @@ internal class BrotliBits(private val input: ByteArray, start: Int, private val 
         if (read(pad) != 0) fail("nonzero padding bits")
     }
 
-    /** After [alignToByte], hand back the buffered bytes and return the next byte offset. */
-    fun releaseBytes(): Int {
+    /** After [alignToByte], hand the next [length] bytes to [into], in pieces. */
+    fun bytes(length: Int, into: (ByteArray, Int, Int) -> Unit) {
         check(count and 7 == 0)
-        position -= count / 8
-        buffer = 0
-        count = 0
-        return position
+        var left = length
+        val piece = ByteArray(minOf(left, 8))
+        while (left > 0 && count > 0) {
+            piece[0] = buffer.toByte()
+            buffer = buffer ushr 8
+            count -= 8
+            into(piece, 0, 1)
+            left--
+        }
+        if (left == 0) return
+        if (source == null) {
+            if (left > end - position) fail("truncated stream")
+            into(input, position, left)
+            position += left
+            return
+        }
+        while (left > 0) {
+            if (!source.ensure(1)) fail("truncated stream")
+            val n = minOf(left, source.end - source.position)
+            into(source.buffer, source.position, n)
+            source.position += n
+            left -= n
+        }
     }
 
-    /** Resume reading at byte [next], after bytes were consumed directly. */
-    fun resumeAt(next: Int) {
-        if (next > end) fail("truncated stream")
-        position = next
-    }
-
-    val atEnd: Boolean get() = count == 0 && position == end
+    val atEnd: Boolean get() = count == 0 && (source?.atEnd() ?: (position == end))
 }
 
 /**

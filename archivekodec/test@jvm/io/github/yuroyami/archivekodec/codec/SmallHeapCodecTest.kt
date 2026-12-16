@@ -68,8 +68,6 @@ class SmallHeapCodecTest {
         const val HEAP_MIB = 40
         // Raw Snappy can never be bounded: the length comes first and a copy may reach the start of the output. The rest are Stage 2's work list.
         val KNOWN: Map<String, String> = mapOf(
-            "brotli.decode" to "buffers the whole input",
-            "brotli.encode" to "buffers the whole input",
             "snappy.decode" to "the length comes first and a copy may reach the start of the output",
             "snappy.encode" to "the length comes first and a copy may reach the start of the output",
         )
