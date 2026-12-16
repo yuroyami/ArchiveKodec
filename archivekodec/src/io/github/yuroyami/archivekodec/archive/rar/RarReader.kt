@@ -17,8 +17,8 @@ import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.readFully
-import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
+import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Crc32
@@ -123,7 +123,13 @@ public class RarReader(
                 item.compression >= 0 -> {
                     // A member without data has no bytes to measure against: count one.
                     limits.checkRatio(maxOf(item.packed, 1L), item.size)
-                    val data = unpack(directory.items, directory.items.indexOf(item), limits)
+                    requireByteArraySize(item.size, item.dataOffset)
+                    val data = ByteArray(item.size.toInt())
+                    var at = 0
+                    unpack(directory.items, directory.items.indexOf(item), limits) { bytes, offset, length ->
+                        bytes.copyInto(data, at, offset, offset + length)
+                        at += length
+                    }
                     if (item.crc != null && Crc32.of(data) != item.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
                     data
                 }
@@ -139,8 +145,9 @@ public class RarReader(
     }
 
     /**
-     * Stream a stored member, or a link to one, to [sink] in pieces of at most a MiB, its
-     * CRC-32 checked at the end. Compressed members decode whole first.
+     * Stream a member, or a link to one, to [sink], its CRC-32 checked at the end: stored data
+     * in pieces of at most a MiB, compressed data from the unpacker's window as it decodes, so
+     * memory is the window (and for RAR5 a filter block) rather than the member.
      */
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
@@ -153,7 +160,22 @@ public class RarReader(
                 ?: return super.read(listed, sink, limits)
             item = directory.items[index]
         }
-        if (item.target != null || item.refusal != null || listed.isDirectory || item.compression >= 0) return super.read(listed, sink, limits)
+        if (item.target != null || item.refusal != null || listed.isDirectory) return super.read(listed, sink, limits)
+        if (item.compression >= 0) {
+            val member = item
+            return withEntryContext(listed.name, listed.dataOffset) {
+                limits.checkOutputSize(listed.size)
+                limits.checkOutputSize(member.size)
+                limits.checkRatio(maxOf(member.packed, 1L), member.size)
+                val crc = Crc32()
+                unpack(directory.items, directory.items.indexOf(member), limits) { bytes, offset, length ->
+                    crc.update(bytes, offset, length)
+                    sink.write(bytes, offset, length)
+                }
+                if (member.crc != null && crc.value() != member.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", member.dataOffset)
+                member.size
+            }
+        }
         return withEntryContext(listed.name, listed.dataOffset) {
             limits.checkOutputSize(listed.size)
             limits.checkOutputSize(item.packed)
@@ -171,11 +193,11 @@ public class RarReader(
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("RAR: $message", offset)
 
     /**
-     * Decode compressed RAR5 member [index]. A solid member needs every compressed member
+     * Decode compressed member [index] to [sink]. A solid member needs every compressed member
      * before it back to the start of its stream, so the unpacker is kept: reading members in
      * order decodes each once.
      */
-    private fun unpack(items: List<Item>, index: Int, limits: ArchiveLimits): ByteArray {
+    private fun unpack(items: List<Item>, index: Int, limits: ArchiveLimits, sink: ByteSink) {
         fun solid(i: Int) = items[i].compression and SOLID_FLAG != 0L
         var start = index
         if (solid(index)) {
@@ -190,17 +212,23 @@ public class RarReader(
                 j--
             }
         }
-        val current = unpacker
         // A kept window is reused only while this call's limits would allow it too: its window,
         // and for RAR 2.9 the PPMd model it already holds. A resumed RAR 2.9 unpacker then
-        // answers to this call's limit for any model a later block starts.
-        val resume = current != null && unpackerStart == start && unpackerLast < index && unpackerWindow <= limits.maxDecoderMemory &&
-            (current !is Rar29Unpacker || current.ppmdMemory <= limits.maxDecoderMemory)
-        if (resume && current is Rar29Unpacker) current.maxPpmdMemory = limits.maxDecoderMemory
-        val target = items[index]
-        limits.checkOutputSize(target.size)
-        requireByteArraySize(target.size, target.dataOffset)
-        val worker = if (resume) current!! else if (items[start].rar29) {
+        // answers to this call's limit for any model a later block starts. No local holds the
+        // kept unpacker, so one that is not resumed can be collected before the new one is made.
+        val resume = unpacker.let { current ->
+            current != null && unpackerStart == start && unpackerLast < index && unpackerWindow <= limits.maxDecoderMemory &&
+                (current !is Rar29Unpacker || current.ppmdMemory <= limits.maxDecoderMemory)
+        }
+        if (resume) (unpacker as? Rar29Unpacker)?.maxPpmdMemory = limits.maxDecoderMemory
+        // A stream that does not resume lets the kept one go before the new one takes its memory.
+        if (!resume) {
+            unpacker = null
+            unpackerStart = -1
+            unpackerLast = -1
+        }
+        limits.checkOutputSize(items[index].size)
+        val worker = if (resume) unpacker!! else if (items[start].rar29) {
             // RAR 2.9 always uses a 4 MiB window; its PPMd model is checked when a block starts one.
             if (RAR29_WINDOW > limits.maxDecoderMemory) {
                 throw DecompressionBombException("RAR: a $RAR29_WINDOW B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
@@ -226,7 +254,6 @@ public class RarReader(
         }
         unpacker = worker
         unpackerStart = start
-        var result: ByteArray? = null
         val first = if (resume) unpackerLast + 1 else start
         // The window holds the members up to unpackerLast only once each decode returned. Any
         // failure part way leaves it out of step with the stream, so it is dropped.
@@ -235,16 +262,18 @@ public class RarReader(
             for (j in first..index) {
                 val item = items[j]
                 if (item.compression < 0) continue
-                requireByteArraySize(item.size, item.dataOffset)
-                if (item.packed > Int.MAX_VALUE) throw ArchiveFormatException("RAR: packed data of ${item.packed} bytes is too large for a ByteArray", item.dataOffset)
                 // An empty RAR 2.9 member has no data and leaves the stream untouched, as RAR writes it.
                 if (item.rar29 && item.size == 0L) {
-                    if (j == index) result = ByteArray(0)
                     unpackerLast = j
                     continue
                 }
-                val data = source.readFullyChecked(item.dataOffset, item.packed)
-                result = worker.unpack(data, 0, data.size, item.size.toInt(), keep = j == index)
+                source.requireRange(item.dataOffset, item.packed)
+                var at = 0L
+                val pieces = {
+                    if (at >= item.packed) null
+                    else source.readFully(item.dataOffset + at, minOf(PIECE, item.packed - at).toInt()).also { at += it.size }
+                }
+                worker.unpack(pieces, item.packed, item.size, if (j == index) sink else null)
                 unpackerLast = j
             }
         } catch (error: Throwable) {
@@ -253,7 +282,6 @@ public class RarReader(
             unpackerLast = -1
             throw error
         }
-        return result ?: throw ArchiveFormatException("RAR: member has no compressed data", items[index].dataOffset)
     }
 
     private fun parse(): Directory {
@@ -554,6 +582,9 @@ public class RarReader(
         private const val METHOD_STORE = 0x30
         private const val SOLID4 = 0x0010
         private const val RAR29_WINDOW = 0x400000L
+
+        /** The pieces packed data is read in. */
+        private const val PIECE = 1L shl 16
         private const val UNPACK_29 = 29
         private const val UNPACK_36 = 36
         private val METHOD_NAMES = listOf("store", "fastest", "fast", "normal", "good", "best")

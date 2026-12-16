@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
  * RAR 5.0 decompressor (all methods; they differ only in how hard the encoder searched).
@@ -12,6 +13,10 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
  * from one file to the next. [windowSize] must be a power of two at least the dictionary
  * size the stream may use, or the whole stream's size if that is smaller; [dictionary] is
  * the declared dictionary size, which bounds filter lengths.
+ *
+ * Input comes in pieces and output leaves from the window: bytes go out once no pending filter
+ * covers them, a filter's range once it is whole and filtered. A filter spans at most half the
+ * dictionary, so the held-back output always fits the window.
  */
 internal class Rar5Unpacker(private val windowSize: Int, private val dictionary: Long) : RarDecoder {
     private val window = ByteArray(windowSize)
@@ -26,15 +31,39 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
     private val distances = LongArray(4)
     private var lastLength = 0
 
-    // ---- Bits: most significant first ----
+    // ---- Bits: most significant first, over the member's data from its start ----
 
-    private lateinit var input: ByteArray
-    private var end = 0
+    private var buffer = ByteArray(0)
+    private var bufferStart = 0L
+    private var bufferEnd = 0L
+    private var end = 0L
     private var bit = 0L
+    private var pieces: () -> ByteArray? = { null }
 
     private fun fail(message: String): Nothing = throw ArchiveFormatException("RAR5: $message", bit ushr 3)
 
-    private fun byteAt(i: Long): Int = if (i < end) input[i.toInt()].toInt() and 0xFF else 0
+    private fun byteAt(i: Long): Int {
+        if (i >= end) return 0
+        if (i >= bufferEnd || i < bufferStart) load(i)
+        return buffer[(i - bufferStart).toInt()].toInt() and 0xFF
+    }
+
+    /** Bring byte [i] into the buffer, dropping what lies before the read position. */
+    private fun load(i: Long) {
+        if (i < bufferStart) fail("data is read out of order")
+        val keep = minOf(bit ushr 3, i).coerceIn(bufferStart, bufferEnd)
+        while (bufferEnd <= i) {
+            val piece = pieces() ?: fail("compressed data ends early")
+            if (piece.isEmpty()) continue
+            val kept = (bufferEnd - keep).toInt()
+            val next = if (buffer.size >= kept + piece.size) buffer else ByteArray(maxOf(kept + piece.size, 2 * kept))
+            buffer.copyInto(next, 0, (keep - bufferStart).toInt(), (bufferEnd - bufferStart).toInt())
+            piece.copyInto(next, kept)
+            buffer = next
+            bufferStart = keep
+            bufferEnd = keep + kept + piece.size
+        }
+    }
 
     /** The next 32 bits, without consuming them; zeros past the end. */
     private fun peek32(): Long {
@@ -47,7 +76,7 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
 
     private fun bits(count: Int): Int {
         if (count == 0) return 0
-        if (bit + count > end.toLong() * 8 + 64) fail("compressed data ends early")
+        if (bit + count > end * 8 + 64) fail("compressed data ends early")
         val value = (peek32() ushr (32 - count)).toInt()
         bit += count
         return value
@@ -93,7 +122,7 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
         }
 
         fun decode(): Int {
-            if (bit >= end.toLong() * 8 + 64) fail("compressed data ends early")
+            if (bit >= end * 8 + 64) fail("compressed data ends early")
             val field = (peek32() ushr 16).toInt() and 0xFFFE
             if (field < decodeLen[quickBits]) {
                 val code = field ushr (16 - quickBits)
@@ -160,40 +189,67 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
 
     // ---- Files ----
 
-    private class Filter(val start: Int, val length: Int, val type: Int, val channels: Int)
+    private class Filter(val start: Long, val length: Int, val type: Int, val channels: Int)
+
+    // The member being decoded: where it starts in the window's stream, its size, its pending
+    // filters, and how far its output has left.
+    private var fileStart = 0L
+    private var size = 0L
+    private var sink: ByteSink? = null
+    private val filters = ArrayDeque<Filter>()
+    private var flushed = 0L
+    private var raw = ByteArray(0)
+    private var filtered = ByteArray(0)
 
     /**
-     * Decode one file's packed data, `input[from, to)`, into [size] bytes. With [keep] false
-     * the output is only run through the window, for an earlier file of a solid stream.
+     * Decode one file's packed data, [length] bytes that [input] gives in pieces, into [size]
+     * bytes written to [sink]; a null sink only runs them through the window, for an earlier
+     * file of a solid stream.
      */
-    override fun unpack(input: ByteArray, from: Int, to: Int, size: Int, keep: Boolean): ByteArray? {
-        this.input = input
-        end = to
-        bit = from.toLong() * 8
-        val out = if (keep) ByteArray(size) else null
-        var position = 0
-        val filters = ArrayList<Filter>()
+    override fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?) {
+        pieces = input
+        buffer = ByteArray(0)
+        bufferStart = 0
+        bufferEnd = 0
+        end = length
+        bit = 0
+        fileStart = written
+        flushed = written
+        this.size = size
+        this.sink = sink
+        filters.clear()
+        try {
+            decode()
+        } finally {
+            pieces = { null }
+            buffer = ByteArray(0)
+            this.sink = null
+            filters.clear()
+        }
+    }
+
+    private fun position(): Long = written - fileStart
+
+    private fun decode() {
         var filterEnd = 0L
+        val flushAt = maxOf(windowSize / 4, 1).toLong()
 
         fun put(value: Int) {
-            if (position >= size) fail("data exceeds the declared size $size")
+            if (position() >= size) fail("data exceeds the declared size $size")
+            if (written - flushed >= windowSize) fail("held-back output exceeds the window")
             window[(written and mask.toLong()).toInt()] = value.toByte()
             written++
-            if (out != null) out[position] = value.toByte()
-            position++
         }
 
         fun copy(length: Int, distance: Long) {
             if (distance <= 0 || distance > written || distance > windowSize) fail("match distance $distance reaches before the window")
-            if (length > size - position) fail("data exceeds the declared size $size")
+            if (length > size - position()) fail("data exceeds the declared size $size")
+            if (written + length - flushed > windowSize) fail("held-back output exceeds the window")
             var source = written - distance
             repeat(length) {
-                val value = window[(source and mask.toLong()).toInt()]
+                window[(written and mask.toLong()).toInt()] = window[(source and mask.toLong()).toInt()]
                 source++
-                window[(written and mask.toLong()).toInt()] = value
                 written++
-                if (out != null) out[position] = value
-                position++
             }
         }
 
@@ -207,24 +263,25 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
 
         while (true) {
             var at = (bit + 7) ushr 3
-            if (at >= to) break
-            val flags = input[at.toInt()].toInt() and 0xFF
+            if (at >= end) break
+            val flags = byteAt(at)
             val sizeBytes = ((flags ushr 3) and 7) + 1
             if (sizeBytes > 3) fail("block size takes $sizeBytes bytes")
-            if (at + 2 + sizeBytes > to) fail("block header runs past the data")
+            if (at + 2 + sizeBytes > end) fail("block header runs past the data")
             var blockSize = 0
-            for (k in 0 until sizeBytes) blockSize = blockSize or ((input[(at + 2 + k).toInt()].toInt() and 0xFF) shl (8 * k))
+            for (k in 0 until sizeBytes) blockSize = blockSize or (byteAt(at + 2 + k) shl (8 * k))
             var check = 0x5A xor flags
             for (k in 0 until 3) check = check xor ((blockSize ushr (8 * k)) and 0xFF)
-            if ((check and 0xFF) != (input[(at + 1).toInt()].toInt() and 0xFF)) fail("block header checksum mismatch")
+            if ((check and 0xFF) != byteAt(at + 1)) fail("block header checksum mismatch")
             at += 2 + sizeBytes
-            if (blockSize > to - at) fail("block runs past the data")
+            if (blockSize > end - at) fail("block runs past the data")
             val dataEnd = at + blockSize
             val blockEnd = if (blockSize == 0) at * 8 else (dataEnd - 1) * 8 + (flags and 7) + 1
             bit = at * 8
             if (flags and 0x80 != 0) readTables(blockEnd)
             if (!tablesRead) fail("block has no prefix codes")
             while (bit < blockEnd) {
+                if (written - flushed >= flushAt) flush()
                 val number = main.decode()
                 when {
                     number < 256 -> put(number)
@@ -251,14 +308,14 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
                         copy(length, dist)
                     }
                     number == 256 -> {
-                        val start = position.toLong() + filterValue()
+                        val start = position() + filterValue()
                         val length = filterValue()
                         val type = bits(3)
                         val channels = if (type == FILTER_DELTA) bits(5) + 1 else 0
                         if (length < 4 || length > MAX_FILTER || length > dictionary / 2 || start < filterEnd) fail("invalid filter")
                         if (type > FILTER_ARM) fail("unknown filter type $type")
                         if (start + length > size) fail("filter runs past the end of the file")
-                        filters.add(Filter(start.toInt(), length, type, channels))
+                        filters.addLast(Filter(start, length, type, channels))
                         filterEnd = start + length
                     }
                     number == 257 -> if (lastLength != 0) copy(lastLength, distances[0])
@@ -276,25 +333,63 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
             bit = dataEnd * 8
             if (flags and 0x40 != 0) break
         }
-        if (position != size) fail("data ends after $position of $size bytes")
-        if (out == null || filters.isEmpty()) return out
-        val result = out.copyOf()
-        for (filter in filters) applyFilter(filter, out, result)
-        return result
+        if (position() != size) fail("data ends after ${position()} of $size bytes")
+        flush()
     }
 
+    /**
+     * Write out the window from [flushed] up to what is decoded, stopping at a pending filter
+     * until its range is whole; a whole range goes out filtered.
+     */
+    private fun flush() {
+        while (flushed < written) {
+            val filter = filters.firstOrNull()
+            val start = if (filter == null) Long.MAX_VALUE else fileStart + filter.start
+            if (flushed < start) {
+                val stop = minOf(start, written)
+                emit(flushed, stop)
+                flushed = stop
+                continue
+            }
+            filter!!
+            if (written < start + filter.length) return
+            filters.removeFirst()
+            val sink = sink
+            if (sink != null) {
+                if (raw.size < filter.length) { raw = ByteArray(filter.length); filtered = ByteArray(filter.length) }
+                for (k in 0 until filter.length) raw[k] = window[((start + k) and mask.toLong()).toInt()]
+                raw.copyInto(filtered, 0, 0, filter.length)
+                applyFilter(filter, raw, filtered)
+                sink.write(filtered, 0, filter.length)
+            }
+            flushed = start + filter.length
+        }
+    }
+
+    private fun emit(from: Long, to: Long) {
+        val sink = sink ?: return
+        var at = from
+        while (at < to) {
+            val offset = (at and mask.toLong()).toInt()
+            val n = minOf(to - at, (windowSize - offset).toLong()).toInt()
+            sink.write(window, offset, n)
+            at += n
+        }
+    }
+
+    /** Run [filter] over its range, `raw[0, length)`, into `result[0, length)`; offsets in the file come from its start. */
     private fun applyFilter(filter: Filter, raw: ByteArray, result: ByteArray) {
         val start = filter.start
         val length = filter.length
         when (filter.type) {
             FILTER_DELTA -> {
-                var source = start
+                var source = 0
                 for (channel in 0 until filter.channels) {
                     var previous = 0
                     var target = channel
                     while (target < length) {
                         previous = (previous - raw[source++]) and 0xFF
-                        result[start + target] = previous.toByte()
+                        result[target] = previous.toByte()
                         target += filter.channels
                     }
                 }
@@ -302,14 +397,14 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
             FILTER_E8, FILTER_E8E9 -> {
                 var i = 0
                 while (i < length - 4) {
-                    val b = raw[start + i++].toInt() and 0xFF
+                    val b = raw[i++].toInt() and 0xFF
                     if (b == 0xE8 || (filter.type == FILTER_E8E9 && b == 0xE9)) {
-                        val offset = ((i + start).toLong() % E8_FILE_SIZE).toInt()
-                        val address = readLe32(raw, start + i)
+                        val offset = ((i + start) % E8_FILE_SIZE).toInt()
+                        val address = readLe32(raw, i)
                         if (address < 0) {
-                            if (address + offset >= 0) writeLe32(result, start + i, address + E8_FILE_SIZE)
+                            if (address + offset >= 0) writeLe32(result, i, address + E8_FILE_SIZE)
                         } else if (address - E8_FILE_SIZE < 0) {
-                            writeLe32(result, start + i, address - offset)
+                            writeLe32(result, i, address - offset)
                         }
                         i += 4
                     }
@@ -318,10 +413,10 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
             FILTER_ARM -> {
                 var i = 0
                 while (i < length - 3) {
-                    if (raw[start + i + 3].toInt() and 0xFF == 0xEB) {
-                        var offset = readLe32(raw, start + i) and 0x00FFFFFF
-                        offset -= (i + start) / 4
-                        writeLe32(result, start + i, (offset and 0x00FFFFFF) or 0xEB000000.toInt())
+                    if (raw[i + 3].toInt() and 0xFF == 0xEB) {
+                        var offset = readLe32(raw, i) and 0x00FFFFFF
+                        offset -= ((i + start) / 4).toInt()
+                        writeLe32(result, i, (offset and 0x00FFFFFF) or 0xEB000000.toInt())
                     }
                     i += 4
                 }
@@ -355,8 +450,9 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
 /** A RAR decompressor that decodes a solid stream member by member. */
 internal interface RarDecoder {
     /**
-     * Decode one member's packed data, `input[from, to)`, into [size] bytes. With [keep] false
-     * the output is only decoded, for an earlier member of a solid stream.
+     * Decode one member's packed data, [length] bytes that [input] gives in pieces, then null,
+     * into [size] bytes written to [sink]. A null sink only decodes, for an earlier member of a
+     * solid stream.
      */
-    fun unpack(input: ByteArray, from: Int, to: Int, size: Int, keep: Boolean): ByteArray?
+    fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?)
 }

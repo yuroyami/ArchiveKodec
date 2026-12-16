@@ -324,6 +324,57 @@ class RarReaderTest {
         "byMCArStAAaQzgCkgwLagThm2dwS2cAdAQtzL2F1ZGlvLnJhdx13VlEDBQQA",
     )
 
+    /** Sample text with `E8`/`E9` operands and ARM `BL`-like words, for the filters to work on. */
+    private fun filterable(size: Int, seed: Int): ByteArray {
+        val data = LzxCabinet.sample(size, seed)
+        val random = Random(seed)
+        for (k in 0 until size / 997) {
+            val at = random.nextInt(size / 4) * 4
+            if (at + 4 <= size) { data[at + 3] = 0xEB.toByte(); data[at] = random.nextInt().toByte() }
+            val e = random.nextInt(size - 5)
+            data[e] = (if (random.nextBoolean()) 0xE8 else 0xE9).toByte()
+        }
+        return data
+    }
+
+    private fun streamed(reader: RarReader, entry: ArchiveEntry): ByteArray {
+        val out = ArrayList<Byte>()
+        val bytes = ByteArray(entry.size.toInt())
+        var at = 0
+        assertEquals(entry.size, reader.read(entry, io.github.yuroyami.archivekodec.codec.ByteSink { b, o, n -> b.copyInto(bytes, at, o, o + n); at += n }))
+        return bytes
+    }
+
+    @Feature("rar", "rar5")
+    @Feature("rar", "solid")
+    @Test
+    fun rar5StreamsThroughItsWindowAndHeldBackFilters() {
+        // A 128 KiB dictionary wraps many times, and each filter holds back up to 60 KB of output.
+        val filters = listOf(
+            Rar5Compressed.Filter(10_000, 40_000, 0, 3),
+            Rar5Compressed.Filter(262_144, 5_000, 3),
+            Rar5Compressed.Filter(270_000, 10_000, 2),
+            Rar5Compressed.Filter(300_000, 60_000, 1),
+            Rar5Compressed.Filter(530_000, 20_000, 3),
+        )
+        val first = filterable(600_000, 3)
+        val second = filterable(300_001, 4).also { first.copyInto(it, 1000, 500_000, 590_000) }
+        val files = listOf(Triple("one", first, filters), Triple("two", second, listOf(Rar5Compressed.Filter(1, 65_536, 1))), Triple("three", ByteArray(5) { 7 }, emptyList()))
+        for (solid in listOf(false, true)) {
+            val bytes = Rar5Compressed.build(files, solid = solid)
+            reader(bytes).use { rar ->
+                val entries = rar.entries()
+                for ((k, file) in files.withIndex()) assertContentEquals(file.second, rar.read(entries[k]), "${file.first}, solid $solid")
+            }
+            reader(bytes).use { rar ->
+                val entries = rar.entries()
+                for ((k, file) in files.withIndex()) assertContentEquals(file.second, streamed(rar, entries[k]), "streamed ${file.first}, solid $solid")
+            }
+            // Read alone, a solid member decodes the members before it without keeping them.
+            reader(bytes).use { rar -> assertContentEquals(files[1].second, streamed(rar, rar.entries()[1])) }
+        }
+    }
+
     private fun reader(bytes: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT) = RarReader(ByteArrayRandomAccessSource(bytes), limits)
 
     private fun listing(bytes: ByteArray) = reader(bytes).use { it.entries().associateBy { e -> e.name } }

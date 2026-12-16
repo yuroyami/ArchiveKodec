@@ -308,8 +308,8 @@ jobs:
       - name: Install the reference tools that build test archives
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends p7zip-full xorriso squashfs-tools wimtools gcab
-      - name: Stream 128 MiB through every codec and reader in a 40 MiB heap
+          sudo apt-get install -y --no-install-recommends p7zip-full xorriso squashfs-tools wimtools gcab cabextract 7zip-rar
+      - name: Stream 128 MiB through every codec and reader in a 40 MiB heap, and compare sink reads with whole reads
         env:
           ARCHIVEKODEC_SMALL_HEAP: "1"
           ARCHIVEKODEC_SMALL_HEAP_TOOLS: "1"
@@ -317,6 +317,7 @@ jobs:
           ./kotlin test -m archivekodec -p jvm
           --include-classes 'io.github.yuroyami.archivekodec.codec.SmallHeapCodecTest'
           --include-classes 'io.github.yuroyami.archivekodec.archive.ArchiveSmallHeapTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.SinkReadParityTest'
 
   verification:
     name: Verification

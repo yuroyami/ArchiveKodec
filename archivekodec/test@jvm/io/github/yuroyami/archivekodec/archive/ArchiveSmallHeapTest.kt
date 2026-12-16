@@ -78,6 +78,7 @@ class ArchiveSmallHeapTest {
         tool("wim-lzx", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzx"),
         tool("wim-lzms", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzms"),
         Row("rar5-stored", null) { input, dir -> rar5Stored(input, File(dir, "a.rar")) },
+        Row("rar5-lzss", null) { input, dir -> rar5Compressed(input, dir) },
         tool("cab-mszip", "a.cab", "gcab", "-c", "-z", "--nopath", "a.cab", "d/$ENTRY"),
         Row("cab-lzx", null) { input, dir ->
             File(dir, "a.cab").also { out ->
@@ -163,6 +164,37 @@ class ArchiveSmallHeapTest {
         return out
     }
 
+    /**
+     * A RAR5 archive holding [input] compressed by the test compressor with a 4 MiB dictionary,
+     * and a filter of each kind every 16 MiB, so the read holds back filtered output in its window.
+     */
+    private fun rar5Compressed(input: File, dir: File): File {
+        val chunk = Rar5Compressed.CHUNK.toLong()
+        val filters = (0 until (input.length() / (16L shl 20)).toInt()).map { k ->
+            Rar5Compressed.Filter(k * (16L shl 20) + 64 * chunk + 1000, 200_000, k % 4, 3)
+        }
+        val packed = File(dir, "a.rar.data")
+        val crc = CRC32()
+        FileInputStream(input).use { data ->
+            packed.outputStream().buffered(1 shl 16).use { out ->
+                Rar5Compressed(dictionaryBits = 5).file(input.length(), filters, { into, n ->
+                    var at = 0
+                    while (at < n) at += data.read(into, at, n - at).also { check(it > 0) }
+                    crc.update(into, 0, n)
+                }) { out.write(it) }
+            }
+        }
+        val out = File(dir, "a.rar")
+        FileOutputStream(out).buffered(1 shl 16).use { stream ->
+            stream.write(Rar5Compressed.start(solid = false))
+            stream.write(Rar5Compressed.fileHeader(ENTRY, input.length(), crc.value, packed.length(), 5, solid = false))
+            packed.inputStream().use { it.copyTo(stream, 1 shl 16) }
+            stream.write(Rar5Compressed.end())
+        }
+        packed.delete()
+        return out
+    }
+
     private fun onPath(tool: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, tool).canExecute() }
 
     private fun child(archive: File): String {
@@ -216,7 +248,11 @@ class ArchiveSmallHeapTest {
     }
 }
 
-/** Runs in the child JVM: open the archive from a file, read the big entry into a CRC-32, print it. */
+/**
+ * Runs in the child JVM: open the archive from a file, read the big entry into a CRC-32, print it.
+ * Optional arguments name another entry, its size and the decoder memory limit, for a fixture
+ * read the same way.
+ */
 object ArchiveSmallHeapMain {
     @JvmStatic
     fun main(args: Array<String>) {
@@ -229,23 +265,25 @@ object ArchiveSmallHeapMain {
             }
             override fun close() = file.close()
         }
-        val limits = ArchiveLimits { maxDecoderMemory = 16L shl 20 }
+        val limits = ArchiveLimits { maxDecoderMemory = args.getOrNull(3)?.toLong() ?: (16L shl 20) }
         val options = ArchiveOpenOptions {
             this.limits = limits
             password = ArchivePasswordProvider { ArchiveSmallHeapTest.PASSWORD.toCharArray() }
         }
         val reader = ArchiveKodec.open(source, null, options)
-        val entry = reader.entries().first { !it.isDirectory && it.name.endsWith(ArchiveSmallHeapTest.ENTRY) }
+        val name = args.getOrNull(1) ?: ArchiveSmallHeapTest.ENTRY
+        val size = args.getOrNull(2)?.toLong() ?: ArchiveSmallHeapTest.SIZE
+        val entry = reader.entries().first { !it.isDirectory && it.name.endsWith(name) }
         val crc = CRC32()
         val count = reader.read(entry, ByteSink { b, o, n -> crc.update(b, o, n) }, limits)
-        check(count == ArchiveSmallHeapTest.SIZE) { "read $count bytes" }
+        check(count == size) { "read $count bytes" }
         // readEach over every entry must write the same bytes, with the others read and dropped.
         val again = CRC32()
         var seen = 0L
         reader.readEach(reader.entries(), limits) { e ->
             if (e === entry) ByteSink { b, o, n -> again.update(b, o, n); seen += n } else ByteSink { _, _, _ -> }
         }
-        check(seen == ArchiveSmallHeapTest.SIZE && again.value == crc.value) { "readEach wrote $seen bytes, CRC ${again.value.toString(16)}" }
+        check(seen == size && again.value == crc.value) { "readEach wrote $seen bytes, CRC ${again.value.toString(16)}" }
         reader.close()
         println(crc.value.toString(16))
     }

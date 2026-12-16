@@ -10,6 +10,11 @@
   entry through `read(entry, sink, limits)`. `extract` in `archivekodec-io` runs on it, so
   extracting a solid archive decodes each folder once with memory bounded by the window; an
   entry that prompts for a password is still read alone, after its prompt.
+- Changed: compressed RAR members stream, RAR5 and RAR 2.9 alike: the unpacker reads the packed
+  data 64 KiB at a time and writes from its window, holding back only the output a pending
+  RAR5 filter covers (at most half the dictionary). A 128 MiB RAR5 member reads in a 40 MiB heap,
+  and RAR 2.9's 241 MB PPMd test member in 64 MiB. A new RAR 2.9 PPMd model, and a new unpacker,
+  no longer coexist with the ones they replace.
 - Changed: CAB LZX folders stream: the decoder reads a data block at a time and keeps the window
   (at most 2 MiB) and a frame, for whole reads too, which no longer hold the folder's packed data.
 - Changed: reading an entry to a sink streams in more readers. TAR (sparse members included), ar,

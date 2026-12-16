@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7
 import io.github.yuroyami.archivekodec.codec.ppmd.RangeDecoderRar
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -31,15 +32,43 @@ internal class Rar29Unpacker(
     private val window = ByteArray(WINDOW)
     private var position = 0L // bytes decoded into the window
 
-    // ---- Bit input, most significant bit first ----
+    // ---- Bit input, most significant bit first, over the member's data from its start ----
 
-    private var input = ByteArray(0)
+    private var buffer = ByteArray(0)
+    private var bufferStart = 0L
+    private var bufferEnd = 0L
+    private var end = 0L
     private var bit = 0L
-    private var end = 0
+    private var pieces: () -> ByteArray? = { null }
+
+    /** A byte position the buffer keeps while set, for a read that may step back to it. */
+    private var mark = Long.MAX_VALUE
 
     private fun fail(message: String): Nothing = throw ArchiveFormatException("RAR: $message", bit ushr 3)
 
-    private fun inputLeft(): Long = end.toLong() * 8 - bit
+    private fun inputLeft(): Long = end * 8 - bit
+
+    private fun byteAt(i: Long): Int {
+        if (i >= bufferEnd || i < bufferStart) load(i)
+        return buffer[(i - bufferStart).toInt()].toInt() and 0xFF
+    }
+
+    /** Bring byte [i] into the buffer, dropping what lies before the read position and [mark]. */
+    private fun load(i: Long) {
+        if (i < bufferStart) fail("data is read out of order")
+        val keep = minOf(bit ushr 3, i, mark).coerceIn(bufferStart, bufferEnd)
+        while (bufferEnd <= i) {
+            val piece = pieces() ?: fail("compressed data ends early")
+            if (piece.isEmpty()) continue
+            val kept = (bufferEnd - keep).toInt()
+            val next = if (buffer.size >= kept + piece.size) buffer else ByteArray(maxOf(kept + piece.size, 2 * kept))
+            buffer.copyInto(next, 0, (keep - bufferStart).toInt(), (bufferEnd - bufferStart).toInt())
+            piece.copyInto(next, kept)
+            buffer = next
+            bufferStart = keep
+            bufferEnd = keep + kept + piece.size
+        }
+    }
 
     private fun bits(count: Int): Int {
         if (count == 0) return 0
@@ -47,7 +76,7 @@ internal class Rar29Unpacker(
         var value = 0
         var left = count
         while (left > 0) {
-            val byte = input[(bit ushr 3).toInt()].toInt() and 0xFF
+            val byte = byteAt(bit ushr 3)
             val offset = (bit and 7).toInt()
             val take = minOf(left, 8 - offset)
             value = (value shl take) or ((byte ushr (8 - offset - take)) and ((1 shl take) - 1))
@@ -132,13 +161,13 @@ internal class Rar29Unpacker(
     // ---- Output ----
 
     private var flushed = 0L // window position up to which output was produced
-    private var out: ByteArray? = null
-    private var produced = 0
-    private var size = 0
+    private var sink: ByteSink? = null
+    private var produced = 0L
+    private var size = 0L
 
     private fun emit(bytes: ByteArray, from: Int, length: Int) {
         if (length > size - produced) fail("data exceeds the declared size $size")
-        out?.let { bytes.copyInto(it, produced, from, from + length) }
+        sink?.write(bytes, from, length)
         produced += length
     }
 
@@ -153,16 +182,31 @@ internal class Rar29Unpacker(
     }
 
     /**
-     * Decode one member, `input[from, to)`, into [size] bytes. With [keep] false the output is
-     * only decoded, for an earlier member of a solid stream.
+     * Decode one member, [length] bytes that [input] gives in pieces, into [size] bytes written
+     * to [sink], at most 256 KiB or a filter block at a time. A null sink only decodes, for an
+     * earlier member of a solid stream.
      */
-    override fun unpack(input: ByteArray, from: Int, to: Int, size: Int, keep: Boolean): ByteArray? {
-        this.input = input
-        bit = from.toLong() * 8
-        end = to
+    override fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?) {
+        pieces = input
+        buffer = ByteArray(0)
+        bufferStart = 0
+        bufferEnd = 0
+        mark = Long.MAX_VALUE
+        bit = 0
+        end = length
         this.size = size
         produced = 0
-        out = if (keep) ByteArray(size) else null
+        this.sink = sink
+        try {
+            unpack()
+        } finally {
+            pieces = { null }
+            buffer = ByteArray(0)
+            this.sink = null
+        }
+    }
+
+    private fun unpack() {
         newFile = false
         // The file position filters see starts at this member.
         val fileStart = flushed
@@ -173,7 +217,7 @@ internal class Rar29Unpacker(
                 runFilters(fileStart)
                 continue
             }
-            val target = minOf(filterStart, flushed + CHUNK, flushed + (size - produced).toLong())
+            val target = minOf(filterStart, flushed + CHUNK, flushed + (size - produced))
             val reached = expand(target)
             if (reached > flushed) {
                 emitWindow(flushed, reached)
@@ -186,9 +230,6 @@ internal class Rar29Unpacker(
         // The end-of-file marker usually follows the last byte; read it when it is there.
         if (!newFile && produced == size) readTrailingMarker()
         if (produced != size) fail("data ends after $produced of $size bytes")
-        val result = out
-        out = null
-        return result
     }
 
     /**
@@ -199,6 +240,7 @@ internal class Rar29Unpacker(
      */
     private fun readTrailingMarker() {
         val savedBit = bit
+        mark = savedBit ushr 3
         try {
             val before = position
             expand(position + 1)
@@ -208,6 +250,8 @@ internal class Rar29Unpacker(
             // The data ended without a marker: nothing more to read.
             if (!ppmBlock) bit = savedBit
             newTables = true
+        } finally {
+            mark = Long.MAX_VALUE
         }
     }
 
@@ -346,6 +390,9 @@ internal class Rar29Unpacker(
                 if (bytes > maxPpmdMemory) {
                     throw DecompressionBombException("RAR: a $bytes B PPMd model exceeds the decoder memory limit $maxPpmdMemory B")
                 }
+                // Let the old model go first, so two never live at once.
+                ppmd = null
+                ppmdMemory = 0
                 ppmd = Ppmd7(bytes.toInt(), order)
                 ppmdMemory = bytes
             } else if (ppmd == null) fail("PPMd block continues a model that was never started")

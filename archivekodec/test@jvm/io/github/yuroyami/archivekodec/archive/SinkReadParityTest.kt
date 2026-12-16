@@ -134,6 +134,33 @@ class SinkReadParityTest {
         }
     }
 
+    /**
+     * The test RAR5 compressor writes what 7-Zip reads, filters and solid streams included, so the
+     * streaming tests that use it test the format and not only this decoder's view of it.
+     */
+    @Test
+    fun theTestRar5CompressorAgreesWith7Zip() {
+        if (!onPath("7z")) return println("Skipped: no 7z")
+        val text = LzxCabinet.sample(400_000, 11)
+        val files = listOf(
+            Triple("a.bin", text, listOf(Rar5Compressed.Filter(1_000, 30_000, 0, 2), Rar5Compressed.Filter(40_000, 50_000, 1), Rar5Compressed.Filter(300_000, 8_000, 3))),
+            Triple("b.bin", text.copyOfRange(1000, 200_000), listOf(Rar5Compressed.Filter(150_000, 9_000, 2))),
+        )
+        for (solid in listOf(false, true)) {
+            val dir = Files.createTempDirectory("archivekodec-rar5").toFile()
+            try {
+                File(dir, "a.rar").writeBytes(Rar5Compressed.build(files, solid = solid))
+                val process = ProcessBuilder("7z", "x", "-y", "-oout", "a.rar").directory(dir).redirectErrorStream(true).start()
+                val log = process.inputStream.bufferedReader().readText()
+                if (log.contains("Unsupported Method")) return println("Skipped: this 7z has no RAR codec")
+                assertEquals(0, process.waitFor(), log)
+                for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "7z: $name, solid $solid")
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
     /** readEach decodes a solid 7z folder once for all of its files, with and without a filter. */
     @Test
     fun readEachDecodesASolidFolderOnce() {
