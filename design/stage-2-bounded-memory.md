@@ -44,6 +44,25 @@ entry first. There is no `RandomAccessSink`.
   - Moved to step 8: solid 7z folders and folders with filter chains (BCJ, delta), CAB LZX
     folders, and compressed RAR members (RAR5 applies filters to decoded ranges, and both
     unpackers address their input as one array). These still read whole before writing.
+- Step 8 is done: 7z solid folders and filter chains, CAB LZX folders and compressed RAR members
+  stream, `readEach` decodes a solid folder once (and `extract` runs on it), and
+  `RandomAccessSink` is in `archive-api` with an in-memory sink and a JVM file sink in
+  `archivekodec-io`. `ArchiveSmallHeapTest` gains `7z-bcj`, `7z-solid` (read by `readEach`),
+  `cab-lzx` and `rar5-lzss`. Decisions made in step 8:
+  - ARM Thumb streams too: its converter keeps the unexamined tail like the other branch
+    filters, so no filter keeps the whole route.
+  - Where no free tool writes the format, the tests carry a small writer of their own: an LZX
+    cabinet writer (checked against cabextract) and a RAR5 compressor with delta, E8, E8E9 and
+    ARM filters (checked against 7-Zip's RAR codec). They exist to reach a decoder's window and
+    held-back filter output, not to compress well.
+  - RAR 2.9 has no writer here; every fixture member streams with parity against the whole
+    read, and the 241 MB PPMd fixture member streams in a 64 MiB heap (its model is 25 MiB).
+    Building a replacement PPMd model, or a replacement unpacker, now lets the old one go first.
+  - `extract` reads an entry that prompts for a password alone, after its prompt, since the
+    prompt suspends and `readEach` calls back synchronously; runs of other entries go through
+    `readEach`.
+  - A CAB folder whose selected files overlap is read entry by entry; the decode-once pass needs
+    ranges in order and apart.
 - Decisions made on the way: the acceptance test decodes with `maxDecoderMemory` at 16 MiB, since
   raw LZMA2 names no dictionary and keeps that much history; the `.lzma` session uses a 4 MiB
   dictionary and an end marker; `LzOutput` grows by doubling, so a large window costs memory only

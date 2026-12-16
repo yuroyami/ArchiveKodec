@@ -2,6 +2,10 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `RandomAccessSink` in `archivekodec-archive-api`, a destination that takes writes at any
+  offset for writers that fill in a header after its data, with `ByteArrayRandomAccessSink`,
+  `sinkAt(offset)` for a sequential `ByteSink` into it, and `FileRandomAccessSink` in
+  `archivekodec-io` on the JVM and Android.
 - Added: `ArchiveReader.readEach(entries, limits, sinks)` writes the chosen entries in archive
   order, each to the sink `EntrySinks.open` gives (or skipped on null). A reader of solid data
   decodes each solid run once for the whole selection: 7z streams a solid folder, and a folder

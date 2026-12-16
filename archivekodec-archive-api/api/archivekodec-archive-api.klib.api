@@ -90,6 +90,15 @@ abstract interface io.github.yuroyami.archivekodec.archive/ArchiveReader { // io
     open fun readPrefix(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Int, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/ArchiveReader.readPrefix|readPrefix(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.Int;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSink { // io.github.yuroyami.archivekodec.archive/RandomAccessSink|null[0]
+    abstract val size // io.github.yuroyami.archivekodec.archive/RandomAccessSink.size|{}size[0]
+        abstract fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.archive/RandomAccessSink.size.<get-size>|<get-size>(){}[0]
+
+    abstract fun write(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive/RandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    open fun close() // io.github.yuroyami.archivekodec.archive/RandomAccessSink.close|close(){}[0]
+    open fun write(kotlin/Long, kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive/RandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSource { // io.github.yuroyami.archivekodec.archive/RandomAccessSource|null[0]
     abstract val size // io.github.yuroyami.archivekodec.archive/RandomAccessSource.size|{}size[0]
         abstract fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.archive/RandomAccessSource.size.<get-size>|<get-size>(){}[0]
@@ -413,6 +422,18 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveTime : kotlin/Compara
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink : io.github.yuroyami.archivekodec.archive/RandomAccessSink { // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink|null[0]
+    constructor <init>(kotlin/Int = ...) // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.<init>|<init>(kotlin.Int){}[0]
+
+    final val size // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.size.<get-size>|<get-size>(){}[0]
+
+    final fun close() // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.close|close(){}[0]
+    final fun toByteArray(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.toByteArray|toByteArray(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.toString|toString(){}[0]
+    final fun write(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+}
+
 final class io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource : io.github.yuroyami.archivekodec.archive/RandomAccessSource { // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource|null[0]
     constructor <init>(kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource.<init>|<init>(kotlin.ByteArray){}[0]
 
@@ -505,6 +526,7 @@ final class io.github.yuroyami.archivekodec.archive/RangeSplitter : io.github.yu
 
 final fun (io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder).io.github.yuroyami.archivekodec.archive/decodeStoredName(kotlin/ByteArray, kotlin/Long): kotlin/String // io.github.yuroyami.archivekodec.archive/decodeStoredName|decodeStoredName@io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder(kotlin.ByteArray;kotlin.Long){}[0]
 final fun (io.github.yuroyami.archivekodec.archive/ArchiveReader).io.github.yuroyami.archivekodec.archive/asAutoCloseable(): kotlin/AutoCloseable // io.github.yuroyami.archivekodec.archive/asAutoCloseable|asAutoCloseable@io.github.yuroyami.archivekodec.archive.ArchiveReader(){}[0]
+final fun (io.github.yuroyami.archivekodec.archive/RandomAccessSink).io.github.yuroyami.archivekodec.archive/sinkAt(kotlin/Long): io.github.yuroyami.archivekodec.codec/ByteSink // io.github.yuroyami.archivekodec.archive/sinkAt|sinkAt@io.github.yuroyami.archivekodec.archive.RandomAccessSink(kotlin.Long){}[0]
 final fun (io.github.yuroyami.archivekodec.archive/RandomAccessSource).io.github.yuroyami.archivekodec.archive/copyRangeTo(kotlin/Long, kotlin/Long, io.github.yuroyami.archivekodec.codec/ByteSink, kotlin/ByteArray?): kotlin/Long // io.github.yuroyami.archivekodec.archive/copyRangeTo|copyRangeTo@io.github.yuroyami.archivekodec.archive.RandomAccessSource(kotlin.Long;kotlin.Long;io.github.yuroyami.archivekodec.codec.ByteSink;kotlin.ByteArray?){}[0]
 final fun (io.github.yuroyami.archivekodec.archive/RandomAccessSource).io.github.yuroyami.archivekodec.archive/readEntryChecked(kotlin/Long, kotlin/Long): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/readEntryChecked|readEntryChecked@io.github.yuroyami.archivekodec.archive.RandomAccessSource(kotlin.Long;kotlin.Long){}[0]
 final fun (io.github.yuroyami.archivekodec.archive/RandomAccessSource).io.github.yuroyami.archivekodec.archive/readFully(kotlin/Long, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/readFully|readFully@io.github.yuroyami.archivekodec.archive.RandomAccessSource(kotlin.Long;kotlin.Int){}[0]

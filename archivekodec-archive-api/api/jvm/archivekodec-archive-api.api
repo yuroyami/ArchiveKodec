@@ -266,6 +266,18 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveTime$Companion
 	public final fun fromFileTime (J)Lio/github/yuroyami/archivekodec/archive/ArchiveTime;
 }
 
+public final class io/github/yuroyami/archivekodec/archive/ByteArrayRandomAccessSink : io/github/yuroyami/archivekodec/archive/RandomAccessSink {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun close ()V
+	public fun getSize ()J
+	public final fun toByteArray ()[B
+	public fun toString ()Ljava/lang/String;
+	public fun write (J[B)V
+	public fun write (J[BII)V
+}
+
 public final class io/github/yuroyami/archivekodec/archive/ByteArrayRandomAccessSource : io/github/yuroyami/archivekodec/archive/RandomAccessSource {
 	public fun <init> ([B)V
 	public fun close ()V
@@ -395,6 +407,22 @@ public final class io/github/yuroyami/archivekodec/archive/FormatSpec$Companion 
 
 public abstract interface class io/github/yuroyami/archivekodec/archive/HeaderMatcher {
 	public abstract fun matches ([BLio/github/yuroyami/archivekodec/archive/RandomAccessSource;)Z
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/RandomAccessSink {
+	public fun close ()V
+	public abstract fun getSize ()J
+	public fun write (J[B)V
+	public abstract fun write (J[BII)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/RandomAccessSink$DefaultImpls {
+	public static fun close (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)V
+	public static fun write (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;J[B)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/RandomAccessSinks {
+	public static final fun sinkAt (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;J)Lio/github/yuroyami/archivekodec/codec/ByteSink;
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/archive/RandomAccessSource {

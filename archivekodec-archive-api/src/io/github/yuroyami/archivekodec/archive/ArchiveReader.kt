@@ -91,15 +91,15 @@ public interface ArchiveReader {
      * built-in method whose sizes are in the central directory, decrypting ZipCrypto and
      * WinZip AES on the way; a WinZip AES member's authentication code is checked over the
      * whole ciphertext before anything is decrypted. SquashFS writes a file a block at a time
-     * and WIM a resource a chunk at a time. CAB streams a file of a stored or MSZIP folder
-     * larger than 8 MiB by decoding the folder through a window and writing the file's range;
-     * smaller folders decode whole and stay cached for the files after. 7z streams a folder
-     * that holds one file and whose coders are one decoder, after AES or not; RAR streams stored
-     * members. A CRC-32, a cpio byte
-     * sum or a WIM SHA-1 computed over the output is checked at the end, after the data was
-     * written. Members a reader cannot
-     * stream, and other readers, read the whole entry first and then write it, which is also
-     * this default.
+     * and WIM a resource a chunk at a time. CAB streams a file of a folder larger than 8 MiB
+     * (stored, MSZIP or LZX) by decoding the folder through its window and writing the file's
+     * range; smaller folders decode whole and stay cached for the files after. 7z streams a
+     * file of a folder whose coders form a chain (BCJ and delta filters, one decoder, AES or
+     * not), solid folders included, decoding the folder up to the file; use [readEach] to read
+     * many files of a solid folder in one decode. RAR streams stored and compressed members from
+     * the unpacker's window. A CRC-32, a cpio byte sum or a WIM SHA-1 computed over the output is
+     * checked at the end, after the data was written. Members a reader cannot stream, and other
+     * readers, read the whole entry first and then write it, which is also this default.
      *
      * @throws ArchiveException for the listing, decoding, integrity and limit failures documented by [read],
      *   and for failures the sink reports. Output written before a failure stays written.
