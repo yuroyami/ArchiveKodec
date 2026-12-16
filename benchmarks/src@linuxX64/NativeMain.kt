@@ -29,15 +29,11 @@ internal actual fun cpuNanos(): Double = memScoped {
 }
 internal actual fun consume(value: Any) { sink = value }
 @OptIn(ExperimentalForeignApi::class)
-private fun environment(name: String): String? = getenv(name)?.toKString()
-internal actual fun profile(): String = environment("BENCHMARK_PROFILE") ?: "smoke"
-internal actual fun suite(): String = environment("BENCHMARK_SUITE") ?: "codecs"
-internal actual fun only(): String = environment("BENCHMARK_ONLY") ?: ""
+internal actual fun environment(name: String): String? = getenv(name)?.toKString()
 internal actual fun allocatedBytes(): Long = -1
 @OptIn(ExperimentalForeignApi::class)
-internal actual fun readReference(name: String): ByteArray? {
-    val directory = checkNotNull(environment("BENCHMARK_REFERENCE_DIR")) { "BENCHMARK_REFERENCE_DIR is not set" }
-    val file = fopen("$directory/$name", "rb") ?: return null
+internal actual fun readFile(path: String): ByteArray? {
+    val file = fopen(path, "rb") ?: return null
     try {
         fseek(file, 0, SEEK_END)
         val length = ftell(file).toInt()

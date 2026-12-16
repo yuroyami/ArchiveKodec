@@ -11,6 +11,8 @@ import platform
 import shutil
 import subprocess
 import sys
+import tarfile
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "benchmarks/baseline.json"
@@ -199,6 +201,82 @@ def compare(report, baseline):
     return means
 
 
+CORPORA = ROOT / "benchmarks/corpora.json"
+CORPUS_DIR = ROOT / "benchmarks/build/corpora"
+CORPORA_PLATFORMS = ("jvm", "js")
+SMALL_ENTRY_OPERATIONS = {("entries/zip", "zip.read.all"), ("entries/zip", "zip.write"),
+                          ("entries/tar", "tar.read.all"), ("entries/tar", "tar.write")}
+CONSUMER_OPERATIONS = {("consumer/png-idat", "zlib.decode"), ("consumer/pdf-content", "pdf.flate.decode"),
+                       ("consumer/pdf-content", "pdf.lzw.decode"), ("consumer/pdf-scan", "pdf.runlength.decode")}
+
+
+def fetch_corpora(profile):
+    """The corpus files the profile needs, as paths: committed ones in place, downloaded ones checked and unpacked."""
+    manifest = json.loads(CORPORA.read_text())
+    paths = []
+    for archive in manifest["archives"]:
+        if archive.get("profile", "smoke") == "full" and profile != "full":
+            continue
+        if "path" in archive:
+            paths += [ROOT / archive["path"] / name for name in archive["files"]]
+            continue
+        CORPUS_DIR.mkdir(parents=True, exist_ok=True)
+        path = CORPUS_DIR / (archive["name"] + ".tar.gz")
+        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != archive["sha256"]:
+            print(f"Downloading {archive['url']}")
+            with urllib.request.urlopen(archive["url"], timeout=120) as response:
+                data = response.read()
+            if hashlib.sha256(data).hexdigest() != archive["sha256"]:
+                raise ValueError(f"{archive['url']} does not match its SHA-256 in benchmarks/corpora.json")
+            path.write_bytes(data)
+        with tarfile.open(path) as bundle:
+            for name in archive["files"]:
+                member = bundle.getmember(name)
+                if not member.isfile():
+                    raise ValueError(f"{name} in {path.name} is not a regular file")
+                (CORPUS_DIR / name).write_bytes(bundle.extractfile(member).read())
+                paths.append(CORPUS_DIR / name)
+    # The Silesia corpus is opt-in, as for the corpus tests: its files are larger and not redistributable.
+    silesia = os.environ.get("ARCHIVEKODEC_SILESIA")
+    if silesia:
+        paths += sorted(path for path in Path(silesia).iterdir() if path.is_file())
+    if len({path.name for path in paths}) != len(paths):
+        raise ValueError("Two corpus files share a name")
+    return paths
+
+
+def validate_corpora(report, files):
+    """Every platform has every file's codec cases, the small-entry cases and the consumer streams."""
+    codecs = set(next(iter({tuple(meta.get("codecs", ())) for meta in report["runtimes"]})))
+    rows = report["results"]
+    actual = {(row["platform"], row["corpus"], row["operation"]) for row in rows}
+    expected = set()
+    for target in platforms(report):
+        for path in files:
+            for codec in codecs:
+                expected |= {(target, "file/" + path.name, codec + ".decode"),
+                             (target, "file/" + path.name, codec + ".encode.default")}
+        expected |= {(target, corpus, operation) for corpus, operation in SMALL_ENTRY_OPERATIONS | CONSUMER_OPERATIONS}
+    if len(actual) != len(rows) or actual != expected:
+        raise ValueError(f"Incomplete or duplicate corpora results: missing {sorted(expected - actual)}, "
+                         f"unexpected {sorted(actual - expected)}")
+    for row in rows:
+        if not math.isfinite(row["mb_per_second"]) or row["mb_per_second"] <= 0:
+            raise ValueError(f"Invalid corpora measurement: {row['platform']} {row['corpus']} {row['operation']}")
+
+
+def print_corpora(report):
+    """Decode and encode MB/s per Canterbury file, the mean over the codecs, and the other cases."""
+    for target in platforms(report):
+        rows = [row for row in report["results"] if row["platform"] == target]
+        print(f"\n{target}: {'Corpus':<34}{'Operation':<28}{'MB/s':>10}{'us/entry':>10}")
+        for row in sorted(rows, key=lambda row: (row["corpus"], row["operation"])):
+            if row["corpus"].startswith("file/") and not row["operation"].startswith(("zstd.", "deflate.", "lz4.")):
+                continue
+            per_entry = f"{row['us_per_entry']:.2f}" if "us_per_entry" in row else ""
+            print(f"{'':{len(target) + 2}}{row['corpus']:<34}{row['operation']:<28}{row['mb_per_second']:>10.1f}{per_entry:>10}")
+
+
 def validate_crypto(report):
     """Reject a crypto run with missing operations or invalid timings."""
     sizes = (65536,) if report["profile"] == "smoke" else (65536, 4194304)
@@ -326,11 +404,12 @@ def rerun_slow(kotlin, environment, slow, report, baseline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=("smoke", "full"), default="smoke")
-    parser.add_argument("--suite", choices=("codecs", "crypto"), default="codecs",
-                        help="codecs (the default, with the committed baseline) or crypto (encryption costs, no baseline)")
+    parser.add_argument("--suite", choices=("codecs", "corpora", "crypto"), default="codecs",
+                        help="codecs (the default, with the committed baseline), corpora (Canterbury, small entries and "
+                             "consumer streams, no baseline) or crypto (encryption costs, no baseline)")
     parser.add_argument("--check", action="store_true", help="Compare smoke results with the committed baseline")
     parser.add_argument("--record-baseline", action="store_true", help="Deliberately replace the smoke baseline")
-    parser.add_argument("--platforms", default=",".join(PLATFORMS),
+    parser.add_argument("--platforms", default=None,
                         help=f"Comma-separated platforms for the codecs suite (default: {','.join(PLATFORMS)}); "
                              "the crypto suite runs on the JVM and Node")
     parser.add_argument("--output", type=Path, help="Where to save the report (default: benchmarks/build/<suite>.json, "
@@ -344,7 +423,8 @@ def main():
         parser.error("Baseline checks and updates require the smoke profile")
     if args.check and args.record_baseline:
         parser.error("Checking and replacing the baseline are separate operations")
-    targets = CRYPTO_PLATFORMS if args.suite == "crypto" else tuple(args.platforms.split(","))
+    defaults = {"codecs": PLATFORMS, "corpora": CORPORA_PLATFORMS, "crypto": CRYPTO_PLATFORMS}[args.suite]
+    targets = defaults if args.platforms is None or args.suite == "crypto" else tuple(args.platforms.split(","))
     if not targets or not set(targets) <= set(PLATFORMS):
         parser.error(f"--platforms takes any of {', '.join(PLATFORMS)}")
     if args.record_baseline and set(targets) != set(PLATFORMS):
@@ -354,6 +434,8 @@ def main():
     kotlin = str(ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin"))
     environment = dict(os.environ, BENCHMARK_PROFILE=args.profile, BENCHMARK_SUITE=args.suite,
                        BENCHMARK_REFERENCE_DIR=str(REFERENCE), KOTLIN_CLI_NO_WELCOME_BANNER="1")
+    corpus_files = fetch_corpora(args.profile) if args.suite == "corpora" else []
+    environment["BENCHMARK_CORPUS_FILES"] = "\n".join(str(path) for path in corpus_files)
     # Finish every build before timing, then run each runtime on its own,
     # so none measures CPU contention from the compiler or another runtime.
     build(kotlin, environment, targets)
@@ -369,6 +451,14 @@ def main():
         "dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True)),
         "runtimes": metadata, "results": results, "calibration": calibrations,
     }
+    if args.suite == "corpora":
+        report["suite"] = "corpora"
+        validate_corpora(report, corpus_files)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
+        print(f"Saved {len(results)} measurements to {args.output}")
+        print_corpora(report)
+        return
     if args.suite == "crypto":
         report["suite"] = "crypto"
         validate_crypto(report)

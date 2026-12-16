@@ -19,12 +19,8 @@ private val timer = ManagementFactory.getThreadMXBean().also {
 @Volatile private var sink: Any? = null
 internal actual fun cpuNanos(): Double = timer.currentThreadCpuTime.toDouble()
 internal actual fun consume(value: Any) { sink = value }
-internal actual fun profile(): String = System.getenv("BENCHMARK_PROFILE") ?: "smoke"
-internal actual fun suite(): String = System.getenv("BENCHMARK_SUITE") ?: "codecs"
-internal actual fun only(): String = System.getenv("BENCHMARK_ONLY") ?: ""
-internal actual fun readReference(name: String): ByteArray? =
-    java.io.File(checkNotNull(System.getenv("BENCHMARK_REFERENCE_DIR")) { "BENCHMARK_REFERENCE_DIR is not set" }, name)
-        .takeIf { it.isFile }?.readBytes()
+internal actual fun environment(name: String): String? = System.getenv(name)
+internal actual fun readFile(path: String): ByteArray? = java.io.File(path).takeIf { it.isFile }?.readBytes()
 private val allocation = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
 internal actual fun allocatedBytes(): Long =
     allocation?.takeIf { it.isThreadAllocatedMemorySupported }?.getThreadAllocatedBytes(Thread.currentThread().threadId()) ?: -1

@@ -85,6 +85,32 @@ samples or five full samples. A JVM volatile sink and a Node global sink retain
 results to prevent dead-code elimination. Sink and call overhead is included,
 which matters most for tiny inputs and hardware-accelerated JDK checksums.
 
+## Corpora
+
+```sh
+python3 benchmarks/run.py --suite corpora
+```
+
+The corpora suite has no baseline and runs on the JVM and Kotlin/JS by default (`--platforms`
+selects others). It saves its report to `benchmarks/build/corpora.json` and prints a summary.
+
+- **Real files.** Each file of the Canterbury corpus, the copy the tests commit, decoded and encoded
+  by every codec at its default level, as `file/<name>`. The full profile adds the large set
+  (E.coli, bible.txt, world192.txt), downloaded once into `benchmarks/build/corpora` and checked
+  against its SHA-256 in `benchmarks/corpora.json`. `ARCHIVEKODEC_SILESIA`, a directory of Silesia
+  Corpus files as for the corpus tests, adds those too.
+- **Small entries.** A ZIP and a TAR of 10,000 entries of 0 to 200 bytes, written and read whole.
+  These rows also report `us_per_entry`: the per-entry cost is what an archive of many small files
+  pays, more than throughput.
+- **Consumer streams.** What two consumers decode, generated with the same shapes: the zlib stream
+  of a 512x512 RGB PNG's filtered scanlines, and a PDF page's content stream through FlateDecode and
+  LZWDecode, and a 1-bit scanned page through RunLengthDecode.
+
+On the development worker of the smoke baseline, the JVM read the 10,000-entry ZIP in 2.9 µs per
+entry and wrote it in 29 µs per entry (deflating each entry); TAR took 0.9 and 1.5 µs. Kotlin/JS
+took 39 and 140 µs for ZIP and 14 and 16 µs for TAR. The PNG scanlines inflated at 121 MB/s on
+the JVM and 29 MB/s on Kotlin/JS.
+
 ## Compression ratios
 
 Compressed sizes do not depend on speed, so they have their own harness:

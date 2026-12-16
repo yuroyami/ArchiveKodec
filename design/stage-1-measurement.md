@@ -217,6 +217,12 @@ Each step is a commit with the suites green.
 - **Baseline machine.** The baseline was recorded on the development worker, not on
   `ubuntu-24.04`. Calibration removes overall speed; if CI fails without a code change, its
   `benchmark-results` artifact becomes the baseline.
+- **Corpora (step 5).** `--suite corpora` reads the Canterbury files the tests already commit,
+  so only the large set is downloaded (full profile). It reports, with no baseline: real files are
+  where ratio and speed matter, but their timing noise is no better than the synthetic corpora's,
+  and the smoke gate already covers every codec. Small entries report `us_per_entry`. The consumer
+  streams are generated in the harness rather than taken from ImageKodec and KitePDF, so the suite
+  needs neither project.
 - **Findings.** On Node, zstd decodes 40 times and PPMd 9 times slower than on the JVM; on
   the JVM bzip2 allocates 3.8 MB to decode 64 KiB. These are Stage 4 leads.
 

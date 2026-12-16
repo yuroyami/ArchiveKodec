@@ -4,6 +4,9 @@ import unittest
 
 import json
 
+from pathlib import Path
+
+from run import (CONSUMER_OPERATIONS, SMALL_ENTRY_OPERATIONS, validate_corpora)
 from run import REFERENCE, CHECKSUMS, check_references, JDK_OPERATIONS, REQUIRED_CODECS, compare, merge_rerun, validate
 
 NO_OUTPUT = CHECKSUMS | {"jdk.crc32", "jdk.crc32c", "jdk.adler32"}
@@ -173,6 +176,27 @@ class SmokeGateTest(unittest.TestCase):
                 row["operation"] = "bzip2.encode.9"
         with self.assertRaisesRegex(ValueError, "differ from the baseline"):
             compare(report, baseline)
+
+
+class CorporaSuiteTest(unittest.TestCase):
+    def report(self):
+        files = [Path("/corpus/alice29.txt"), Path("/corpus/sum")]
+        rows = []
+        for target in ("jvm", "js"):
+            cases = [("file/" + path.name, f"{codec}.{op}") for path in files for codec in ("zstd", "lz4")
+                     for op in ("decode", "encode.default")]
+            cases += sorted(SMALL_ENTRY_OPERATIONS | CONSUMER_OPERATIONS)
+            rows += [dict(platform=target, corpus=corpus, operation=operation, mb_per_second=1.0) for corpus, operation in cases]
+        runtimes = [dict(platform=target, codecs=["zstd", "lz4"]) for target in ("jvm", "js")]
+        return dict(runtimes=runtimes, results=rows), files
+
+    def test_accepts_a_complete_run_and_rejects_a_missing_file_case(self):
+        report, files = self.report()
+        validate_corpora(report, files)
+        report["results"] = [row for row in report["results"]
+                             if not (row["platform"] == "js" and row["corpus"] == "file/sum" and row["operation"] == "lz4.decode")]
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            validate_corpora(report, files)
 
 
 if __name__ == "__main__":

@@ -28,15 +28,20 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 internal expect fun cpuNanos(): Double
 internal expect fun consume(value: Any)
-internal expect fun profile(): String
+/** An environment variable, or null. */
+internal expect fun environment(name: String): String?
+/** A whole file, or null when it does not exist. */
+internal expect fun readFile(path: String): ByteArray?
+internal fun profile(): String = environment("BENCHMARK_PROFILE") ?: "smoke"
 internal expect fun runtime(): String
 internal expect fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case>
-/** The suite that BENCHMARK_SUITE names: `codecs` (the default) or `crypto`. */
-internal expect fun suite(): String
+/** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora` or `crypto`. */
+internal fun suite(): String = environment("BENCHMARK_SUITE") ?: "codecs"
 /** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; empty runs all. */
-internal expect fun only(): String
+internal fun only(): String = environment("BENCHMARK_ONLY") ?: ""
 /** A file from benchmarks/reference, or null when it does not exist. */
-internal expect fun readReference(name: String): ByteArray?
+internal fun readReference(name: String): ByteArray? =
+    readFile(checkNotNull(environment("BENCHMARK_REFERENCE_DIR")) { "BENCHMARK_REFERENCE_DIR is not set" } + "/" + name)
 /** Bytes this thread has allocated so far, or -1 where the runtime cannot tell. */
 internal expect fun allocatedBytes(): Long
 internal expect fun referenceCryptoCases(input: ByteArray, key: ByteArray): List<Case>
@@ -50,8 +55,9 @@ fun runBenchmarks(platform: String) {
     require(profile in listOf("smoke", "full")) { "BENCHMARK_PROFILE must be smoke or full" }
     when (suite()) {
         "codecs" -> runCodecBenchmarks(platform, profile)
+        "corpora" -> runCorporaBenchmarks(platform, profile)
         "crypto" -> runCryptoBenchmarks(platform, profile)
-        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs or crypto")
+        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs, corpora or crypto")
     }
 }
 
@@ -70,7 +76,7 @@ private val LEVELS: Map<String, List<Pair<String, CodecOptions>>> = run {
 /** One case per checksum, and per codec a decoder case and an encoder case for each level. */
 private const val REFERENCE_SIZE = 65536
 // The runs corpus compresses past the default 10,000:1 ratio limit; the benchmarks time decoding, not the limit.
-private val LIMITS = ArchiveLimits { maxCompressionRatio = Int.MAX_VALUE }
+internal val LIMITS = ArchiveLimits { maxCompressionRatio = Int.MAX_VALUE }
 private val REFERENCE_CORPORA = setOf("text", "runs")
 
 private fun codecCases(input: ByteArray, corpusName: String): List<Case> {
@@ -166,7 +172,7 @@ private fun bitwiseCrc32(input: ByteArray): Int {
     return crc.inv()
 }
 
-private class Timing(val warmupCalls: Int, val warmupNs: Double, val iterations: Int, val samples: List<Double>, val allocated: Long?) {
+internal class Timing(val warmupCalls: Int, val warmupNs: Double, val iterations: Int, val samples: List<Double>, val allocated: Long?) {
     val best: Double get() = samples.min()
 }
 
@@ -178,7 +184,7 @@ private fun warmingUp(warmup: Double, calls: Int, warmupNs: Double, minimumCalls
     warmup < warmupNs || (calls < minimumCalls && warmup < 10 * warmupNs)
 
 // Time alone can expire during class loading or interpretation, so warm-up also needs a minimum number of calls.
-private fun time(case: Case, warmupNs: Double, sampleNs: Double, samples: Int, minimumWarmupCalls: Int): Timing {
+internal fun time(case: Case, warmupNs: Double, sampleNs: Double, samples: Int, minimumWarmupCalls: Int): Timing {
     fun measure(iterations: Int): Double {
         val start = cpuNanos()
         repeat(iterations) { consume(case.invoke()) }
@@ -267,10 +273,10 @@ private fun cryptoResult(platform: String, case: Case, size: Int, timing: Timing
         "\"iterations\":${timing.iterations},\"cpu_ns_per_call\":${timing.samples.joinToString(prefix = "[", postfix = "]")},$measure}")
 }
 
-private fun quote(value: String): String = "\"" + value.replace("\\", "\\\\")
+internal fun quote(value: String): String = "\"" + value.replace("\\", "\\\\")
     .replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\""
 
-private fun corpus(kind: String, size: Int): ByteArray {
+internal fun corpus(kind: String, size: Int): ByteArray {
     var state = 42
     fun random(): Int {
         state = state xor (state shl 13)
