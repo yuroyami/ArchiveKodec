@@ -217,4 +217,11 @@ running the size probes for Apple targets.
     of its growth over the Stage 1 baseline is Stage 2's streaming. The baseline was recorded
     again with that note in `size-probes/README.md`.
 
-Stage 3 is done.
+  - Done-when 3 had no check of its own. `ModuleCodecsTest.readerOnlyProfilesRegisterNoEncoder`
+    checks that the ZIP and 7z readers' own registries hold decoders and no encoder, and the size
+    probes build `unused-js` (depends on the umbrella, never calls it) and `none-js` (no
+    dependency) and fail unless they match: 2,005 gzipped bytes each. The TAR-only registry
+    check is Stage 1's `FormatCompositionTest`.
+
+Stage 3 is done, except moving ImageKodec and KitePDF to the lean modules, which happens in
+those repositories.

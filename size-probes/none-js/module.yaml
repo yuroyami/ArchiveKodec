@@ -1,0 +1,7 @@
+# The same JS app as unused-js with no dependency at all. Not published; size-probes/run.py builds
+# it as the floor that unused-js is compared with.
+product: js/app
+
+settings:
+  kotlin:
+    version: 2.5.0

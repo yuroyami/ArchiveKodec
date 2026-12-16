@@ -1,0 +1,10 @@
+# A JS app that depends on ArchiveKodec and never calls it. Not published; size-probes/run.py builds
+# it and checks it is the same size as none-js (Stage 3: an unused dependency costs nothing).
+product: js/app
+
+dependencies:
+  - ../probes
+
+settings:
+  kotlin:
+    version: 2.5.0

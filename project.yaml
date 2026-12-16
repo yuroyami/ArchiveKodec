@@ -48,6 +48,8 @@ modules:
   - size-probes/basic-zip-js
   - size-probes/basic-zip-wasm
   - size-probes/basic-zip-native
+  - size-probes/unused-js
+  - size-probes/none-js
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/jvm-module

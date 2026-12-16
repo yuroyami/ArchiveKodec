@@ -43,6 +43,10 @@ loads comes from an ArchiveKodec module other than `archivekodec-base` and `arch
 an image decoder that only inflates must not load the archive formats. The basic-zip probe fails
 when one comes from outside `archivekodec-zip` and the modules it uses (`modules.toml`).
 
+On JS it also builds `unused-js`, an app that depends on ArchiveKodec and never calls it, and
+`none-js`, the same app with no dependency, and fails unless they are the same size: an unused
+dependency costs nothing.
+
 ## Baseline
 
 Recorded on x86-64 Linux with Kotlin 2.5.0, R8 9.6.3, esbuild 0.28.2 and Binaryen 132, in bytes,

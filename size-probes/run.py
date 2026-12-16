@@ -98,8 +98,15 @@ def tasks(platform):
     }[platform]
 
 
+# Two JS apps with the same main: one depends on the umbrella and never calls it, one has no
+# dependency. They must be the same size: an unused dependency costs nothing.
+UNUSED_PAIR = ("unused", "none")
+
+
 def build(platforms):
     names = [tasks(platform)(probe) for platform in platforms for probe in PROBES]
+    if "js" in platforms:
+        names += [tasks("js")(probe) for probe in UNUSED_PAIR]
     subprocess.run([str(ROOT / "kotlin"), "task", *names], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
 
@@ -260,6 +267,12 @@ def main():
                 failures.append(f"the {probe} probe loads classes outside {', '.join(allowed)}:\n  " + "\n  ".join(outside))
             else:
                 print(f"The {probe} probe loads ArchiveKodec classes from {', '.join(allowed)} only.")
+    if "js" in platforms:
+        unused, none = (measure_js(probe, bin_dir) for probe in UNUSED_PAIR)
+        if unused != none:
+            failures.append(f"an unused dependency on ArchiveKodec costs {unused - none:+} bytes of gzipped JS ({unused} against {none})")
+        else:
+            print(f"An unused dependency on ArchiveKodec costs nothing in JS ({unused} bytes either way).")
     if args.update_baseline:
         baseline_path.write_text(json.dumps({"versions": pinned, "sizes": sizes}, indent=2, sort_keys=True) + "\n")
         print(f"Wrote {baseline_path.relative_to(ROOT)}")

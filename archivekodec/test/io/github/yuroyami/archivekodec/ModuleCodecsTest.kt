@@ -1,6 +1,9 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
+import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
@@ -67,5 +70,18 @@ class ModuleCodecsTest {
         val folded = registrations.fold(CodecRegistry.EMPTY.with(Codecs.STORE, zipMethod = 0)) { r, (_, register) -> register(r) }
         assertEquals(Codecs.REGISTRY.toString(), folded.toString())
         assertEquals(listOf(0, 8, 9, 12, 14, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
+    }
+
+    /** A reader built with only its own methods decodes and registers no encoder (Stage 3, done-when 3). */
+    @Test
+    fun readerOnlyProfilesRegisterNoEncoder() {
+        for ((name, registry) in listOf("ZIP" to ZipReader.METHODS, "7z" to SevenZipReader.METHODS)) {
+            for (id in registry.implemented) {
+                assertTrue(registry.decoder(id) != null, "$name: $id")
+                assertEquals(null, registry.encoder(id), "$name registers an encoder for $id")
+            }
+        }
+        assertEquals(listOf(CodecId.STORE, CodecId.DEFLATE, CodecId.DEFLATE64), ZipReader.METHODS.implemented)
+        assertEquals(emptyList(), SevenZipReader.METHODS.implemented, "7z binds its coders as methods only")
     }
 }
