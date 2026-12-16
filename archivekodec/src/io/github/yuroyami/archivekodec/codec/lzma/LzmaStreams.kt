@@ -360,6 +360,28 @@ internal object Lzma2 {
     private const val MAX_STREAM_WINDOW = 1 shl 30
 
     /**
+     * Decode a 7z LZMA2 coder's stream of [size] bytes with a [dictionary] its properties
+     * declare: output leaves through a window of the dictionary, or of the size when that is
+     * smaller, which [ArchiveLimits.maxDecoderMemory] bounds.
+     */
+    fun decompress(
+        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        limits: ArchiveLimits, dictionary: Long, size: Long,
+    ): Long {
+        val window = (if (size >= 0) minOf(dictionary, maxOf(size, 4096L)) else dictionary).coerceAtLeast(4096L)
+        if (window > limits.maxDecoderMemory || window > Int.MAX_VALUE) {
+            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                "LZMA2: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
+        out.compressedProgress = { input.streamPosition }
+        decode(input, out, dictionary)
+        out.flush()
+        return out.produced
+    }
+
+    /**
      * Streaming raw LZMA2: input is cut into blocks of [BLOCK] bytes, each encoded as soon as it
      * is full and starting with a dictionary reset, and the end marker follows at [finish].
      * Memory stays near one block, as xz's session does.
@@ -428,6 +450,33 @@ internal object ZipLzma {
         decodeLzma(rc, LzmaModel.checked(properties, limits), out, size, dictionary, markerAllowed = true)
         if (rc.position != input.size) throw ArchiveFormatException("ZIP LZMA: trailing bytes after stream", rc.position.toLong())
         return out.take()
+    }
+
+    /**
+     * Decode a 7z LZMA coder's raw stream of [size] bytes (or to its end marker when -1) with
+     * five property bytes, through a window of the dictionary or the size when smaller.
+     */
+    fun decompressRaw(
+        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        limits: ArchiveLimits, properties: ByteArray, size: Long,
+    ): Long {
+        if (properties.size < 5) throw ArchiveFormatException("7z: LZMA properties are too short")
+        val lc = LzmaProperties.of(properties[0].toInt() and 0xFF, 0)
+        val dictionary = maxOf(4096L, readI32Le(properties, 1).toLong() and 0xFFFFFFFFL)
+        if (size >= 0) limits.checkOutputSize(size)
+        val window = if (size >= 0) minOf(dictionary, maxOf(size, 4096L)) else dictionary
+        if (window > limits.maxDecoderMemory) {
+            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                "LZMA: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
+        val rc = RangeDecoder(input)
+        out.compressedProgress = { rc.offset }
+        decodeLzma(rc, LzmaModel.checked(lc, limits), out, size, dictionary, markerAllowed = true)
+        rc.release()
+        out.flush()
+        return out.produced
     }
 
     /**

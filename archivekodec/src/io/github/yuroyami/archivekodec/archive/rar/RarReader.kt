@@ -28,6 +28,8 @@ import io.github.yuroyami.archivekodec.codec.rar.Rar5Unpacker
 import io.github.yuroyami.archivekodec.codec.rar.RarDecoder
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
@@ -133,6 +135,36 @@ public class RarReader(
                     data
                 }
             }
+        }
+    }
+
+    /**
+     * Stream a stored member, or a link to one, to [sink] in pieces of at most a MiB, its
+     * CRC-32 checked at the end. Compressed members decode whole first.
+     */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "RAR")
+        var item = directory.items[listed.slotIn(this)]
+        if (item.linkTo != null) {
+            val index = directory.entries.indices.firstOrNull { directory.entries[it].name == item.linkTo && directory.items[it].linkTo == null }
+                ?: return super.read(listed, sink, limits)
+            item = directory.items[index]
+        }
+        if (item.target != null || item.refusal != null || listed.isDirectory || item.compression >= 0) return super.read(listed, sink, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            limits.checkOutputSize(item.packed)
+            limits.checkRatio(item.packed, item.packed)
+            val crc = Crc32()
+            ownedSource.source.copyRangeTo(item.dataOffset, item.packed, ByteSink { bytes, offset, length ->
+                crc.update(bytes, offset, length)
+                sink.write(bytes, offset, length)
+            }, null)
+            if (item.crc != null && crc.value() != item.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
+            item.packed
         }
     }
 

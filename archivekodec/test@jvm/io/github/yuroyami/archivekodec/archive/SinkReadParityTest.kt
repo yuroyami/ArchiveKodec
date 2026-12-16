@@ -39,6 +39,10 @@ class SinkReadParityTest {
         Row("zip-zipcrypto", "a.zip", "7z", "a", "-tzip", "-mem=ZipCrypto", "-p$PASSWORD", "a.zip", "d"),
         Row("7z-solid", "a.7z", "7z", "a", "-t7z", "-ms=on", "a.7z", "d"),
         Row("7z-not-solid", "a.7z", "7z", "a", "-t7z", "-ms=off", "a.7z", "d"),
+        Row("7z-aes", "a.7z", "7z", "a", "-t7z", "-ms=off", "-p$PASSWORD", "a.7z", "d"),
+        Row("7z-lzma", "a.7z", "7z", "a", "-t7z", "-ms=off", "-m0=LZMA", "a.7z", "d"),
+        Row("7z-copy", "a.7z", "7z", "a", "-t7z", "-ms=off", "-m0=Copy", "a.7z", "d"),
+        Row("7z-bcj", "a.7z", "7z", "a", "-t7z", "-ms=off", "-mf=BCJ", "a.7z", "d"),
         Row("squashfs-gzip", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "gzip", "-noappend", "-quiet", "-b", "131072"),
         Row("squashfs-xz", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "xz", "-noappend", "-quiet"),
         Row("wim-xpress", "a.wim", "wimcapture", "d", "a.wim", "--compress=xpress"),
@@ -57,6 +61,9 @@ class SinkReadParityTest {
                 if (!onPath(row.command[0]) || (row.command[0] == "sh" && !onPath(row.command[2].substringAfter("| ").substringBefore(' ')))) continue
                 val archive = runCatching { run(dir, row) }.getOrElse { println("Skipped ${row.name}: ${it.message}"); continue }
                 runCatching { compare(archive.readBytes()) }.onFailure { failures += "${row.name}: $it" }
+                if (row.name.endsWith("aes") || row.name.endsWith("zipcrypto")) {
+                    runCatching { compare(archive.readBytes(), "wrong", 0) }.onFailure { failures += "${row.name}, wrong password: $it" }
+                }
                 archive.delete()
             }
         } finally {
@@ -107,8 +114,8 @@ class SinkReadParityTest {
         }
     }
 
-    private fun compare(bytes: ByteArray) {
-        val options = ArchiveOpenOptions { password = ArchivePasswordProvider { PASSWORD.toCharArray() } }
+    private fun compare(bytes: ByteArray, secret: String = PASSWORD, least: Int = 3) {
+        val options = ArchiveOpenOptions { password = ArchivePasswordProvider { secret.toCharArray() } }
         val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), null, options)
         var compared = 0
         for (entry in reader.entries()) {
@@ -128,7 +135,7 @@ class SinkReadParityTest {
             compared++
         }
         reader.close()
-        assertTrue(compared >= 3, "compared $compared entries")
+        assertTrue(compared >= least, "compared $compared entries")
     }
 
     private fun build(tree: File) {

@@ -21,7 +21,11 @@ internal object LzmaMethods {
     )
 
     /** 7z's LZMA coder (`030101`): five property bytes, then a raw LZMA stream. */
-    val SEVEN_ZIP_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes ->
+    val SEVEN_ZIP_LZMA: MethodDecoder = StreamingMethod(CodecId.LZMA, { input, bytes -> sevenZipLzma(input, bytes) }) { input, sink ->
+        ZipLzma.decompressRaw(input.source, sink, input.capped(), input.properties, input.expectedSize)
+    }
+
+    private fun sevenZipLzma(input: MethodInput, bytes: ByteArray): ByteArray = run {
         val properties = input.properties
         if (properties.size < 5) throw ArchiveFormatException("7z: LZMA properties are too short")
         val lc = LzmaProperties.of(properties[0].toInt() and 0xFF, 0)
@@ -32,7 +36,12 @@ internal object LzmaMethods {
     }
 
     /** 7z's LZMA2 coder (`21`): one dictionary-size byte, then LZMA2 chunks. */
-    val SEVEN_ZIP_LZMA2: MethodDecoder = ArrayMethod(CodecId.LZMA2) { input, bytes ->
+    val SEVEN_ZIP_LZMA2: MethodDecoder = StreamingMethod(CodecId.LZMA2, { input, bytes -> sevenZipLzma2(input, bytes) }) { input, sink ->
+        if (input.properties.isEmpty() || input.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
+        Lzma2.decompress(input.source, sink, input.capped(), lzma2DictionarySize(input.properties[0].toInt()), input.expectedSize)
+    }
+
+    private fun sevenZipLzma2(input: MethodInput, bytes: ByteArray): ByteArray = run {
         if (input.properties.isEmpty() || input.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
         val output = LzOutput(input.capped(), bytes.size)
         Lzma2.decode(bytes, 0, bytes.size, output, lzma2DictionarySize(input.properties[0].toInt()))

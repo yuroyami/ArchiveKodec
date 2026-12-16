@@ -28,6 +28,22 @@ entry first. There is no `RandomAccessSink`.
 
 - Steps 1 to 6 are done: every codec streams both ways in the 40 MiB heap, and raw snappy
   stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list.
+- Step 7 is done: every reader's `read(entry, sink)` streams, and `ArchiveSmallHeapTest` reads a
+  128 MiB entry of 21 rows in the 40 MiB heap; only `wim-lzms` stays known (LZMS is not
+  implemented). `SinkReadParityTest` checks that the sink route writes what `read` returns for
+  archives the reference tools write, wrong passwords included. Decisions made in step 7:
+  - Integrity values computed over the output (CRC-32, cpio sums, WIM SHA-1) are checked at the
+    end, after the data was written, as ZIP already did. WinZip AES instead checks its HMAC over
+    the ciphertext in a first pass, so nothing is decrypted unless it matches; the HMAC is
+    computed incrementally with the built-in SHA-1 whatever the crypto provider.
+  - A cpio crc record's byte sum is checked over the stored bytes before the copy.
+  - CAB streams a stored or MSZIP folder only above 8 MiB and when it is not cached: below that,
+    decoding the folder whole and keeping it serves the files after it without decoding again.
+  - 7z streams a folder that holds one file (the non-solid case) with one decoding coder, AES
+    before it or not.
+  - Moved to step 8: solid 7z folders and folders with filter chains (BCJ, delta), CAB LZX
+    folders, and compressed RAR members (RAR5 applies filters to decoded ranges, and both
+    unpackers address their input as one array). These still read whole before writing.
 - Decisions made on the way: the acceptance test decodes with `maxDecoderMemory` at 16 MiB, since
   raw LZMA2 names no dictionary and keeps that much history; the `.lzma` session uses a 4 MiB
   dictionary and an end marker; `LzOutput` grows by doubling, so a large window costs memory only
@@ -124,6 +140,7 @@ The read side, by reader:
 5. **ppmd** both ways.
 6. **brotli** both ways.
 7. **Archive acceptance test** with gaps as a ratchet; each reader's `read(entry, sink)` streams.
-8. **Solid folders** (7z, CAB) stream; `RandomAccessSink`.
+8. **Solid folders** (7z, CAB) stream; 7z filter chains, CAB LZX and compressed RAR stream;
+   `RandomAccessSink`.
 9. **`open` removes every compression layer** with bounded memory; initramfs segments.
 10. **Encoder memory** and **64-bit sizes** checks that the earlier steps leave open.

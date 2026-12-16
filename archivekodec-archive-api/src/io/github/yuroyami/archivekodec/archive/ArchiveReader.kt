@@ -92,7 +92,9 @@ public interface ArchiveReader {
      * whole ciphertext before anything is decrypted. SquashFS writes a file a block at a time
      * and WIM a resource a chunk at a time. CAB streams a file of a stored or MSZIP folder
      * larger than 8 MiB by decoding the folder through a window and writing the file's range;
-     * smaller folders decode whole and stay cached for the files after. A CRC-32, a cpio byte
+     * smaller folders decode whole and stay cached for the files after. 7z streams a folder
+     * that holds one file and whose coders are one decoder, after AES or not; RAR streams stored
+     * members. A CRC-32, a cpio byte
      * sum or a WIM SHA-1 computed over the output is checked at the end, after the data was
      * written. Members a reader cannot
      * stream, and other readers, read the whole entry first and then write it, which is also

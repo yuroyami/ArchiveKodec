@@ -74,6 +74,7 @@ class ArchiveSmallHeapTest {
         tool("wim-xpress", "a.wim", "wimcapture", "d", "a.wim", "--compress=xpress"),
         tool("wim-lzx", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzx"),
         tool("wim-lzms", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzms"),
+        Row("rar5-stored", null) { input, dir -> rar5Stored(input, File(dir, "a.rar")) },
         tool("cab-mszip", "a.cab", "gcab", "-c", "-z", "--nopath", "a.cab", "d/$ENTRY"),
     )
 
@@ -111,6 +112,43 @@ class ArchiveSmallHeapTest {
             dir.deleteRecursively()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
+    }
+
+    /**
+     * A RAR5 archive holding [input] stored, written here since no RAR writer is free to ship:
+     * the signature, a main header, one file header with the data's CRC-32, the data, the end.
+     */
+    private fun rar5Stored(input: File, out: File): File {
+        fun vint(value: Long): ByteArray {
+            val bytes = java.io.ByteArrayOutputStream()
+            var v = value
+            while (true) {
+                val b = (v and 0x7F).toInt()
+                v = v ushr 7
+                if (v == 0L) { bytes.write(b); return bytes.toByteArray() }
+                bytes.write(b or 0x80)
+            }
+        }
+        fun le32(value: Long) = ByteArray(4) { (value ushr (8 * it)).toByte() }
+        fun block(body: ByteArray): ByteArray {
+            val sized = vint(body.size.toLong()) + body
+            return le32(CRC32().apply { update(sized) }.value) + sized
+        }
+        val crc = CRC32()
+        FileInputStream(input).use { data -> val chunk = ByteArray(1 shl 16); while (true) { val n = data.read(chunk); if (n < 0) break; crc.update(chunk, 0, n) } }
+        val size = input.length()
+        val name = ENTRY.encodeToByteArray()
+        // Type 2 (file) with a data area; file flags: CRC-32 present; method 0 (store); host Unix.
+        val file = vint(2) + vint(2) + vint(size) + vint(4) + vint(size) + vint(0x1A4) + le32(crc.value) + vint(0) + vint(1) +
+            vint(name.size.toLong()) + name
+        FileOutputStream(out).buffered(1 shl 16).use { stream ->
+            stream.write(byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00))
+            stream.write(block(vint(1) + vint(0) + vint(0)))
+            stream.write(block(file))
+            FileInputStream(input).use { it.copyTo(stream, 1 shl 16) }
+            stream.write(block(vint(5) + vint(0) + vint(0)))
+        }
+        return out
     }
 
     private fun onPath(tool: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, tool).canExecute() }
@@ -161,8 +199,6 @@ class ArchiveSmallHeapTest {
 
         /** Stage 2's work list for readers. */
         val KNOWN: Map<String, String> = mapOf(
-            "7z-copy" to "reads the folder whole",
-            "7z-lzma2" to "decodes the folder whole",
             "wim-lzms" to "LZMS is not implemented, which is not Stage 2 work",
         )
     }

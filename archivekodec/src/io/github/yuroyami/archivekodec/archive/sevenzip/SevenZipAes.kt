@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
+import io.github.yuroyami.archivekodec.codec.ByteSource
 
 /**
  * 7z AES-256-CBC (coder 06 F1 07 01). The key is SHA-256 over 2^cycles rounds of salt,
@@ -15,6 +16,65 @@ internal object SevenZipAes {
     private const val MAX_CYCLES_POWER = 24
 
     fun decrypt(crypto: CryptoProvider, password: CharArray, properties: ByteArray, data: ByteArray, cache: KeyCache): ByteArray {
+        if (data.size % 16 != 0) throw ArchiveFormatException("7z: AES data is not a whole number of blocks")
+        val (key, iv) = keyAndIv(password, properties, cache)
+        try {
+            return crypto.aesCbcDecrypt(key, iv, data)
+        } finally {
+            key.fill(0)
+        }
+    }
+
+    /**
+     * Ciphertext of [length] bytes read from [input], decrypted a piece at a time: each piece is
+     * whole blocks, and its last ciphertext block is the next piece's IV. [close] wipes the key.
+     */
+    class Decrypting(
+        private val crypto: CryptoProvider, private val key: ByteArray, private var iv: ByteArray,
+        private val input: ByteSource, private val length: Long,
+    ) : ByteSource {
+        private val cipher = ByteArray(minOf(length, PIECE.toLong()).toInt())
+        private var plain = ByteArray(0)
+        private var at = 0
+        private var done = 0L
+
+        init {
+            if (length % 16 != 0L) throw ArchiveFormatException("7z: AES data is not a whole number of blocks")
+        }
+
+        override fun read(into: ByteArray, offset: Int, length: Int): Int {
+            if (at == plain.size) {
+                if (done == this.length) return -1
+                val n = minOf(cipher.size.toLong(), this.length - done).toInt()
+                var got = 0
+                while (got < n) {
+                    val r = input.read(cipher, got, n - got)
+                    if (r <= 0) throw ArchiveFormatException("7z: AES data ends early")
+                    got += r
+                }
+                val piece = if (n == cipher.size) cipher else cipher.copyOf(n)
+                plain = crypto.aesCbcDecrypt(key, iv, piece)
+                if (plain.size != n) throw IllegalStateException("crypto provider returned ${plain.size} bytes for $n")
+                iv = piece.copyOfRange(n - 16, n)
+                done += n
+                at = 0
+            }
+            val n = minOf(length, plain.size - at)
+            plain.copyInto(into, offset, at, at + n)
+            at += n
+            return n
+        }
+
+        fun close() {
+            key.fill(0)
+            plain.fill(0)
+        }
+    }
+
+    private const val PIECE = 1 shl 16
+
+    /** The key and IV that [properties] name for [password]. The caller wipes the key. */
+    fun keyAndIv(password: CharArray, properties: ByteArray, cache: KeyCache): Pair<ByteArray, ByteArray> {
         if (properties.isEmpty()) throw ArchiveFormatException("7z: missing AES properties")
         val b0 = properties[0].toInt() and 0xFF
         val power = b0 and 0x3F
@@ -32,13 +92,7 @@ internal object SevenZipAes {
         if (power != 0x3F && power > MAX_CYCLES_POWER) {
             throw ArchiveUnsupportedException("7z: AES key derivation with 2^$power rounds is above the supported 2^$MAX_CYCLES_POWER")
         }
-        if (data.size % 16 != 0) throw ArchiveFormatException("7z: AES data is not a whole number of blocks")
-        val key = cache.get(password, salt, power)
-        try {
-            return crypto.aesCbcDecrypt(key, iv, data)
-        } finally {
-            key.fill(0)
-        }
+        return cache.get(password, salt, power) to iv
     }
 
     /** The key for [password], [salt] and 2^[power] rounds; a [power] of 0x3F means no hashing. */
