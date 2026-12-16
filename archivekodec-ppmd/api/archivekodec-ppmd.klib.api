@@ -34,6 +34,8 @@ final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec : io.github.yu
         final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
     final val id // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.levels.<get-levels>|<get-levels>(){}[0]
 
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]

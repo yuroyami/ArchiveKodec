@@ -17,6 +17,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Codec 
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Decoding : io/github/yuroyami/archivekodec/codec/Decoder {
@@ -41,10 +42,12 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateCodec : 
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateCodecsKt {
 	public static final fun deflateOptions (Lio/github/yuroyami/archivekodec/codec/CodecId;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
+	public static final fun getDEFLATE_LEVELS ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateDecoding : io/github/yuroyami/archivekodec/codec/Decoder {
@@ -79,6 +82,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateEncoding
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateMethods {
@@ -326,6 +330,7 @@ public final class io/github/yuroyami/archivekodec/wrapper/GzipCodec : io/github
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/GzipHeader {
@@ -402,6 +407,7 @@ public final class io/github/yuroyami/archivekodec/wrapper/ZlibCodec : io/github
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/ZlibHeaderKt {

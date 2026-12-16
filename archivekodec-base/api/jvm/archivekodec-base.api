@@ -253,6 +253,7 @@ public final class io/github/yuroyami/archivekodec/codec/Codec$DefaultImpls {
 	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Codec;Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Codec;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public static fun getLevels (Lio/github/yuroyami/archivekodec/codec/Codec;)Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/CodecId {
@@ -350,12 +351,14 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/Encoder {
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/Encoder$DefaultImpls {
 	public static fun compress (Lio/github/yuroyami/archivekodec/codec/Encoder;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Encoder;Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Encoder;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public static fun getLevels (Lio/github/yuroyami/archivekodec/codec/Encoder;)Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/EncoderMatchTable {
@@ -380,6 +383,18 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSes
 public final class io/github/yuroyami/archivekodec/codec/EncoderSession$DefaultImpls {
 	public static fun fullFlush (Lio/github/yuroyami/archivekodec/codec/EncoderSession;)V
 	public static fun write (Lio/github/yuroyami/archivekodec/codec/EncoderSession;[B)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/LevelOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
+	public fun <init> (I)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/LevelOptionsKt {
+	public static final fun checkedLevel (Lio/github/yuroyami/archivekodec/codec/Encoder;Lio/github/yuroyami/archivekodec/codec/LevelOptions;)I
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/codec/MemberDecoder {
@@ -444,6 +459,7 @@ public final class io/github/yuroyami/archivekodec/codec/Store : io/github/yuroy
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/huffman/HuffmanCode {

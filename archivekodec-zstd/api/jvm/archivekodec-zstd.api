@@ -11,6 +11,7 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdCodec : io/git
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdCodecs {

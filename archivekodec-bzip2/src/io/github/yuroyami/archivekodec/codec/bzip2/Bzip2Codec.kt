@@ -11,6 +11,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.checkedLevel
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
@@ -27,16 +28,18 @@ internal object Bzip2Decoding : Decoder, io.github.yuroyami.archivekodec.codec.M
 
 internal object Bzip2Encoding : Encoder {
     override val id = CodecId.BZIP2
+    override val levels: IntRange get() = 1..9
+
+    private fun level(options: CodecOptions): Int = when (options) {
+        is io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options -> options.level
+        is io.github.yuroyami.archivekodec.codec.LevelOptions -> checkedLevel(options)
+        else -> throw IllegalArgumentException("$id takes Bzip2Options or LevelOptions, not ${options::class.simpleName}")
+    }
     override fun compress(data: ByteArray): ByteArray = Bzip2Encoder.compress(data)
-    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Bzip2Encoder.compress(
-        data, (options as? io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
-            ?: throw IllegalArgumentException("$id takes Bzip2Options, not ${options::class.simpleName}")).level,
-    )
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Bzip2Encoder.compress(data, level(options))
     override fun encoder(sink: ByteSink): EncoderSession = io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(9, sink)
-    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(
-        (options as? io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
-            ?: throw IllegalArgumentException("$id takes Bzip2Options, not ${options::class.simpleName}")).level, sink,
-    )
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession =
+        io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(level(options), sink)
 }
 
 @InternalArchiveKodecApi public object Bzip2Codec : Codec, BuiltinCodec, Decoder by Bzip2Decoding, Encoder by Bzip2Encoding {

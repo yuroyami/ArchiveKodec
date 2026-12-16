@@ -40,6 +40,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/LzipCodec : io.github.yu
         final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
     final val id // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.levels.<get-levels>|<get-levels>(){}[0]
 
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/LzipCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
@@ -58,6 +60,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec : io.github.y
         final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.encoding.<get-encoding>|<get-encoding>(){}[0]
     final val id // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.levels.<get-levels>|<get-levels>(){}[0]
 
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/Lzma2Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
@@ -76,6 +80,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec : io.github.yu
         final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
     final val id // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.levels.<get-levels>|<get-levels>(){}[0]
 
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
@@ -126,6 +132,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/XzCodec : io.github.yuro
         final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
     final val id // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.levels.<get-levels>|<get-levels>(){}[0]
 
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzma/XzCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]

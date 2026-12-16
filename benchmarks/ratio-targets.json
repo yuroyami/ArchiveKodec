@@ -1,0 +1,201 @@
+{
+  "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by scripts/compression-ratios.py --corpus canterbury --write-targets; see design/stage-4-encoder-parity.md, D3.",
+  "targets": {
+    "brotli default / brotli -q 11 (default)": {
+      "goal": 1.02,
+      "allowed": 1.505
+    },
+    "brotli default / brotli -q 5": {
+      "goal": 1.02,
+      "allowed": 1.306
+    },
+    "bzip2 default / bzip2 -9 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=1 / bzip2 -1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=2 / bzip2 -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=3 / bzip2 -3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=4 / bzip2 -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=5 / bzip2 -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=6 / bzip2 -6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=7 / bzip2 -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 level=8 / bzip2 -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "bzip2 session / bzip2 -9 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "compress default / compress -b16 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "deflate default / zlib library, raw, level 6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "deflate64 default / 7z -tzip -mm=Deflate64 (level 5)": {
+      "goal": 1.01,
+      "allowed": 1.085
+    },
+    "gzip default / gzip -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=1 / gzip -1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=2 / gzip -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=3 / gzip -3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=4 / gzip -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=5 / gzip -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=7 / gzip -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=8 / gzip -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=9 / gzip -9": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip session / gzip -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 default / lz4 -1 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 default / lz4 -9": {
+      "goal": 1.01,
+      "allowed": 1.289
+    },
+    "lz4 linked / lz4 -1 -BD": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lz4 session / lz4 -1 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip default / lzip -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.142
+    },
+    "lzip default / lzip -9": {
+      "goal": 1.01,
+      "allowed": 1.15
+    },
+    "lzip session / lzip -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.142
+    },
+    "lzma default / xz --format=lzma -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.149
+    },
+    "lzma default / xz --format=lzma -9": {
+      "goal": 1.01,
+      "allowed": 1.149
+    },
+    "lzma2 default / xz --format=raw --lzma2=preset=6": {
+      "goal": 1.01,
+      "allowed": 1.152
+    },
+    "lzma2 default / xz --format=raw --lzma2=preset=9": {
+      "goal": 1.01,
+      "allowed": 1.152
+    },
+    "lzop default / lzop -1": {
+      "goal": 1.01,
+      "allowed": 1.025
+    },
+    "lzop default / lzop -3 (default)": {
+      "goal": 1.01,
+      "allowed": 1.034
+    },
+    "lzop default / lzop -9": {
+      "goal": 1.01,
+      "allowed": 1.332
+    },
+    "ppmd default / 7z -tzip -mm=PPMd (level 5)": {
+      "goal": 1.01,
+      "allowed": 1.015
+    },
+    "ppmd default / 7z -tzip -mm=PPMd:o=6:mem=16m": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz default / xz -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.152
+    },
+    "xz default / xz -9": {
+      "goal": 1.01,
+      "allowed": 1.152
+    },
+    "xz session / xz -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.152
+    },
+    "zlib default / zlib library, level 6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd default / zstd -1": {
+      "goal": 1.01,
+      "allowed": 1.456
+    },
+    "zstd default / zstd -19": {
+      "goal": 1.01,
+      "allowed": 1.919
+    },
+    "zstd default / zstd -3 (default)": {
+      "goal": 1.01,
+      "allowed": 1.575
+    },
+    "zstd session / zstd -3 (default)": {
+      "goal": 1.01,
+      "allowed": 1.575
+    }
+  }
+}

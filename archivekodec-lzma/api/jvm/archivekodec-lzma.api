@@ -42,6 +42,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzipCodec : io/git
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/Lzma2Codec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
@@ -57,6 +58,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/Lzma2Codec : io/gi
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
@@ -72,6 +74,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaCodec : io/git
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaCodecs {
@@ -113,5 +116,6 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/githu
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 

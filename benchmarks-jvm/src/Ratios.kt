@@ -7,8 +7,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.Codecs
-import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
-import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
+import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import java.io.ByteArrayOutputStream
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -25,8 +24,9 @@ import java.util.concurrent.Executors
 //   <id> heap <operation> <codec> <input>
 // A heap job finds the smallest -Xmx of HEAP_LADDER_MIB at which one operation (arrayencode,
 // arraydecode, streamencode or streamdecode) succeeds in a child JVM, and reports it in MiB,
-// or -1 when even the largest fails. Variants: default, level=N (DEFLATE, zlib, gzip, bzip2), linked (LZ4 linked blocks),
-// session (the codec's EncoderSession fed 64 KiB writes) and records=N (one encode per N-byte record).
+// or -1 when even the largest fails. Variants: default, level=N (LevelOptions, for a codec with
+// Encoder.levels), linked (LZ4 linked blocks), session (the codec's EncoderSession fed 64 KiB
+// writes) and records=N (one encode per N-byte record).
 // Every encode is decoded again and compared with its input. Sizes do not depend on timing,
 // so jobs run on RATIOS_THREADS threads (default 2).
 
@@ -91,7 +91,7 @@ private fun encodeJob(name: String, variant: String, input: File, output: File, 
     }
     encoded = when {
         variant == "default" -> codec.compress(data)
-        variant.startsWith("level=") -> codec.compress(data, levelOptions(name, variant.removePrefix("level=").toInt()))
+        variant.startsWith("level=") -> codec.compress(data, LevelOptions(variant.removePrefix("level=").toInt()))
         variant == "linked" -> codec.compress(data, Lz4Options { linkedBlocks = true })
         variant == "session" -> {
             val out = ByteArrayOutputStream()
@@ -106,12 +106,6 @@ private fun encodeJob(name: String, variant: String, input: File, output: File, 
     output.writeBytes(encoded)
     if (zipOutput != null) zipOutput.writeBytes(singleEntryZip(name, input.name, data, encoded))
     return encoded.size.toLong()
-}
-
-private fun levelOptions(name: String, level: Int) = when (name) {
-    "deflate", "zlib", "gzip" -> DeflateOptions { this.level = level }
-    "bzip2" -> Bzip2Options { this.level = level }
-    else -> error("$name has no levels")
 }
 
 private fun decodeJob(name: String, input: File, output: File): Long {

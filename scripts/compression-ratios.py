@@ -3,12 +3,17 @@
 reference command-line tools, and check that each tool and ArchiveKodec decode each other's output.
 
     python3 scripts/compression-ratios.py --work /tmp/ratios
+    python3 scripts/compression-ratios.py --work /tmp/gate --corpus canterbury --check
 
-The corpus is fetched into WORK/silesia by scripts/fetch-silesia.sh and checked by SHA-256.
+The Silesia Corpus is fetched into WORK/silesia by scripts/fetch-silesia.sh and checked by SHA-256.
+The Canterbury Corpus is the committed copy in archivekodec/testResources@jvm/canterbury, and with
+--check each ArchiveKodec / reference ratio is held to benchmarks/ratio-targets.json (the ratio gate
+of design/stage-4-encoder-parity.md; --write-targets records today's ratios there).
 ArchiveKodec runs in the benchmarks-jvm app (BENCHMARK_SUITE=ratios). The report goes to
 WORK/ratios.json and WORK/ratios.md. Sizes do not depend on speed; no time is measured.
 See docs/benchmarks.md#compression-ratios.
 """
+import math
 import argparse
 import concurrent.futures
 from datetime import datetime, timezone
@@ -36,6 +41,21 @@ SILESIA = {
     "x-ray": (8474240, "7de9fce1405dc44ae5e6813ed21cd5751e761bd4265655a005d39b9685d1c9ad"),
     "xml": (5345280, "0e82e54e695c1938e4193448022543845b33020c8be6bf3bf3ead2224903e08c"),
 }
+
+CANTERBURY_DIR = ROOT / "archivekodec/testResources@jvm/canterbury"
+TARGETS = ROOT / "benchmarks/ratio-targets.json"
+
+
+def canterbury():
+    """The committed Canterbury Corpus: name -> (size, SHA-256), from its SHA256SUMS."""
+    files = {}
+    for line in (CANTERBURY_DIR / "SHA256SUMS").read_text().splitlines():
+        digest, name = line.split()
+        files[name] = ((CANTERBURY_DIR / name).stat().st_size, digest)
+    return files
+
+
+CORPORA = {"silesia": SILESIA, "canterbury": canterbury()}
 
 PY = [sys.executable, "-I", "-c"]
 ZLIB_COMPRESS = "import sys,zlib;c=zlib.compressobj(6,zlib.DEFLATED,{bits});d=open(sys.argv[1],'rb').read();sys.stdout.buffer.write(c.compress(d)+c.flush())"
@@ -79,10 +99,10 @@ CODECS = {
         "zip": True,
     },
     "bzip2": {
-        "variants": ["default", "level=1", "session"],
-        "pairs": [("default", tool("bzip2 -9 (default)", ["bzip2", "-c", "-9"])),
-                  ("level=1", tool("bzip2 -1", ["bzip2", "-c", "-1"])),
-                  ("session", "bzip2 -9 (default)")],
+        "variants": ["default"] + [f"level={n}" for n in range(1, 9)] + ["session"],
+        "pairs": [("default", tool("bzip2 -9 (default)", ["bzip2", "-c", "-9"]))]
+                 + [(f"level={n}", tool(f"bzip2 -{n}", ["bzip2", "-c", f"-{n}"])) for n in range(1, 9)]
+                 + [("session", "bzip2 -9 (default)")],
         "decode": ["bzip2", "-dc"],
     },
     "lzma": {
@@ -145,7 +165,12 @@ CODECS = {
                   ("default", seven_zip("7z -tzip -mm=PPMd (level 5)", "PPMd"))],
         "zip": True,
     },
-    "brotli": {"variants": ["default"], "pairs": [("default", None)]},
+    "brotli": {
+        "variants": ["default"],
+        "pairs": [("default", tool("brotli -q 11 (default)", ["brotli", "-c", "-q", "11"])),
+                  ("default", tool("brotli -q 5", ["brotli", "-c", "-q", "5"]))],
+        "decode": ["brotli", "-dc"],
+    },
     "snappy": {"variants": ["default"], "pairs": [("default", None)]},
     "snappy-framed": {"variants": ["default"], "pairs": [("default", None)]},
     "lzw": {"variants": ["default"], "pairs": [("default", None)]},
@@ -156,7 +181,7 @@ CODECS = {
 VERSION_COMMANDS = {
     "gzip": ["gzip", "--version"], "bzip2": ["bzip2", "--help"], "xz": ["xz", "--version"],
     "lzip": ["lzip", "--version"], "zstd": ["zstd", "-V"], "lz4": ["lz4", "-V"],
-    "lzop": ["lzop", "--version"], "compress": ["compress", "-V"], "7z": ["7z", "i"],
+    "lzop": ["lzop", "--version"], "compress": ["compress", "-V"], "7z": ["7z", "i"], "brotli": ["brotli", "--version"],
     "zlib": PY + ["import zlib;print('zlib', zlib.ZLIB_RUNTIME_VERSION)"],
 }
 
@@ -165,7 +190,7 @@ def version(name):
     output = subprocess.run(VERSION_COMMANDS[name], capture_output=True, text=True)
     lines = [line.strip() for line in (output.stdout + output.stderr).splitlines() if line.strip()]
     for line in lines:
-        if any(word in line for word in ("Version", "version", "v1.", "7-Zip", "compress", "zlib", "lzip", "xz", "gzip")):
+        if any(word in line for word in ("Version", "version", "v1.", "7-Zip", "compress", "zlib", "lzip", "xz", "gzip", "brotli")):
             return line
     return lines[0] if lines else "unknown"
 
@@ -178,13 +203,13 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def corpus(directory):
-    if not all((directory / name).is_file() for name in SILESIA):
+def corpus(directory, files=SILESIA):
+    if files is SILESIA and not all((directory / name).is_file() for name in SILESIA):
         subprocess.run(["sh", str(ROOT / "scripts/fetch-silesia.sh"), str(directory)], check=True)
-    for name, (size, digest) in SILESIA.items():
+    for name, (size, digest) in files.items():
         path = directory / name
         if path.stat().st_size != size or sha256(path) != digest:
-            raise ValueError(f"{path} is not the Silesia file {name} (size or SHA-256 differs)")
+            raise ValueError(f"{path} is not the corpus file {name} (size or SHA-256 differs)")
 
 
 def zip_member_size(path):
@@ -252,7 +277,13 @@ def kotlin_jobs(jobs, work, threads, heap, job_name="jobs.tsv"):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--work", type=Path, required=True, help="Directory for the corpus and the compressed files")
-    parser.add_argument("--files", nargs="+", choices=sorted(SILESIA), default=sorted(SILESIA), help="A subset of the corpus")
+    parser.add_argument("--corpus", choices=sorted(CORPORA), default="silesia", help="The corpus (default silesia)")
+    parser.add_argument("--files", nargs="+", choices=sorted(set(SILESIA) | set(CORPORA["canterbury"])),
+                        help="A subset of the corpus")
+    parser.add_argument("--check", action="store_true",
+                        help="Fail when an ArchiveKodec / reference ratio is above benchmarks/ratio-targets.json")
+    parser.add_argument("--write-targets", action="store_true",
+                        help="Record each ratio of this run in benchmarks/ratio-targets.json, keeping the goals")
     parser.add_argument("--codecs", nargs="+", choices=list(CODECS), default=list(CODECS), help="A subset of the codecs")
     parser.add_argument("--threads", type=int, default=2, help="Parallel jobs, for the tools and the JVM (default 2)")
     parser.add_argument("--heap", default="2g", help="JVM -Xmx (default 2g)")
@@ -263,14 +294,23 @@ def main():
                         help="Instead of sizes, find the smallest JVM heap each codec needs for one file")
     parser.add_argument("--memory-file", choices=sorted(SILESIA), default="mozilla", help="The file for --memory (default mozilla)")
     args = parser.parse_args()
+    files = CORPORA[args.corpus]
+    args.files = sorted(files) if args.files is None else args.files
+    unknown = sorted(set(args.files) - set(files))
+    if unknown:
+        parser.error(f"{unknown} are not in the {args.corpus} corpus")
+    if args.memory and args.corpus != "silesia":
+        parser.error("--memory measures a Silesia file")
+    if (args.check or args.write_targets) and (args.corpus != "canterbury" or args.files != sorted(files)):
+        parser.error("--check and --write-targets take the whole Canterbury Corpus")
     work = args.work.resolve()
-    corpus_dir = work / "silesia"
+    corpus_dir = work / "silesia" if args.corpus == "silesia" else CANTERBURY_DIR
     out = work / ("memory-out" if args.memory else "out")
     out.mkdir(parents=True, exist_ok=True)
-    corpus(corpus_dir)
+    corpus(corpus_dir, files)
     if args.memory:
         return measure_memory(args, work, corpus_dir, out)
-    originals = {name: SILESIA[name][1] for name in args.files}
+    originals = {name: files[name][1] for name in args.files}
     tools_needed = {"zlib"} | {setting["command"][0] for codec in args.codecs for _, setting in CODECS[codec]["pairs"]
                                if isinstance(setting, dict) and setting["command"][0] != sys.executable}
     missing_tools = sorted(name for name in tools_needed if name != "zlib" and not shutil.which(name))
@@ -312,7 +352,8 @@ def main():
         jobs.append([f"decode/{codec}/{label}/{name}", *kind, str(path) + ".decoded"])
     # The whole corpus as one input, larger than any window, for the codecs that declare one.
     concatenated = work / "silesia.cat"
-    big = [codec for codec in BOUNDED_DECODERS if codec in args.codecs] if args.files == sorted(SILESIA) else []
+    big = [codec for codec in BOUNDED_DECODERS if codec in args.codecs] \
+        if args.corpus == "silesia" and args.files == sorted(SILESIA) else []
     if big:
         if not concatenated.is_file() or concatenated.stat().st_size != sum(size for size, _ in SILESIA.values()):
             with open(concatenated, "wb") as stream:
@@ -376,7 +417,7 @@ def main():
                       "decoder": " ".join(BOUNDED_DECODERS[codec])})
 
     # 4. Report.
-    total_input = sum(SILESIA[name][0] for name in args.files)
+    total_input = sum(files[name][0] for name in args.files)
     rows = []
     for codec in args.codecs:
         for variant, setting in CODECS[codec]["pairs"]:
@@ -400,7 +441,8 @@ def main():
         "recorded_at": datetime.now(timezone.utc).isoformat(), "revision": head, "dirty": dirty,
         "archivekodec": meta,
         "tools": {name: version(name) for name in sorted(tools_needed)},
-        "corpus": {"name": "Silesia", "files": {name: {"bytes": SILESIA[name][0], "sha256": SILESIA[name][1]} for name in args.files},
+        "corpus": {"name": args.corpus.capitalize(),
+                   "files": {name: {"bytes": files[name][0], "sha256": files[name][1]} for name in args.files},
                    "bytes": total_input},
         "rows": rows,
         "concatenated": {"bytes": sum(size for size, _ in SILESIA.values()), "sha256": originals.get("concatenated"),
@@ -417,6 +459,52 @@ def main():
     if failed or any(row["encode_failures"] for row in rows):
         print(f"{len(failed)} interoperability failures; see {work / 'ratios.json'}", file=sys.stderr)
         sys.exit(1)
+    if args.write_targets:
+        write_targets(rows)
+    if args.check:
+        over = check_targets(rows)
+        if over:
+            print("Ratios above benchmarks/ratio-targets.json:\n" + "\n".join(over), file=sys.stderr)
+            sys.exit(1)
+        print("Every ratio is within benchmarks/ratio-targets.json.")
+
+
+# The largest ArchiveKodec / reference ratio each codec aims for (design/stage-4-encoder-parity.md, D4).
+GOALS = {"brotli": 1.02}
+DEFAULT_GOAL = 1.01
+
+
+def gated(rows):
+    """The rows with a reference size: key "codec variant / reference" -> ratio."""
+    return {f"{row['codec']} {row['variant']} / {row['reference']}": row["archivekodec_bytes"] / row["reference_bytes"]
+            for row in rows if row["archivekodec_bytes"] and row["reference_bytes"]}
+
+
+def write_targets(rows):
+    """Each row's allowed ratio: its goal where today's ratio meets it, else today's ratio rounded up
+    to three places, so the gate stops a regression and each encoder step tightens its rows."""
+    targets = {}
+    for key, ratio in sorted(gated(rows).items()):
+        goal = GOALS.get(key.split()[0], DEFAULT_GOAL)
+        targets[key] = {"goal": goal, "allowed": max(goal, math.ceil(ratio * 1000) / 1000)}
+    TARGETS.write_text(json.dumps({
+        "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / "
+                 "reference size allowed (allowed) and the one aimed for (goal). Written by "
+                 "scripts/compression-ratios.py --corpus canterbury --write-targets; see "
+                 "design/stage-4-encoder-parity.md, D3.",
+        "targets": targets}, indent=2) + "\n")
+    print(f"Wrote {len(targets)} targets to {TARGETS}")
+
+
+def check_targets(rows):
+    targets = json.loads(TARGETS.read_text())["targets"]
+    measured = gated(rows)
+    problems = [f"  {key}: no measurement" for key in sorted(set(targets) - set(measured))]
+    problems += [f"  {key}: no target; record one with --write-targets" for key in sorted(set(measured) - set(targets))]
+    for key in sorted(set(targets) & set(measured)):
+        if measured[key] > targets[key]["allowed"]:
+            problems.append(f"  {key}: {measured[key]:.4f} > {targets[key]['allowed']}")
+    return problems
 
 
 # The codecs whose streams declare a window or dictionary, and a reference decoder that holds
@@ -542,7 +630,7 @@ def render(report):
     def ratio(value):
         return "" if value is None else f"{total / value:.3f}"
 
-    lines = [f"Silesia Corpus, {len(report['corpus']['files'])} files, {total:,} bytes. "
+    lines = [f"{report['corpus']['name']} Corpus, {len(report['corpus']['files'])} files, {total:,} bytes. "
              f"ArchiveKodec {report['archivekodec'].get('version')} at {report['revision'][:12]}"
              f"{' (with local changes)' if report['dirty'] else ''}, {report['recorded_at'][:10]}.", "",
              "| Codec | ArchiveKodec setting | ArchiveKodec bytes | Ratio | Reference setting | Reference bytes | Ratio | ArchiveKodec / reference |",

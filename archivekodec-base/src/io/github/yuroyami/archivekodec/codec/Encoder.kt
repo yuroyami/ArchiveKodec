@@ -16,6 +16,13 @@ public interface Encoder {
     public val id: CodecId
 
     /**
+     * The compression levels this encoder takes as [LevelOptions], numbered as its reference
+     * tool numbers them, or null if it has none. DEFLATE, zlib and gzip take 0 to 9, and bzip2
+     * 1 to 9.
+     */
+    public val levels: IntRange? get() = null
+
+    /**
      * Compress [data] fully in memory.
      *
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
@@ -29,7 +36,8 @@ public interface Encoder {
      * [io.github.yuroyami.archivekodec.codec.lz4.Lz4Options], bzip2 takes
      * [io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options], LZW takes
      * [io.github.yuroyami.archivekodec.codec.lzw.LzwOptions] and PackBits takes
-     * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions]. The default rejects all options.
+     * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions]. Every encoder with [levels]
+     * also takes [LevelOptions]. The default rejects all options.
      *
      * @throws IllegalArgumentException if this codec does not take [options]' class or a setting.
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.

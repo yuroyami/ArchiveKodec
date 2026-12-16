@@ -44,10 +44,11 @@ options class with a `level` property, so `DeflateOptions { level = 9 }` and
 | LZ4 | 1 to 12 | 1 | lz4 (3 to 12 are LZ4HC) |
 | PPMd | 1 to 9 | 6 | 7-Zip's PPMd levels (order and memory) |
 
-An encoder without levels (Snappy, LZW, PackBits, PalmDoc, compress, LZO) accepts
-`LevelOptions` only for its single documented level, so a caller can pass a level to any codec
-in a registry loop and learn which ones have levels from `Codec.levels` (a new `IntRange?`,
-null for none).
+An encoder without levels (Snappy, LZW, PackBits, PalmDoc, compress, LZO, Deflate64 until it
+gains them) reports `Encoder.levels` (a new `IntRange?`) as null and rejects `LevelOptions`, so a
+caller looping over a registry learns which encoders have levels before asking for one. Each
+codec's range grows to the table's as its step lands; until then it is the levels the encoder
+has today.
 
 Changing a default changes output sizes, so the defaults move to the reference's only once
 that level meets its target; until then the default stays as today's output and is named.
@@ -107,3 +108,12 @@ past twice its Stage 3 size; that is measured at the end of each codec's step.
    module sizes checked against D5.
 
 ### Progress
+
+- Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
+  and gzip take 0 to 9 and bzip2 1 to 9 today. `EncoderLevelsTest` holds the CRC-64 of 59
+  outputs (each encoder's default and each level) and passes on the JVM and Kotlin/JS; CI runs
+  it on every platform. `compression-ratios.py --corpus canterbury --check` gates 49 pairs
+  against `benchmarks/ratio-targets.json` in the differential lane. Canterbury ratios today
+  (ArchiveKodec / reference): gzip and bzip2 at every level 0.989 to 1.000, PPMd 1.004 to 1.014,
+  compress 1.007, LZ4 0.987 vs `-1` and 1.288 vs `-9`, LZMA/xz/lzip 1.14 to 1.15, zstd 1.456 vs
+  `-1` and 1.575 vs `-3`, brotli 1.505 vs `-q 11`, Deflate64 1.084, LZO 1.033 vs `-3`.

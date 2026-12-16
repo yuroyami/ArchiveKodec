@@ -18,8 +18,17 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
-@InternalArchiveKodecApi public fun deflateOptions(id: CodecId, options: CodecOptions): DeflateOptions =
-    options as? DeflateOptions ?: throw IllegalArgumentException("$id takes DeflateOptions, not ${options::class.simpleName}")
+/** The DEFLATE levels, as zlib numbers them. */
+@InternalArchiveKodecApi public val DEFLATE_LEVELS: IntRange = 0..9
+
+@InternalArchiveKodecApi public fun deflateOptions(id: CodecId, options: CodecOptions): DeflateOptions = when (options) {
+    is DeflateOptions -> options
+    is io.github.yuroyami.archivekodec.codec.LevelOptions -> {
+        require(options.level in DEFLATE_LEVELS) { "$id levels are 0 to 9, not ${options.level}" }
+        DeflateOptions { level = options.level }
+    }
+    else -> throw IllegalArgumentException("$id takes DeflateOptions or LevelOptions, not ${options::class.simpleName}")
+}
 
 /** The implementation of `Codecs.DEFLATE`. */
 @InternalArchiveKodecApi public object DeflateDecoding : Decoder {
@@ -38,6 +47,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 @InternalArchiveKodecApi public object DeflateEncoding : Encoder {
     override val id: CodecId = CodecId.DEFLATE
+    override val levels: IntRange get() = DEFLATE_LEVELS
     override fun compress(data: ByteArray): ByteArray = Deflate.encode(data)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Deflate.encode(data, deflateOptions(id, options))
     override fun encoder(sink: ByteSink): EncoderSession =

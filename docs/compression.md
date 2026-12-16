@@ -60,8 +60,25 @@ val frame = Lz4.frameCompress(bytes, Lz4Options { blockSize = Lz4BlockSize.KB_64
 
 `Codec.compress(data, options)` takes the options class of that codec and throws
 `IllegalArgumentException` for any other. The DEFLATE levels follow zlib's table, and the
-output is within a few bytes of zlib's at the same level. The output is the same for the same
-input, but a later fix to the encoder can change it.
+output is within a few bytes of zlib's at the same level.
+
+`LevelOptions(level)` asks any encoder for a level by the reference tool's numbering, so a loop
+over a registry needs no options class per codec. `Encoder.levels` is the range an encoder takes
+(0 to 9 for DEFLATE, zlib and gzip, 1 to 9 for bzip2) or null for one without levels, which
+rejects `LevelOptions`; a level outside the range throws `IllegalArgumentException`.
+`LevelOptions(9)` gives the same bytes as `DeflateOptions { level = 9 }`.
+
+```kotlin
+for (id in Codecs.implemented) {
+    val encoder = Codecs.REGISTRY.encoder(id) ?: continue
+    val levels = encoder.levels ?: continue
+    val smallest = encoder.compress(bytes, LevelOptions(levels.last))
+}
+```
+
+An encoder gives the same bytes for the same input and options on every platform: a common test
+holds a CRC-64 of each encoder's output at each level and runs on each one. A change to an
+encoder can still change its output from one release to the next.
 
 ## Stream the output
 

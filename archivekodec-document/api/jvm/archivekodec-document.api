@@ -30,6 +30,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzw/CompressCodec : io/
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzw/Lzw {
@@ -63,6 +64,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzw/LzwCodec : io/githu
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzw/LzwOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
@@ -203,6 +205,7 @@ public final class io/github/yuroyami/archivekodec/codec/packbits/PackbitsCodec 
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/palmdoc/PalmDoc {
@@ -228,5 +231,6 @@ public final class io/github/yuroyami/archivekodec/codec/palmdoc/PalmdocCodec : 
 	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 

@@ -119,6 +119,12 @@ reference tools, and `--memory` finds the heap each codec needs.
 [Compression ratios](compression.md#compression-ratios) and [Memory](compression.md#memory)
 show the results and how to reproduce them.
 
+With `--corpus canterbury --check` it runs on the committed Canterbury Corpus in a few minutes
+and fails when an encoder's size, relative to its reference tool's, is above the
+`allowed` ratio in `benchmarks/ratio-targets.json`; the CI differential lane runs it. `goal` is
+the ratio each encoder aims for. `--write-targets` records a run's ratios, which an encoder
+change that improves a ratio does in the same commit, so the gate holds the gain.
+
 ## Encryption
 
 ```sh

@@ -26,6 +26,12 @@
   with the enforcer rule that rejects a module left at an older version. A CI job publishes every
   module locally and checks that the modules ask for each other at one version, that Gradle
   resolves a mix upward, and that Maven with the BOM resolves one version.
+- Added: `LevelOptions(level)`, which every encoder with levels takes by its reference tool's
+  numbering, and `Encoder.levels`, the range it takes (null for an encoder without levels, which
+  rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9 and bzip2 1 to 9.
+- Added: a test holds each encoder's output at each level to a CRC-64 on every platform, and the
+  CI differential lane holds each encoder's size on the Canterbury Corpus, relative to its
+  reference tool's, to `benchmarks/ratio-targets.json`.
 - Added: each codec module's object has `register(registry)`, which adds the module's codecs and
   their ZIP, 7z and SquashFS method bindings to a registry. A ZIP reader with zstd is
   `ZipReader(source, ZstdCodecs.register(ZipReader.METHODS))`, in Java as in Kotlin. The

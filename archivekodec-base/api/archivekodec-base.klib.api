@@ -72,6 +72,8 @@ abstract interface io.github.yuroyami.archivekodec.codec/Decoder { // io.github.
 abstract interface io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec/Encoder|null[0]
     abstract val id // io.github.yuroyami.archivekodec.codec/Encoder.id|{}id[0]
         abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Encoder.id.<get-id>|<get-id>(){}[0]
+    open val levels // io.github.yuroyami.archivekodec.codec/Encoder.levels|{}levels[0]
+        open fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec/Encoder.levels.<get-levels>|<get-levels>(){}[0]
 
     abstract fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Encoder.compress|compress(kotlin.ByteArray){}[0]
     open fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/Encoder.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
@@ -334,6 +336,17 @@ final class io.github.yuroyami.archivekodec.codec/EncoderMatchTable { // io.gith
 
     final fun get(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec/EncoderMatchTable.get|get(kotlin.Int){}[0]
     final fun put(kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec/EncoderMatchTable.put|put(kotlin.Int;kotlin.Int){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec/LevelOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec/LevelOptions|null[0]
+    constructor <init>(kotlin/Int) // io.github.yuroyami.archivekodec.codec/LevelOptions.<init>|<init>(kotlin.Int){}[0]
+
+    final val level // io.github.yuroyami.archivekodec.codec/LevelOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/LevelOptions.level.<get-level>|<get-level>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec/LevelOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec/LevelOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/LevelOptions.toString|toString(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.codec/MethodInput { // io.github.yuroyami.archivekodec.codec/MethodInput|null[0]
@@ -618,6 +631,7 @@ final object io.github.yuroyami.archivekodec.util/DosTime { // io.github.yuroyam
     final fun toEpochSeconds(kotlin/Int, kotlin/Int): kotlin/Long? // io.github.yuroyami.archivekodec.util/DosTime.toEpochSeconds|toEpochSeconds(kotlin.Int;kotlin.Int){}[0]
 }
 
+final fun (io.github.yuroyami.archivekodec.codec/Encoder).io.github.yuroyami.archivekodec.codec/checkedLevel(io.github.yuroyami.archivekodec.codec/LevelOptions): kotlin/Int // io.github.yuroyami.archivekodec.codec/checkedLevel|checkedLevel@io.github.yuroyami.archivekodec.codec.Encoder(io.github.yuroyami.archivekodec.codec.LevelOptions){}[0]
 final fun (io.github.yuroyami.archivekodec.util/ByteArrayBuilder).io.github.yuroyami.archivekodec.util/be32(kotlin/Long) // io.github.yuroyami.archivekodec.util/be32|be32@io.github.yuroyami.archivekodec.util.ByteArrayBuilder(kotlin.Long){}[0]
 final fun (io.github.yuroyami.archivekodec.util/ByteArrayBuilder).io.github.yuroyami.archivekodec.util/le16(kotlin/Int) // io.github.yuroyami.archivekodec.util/le16|le16@io.github.yuroyami.archivekodec.util.ByteArrayBuilder(kotlin.Int){}[0]
 final fun (io.github.yuroyami.archivekodec.util/ByteArrayBuilder).io.github.yuroyami.archivekodec.util/le32(kotlin/Long) // io.github.yuroyami.archivekodec.util/le32|le32@io.github.yuroyami.archivekodec.util.ByteArrayBuilder(kotlin.Long){}[0]
