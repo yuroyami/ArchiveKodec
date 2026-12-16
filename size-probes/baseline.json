@@ -1,0 +1,28 @@
+{
+  "sizes": {
+    "empty.js": 2062,
+    "empty.jvm": 844,
+    "empty.native": 381800,
+    "empty.wasm": 15012,
+    "full.js": 260739,
+    "full.jvm": 491592,
+    "full.native": 2291344,
+    "full.wasm": 649197,
+    "zip.js": 52475,
+    "zip.jvm": 82304,
+    "zip.native": 798520,
+    "zip.wasm": 170682,
+    "zlib.js": 14174,
+    "zlib.jvm": 23488,
+    "zlib.native": 447016,
+    "zlib.wasm": 33891
+  },
+  "versions": {
+    "binaryen": "132.0.0",
+    "esbuild": "0.28.2",
+    "r8": {
+      "sha256": "1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac",
+      "version": "9.6.3"
+    }
+  }
+}

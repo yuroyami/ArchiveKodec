@@ -1,0 +1,11 @@
+# The zlib size probe on native. Not published; size-probes/run.py builds it.
+product:
+  type: linux/app
+  platforms: [ linuxX64 ]
+
+dependencies:
+  - ../probes
+
+settings:
+  kotlin:
+    version: 2.5.0

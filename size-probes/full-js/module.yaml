@@ -1,0 +1,9 @@
+# The full size probe on js. Not published; size-probes/run.py builds it.
+product: js/app
+
+dependencies:
+  - ../probes
+
+settings:
+  kotlin:
+    version: 2.5.0

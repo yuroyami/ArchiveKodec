@@ -1,0 +1,8 @@
+{
+  "binaryen": "132.0.0",
+  "esbuild": "0.28.2",
+  "r8": {
+    "sha256": "1b6a1ae2e088c7821256c71e1e5df7b0d0b1e4ed397bede779bfe116754895ac",
+    "version": "9.6.3"
+  }
+}

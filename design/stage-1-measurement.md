@@ -232,6 +232,15 @@ Each step is a commit with the suites green.
   that differ with a reason each; the first run found one bug (ZIP directories marked only by
   attribute), fixed with it. The rest are features (LHA, RPM, mtree, 7z BCJ2 and zstd, multi-volume
   RAR, zisofs), Stage 2's layer removal, name-charset choices, and eight cases to investigate.
+- **Size probes (step 6, M4).** One library module, `size-probes/probes`, holds the four probe
+  functions, and sixteen app modules (`<probe>-<platform>`) each call one from `main`: an app
+  has one main and one platform, and whole-program shrinking then keeps only what that probe
+  reaches. R8 runs over the jars of each JVM app's executable jar, against the Android SDK's
+  `android.jar` (CI's lanes already install it), with `--min-api 26`. The probe inputs are hex
+  strings, so no probe pulls in the standard library's Base64. The zlib probe loads classes
+  from `archivekodec-base` and `archivekodec-flate` only, so the split of Stage 1 step 5 holds
+  for its first consumer. The first baseline is in `size-probes/README.md`: zlib costs 23 KB of
+  dex, 14 KB of gzipped JS and 34 KB of wasm; the full library 492 KB, 261 KB and 649 KB.
 - **Differential lane (step 7, S1).** `DifferentialTest` (JVM, opt-in by
   `ARCHIVEKODEC_DIFFERENTIAL=1`) holds one table row per tool invocation: ten stream tools
   (gzip, bzip2, xz, `.lzma`, lzip, zstd, brotli, lz4, lzop, compress) over five inputs, both ways,

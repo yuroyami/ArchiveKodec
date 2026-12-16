@@ -1,0 +1,12 @@
+# The zip size probe on jvm. Not published; size-probes/run.py builds it.
+product: jvm/app
+
+dependencies:
+  - ../probes
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 21

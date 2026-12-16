@@ -2,6 +2,9 @@
 
 ## 0.2.1 - unreleased
 
+- Added (development tooling): size probes (`size-probes/README.md`), four small programs built
+  for the JVM through R8, Kotlin/JS through esbuild, wasmJs through wasm-opt, and linuxX64, with a
+  CI check that fails when one grows by more than 5%. A zlib-only consumer pays 23 KB of dex.
 - Fixed: `IsoReader` reads an empty file whose recorded location lies past the image's end, as
   bsdtar writes them, instead of refusing it as out of range. Found by the new differential lane,
   which runs 20 reference tools against ArchiveKodec both ways in CI.

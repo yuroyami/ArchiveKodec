@@ -1,0 +1,15 @@
+# The size probes' code, one function per probe. Not published. size-probes/run.py builds the
+# app modules beside it, each calling one probe; see size-probes/README.md.
+product:
+  type: kmp/lib
+  platforms: [ jvm, js, wasmJs, linuxX64 ]
+
+dependencies:
+  - //archivekodec
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 21

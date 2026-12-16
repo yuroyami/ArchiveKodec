@@ -11,3 +11,4 @@ __pycache__/
 # The origin/license notes remain tracked; third-party source trees do not.
 reference/*
 !reference/REFERENCES.md
+/size-probes/build/

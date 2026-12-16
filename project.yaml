@@ -12,6 +12,23 @@ modules:
   - benchmarks-jvm
   - benchmarks-wasm
   - benchmarks-native
+  - size-probes/probes
+  - size-probes/empty-jvm
+  - size-probes/empty-js
+  - size-probes/empty-wasm
+  - size-probes/empty-native
+  - size-probes/zlib-jvm
+  - size-probes/zlib-js
+  - size-probes/zlib-wasm
+  - size-probes/zlib-native
+  - size-probes/zip-jvm
+  - size-probes/zip-js
+  - size-probes/zip-wasm
+  - size-probes/zip-native
+  - size-probes/full-jvm
+  - size-probes/full-js
+  - size-probes/full-wasm
+  - size-probes/full-native
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/jvm-module
