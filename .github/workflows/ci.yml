@@ -229,18 +229,80 @@ jobs:
           path: size-probes/build/sizes.*
           if-no-files-found: ignore
 
+  browsers:
+    name: JS and wasmJs in Chromium
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Install the required Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Install Playwright and headless Chromium
+        run: |
+          npm install --silent --no-audit --no-fund --prefix build/playwright playwright@1.63.0
+          build/playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run the core's JS and wasmJs tests in Chromium
+        env:
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/build/playwright/node_modules/playwright
+        run: python3 integration-tests/web-tests/run.py --browser
+
+  android-device:
+    name: Android API ${{ matrix.api }} emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ['21', latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Cache the size-probe tools (D8 is in the pinned R8 jar)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: size-probes/build/tools
+          key: size-probe-tools-${{ hashFiles('size-probes/versions.json') }}
+      - name: Install the required Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Start the emulator
+        env:
+          API: ${{ matrix.api }}
+        run: integration-tests/android-device/emulator.sh "$API"
+      - name: Run the common tests on the device
+        run: python3 integration-tests/android-device/run.py
+
   verification:
     name: Verification
-    needs: [portable, apple, windows, benchmarks, conformance, differential, size-probes]
+    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every platform lane, the benchmark check, the conformance corpora, the differential lane and the size probes to pass
+      - name: Require every platform lane, the browser and device tests, the benchmark check, the conformance corpora, the differential lane and the size probes to pass
         env:
           PORTABLE_RESULT: ${{ needs.portable.result }}
           APPLE_RESULT: ${{ needs.apple.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
+          BROWSERS_RESULT: ${{ needs.browsers.result }}
+          ANDROID_DEVICE_RESULT: ${{ needs.android-device.result }}
           BENCHMARK_RESULT: ${{ needs.benchmarks.result }}
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           DIFFERENTIAL_RESULT: ${{ needs.differential.result }}
@@ -249,6 +311,8 @@ jobs:
           test "$PORTABLE_RESULT" = success
           test "$APPLE_RESULT" = success
           test "$WINDOWS_RESULT" = success
+          test "$BROWSERS_RESULT" = success
+          test "$ANDROID_DEVICE_RESULT" = success
           test "$BENCHMARK_RESULT" = success
           test "$CONFORMANCE_RESULT" = success
           test "$DIFFERENTIAL_RESULT" = success

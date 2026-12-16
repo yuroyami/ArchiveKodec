@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>ArchiveKodec tests</title></head>
+<body>
+<script type="module">
+// Runs one linked test module in the browser and records the outcome on window.result.
+// kotlin-test registers tests with Mocha-style describe/it when they exist, so both ?js=<path>
+// (Kotlin/JS) and ?wasm=<path> (Kotlin/Wasm, which calls its startUnitTests export) register here
+// and run one by one, awaiting asynchronous tests, as runner.mjs does in Node.
+const params = new URLSearchParams(location.search);
+const root = { name: "", children: [], skipped: false };
+let current = root;
+function suite(name, body, skipped) {
+  const node = { name, children: [], skipped: skipped || current.skipped };
+  current.children.push(node);
+  const parent = current;
+  current = node;
+  try { body(); } finally { current = parent; }
+}
+globalThis.describe = (name, body) => suite(name, body, false);
+globalThis.xdescribe = (name, body) => suite(name, body, true);
+globalThis.it = (name, body) => current.children.push({ name, body, skipped: current.skipped });
+globalThis.xit = (name, body) => current.children.push({ name, body, skipped: true });
+// Kotlin/Wasm's kotlin-test reads an optional adapter transformer from this global; Kotlin/JS's
+// calls one when the global exists, so only Wasm gets it.
+if (params.has("wasm")) globalThis.kotlinTest = {};
+
+async function run(node, path, counts) {
+  for (const child of node.children) {
+    const name = path ? `${path}.${child.name}` : child.name;
+    if (child.children) {
+      await run(child, name, counts);
+    } else if (child.skipped) {
+      counts.ignored++;
+    } else {
+      try {
+        await child.body();
+        counts.passed++;
+      } catch (error) {
+        counts.failed++;
+        console.log(`Failed ${name}: ${error?.stack ?? error}`);
+      }
+    }
+  }
+}
+
+try {
+  if (params.has("js")) {
+    await import(params.get("js"));
+  } else {
+    const tests = await import(params.get("wasm"));
+    tests.startUnitTests();
+  }
+  const counts = { passed: 0, failed: 0, ignored: 0 };
+  await run(root, "", counts);
+  window.result = counts;
+} catch (error) {
+  console.log(`Failed to run: ${error?.stack ?? error}`);
+  window.result = { error: String(error) };
+}
+</script>
+</body>
+</html>

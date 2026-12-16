@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Starts a headless Android emulator for integration-tests/android-device/run.py, on CI's Linux
+# runner, and waits until it has booted.
+# Usage: emulator.sh <API level | latest>
+set -euo pipefail
+api="$1"
+sdk="${ANDROID_HOME:?set ANDROID_HOME}"
+sdkmanager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+avdmanager="$sdk/cmdline-tools/latest/bin/avdmanager"
+
+# The emulator needs KVM; GitHub's Linux runners have it, behind a device permission.
+if [[ -e /dev/kvm ]]; then
+  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
+  sudo udevadm control --reload-rules
+  sudo udevadm trigger --name-match=kvm
+fi
+
+# The x86_64 system image for the level, "default" before "google_apis"; "latest" is the highest
+# level that has one.
+images=$("$sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-[0-9]+;(default|google_apis);x86_64' | sort -u)
+if [[ "$api" == latest ]]; then
+  api=$(sed -E 's/system-images;android-([0-9]+);.*/\1/' <<<"$images" | sort -n | tail -1)
+fi
+image=$(grep -E "^system-images;android-$api;default;" <<<"$images" || grep -E "^system-images;android-$api;google_apis;" <<<"$images" | head -1)
+image=$(head -1 <<<"$image")
+[[ -n "$image" ]] || { echo "No x86_64 system image for API $api" >&2; exit 1; }
+echo "Using $image"
+
+"$sdkmanager" "emulator" "platform-tools" "$image" >/dev/null
+echo no | "$avdmanager" create avd --force -n tests -k "$image" >/dev/null
+nohup "$sdk/emulator/emulator" -avd tests -no-window -no-audio -no-boot-anim -no-snapshot \
+  -gpu swiftshader_indirect -memory 3072 >"${RUNNER_TEMP:-/tmp}/emulator.log" 2>&1 &
+
+adb="$sdk/platform-tools/adb"
+"$adb" wait-for-device
+for _ in $(seq 1 180); do
+  if [[ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+    echo "API $api booted"
+    exit 0
+  fi
+  sleep 5
+done
+echo "The emulator did not boot in 15 minutes" >&2
+tail -50 "${RUNNER_TEMP:-/tmp}/emulator.log" >&2
+exit 1

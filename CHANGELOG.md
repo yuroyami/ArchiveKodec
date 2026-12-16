@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Changed (development tooling): fuzzing covers every decoder and format of the registries (43
+  targets, from 12), nightly and for 5 minutes each on pull requests that change library code;
+  fixed findings run on every platform from `testResources@jvm/fuzz-regressions`. The core's
+  tests also run in headless Chromium for JS and wasmJs, and on Android emulators at API 21 and
+  the newest API.
 - Docs: [the compliance matrix](docs/compliance.md) lists 133 format features and, for each, the
   tests that show it is read, written or refused; a test regenerates it and fails when it is stale.
 - Added (development tooling): size probes (`size-probes/README.md`), four small programs built
