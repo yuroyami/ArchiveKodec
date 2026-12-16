@@ -7,8 +7,12 @@ import io.github.yuroyami.archivekodec.checksum.Crc64
 import io.github.yuroyami.archivekodec.checksum.XxHash32
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
-import io.github.yuroyami.archivekodec.codec.lz4.Lz4
-import io.github.yuroyami.archivekodec.codec.snappy.Snappy
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.use
@@ -29,6 +33,12 @@ internal expect fun runtime(): String
 internal expect fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case>
 /** The suite that BENCHMARK_SUITE names: `codecs` (the default) or `crypto`. */
 internal expect fun suite(): String
+/** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; empty runs all. */
+internal expect fun only(): String
+/** A file from benchmarks/reference, or null when it does not exist. */
+internal expect fun readReference(name: String): ByteArray?
+/** Bytes this thread has allocated so far, or -1 where the runtime cannot tell. */
+internal expect fun allocatedBytes(): Long
 internal expect fun referenceCryptoCases(input: ByteArray, key: ByteArray): List<Case>
 
 internal class Case(val operation: String, val invoke: () -> Any)
@@ -45,57 +55,127 @@ fun runBenchmarks(platform: String) {
     }
 }
 
+/**
+ * The encoder settings each codec is measured at. A codec missing here is measured at its default only,
+ * so a newly registered codec is benchmarked without an edit.
+ */
+private val LEVELS: Map<String, List<Pair<String, CodecOptions>>> = run {
+    val deflate = listOf(1, 6, 9).map { "$it" to DeflateOptions { level = it } }
+    mapOf(
+        "deflate" to deflate, "zlib" to deflate, "gzip" to deflate,
+        "bzip2" to listOf(1, 9).map { level -> "$level" to Bzip2Options.DEFAULT.copy { this.level = level } },
+    )
+}
+
+/** One case per checksum, and per codec a decoder case and an encoder case for each level. */
+private const val REFERENCE_SIZE = 65536
+// The runs corpus compresses past the default 10,000:1 ratio limit; the benchmarks time decoding, not the limit.
+private val LIMITS = ArchiveLimits { maxCompressionRatio = Int.MAX_VALUE }
+private val REFERENCE_CORPORA = setOf("text", "runs")
+
+private fun codecCases(input: ByteArray, corpusName: String): List<Case> {
+    val cases = mutableListOf(
+        Case("crc32") { Crc32.of(input) },
+        Case("crc32c") { Crc32c.of(input) },
+        Case("adler32") { Adler32.of(input) },
+        Case("crc64") { Crc64.of(input) },
+        Case("xxhash32") { XxHash32.hash(input) },
+    )
+    for (id in codecIds()) {
+        val encoder = checkNotNull(Codecs.REGISTRY.encoder(id)) { "$id has no encoder" }
+        val decoder = checkNotNull(Codecs.REGISTRY.decoder(id)) { "$id has no decoder" }
+        val encoded = encoder.compress(input)
+        check(decoder.decompress(encoded, LIMITS).contentEquals(input)) { "$id does not round-trip" }
+        cases += Case("${id.name}.decode") { decoder.decompress(encoded, LIMITS) }
+        // Streams a reference tool wrote (benchmarks/reference/make.py), so decoding is not timed only on our own encoder's choices.
+        if (input.size == REFERENCE_SIZE && corpusName in REFERENCE_CORPORA) readReference("$corpusName.${id.name}")?.let { reference ->
+            check(decoder.decompress(reference, LIMITS).contentEquals(input)) { "$id does not decode the reference $corpusName stream" }
+            cases += Case("${id.name}.decode.reference") { decoder.decompress(reference, LIMITS) }
+        }
+        val levels = LEVELS[id.name]
+        if (levels == null) {
+            cases += Case("${id.name}.encode.default") { encoder.compress(input) }
+        } else for ((name, options) in levels) {
+            check(decoder.decompress(encoder.compress(input, options), LIMITS).contentEquals(input)) { "$id level $name does not round-trip" }
+            cases += Case("${id.name}.encode.$name") { encoder.compress(input, options) }
+        }
+    }
+    return cases
+}
+
+/** Every codec of the umbrella registry except STORE, which copies bytes. */
+internal fun codecIds(): List<CodecId> = Codecs.REGISTRY.implemented.distinct().filter { it != CodecId.STORE }
+
 private fun runCodecBenchmarks(platform: String, profile: String) {
     val sizes = if (profile == "smoke") listOf(100, 1024, 65536) else listOf(100, 1024, 65536, 4194304)
     val warmupNs = if (profile == "smoke") 100_000_000.0 else 250_000_000.0
     val sampleNs = if (profile == "smoke") 50_000_000.0 else 100_000_000.0
     val samples = if (profile == "smoke") 3 else 5
     println("BENCHMARK_META {\"platform\":${quote(platform)},\"runtime\":${quote(runtime())}," +
-        "\"profile\":${quote(profile)},\"corpus_version\":1,\"samples\":$samples}")
+        "\"profile\":${quote(profile)},\"corpus_version\":1,\"samples\":$samples," +
+        "\"codecs\":${codecIds().joinToString(",", "[", "]") { quote(it.name) }}}")
+    val selected = only().split(',').filter { it.isNotEmpty() }.toSet()
+    calibrate(platform, "first", warmupNs, sampleNs, samples)
     for (size in sizes) for (kind in listOf("text", "random", "runs", "stored")) {
+        if (selected.isNotEmpty() && selected.none { it.endsWith("|$kind|$size") }) continue
         // Time alone can expire during class loading or interpretation, leaving
         // tiny cases below JIT invocation thresholds. Exercise them repeatedly.
         val minimumWarmupCalls = (4_194_304 / size).coerceIn(8, 20_000)
         val input = corpus(kind, size)
         val isStored = kind == "stored"
+        // The stored corpus measures DEFLATE's stored-block path only.
         val deflated = if (isStored) storedBlocks(input) else Deflate.encode(input)
         check(Inflate.inflate(deflated).contentEquals(input))
-        val cases = mutableListOf(Case("inflate") { Inflate.inflate(deflated) })
-        if (!isStored) {
-            val lz4 = Lz4.frameCompress(input)
-            val snappy = Snappy.compress(input)
-            check(Lz4.frameDecompress(lz4).contentEquals(input))
-            check(Snappy.decompress(snappy).contentEquals(input))
-            cases += listOf(
-                Case("crc32") { Crc32.of(input) },
-                Case("crc32c") { Crc32c.of(input) },
-                Case("adler32") { Adler32.of(input) },
-                Case("crc64") { Crc64.of(input) },
-                Case("xxhash32") { XxHash32.hash(input) },
-                Case("deflate") { Deflate.encode(input) },
-                Case("lz4.encode") { Lz4.frameCompress(input) },
-                Case("lz4.decode") { Lz4.frameDecompress(lz4) },
-                Case("snappy.encode") { Snappy.compress(input) },
-                Case("snappy.decode") { Snappy.decompress(snappy) },
-            )
-        }
+        val cases = if (isStored) mutableListOf(Case("deflate.decode") { Inflate.inflate(deflated) }) else codecCases(input, kind).toMutableList()
         cases += referenceCases(input, deflated, isStored)
         val digest = Crc32.of(input)
         for (case in cases) {
+            if (selected.isNotEmpty() && "${case.operation}|$kind|$size" !in selected) continue
+            val output = case.invoke()
+            val outputBytes = if (output is ByteArray) output.size.toString() else "null"
             val timing = time(case, warmupNs, sampleNs, samples, minimumWarmupCalls)
             val mbps = size * 1000.0 / timing.best
             println("BENCHMARK_RESULT {\"platform\":${quote(platform)},\"operation\":${quote(case.operation)}," +
-                "\"corpus\":${quote(kind)},\"bytes\":$size,\"crc32\":$digest," +
+                "\"corpus\":${quote(kind)},\"bytes\":$size,\"crc32\":$digest,\"output_bytes\":$outputBytes," +
                 "\"warmup_calls\":${timing.warmupCalls},\"warmup_cpu_ns\":${timing.warmupNs}," +
                 "\"iterations\":${timing.iterations},\"cpu_ns_per_call\":${timing.samples.joinToString(prefix = "[", postfix = "]")}," +
+                "\"allocated_bytes_per_call\":${timing.allocated?.toString() ?: "null"}," +
                 "\"mb_per_second\":$mbps}")
         }
     }
+    calibrate(platform, "last", warmupNs, sampleNs, samples)
 }
 
-private class Timing(val warmupCalls: Int, val warmupNs: Double, val iterations: Int, val samples: List<Double>) {
+/**
+ * A fixed reference workload, timed before and after the suite: a bitwise CRC-32 over 1 MiB, with no table,
+ * so it measures the machine's integer speed and not the library. The gate divides every time by it.
+ */
+private fun calibrate(platform: String, position: String, warmupNs: Double, sampleNs: Double, samples: Int) {
+    val input = corpus("random", 1 shl 20)
+    val timing = time(Case("calibration") { bitwiseCrc32(input) }, warmupNs, sampleNs, samples, 8)
+    println("BENCHMARK_CALIBRATION {\"platform\":${quote(platform)},\"position\":${quote(position)}," +
+        "\"cpu_ns_per_call\":${timing.samples.joinToString(prefix = "[", postfix = "]")}}")
+}
+
+private fun bitwiseCrc32(input: ByteArray): Int {
+    var crc = -1
+    for (byte in input) {
+        crc = crc xor (byte.toInt() and 0xFF)
+        repeat(8) { crc = (crc ushr 1) xor (0xEDB88320.toInt() and -(crc and 1)) }
+    }
+    return crc.inv()
+}
+
+private class Timing(val warmupCalls: Int, val warmupNs: Double, val iterations: Int, val samples: List<Double>, val allocated: Long?) {
     val best: Double get() = samples.min()
 }
+
+/**
+ * Warm up for [warmupNs] and [minimumCalls] calls, but stop once warm-up has taken ten times [warmupNs]:
+ * a case that slow per call (bzip2 on 100 bytes sets up 900 kB blocks) has had its loops compiled long before.
+ */
+private fun warmingUp(warmup: Double, calls: Int, warmupNs: Double, minimumCalls: Int): Boolean =
+    warmup < warmupNs || (calls < minimumCalls && warmup < 10 * warmupNs)
 
 // Time alone can expire during class loading or interpretation, so warm-up also needs a minimum number of calls.
 private fun time(case: Case, warmupNs: Double, sampleNs: Double, samples: Int, minimumWarmupCalls: Int): Timing {
@@ -112,13 +192,17 @@ private fun time(case: Case, warmupNs: Double, sampleNs: Double, samples: Int, m
         elapsed = measure(iterations)
         warmup += elapsed
         warmupCalls += iterations
-        if (warmup < warmupNs || warmupCalls < minimumWarmupCalls) {
+        if (warmingUp(warmup, warmupCalls, warmupNs, minimumWarmupCalls)) {
             iterations = minOf(iterations * 2, 1_048_576)
         }
-    } while (warmup < warmupNs || warmupCalls < minimumWarmupCalls)
+    } while (warmingUp(warmup, warmupCalls, warmupNs, minimumWarmupCalls))
     iterations = ceil(sampleNs * iterations / elapsed.coerceAtLeast(1.0))
         .coerceIn(1.0, 1_048_576.0).toInt()
-    val timing = Timing(warmupCalls, warmup, iterations, List(samples) { measure(iterations) / iterations })
+    val allocatedBefore = allocatedBytes()
+    val times = List(samples) { measure(iterations) / iterations }
+    val allocatedAfter = allocatedBytes()
+    val allocated = if (allocatedBefore < 0 || allocatedAfter < 0) null else (allocatedAfter - allocatedBefore) / (samples.toLong() * iterations)
+    val timing = Timing(warmupCalls, warmup, iterations, times, allocated)
     check(timing.best.isFinite() && timing.best > 0) { "Invalid CPU timer result for ${case.operation}" }
     return timing
 }

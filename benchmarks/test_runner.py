@@ -2,42 +2,93 @@
 import copy
 import unittest
 
-from run import COMMON_OPERATIONS, JDK_OPERATIONS, compare, validate
+import json
+
+from run import REFERENCE, CHECKSUMS, check_references, JDK_OPERATIONS, REQUIRED_CODECS, compare, merge_rerun, validate
+
+NO_OUTPUT = CHECKSUMS | {"jdk.crc32", "jdk.crc32c", "jdk.adler32"}
 
 
 def fixture():
     rows = []
+    codecs = sorted(REQUIRED_CODECS)
+    common = set(CHECKSUMS) | {c + ".decode" for c in codecs} | {c + ".encode.default" for c in codecs}
     for target in ("jvm", "js"):
         for size in (100, 1024, 65536):
             for corpus in ("text", "random", "runs", "stored"):
-                operations = COMMON_OPERATIONS | (JDK_OPERATIONS if target == "jvm" else set())
+                operations = common | (JDK_OPERATIONS if target == "jvm" else set())
                 if corpus == "stored":
-                    operations = {"inflate", "jdk.inflate"} if target == "jvm" else {"inflate"}
+                    operations = {"deflate.decode", "jdk.deflate.decode"} if target == "jvm" else {"deflate.decode"}
                 for operation in sorted(operations):
                     rows.append(dict(platform=target, operation=operation, corpus=corpus, bytes=size,
                                      crc32=42, iterations=100, cpu_ns_per_call=[1000.0] * 3,
                                      warmup_calls=20000, warmup_cpu_ns=250_000_000,
+                                     output_bytes=None if operation in NO_OUTPUT else size,
+                                     allocated_bytes_per_call=None if target == "js" else 64,
                                      mb_per_second=float(size)))
-    return dict(schema=1, corpus_version=1, profile="smoke", minimum_ratio=0.1, results=rows)
+    for entry in json.loads((REFERENCE / "manifest.json").read_text())["files"]:
+        if entry["bytes"] == 65536:
+            for target in ("jvm", "js"):
+                rows.append(dict(rows[0], platform=target, operation=entry["codec"] + ".decode.reference",
+                                 corpus=entry["corpus"], bytes=65536, output_bytes=65536,
+                                 allocated_bytes_per_call=None if target == "js" else 64, mb_per_second=65536.0))
+    runtimes = [dict(platform=target, codecs=codecs) for target in ("jvm", "js")]
+    calibration = [dict(platform=target, position=position, cpu_ns_per_call=[1000.0] * 3)
+                   for target in ("jvm", "js") for position in ("first", "last")]
+    return dict(schema=2, corpus_version=1, profile="smoke", max_slowdown=dict(jvm=1.0, js=1.5),
+                max_mean_slowdown=dict(jvm=0.10, js=0.10),
+                runtimes=runtimes, results=rows, calibration=calibration)
+
+
+def slow_down(row, factor):
+    row["cpu_ns_per_call"] = [value * factor for value in row["cpu_ns_per_call"]]
+    row["mb_per_second"] = row["bytes"] * 1000 / min(row["cpu_ns_per_call"])
 
 
 class SmokeGateTest(unittest.TestCase):
-    def test_passes_within_wide_tolerance_but_rejects_real_slowdown(self):
+    def test_fails_one_operation_over_its_platform_limit(self):
         baseline = fixture()
         current = copy.deepcopy(baseline)
-        row = current["results"][0]
-        row["cpu_ns_per_call"] = [10000.0] * 3
-        row["mb_per_second"] /= 10
-        self.assertAlmostEqual(0.1, compare(current, baseline))
-        row["cpu_ns_per_call"] = [11000.0] * 3
-        row["mb_per_second"] = row["bytes"] / 11
+        slow_down(current["results"][0], 1.9)
+        compare(current, baseline)
+        slow_down(current["results"][0], 2.1 / 1.9)
         with self.assertRaisesRegex(ValueError, "regression"):
             compare(current, baseline)
+
+    def test_fails_a_broad_slowdown_under_the_per_operation_limit(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        for row in current["results"]:
+            if row["platform"] == "js":
+                slow_down(row, 1.12)
+        with self.assertRaisesRegex(ValueError, "js geometric mean"):
+            compare(current, baseline)
+
+    def test_calibration_cancels_a_slower_machine(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        for row in current["results"]:
+            slow_down(row, 2.0)
+        for row in current["calibration"]:
+            row["cpu_ns_per_call"] = [2000.0] * 3
+        self.assertAlmostEqual(1.0, compare(current, baseline)["jvm"])
+
+    def test_rerun_keeps_the_faster_time_in_the_first_calibration(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        slow_down(current["results"][0], 3.0)
+        rerun = copy.deepcopy(current["results"][0])
+        # The second run is on a machine twice as slow, but the operation is back to its baseline speed.
+        rerun["cpu_ns_per_call"] = [2000.0] * 3
+        calibration = [dict(platform="jvm", position=position, cpu_ns_per_call=[2000.0] * 3) for position in ("first", "last")]
+        merged = merge_rerun(current, [rerun], calibration)
+        self.assertTrue(merged["results"][0]["rerun"])
+        self.assertAlmostEqual(1.0, compare(merged, baseline)["jvm"], places=2)
 
     def test_rejects_missing_node_and_duplicate_rows(self):
         report = fixture()
         report["results"] = [row for row in report["results"] if row["platform"] == "jvm"]
-        with self.assertRaisesRegex(ValueError, "Incomplete"):
+        with self.assertRaisesRegex(ValueError, "No encoder results for .* on js"):
             validate(report)
         report = fixture()
         report["results"].append(report["results"][0])
@@ -67,6 +118,36 @@ class SmokeGateTest(unittest.TestCase):
         for row in report["results"]:
             row["crc32"] = 123
         with self.assertRaisesRegex(ValueError, "Corpus changed"):
+            compare(report, baseline)
+
+
+    def test_rejects_a_codec_without_results_or_missing_from_the_registry(self):
+        report = fixture()
+        report["results"] = [row for row in report["results"] if not row["operation"].startswith("zstd.encode")]
+        with self.assertRaisesRegex(ValueError, "No encoder results for zstd"):
+            validate(report)
+        report = fixture()
+        for meta in report["runtimes"]:
+            meta["codecs"] = [c for c in meta["codecs"] if c != "brotli"]
+        with self.assertRaisesRegex(ValueError, "missing from the registry"):
+            validate(report)
+
+    def test_rejects_a_missing_reference_decode(self):
+        report = fixture()
+        report["results"] = [row for row in report["results"] if row["operation"] != "zstd.decode.reference"]
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            validate(report)
+
+    def test_committed_reference_inputs_match_the_manifest(self):
+        check_references()
+
+    def test_rejects_new_or_missing_operations_against_the_baseline(self):
+        baseline = fixture()
+        report = copy.deepcopy(baseline)
+        for row in report["results"]:
+            if row["operation"] == "bzip2.encode.default":
+                row["operation"] = "bzip2.encode.9"
+        with self.assertRaisesRegex(ValueError, "differ from the baseline"):
             compare(report, baseline)
 
 

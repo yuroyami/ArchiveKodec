@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Changed (development tooling): the benchmarks time every codec of `Codecs.REGISTRY`, decoding and
+  encoding at the levels of a small table, plus streams from the reference tools, with output size
+  and JVM allocation per call. The CI gate divides times by a calibration workload and fails an
+  operation beyond 2x (JVM) or 2.5x (Node) its baseline time, or a platform whose geometric mean is
+  10% slower, after one re-run of the failures. It was a 10x gate. See `docs/benchmarks.md`.
 - Changed: `Codec` is now the union of two new interfaces, `Decoder` and `Encoder`. Existing
   codecs and callers compile unchanged. `CodecRegistry` registers the two halves separately:
   `withDecoder`, `withEncoder`, `decoder(id)` and `encoder(id)`, plus `CodecRegistry.EMPTY` and

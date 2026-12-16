@@ -21,6 +21,13 @@ internal actual fun cpuNanos(): Double = timer.currentThreadCpuTime.toDouble()
 internal actual fun consume(value: Any) { sink = value }
 internal actual fun profile(): String = System.getenv("BENCHMARK_PROFILE") ?: "smoke"
 internal actual fun suite(): String = System.getenv("BENCHMARK_SUITE") ?: "codecs"
+internal actual fun only(): String = System.getenv("BENCHMARK_ONLY") ?: ""
+internal actual fun readReference(name: String): ByteArray? =
+    java.io.File(checkNotNull(System.getenv("BENCHMARK_REFERENCE_DIR")) { "BENCHMARK_REFERENCE_DIR is not set" }, name)
+        .takeIf { it.isFile }?.readBytes()
+private val allocation = ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean
+internal actual fun allocatedBytes(): Long =
+    allocation?.takeIf { it.isThreadAllocatedMemorySupported }?.getThreadAllocatedBytes(Thread.currentThread().threadId()) ?: -1
 
 // The JDK's AES and HMAC run on the processor's AES and SHA instructions where it has them.
 internal actual fun referenceCryptoCases(input: ByteArray, key: ByteArray): List<Case> {
@@ -35,7 +42,7 @@ internal actual fun runtime(): String = "${System.getProperty("java.vm.name")} $
 
 internal actual fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case> {
     check(inflate(deflated, input.size).contentEquals(input))
-    val cases = mutableListOf(Case("jdk.inflate") { inflate(deflated, input.size) })
+    val cases = mutableListOf(Case("jdk.deflate.decode") { inflate(deflated, input.size) })
     if (stored) return cases
     fun checksum(factory: () -> Checksum): Long = factory().apply { update(input, 0, input.size) }.value
     check(checksum(::CRC32) == Crc32.of(input))
@@ -48,7 +55,7 @@ internal actual fun referenceCases(input: ByteArray, deflated: ByteArray, stored
     )
     for (level in listOf(1, 6)) {
         check(inflate(deflate(input, level), input.size).contentEquals(input))
-        cases += Case("jdk.deflate.$level") { deflate(input, level) }
+        cases += Case("jdk.deflate.encode.$level") { deflate(input, level) }
     }
     return cases
 }

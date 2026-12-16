@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "file": "text.brotli",
+      "codec": "brotli",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "02b9dff70118a7cf85b22a29b3f94663102e0dad1ee66c7896d4bbbfed9a955c",
+      "command": "brotli -q 11 -c",
+      "tool": "brotli 1.1.0"
+    },
+    {
+      "file": "text.bzip2",
+      "codec": "bzip2",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "10d3c053f57e62677cfcb35a4ed8aea29d775b17700aceec0c150e0ca149ec83",
+      "command": "bzip2 -9 -c",
+      "tool": "bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019."
+    },
+    {
+      "file": "text.compress",
+      "codec": "compress",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "80b176c96d084120d5ad1c1dc294de6289891bb2818b08f421ad3cd23fd564de",
+      "command": "compress -c",
+      "tool": "Compress version: (N)compress 5.0"
+    },
+    {
+      "file": "text.deflate",
+      "codec": "deflate",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "cf02431d7ee1f227ca9171346019a6c160df78e885bee91600ec9a535f09aaaf",
+      "command": "python3 zlib level 6",
+      "tool": "Python zlib 1.3"
+    },
+    {
+      "file": "text.gzip",
+      "codec": "gzip",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "16404ec45fda5da626ed61c1fc1febd8de26e7e38545a89fcded6f4d52e13a25",
+      "command": "gzip -6 -n -c",
+      "tool": "gzip 1.12"
+    },
+    {
+      "file": "text.lz4",
+      "codec": "lz4",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "4765cf90f2124d4ff3dc9cacc810b2fe1fba33f400b880bfc3c8dfdcf5ea2d36",
+      "command": "lz4 -1 -c -q",
+      "tool": "*** LZ4 command line interface 64-bits v1.9.4, by Yann Collet ***"
+    },
+    {
+      "file": "text.lzip",
+      "codec": "lzip",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "13b61d9361eb342e6e68cd082de66c7e2026512366e3b96ade3e4817b7fb9197",
+      "command": "lzip -6 -c",
+      "tool": "lzip 1.24.1"
+    },
+    {
+      "file": "text.lzma",
+      "codec": "lzma",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "a48771d493d06e7ba302fc81b6d7b83aa6b0a420a6323204ad3e63c192e91c6a",
+      "command": "xz --format=lzma -6 -c",
+      "tool": "xz (XZ Utils) 5.4.5"
+    },
+    {
+      "file": "text.lzop",
+      "codec": "lzop",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "b76470487ef9c64e9473698dc70e76b8b9fe2129104b1627977cf2e81f7a00b9",
+      "command": "lzop -3 -c",
+      "tool": "lzop 1.04"
+    },
+    {
+      "file": "text.xz",
+      "codec": "xz",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "8c3a0f193b237be02652d65e96fcb8867687bc485f45d7d34986e016c95a938c",
+      "command": "xz -6 -c",
+      "tool": "xz (XZ Utils) 5.4.5"
+    },
+    {
+      "file": "text.zlib",
+      "codec": "zlib",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "7428d7a99437c9ef144e0ea591f3e82501e7027469ac69c28b330bbdb339cf5d",
+      "command": "python3 zlib level 6",
+      "tool": "Python zlib 1.3"
+    },
+    {
+      "file": "text.zstd",
+      "codec": "zstd",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "f4bf22eb58d8ca3a16330000299fa6140d431c6d55d172898673963dddfcfe19",
+      "command": "zstd -3 -q -c --no-progress",
+      "tool": "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***"
+    },
+    {
+      "file": "runs.brotli",
+      "codec": "brotli",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "1eb6ddd1b39d329e641a9b327635f348af2f6a56c1d7757a469f8da78619a845",
+      "command": "brotli -q 11 -c",
+      "tool": "brotli 1.1.0"
+    },
+    {
+      "file": "runs.bzip2",
+      "codec": "bzip2",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "f19c3b2a8a75d6657a6555f7c8d28d49cabc99dfc8466bc0f540082413ec4f9a",
+      "command": "bzip2 -9 -c",
+      "tool": "bzip2, a block-sorting file compressor.  Version 1.0.8, 13-Jul-2019."
+    },
+    {
+      "file": "runs.compress",
+      "codec": "compress",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "e932b3b2c06cf656e435d172cca5ef0d4231878dc2ab55412132d671cf543027",
+      "command": "compress -c",
+      "tool": "Compress version: (N)compress 5.0"
+    },
+    {
+      "file": "runs.deflate",
+      "codec": "deflate",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "343441c082b5fc8d9c7b2f0b44c977dac1842fcb71d09c446faa0bee9cb77afd",
+      "command": "python3 zlib level 6",
+      "tool": "Python zlib 1.3"
+    },
+    {
+      "file": "runs.gzip",
+      "codec": "gzip",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "e4255078477835548d1712450ed3ae17ab982ced6762ce3937844e5a6a10cdc8",
+      "command": "gzip -6 -n -c",
+      "tool": "gzip 1.12"
+    },
+    {
+      "file": "runs.lz4",
+      "codec": "lz4",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "71ae54477f35b31473b2ef0cd39851d58ca04223e15978ad8ef2d7592e54cc7f",
+      "command": "lz4 -1 -c -q",
+      "tool": "*** LZ4 command line interface 64-bits v1.9.4, by Yann Collet ***"
+    },
+    {
+      "file": "runs.lzip",
+      "codec": "lzip",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "fbba2bfe69ca9a854046289d84287970fbe162ad8ee2a413777ed8106388d306",
+      "command": "lzip -6 -c",
+      "tool": "lzip 1.24.1"
+    },
+    {
+      "file": "runs.lzma",
+      "codec": "lzma",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "e489f9a09b873d7c55a339f40022178b8d23610d5df708e45da70285c3ae5a2e",
+      "command": "xz --format=lzma -6 -c",
+      "tool": "xz (XZ Utils) 5.4.5"
+    },
+    {
+      "file": "runs.lzop",
+      "codec": "lzop",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "1bb7076e0fed4cbc5ef53c42990b11128ae4fe0e21bcc05185f6dc96c44c26b2",
+      "command": "lzop -3 -c",
+      "tool": "lzop 1.04"
+    },
+    {
+      "file": "runs.xz",
+      "codec": "xz",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "873dc8103fcc5ad4c4c2ddba96761bf51cffc426143a0736c42e9dd12dbe2bd4",
+      "command": "xz -6 -c",
+      "tool": "xz (XZ Utils) 5.4.5"
+    },
+    {
+      "file": "runs.zlib",
+      "codec": "zlib",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "0ab5392e8c0ae7b5a9fc9e637c463cf0af495b28c08d691054e553d836173b59",
+      "command": "python3 zlib level 6",
+      "tool": "Python zlib 1.3"
+    },
+    {
+      "file": "runs.zstd",
+      "codec": "zstd",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "94bc47f00ad0158f38ba8aee0a8f29b9b6508c32b398338c72205069a9f8ed1c",
+      "command": "zstd -3 -q -c --no-progress",
+      "tool": "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***"
+    }
+  ],
+  "without_reference": {
+    "deflate64": "no tool writes a bare Deflate64 stream",
+    "lzma2": "no tool writes bare LZMA2 chunks",
+    "ppmd": "7-Zip writes PPMd only inside a 7z container",
+    "snappy": "no packaged command-line Snappy tool",
+    "snappy-framed": "no packaged command-line Snappy tool",
+    "lzw": "no tool writes a bare TIFF/PDF LZW stream",
+    "packbits": "no tool writes a bare PackBits stream",
+    "palmdoc": "no packaged PalmDoc compressor"
+  }
+}

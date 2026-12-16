@@ -185,6 +185,36 @@ Each step is a commit with the suites green.
 9. **Fuzzing (S3)** and **runtime coverage (S4)**: CI configuration that can only be proven on
    CI, so these come last and are verified on the first run.
 
+## Steps 1 to 3 as built
+
+- **Names.** The old names did not carry over: `inflate` became `deflate.decode`, `deflate`
+  became `deflate.encode.6`, `jdk.inflate` became `jdk.deflate.decode`, and so on, so every
+  operation follows one pattern. The schema moved to 2 and the baseline was recorded again.
+- **Levels.** All levels of every codec would take hours; the table times DEFLATE, zlib and gzip
+  at 1, 6 and 9, bzip2 at 1 and 9 (on 64 KiB both use one block), and the rest at their default.
+  Deflate64 takes no options. The smoke run takes about 12 minutes; warm-up stops at ten times
+  its minimum time, as bzip2 and PPMd on 100 bytes otherwise spent 15 seconds each reaching
+  20,000 calls.
+- **Reference inputs.** Only the 64 KiB text and run corpora have them (24 files, 248 KB);
+  random input is incompressible and says little about a decoder. There is no packaged
+  Snappy tool, so Snappy decodes its own output, as do Deflate64, LZMA2, PPMd, LZW, PackBits
+  and PalmDoc; the manifest names each with its reason, and the runner fails on a codec that
+  has neither a reference file nor a reason. `run.py` checks every file's SHA-256 before
+  running. The core's own output is regenerated each run rather than pinned: a change to an
+  encoder then moves its decode time too, which the gate reports.
+- **Gate limits.** 10% per operation and 5% on the mean did not hold. Two identical runs on a
+  shared four-CPU cloud worker had 391 of 1,047 operations more than 10% apart; after one
+  re-run, single operations still varied up to 1.8x on the JVM and 2.2x on Node, while each
+  platform's geometric mean stayed within 8%. The limits are therefore per platform: an
+  operation fails beyond 2x (JVM) or 2.5x (Node), and a platform beyond a 10% slower
+  geometric mean. That is five to ten times tighter than the 10x gate it replaces; the
+  per-operation 10% needs the stable runner of the first risk below.
+- **Baseline machine.** The baseline was recorded on the development worker, not on
+  `ubuntu-24.04`. Calibration removes overall speed; if CI fails without a code change, its
+  `benchmark-results` artifact becomes the baseline.
+- **Findings.** On Node, zstd decodes 40 times and PPMd 9 times slower than on the JVM; on
+  the JVM bzip2 allocates 3.8 MB to decode 64 KiB. These are Stage 4 leads.
+
 ## Risks
 
 - **Runner noise beats the calibration.** If the re-run still flakes, the gate moves to a
