@@ -67,6 +67,9 @@ class ArchiveSmallHeapTest {
         tool("zip-aes", "a.zip", "7z", "a", "-tzip", "-mem=AES256", "-p$PASSWORD", "a.zip", "d/$ENTRY"),
         tool("7z-copy", "a.7z", "7z", "a", "-t7z", "-m0=Copy", "a.7z", "d/$ENTRY"),
         tool("7z-lzma2", "a.7z", "7z", "a", "-t7z", "-m0=LZMA2:d=4m", "-ms=off", "a.7z", "d/$ENTRY"),
+        tool("7z-bcj", "a.7z", "7z", "a", "-t7z", "-mf=BCJ", "-m0=LZMA2:d=4m", "-ms=off", "a.7z", "d/$ENTRY"),
+        tool("7z-solid", "a.7z", "sh", "-c", "for i in 1 2 3; do head -c 3000000 d/$ENTRY > d/small\$i.txt; done; " +
+            "7z a -t7z -m0=LZMA2:d=4m -ms=on a.7z d/small1.txt d/small2.txt d/small3.txt d/$ENTRY"),
         tool("iso", "a.iso", "xorriso", "-as", "mkisofs", "-quiet", "-o", "a.iso", "d"),
         tool("squashfs-gzip", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "gzip", "-noappend", "-quiet"),
         tool("squashfs-xz", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "xz", "-noappend", "-quiet"),
@@ -227,6 +230,13 @@ object ArchiveSmallHeapMain {
         val crc = CRC32()
         val count = reader.read(entry, ByteSink { b, o, n -> crc.update(b, o, n) }, limits)
         check(count == ArchiveSmallHeapTest.SIZE) { "read $count bytes" }
+        // readEach over every entry must write the same bytes, with the others read and dropped.
+        val again = CRC32()
+        var seen = 0L
+        reader.readEach(reader.entries(), limits) { e ->
+            if (e === entry) ByteSink { b, o, n -> again.update(b, o, n); seen += n } else ByteSink { _, _, _ -> }
+        }
+        check(seen == ArchiveSmallHeapTest.SIZE && again.value == crc.value) { "readEach wrote $seen bytes, CRC ${again.value.toString(16)}" }
         reader.close()
         println(crc.value.toString(16))
     }

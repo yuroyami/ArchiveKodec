@@ -27,6 +27,10 @@ import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.lzma.FilterSink
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.RangeSplitter
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.archive.readFullyInto
 import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -171,10 +175,11 @@ public class SevenZipReader(
     }
 
     /**
-     * Stream a file to [sink]. A folder that holds only this file and whose coders are one
-     * decoder, with AES before it or not, streams: the packed data is read and decrypted as the
-     * decoder needs it, and the output written as it is produced, its CRC-32s checked at the end.
-     * Other folders decode whole and stay cached for the files after.
+     * Stream a file to [sink] when its folder streams (see [chain]): the packed data is read and
+     * decrypted as the decoder needs it, filters run over the decoder's output as it comes, and
+     * only the file's range is written, its CRC-32 checked at the end. A folder streams for a
+     * read of one file when it holds only that file or is larger than 8 MiB and not cached;
+     * below that, decoding the folder whole and keeping it serves the files after it.
      */
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
@@ -183,99 +188,178 @@ public class SevenZipReader(
         val listed = directory.entries.resolveIssued(this, entry, "7z")
         val location = directory.locations[listed.slotIn(this)]
         val streams = directory.streams
-        if (location == null || listed.size == 0L || streams == null || cachedFolder == location.folder ||
-            directory.locations.count { it?.folder == location.folder } != 1 || !streamable(streams.folders[location.folder])
-        ) return super.read(listed, sink, limits)
+        if (location == null || listed.size == 0L || streams == null || cachedFolder == location.folder) return super.read(listed, sink, limits)
         val folder = streams.folders[location.folder]
-        val packed = folder.firstPackStream
-        return withEntryContext(listed.name, streams.packOffset(folder.firstPackStream)) {
-            limits.checkOutputSize(listed.size)
-            if (location.offset + listed.size > folder.size) throw ArchiveFormatException("7z: file extends past its folder")
-            streamFolder(streams, folder, packed, location, listed.size, sink, limits, listed.name)
+        val alone = directory.locations.count { it?.folder == location.folder } == 1
+        if ((!alone && folder.size <= STREAM_FOLDER) || chain(folder) == null) return super.read(listed, sink, limits)
+        var written = 0L
+        streamFolder(streams, location.folder, listOf(listed to location), limits, { _ -> sink }) { _, count -> written = count }
+        return written
+    }
+
+    /**
+     * Read [entries] in archive order, decoding each folder that streams once for all of its
+     * selected files; files of other folders are read one by one, through the folder cache.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
+        val directory = directory()
+        val ordered = directory.entries.inArchiveOrder(entries.map { directory.entries.resolveIssued(this, it, "7z") })
+        val streams = directory.streams
+        var i = 0
+        while (i < ordered.size) {
+            val entry = ordered[i]
+            val location = directory.locations[entry.slotIn(this)]
+            if (location == null || entry.size == 0L || streams == null || cachedFolder == location.folder ||
+                chain(streams.folders[location.folder]) == null
+            ) {
+                sinks.open(entry)?.let { sinks.done(entry, read(entry, it, limits)) }
+                i++
+                continue
+            }
+            // The selected files of this folder, which follow each other in archive order.
+            val group = ArrayList<Pair<ArchiveEntry, Location>>()
+            while (i < ordered.size) {
+                val next = ordered[i]
+                val at = directory.locations[next.slotIn(this)]
+                if (at == null || at.folder != location.folder) break
+                if (next.size > 0) group += next to at else sinks.open(next)?.let { sinks.done(next, read(next, it, limits)) }
+                i++
+            }
+            group.sortBy { it.second.offset }
+            streamFolder(streams, location.folder, group, limits, { e -> sinks.open(e) }) { e, count -> sinks.done(e, count) }
         }
     }
 
-    /** One decoding coder, alone or after AES; the shapes [streamFolder] runs. */
-    private fun streamable(folder: Folder): Boolean {
+    /**
+     * The coders of [folder] from its output back to its packed stream, when they form a chain
+     * that streams: filters (delta and the branch filters), one decoder or Copy, and AES first
+     * or not. Null when the folder takes the whole route.
+     */
+    private fun chain(folder: Folder): IntArray? {
         val coders = folder.coders
-        if (coders.any { it.inputs != 1 || it.outputs != 1 } || folder.packedStreams.size != 1) return false
-        if (coders[0].method == AES) return false
-        if (coders[0].method != COPY && codecs.method("7z", coders[0].method) == null) return false
-        return when (coders.size) {
-            1 -> folder.bindPairs.isEmpty() && folder.packedStreams[0] == 0
-            2 -> coders[1].method == AES && folder.packedStreams[0] == 1 && folder.bindPairs.size == 1 &&
-                folder.bindPairs[0][0] == 0 && folder.bindPairs[0][1] == 1
-            else -> false
+        if (coders.any { it.inputs != 1 || it.outputs != 1 } || folder.packedStreams.size != 1) return null
+        val order = ArrayList<Int>()
+        var at = folder.mainOutput
+        while (true) {
+            if (at in order) return null
+            order += at
+            at = folder.bindPairs.firstOrNull { it[0] == at }?.get(1) ?: break
         }
+        if (order.size != coders.size || folder.packedStreams[0] != order.last()) return null
+        var decoder = order.size - 1
+        if (coders[order[decoder]].method == AES) decoder--
+        if (decoder < 0) return null
+        val method = coders[order[decoder]].method
+        if (method == AES || FilterSink.streams(method)) return null
+        if (method != COPY && codecs.method("7z", method) == null) return null
+        for (k in 0 until decoder) {
+            val coder = coders[order[k]]
+            if (codecs.method("7z", coder.method) == null || !FilterSink.streams(coder.method)) return null
+        }
+        return order.toIntArray()
     }
 
+    /**
+     * Decode folder [index] once, writing each of [files] (by folder offset) to the sink [open]
+     * gives and telling [done] its byte count once its CRC-32 checked out.
+     */
     private fun streamFolder(
-        streams: Streams, folder: Folder, packed: Int, location: Location, fileSize: Long, sink: ByteSink, limits: ArchiveLimits, name: String,
-    ): Long {
+        streams: Streams, index: Int, files: List<Pair<ArchiveEntry, Location>>, limits: ArchiveLimits,
+        open: (ArchiveEntry) -> ByteSink?, done: (ArchiveEntry, Long) -> Unit,
+    ) {
+        val folder = streams.folders[index]
+        val order = chain(folder)!!
+        val packed = folder.firstPackStream
         val packedSize = streams.packSizes[packed]
         val packStart = streams.packOffset(packed)
-        limits.checkOutputSize(folder.size)
-        limits.checkRatio(packedSize, folder.size)
-        source.requireRange(packStart, packedSize)
-        val encrypted = folder.coders.size == 2
-        val password = if (encrypted) {
-            val password = passwords?.password(name) ?: throw ArchivePasswordException("7z: entry is encrypted and no password was supplied", entryName = name)
-            if (password.isEmpty()) throw ArchivePasswordException("7z: entry is encrypted and the password is empty", entryName = name)
-            password
-        } else null
-        var decrypting: SevenZipAes.Decrypting? = null
-        try {
-            var input: ByteSource = rangeSource(packStart, packedSize)
-            if (password != null) {
-                val aes = folder.coders[1]
-                val (key, iv) = SevenZipAes.keyAndIv(password, aes.properties, keys)
-                val cipher = SevenZipAes.Decrypting(crypto, key, iv, input, packedSize).also { decrypting = it }
-                // The cipher works in 16-byte blocks; the coder's size drops the padding.
-                input = limited(cipher, folder.unpackSizes[1])
+        val name = files.first().first.name
+        withEntryContext(name, packStart) {
+            for ((entry, location) in files) {
+                limits.checkOutputSize(entry.size)
+                if (location.offset + entry.size > folder.size) throw ArchiveFormatException("7z: file extends past its folder")
             }
-            val size = folder.size
-            val folderCrc = Crc32()
-            val fileCrc = Crc32()
-            var count = 0L
-            val from = location.offset
-            val to = from + fileSize
-            val out = ByteSink { bytes, offset, length ->
-                if (count + length > size) throw DecompressionBombException("7z: coder output passes its declared size $size")
-                folderCrc.update(bytes, offset, length)
-                val start = maxOf(count, from)
-                val end = minOf(count + length, to)
-                if (start < end) {
-                    val at = offset + (start - count).toInt()
-                    fileCrc.update(bytes, at, (end - start).toInt())
-                    sink.write(bytes, at, (end - start).toInt())
+            limits.checkOutputSize(folder.size)
+            limits.checkRatio(packedSize, folder.size)
+            source.requireRange(packStart, packedSize)
+            val coders = folder.coders
+            val encrypted = coders[order.last()].method == AES
+            val decoder = if (encrypted) order.size - 2 else order.size - 1
+            val password = if (encrypted) {
+                val password = passwords?.password(name) ?: throw ArchivePasswordException("7z: entry is encrypted and no password was supplied", entryName = name)
+                if (password.isEmpty()) throw ArchivePasswordException("7z: entry is encrypted and the password is empty", entryName = name)
+                password
+            } else null
+            var decrypting: SevenZipAes.Decrypting? = null
+            try {
+                var input: ByteSource = rangeSource(packStart, packedSize)
+                if (password != null) {
+                    val aes = order.last()
+                    val (key, iv) = SevenZipAes.keyAndIv(password, coders[aes].properties, keys)
+                    val cipher = SevenZipAes.Decrypting(crypto, key, iv, input, packedSize).also { decrypting = it }
+                    // The cipher works in 16-byte blocks; the coder's size drops the padding.
+                    input = limited(cipher, folder.unpackSizes[aes])
                 }
-                count += length
-            }
-            val coder = folder.coders[0]
-            if (coder.method == COPY) {
-                val chunk = ByteArray(minOf(size, 1L shl 20).toInt().coerceAtLeast(1))
-                while (true) {
-                    val n = input.read(chunk, 0, chunk.size)
-                    if (n < 0) break
-                    out.write(chunk, 0, n)
+                val size = folder.size
+                val folderCrc = Crc32()
+                val splitter = RangeSplitter(
+                    LongArray(files.size) { files[it].second.offset }, LongArray(files.size) { files[it].first.size },
+                    { i -> open(files[i].first) },
+                ) { i, crc ->
+                    val (entry, location) = files[i]
+                    if (location.crc != null && crc != location.crc) {
+                        // 7z AES has no authentication: in an encrypted folder a wrong password shows up here.
+                        throw if (encrypted) ArchivePasswordException("7z: wrong password or corrupt data", entryName = entry.name)
+                        else ArchiveFormatException("7z: file CRC-32 mismatch", entryName = entry.name)
+                    }
+                    done(entry, entry.size)
                 }
-            } else {
-                codecs.method("7z", coder.method)!!.decode(MethodInput("7z", coder.method, coder.properties, size, limits, input), out)
+                var count = 0L
+                val counted = ByteSink { bytes, offset, length ->
+                    if (count + length > size) throw DecompressionBombException("7z: coder output passes its declared size $size")
+                    folderCrc.update(bytes, offset, length)
+                    count += length
+                    splitter.write(bytes, offset, length)
+                }
+                // Filters wrap the output from the outside in, so the decoder writes to the innermost.
+                val filters = ArrayList<FilterSink>()
+                var target: ByteSink = counted
+                for (k in 0 until decoder) {
+                    val coder = coders[order[k]]
+                    target = FilterSink.of(coder.method, coder.properties, target)!!.also { filters += it }
+                }
+                val coder = coders[order[decoder]]
+                val decoded = folder.unpackSizes[order[decoder]]
+                var produced = 0L
+                val capped = ByteSink { bytes, offset, length ->
+                    if (produced + length > decoded) throw DecompressionBombException("7z: coder output passes its declared size $decoded")
+                    produced += length
+                    target.write(bytes, offset, length)
+                }
+                if (coder.method == COPY) {
+                    val chunk = ByteArray(minOf(decoded, 1L shl 20).toInt().coerceAtLeast(1))
+                    while (true) {
+                        val n = input.read(chunk, 0, chunk.size)
+                        if (n < 0) break
+                        capped.write(chunk, 0, n)
+                    }
+                } else {
+                    codecs.method("7z", coder.method)!!.decode(MethodInput("7z", coder.method, coder.properties, decoded, limits, input), capped)
+                }
+                if (produced != decoded) throw ArchiveFormatException("7z: coder produced $produced bytes, expected $decoded")
+                for (filter in filters.asReversed()) filter.finish()
+                if (count != size) throw ArchiveFormatException("7z: coder produced $count bytes, expected $size")
+                folder.crc?.let { if (folderCrc.value() != it) throw ArchiveFormatException("7z: folder CRC-32 mismatch") }
+                if (!splitter.complete) throw ArchiveFormatException("7z: folder data ends before its files do")
+                folderDecodes++
+            } catch (error: ArchiveException) {
+                // 7z AES has no authentication code: a wrong password yields data that fails to decode.
+                if (password == null || error is DecompressionBombException || error is ArchiveUnsupportedException || error is ArchivePasswordException) throw error
+                throw ArchivePasswordException("7z: wrong password or corrupt data", entryName = name, cause = error)
+            } finally {
+                password?.fill('\u0000')
+                decrypting?.close()
             }
-            if (count != size) throw ArchiveFormatException("7z: coder produced $count bytes, expected $size")
-            folder.crc?.let { if (folderCrc.value() != it) throw ArchiveFormatException("7z: folder CRC-32 mismatch") }
-            if (location.crc != null && fileCrc.value() != location.crc) {
-                if (encrypted) throw ArchivePasswordException("7z: wrong password or corrupt data", entryName = name)
-                throw ArchiveFormatException("7z: file CRC-32 mismatch", entryName = name)
-            }
-            return fileSize
-        } catch (error: ArchiveException) {
-            // 7z AES has no authentication code: a wrong password yields data that fails to decode.
-            if (password == null || error is DecompressionBombException || error is ArchiveUnsupportedException || error is ArchivePasswordException) throw error
-            throw ArchivePasswordException("7z: wrong password or corrupt data", entryName = name, cause = error)
-        } finally {
-            password?.fill('\u0000')
-            decrypting?.close()
         }
     }
 
@@ -821,6 +905,9 @@ public class SevenZipReader(
         private const val ENCODED_HEADER = 0x17
 
         private const val COPY = "00"
+
+        /** The folder size above which one file's read streams its folder rather than decoding it whole. */
+        private const val STREAM_FOLDER = 8L shl 20
         /** Branch filters by 7z method id, in the old 03 03 xx xx form and the new one-byte form. */
         private val BRANCH_FILTERS = mapOf(
             "03030205" to "ppc", "05" to "ppc", "03030401" to "ia64", "06" to "ia64",

@@ -74,8 +74,11 @@ internal object Bcj {
     private fun putLe32(d: ByteArray, i: Int, v: Int) { for (k in 0 until 4) d[i + k] = (v ushr (8 * k)).toByte() }
     private fun putBe32(d: ByteArray, i: Int, v: Int) { for (k in 0 until 4) d[i + 3 - k] = (v ushr (8 * k)).toByte() }
 
+    // Each branch filter returns where it stopped: the first position it did not examine, so a
+    // streaming caller keeps the bytes from there for the next piece.
+
     /** ARM: BL instructions, little-endian, condition "always". */
-    fun armDecode(d: ByteArray, start: Int = 0) {
+    fun armDecode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if (d[i + 3].toInt() and 0xFF == 0xEB) {
@@ -85,10 +88,11 @@ internal object Bcj {
             }
             i += 4
         }
+        return i
     }
 
     /** ARM-Thumb: the two halves of a BL pair. */
-    fun armThumbDecode(d: ByteArray, start: Int = 0) {
+    fun armThumbDecode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if (d[i + 1].toInt() and 0xF8 == 0xF0 && d[i + 3].toInt() and 0xF8 == 0xF8) {
@@ -103,10 +107,11 @@ internal object Bcj {
             }
             i += 2
         }
+        return i
     }
 
     /** ARM64: BL and ADRP instructions. */
-    fun arm64Decode(d: ByteArray, start: Int = 0) {
+    fun arm64Decode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 4 <= d.size) {
             val pc = start + i
@@ -127,10 +132,11 @@ internal object Bcj {
             }
             i += 4
         }
+        return i
     }
 
     /** PowerPC: big-endian `bl` instructions. */
-    fun powerPcDecode(d: ByteArray, start: Int = 0) {
+    fun powerPcDecode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if ((d[i].toInt() and 0xFF) ushr 2 == 0x12 && d[i + 3].toInt() and 3 == 1) {
@@ -144,10 +150,11 @@ internal object Bcj {
             }
             i += 4
         }
+        return i
     }
 
     /** SPARC: `call` instructions. */
-    fun sparcDecode(d: ByteArray, start: Int = 0) {
+    fun sparcDecode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 4 <= d.size) {
             val b0 = d[i].toInt() and 0xFF
@@ -159,12 +166,13 @@ internal object Bcj {
             }
             i += 4
         }
+        return i
     }
 
     private val IA64_BRANCH = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 6, 6, 0, 0, 7, 7, 4, 4, 0, 0, 4, 4, 0, 0)
 
     /** IA-64: IP-relative branches in the slots of 16-byte bundles. */
-    fun ia64Decode(d: ByteArray, start: Int = 0) {
+    fun ia64Decode(d: ByteArray, start: Int = 0): Int {
         var i = 0
         while (i + 16 <= d.size) {
             val mask = IA64_BRANCH[d[i].toInt() and 0x1F]
@@ -193,5 +201,6 @@ internal object Bcj {
             }
             i += 16
         }
+        return i
     }
 }

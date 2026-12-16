@@ -218,6 +218,9 @@ public abstract interface class io/github/yuroyami/archivekodec/archive/ArchiveR
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)J
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILjava/lang/Object;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public static synthetic fun readEach$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;ILjava/lang/Object;)V
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public static synthetic fun readPrefix$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 }
@@ -232,12 +235,16 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveReader$Default
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)J
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILjava/lang/Object;)[B
+	public static fun readEach (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public static fun readEach (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public static synthetic fun readEach$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;ILjava/lang/Object;)V
 	public static fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public static synthetic fun readPrefix$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ArchiveReaders {
 	public static final fun asAutoCloseable (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;)Ljava/lang/AutoCloseable;
+	public static final fun inArchiveOrder (Ljava/util/List;Ljava/util/Collection;)Ljava/util/List;
 	public static final fun use (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Lkotlin/jvm/functions/Function1;)Ljava/lang/Object;
 }
 
@@ -291,6 +298,15 @@ public final class io/github/yuroyami/archivekodec/archive/EntryReadKt {
 	public static final fun withEntryContext (Lio/github/yuroyami/archivekodec/base/ArchiveException;Ljava/lang/String;JZ)Lio/github/yuroyami/archivekodec/base/ArchiveException;
 	public static final fun withEntryContext (Ljava/lang/String;JLkotlin/jvm/functions/Function0;)Ljava/lang/Object;
 	public static synthetic fun withEntryContext$default (Lio/github/yuroyami/archivekodec/base/ArchiveException;Ljava/lang/String;JZILjava/lang/Object;)Lio/github/yuroyami/archivekodec/base/ArchiveException;
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/EntrySinks {
+	public fun done (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;J)V
+	public abstract fun open (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)Lio/github/yuroyami/archivekodec/codec/ByteSink;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/EntrySinks$DefaultImpls {
+	public static fun done (Lio/github/yuroyami/archivekodec/archive/EntrySinks;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;J)V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/EntryType : java/lang/Enum {
@@ -405,6 +421,13 @@ public final class io/github/yuroyami/archivekodec/archive/RandomAccessSources {
 	public static final fun requireByteArraySize (JLjava/lang/Long;)V
 	public static synthetic fun requireByteArraySize$default (JLjava/lang/Long;ILjava/lang/Object;)V
 	public static final fun requireRange (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;JJ)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/RangeSplitter : io/github/yuroyami/archivekodec/codec/ByteSink {
+	public fun <init> ([J[JLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;)V
+	public final fun getComplete ()Z
+	public final fun getWritten ()J
+	public fun write ([BII)V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ReaderSource {

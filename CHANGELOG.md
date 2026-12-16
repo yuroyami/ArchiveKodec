@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `ArchiveReader.readEach(entries, limits, sinks)` writes the chosen entries in archive
+  order, each to the sink `EntrySinks.open` gives (or skipped on null). A reader of solid data
+  decodes each solid run once for the whole selection: 7z streams a solid folder, and a folder
+  with BCJ (x86, ARM, ARM64, ARMT, PPC, SPARC, IA-64) or Delta filters, once, checking every
+  file's CRC as it ends. The default goes entry by entry through `read(entry, sink, limits)`.
 - Changed: reading an entry to a sink streams in more readers. TAR (sparse members included), ar,
   cpio and ISO 9660 copy stored data in pieces of at most a MiB; ZIP streams LZMA and PPMd members
   and decrypts ZipCrypto and WinZip AES on the way, checking a WinZip AES authentication code over

@@ -93,6 +93,30 @@ class SinkReadParityTest {
         }
     }
 
+    /** readEach decodes a solid 7z folder once for all of its files, with and without a filter. */
+    @Test
+    fun readEachDecodesASolidFolderOnce() {
+        if (!onPath("7z")) return
+        val dir = Files.createTempDirectory("archivekodec-parity").toFile()
+        try {
+            build(File(dir, "d").apply { mkdirs() })
+            for (filter in listOf(null, "-mf=BCJ", "-mf=Delta:4")) {
+                val command = listOfNotNull("7z", "a", "-t7z", "-ms=on", filter, "a.7z", "d/big.bin", "d/small.txt", "d/holes.bin", "d/sub/inner.txt")
+                val bytes = run(dir, Row("7z", "a.7z", *command.toTypedArray())).readBytes()
+                val wholes = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes)).let { r -> r.entries().filter { !it.isDirectory }.map { r.read(it) } }
+                // A fresh reader, so no folder is cached from the whole reads.
+                val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes)) as io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
+                val files = reader.entries().filter { !it.isDirectory }
+                val got = HashMap<ArchiveEntry, ByteArrayOutputStream>()
+                reader.readEach(files) { entry -> ByteArrayOutputStream().also { got[entry] = it }.let { out -> ByteSink { b, o, n -> out.write(b, o, n) } } }
+                assertEquals(1, reader.folderDecodes, "folder decodes with $filter")
+                for ((i, file) in files.withIndex()) assertContentEquals(wholes[i], got.getValue(file).toByteArray(), "${file.name} with $filter")
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun aCpioSumMismatchFailsBeforeTheSinkSeesAByte() {
         if (!onPath("cpio")) return
@@ -133,6 +157,20 @@ class SinkReadParityTest {
             assertContentEquals(whole.getOrThrow(), out.toByteArray(), entry.name)
             assertEquals(whole.getOrThrow().size.toLong(), count, entry.name)
             compared++
+        }
+        // readEach over every entry, every other one skipped, writes what read returns, in order.
+        val listing = reader.entries()
+        val wholes = listing.map { runCatching { reader.read(it) }.getOrNull() }
+        if (wholes.all { it != null }) {
+            val got = HashMap<Int, ByteArrayOutputStream>()
+            val order = ArrayList<Int>()
+            reader.readEach(listing.asReversed()) { entry ->
+                val slot = listing.indexOfFirst { it === entry }
+                order += slot
+                if (slot % 2 == 1) null else ByteArrayOutputStream().also { got[slot] = it }.let { out -> ByteSink { b, o, n -> out.write(b, o, n) } }
+            }
+            assertEquals(listing.indices.toList(), order, "readEach visits in archive order")
+            for ((slot, out) in got) assertContentEquals(wholes[slot], out.toByteArray(), "readEach: ${listing[slot].name}")
         }
         reader.close()
         assertTrue(compared >= least, "compared $compared entries")

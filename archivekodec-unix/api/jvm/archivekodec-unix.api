@@ -16,6 +16,8 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArReader : io/gith
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun toString ()Ljava/lang/String;
 }
@@ -117,6 +119,8 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/CpioReader : io/
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun toString ()Ljava/lang/String;
 }
@@ -248,6 +252,8 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/InitramfsReader 
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public final fun segments ()Ljava/util/List;
 	public fun toString ()Ljava/lang/String;
@@ -277,6 +283,8 @@ public final class io/github/yuroyami/archivekodec/archive/tar/TarReader : io/gi
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
 	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun toString ()Ljava/lang/String;
 }

@@ -4,6 +4,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -109,6 +110,35 @@ public interface ArchiveReader {
         if (bytes.isNotEmpty()) sink.write(bytes, 0, bytes.size)
         return bytes.size.toLong()
     }
+
+    /**
+     * Read [entries] in archive order, each into the sink [sinks] opens for it, and tell [sinks]
+     * when each is done. An entry whose sink is null is skipped. The first failure stops the pass
+     * and propagates; entries already done stay done.
+     *
+     * Use it to read many entries of a solid archive: 7z and CAB decode each folder once for all
+     * the entries in it, where reading them one by one with [read] decodes the start of a folder
+     * again for each entry. Memory stays bounded by the decoder's window, as for [read] with a
+     * sink. Other readers read each entry with [read] with a sink, which is also this default.
+     *
+     * @throws IllegalArgumentException if an entry was not listed by this reader.
+     * @throws ArchiveException for the failures documented by [read] with a sink.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    public fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits = this.limits, sinks: EntrySinks) {
+        for (entry in entries().inArchiveOrder(entries)) {
+            val sink = sinks.open(entry) ?: continue
+            sinks.done(entry, read(entry, sink, limits))
+        }
+    }
+
+    /**
+     * Read [entries] in archive order with this reader's [limits]; see the overload with limits.
+     * @throws IllegalArgumentException if an entry was not listed by this reader.
+     * @throws ArchiveException for the failures documented by [read] with a sink.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    public fun readEach(entries: Collection<ArchiveEntry>, sinks: EntrySinks): Unit = readEach(entries, limits, sinks)
 
     /**
      * The first [maxBytes] bytes of [entry], or all of it when it is shorter, for example to read
@@ -217,3 +247,34 @@ public fun ArchiveReader.asAutoCloseable(): AutoCloseable = AutoCloseable { clos
 @Throws(ArchiveException::class)
 public inline fun <T : ArchiveReader?, R> T.use(block: (T) -> R): R =
     AutoCloseable { this?.close() }.use { block(this) }
+
+/**
+ * Where [ArchiveReader.readEach] writes each entry: [open] gives the sink for an entry, or null
+ * to skip it, and [done] hears when the entry was written whole, with the byte count.
+ */
+public fun interface EntrySinks {
+    /** The sink for [entry], or null to skip it. */
+    public fun open(entry: ArchiveEntry): ByteSink?
+
+    /** Called once [entry] was written whole to the sink [open] gave, with the [written] byte count. */
+    public fun done(entry: ArchiveEntry, written: Long) {}
+}
+
+/**
+ * [selection] in the order of this listing, each matched to its listed slot: by identity first,
+ * so two members with equal metadata stay apart.
+ * @throws IllegalArgumentException if an entry is not in the listing.
+ */
+@InternalArchiveKodecApi
+public fun List<ArchiveEntry>.inArchiveOrder(selection: Collection<ArchiveEntry>): List<ArchiveEntry> {
+    val listing = this
+    val chosen = BooleanArray(listing.size)
+    var missing = 0
+    for (entry in selection) {
+        var slot = listing.indexOfFirst { it === entry }
+        if (slot < 0) slot = listing.indices.firstOrNull { !chosen[it] && listing[it] == entry } ?: -1
+        if (slot < 0) missing++ else chosen[slot] = true
+    }
+    require(missing == 0) { "$missing of the entries were not listed by this reader" }
+    return listing.filterIndexed { index, _ -> chosen[index] }
+}
