@@ -17,6 +17,7 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/zstd/ZstdCodecs;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getZSTD ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdEncoderKt {

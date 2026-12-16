@@ -145,6 +145,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/FlateCodecs {
 	public static final fun getDEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getGZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getZLIB ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/Inflate {

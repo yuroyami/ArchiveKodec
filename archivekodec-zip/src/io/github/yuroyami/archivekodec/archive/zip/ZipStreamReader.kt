@@ -297,7 +297,7 @@ public class ZipStreamReader @JvmOverloads public constructor(
                 output.finish()
             }
             codec != null -> codec.decompress(view, capped, relaxed)
-            else -> throw ArchiveUnsupportedException("ZIP method ${local.method} has no decoder in this reader's registry", 0)
+            else -> throw ArchiveUnsupportedException(ZipReader.missingMethod(local.method), 0)
         }
         // A decoder may stop before the end of its data; what is left belongs to this entry.
         while (left > 0) {

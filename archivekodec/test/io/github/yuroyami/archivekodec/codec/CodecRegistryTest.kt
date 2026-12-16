@@ -51,8 +51,10 @@ class CodecRegistryTest {
     }
 
     @Test fun supportComesFromTheRegistryAndFacadeUsesDefault() {
-        val expected = listOf(Codecs.STORE, Codecs.DEFLATE, Codecs.DEFLATE64, Codecs.BZIP2, Codecs.LZMA, Codecs.LZMA2, Codecs.XZ, Codecs.LZIP, Codecs.ZSTD, Codecs.BROTLI, Codecs.PPMD, Codecs.GZIP, Codecs.ZLIB,
-            Codecs.LZ4, Codecs.SNAPPY, Codecs.SNAPPY_FRAMED, Codecs.LZW, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.COMPRESS, Codecs.LZOP)
+        // STORE, then each module's codecs in the order the umbrella registers the modules.
+        val expected = listOf(Codecs.STORE, Codecs.DEFLATE, Codecs.DEFLATE64, Codecs.GZIP, Codecs.ZLIB, Codecs.BZIP2,
+            Codecs.LZMA, Codecs.LZMA2, Codecs.XZ, Codecs.LZIP, Codecs.ZSTD, Codecs.BROTLI, Codecs.PPMD,
+            Codecs.LZ4, Codecs.SNAPPY, Codecs.SNAPPY_FRAMED, Codecs.LZOP, Codecs.LZW, Codecs.COMPRESS, Codecs.PACKBITS, Codecs.PALMDOC)
         assertEquals(expected.map { it.id }, defaults.implemented)
         assertEquals(defaults.implemented, Codecs.implemented)
         assertEquals(defaults.implemented, ArchiveKodec.codecs)

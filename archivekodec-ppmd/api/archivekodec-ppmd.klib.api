@@ -50,6 +50,8 @@ final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodecs { // io.githu
         final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
     final val PPMD // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodecs.PPMD|{}PPMD[0]
         final fun <get-PPMD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodecs.PPMD.<get-PPMD>|<get-PPMD>(){}[0]
+
+    final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdMethods { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdMethods|null[0]

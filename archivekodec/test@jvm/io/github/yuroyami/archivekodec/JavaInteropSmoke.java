@@ -14,6 +14,7 @@ import io.github.yuroyami.archivekodec.codec.deflate.Deflate;
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate;
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4;
 import io.github.yuroyami.archivekodec.codec.snappy.Snappy;
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs;
 import io.github.yuroyami.archivekodec.security.*;
 import io.github.yuroyami.archivekodec.wrapper.*;
 import java.io.ByteArrayInputStream;
@@ -107,6 +108,23 @@ public final class JavaInteropSmoke {
             throw new AssertionError("malformed gzip accepted");
         } catch (ArchiveException expected) {
             check(expected instanceof ArchiveFormatException, "catchable checked format failure");
+        }
+    }
+
+    /** A reader composed from the ZIP module's own methods and the zstd module's registration. */
+    public static void moduleComposition(byte[] zstdZip, byte[] expected) throws Exception {
+        CodecRegistry codecs = ZstdCodecs.register(ZipReader.METHODS);
+        check(codecs.byId(CodecId.ZSTD) == Codecs.getZSTD() && ZstdCodecs.getZSTD() == Codecs.getZSTD(), "the module's codec is the core's");
+        ZipReader reader = new ZipReader(new ByteArrayRandomAccessSource(zstdZip), codecs);
+        try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(reader)) {
+            bytes(expected, reader.read(reader.entries().get(0)));
+        }
+        ZipReader alone = new ZipReader(new ByteArrayRandomAccessSource(zstdZip), ZipReader.METHODS);
+        try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(alone)) {
+            alone.read(alone.entries().get(0));
+            throw new AssertionError("ZIP method 93 read without the zstd module");
+        } catch (ArchiveUnsupportedException e) {
+            check(e.getMessage().contains(MethodModules.artifact(CodecId.ZSTD)), e.getMessage());
         }
     }
 

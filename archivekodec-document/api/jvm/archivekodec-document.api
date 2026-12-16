@@ -5,6 +5,7 @@ public final class io/github/yuroyami/archivekodec/codec/document/DocumentCodecs
 	public static final fun getLZW ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getPACKBITS ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getPALMDOC ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/huffcdic/HuffCdic {

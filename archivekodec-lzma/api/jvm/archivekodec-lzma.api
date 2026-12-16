@@ -81,6 +81,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaCodecs {
 	public static final fun getLZMA ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZMA2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getXZ ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaMethods {

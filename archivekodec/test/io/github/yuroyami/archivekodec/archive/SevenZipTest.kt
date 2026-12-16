@@ -1,5 +1,11 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.codec.MethodModules
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
+import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
+import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodecs
+import kotlin.test.fail
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -290,10 +296,21 @@ class SevenZipTest {
             if (codec in own) assertEquals("aaa", reader.read(entry).decodeToString(), codec.toString())
             else {
                 val error = assertFailsWith<ArchiveUnsupportedException>(codec.toString()) { reader.read(entry) }
-                assertTrue("Codecs.REGISTRY" in error.message!!, error.message)
+                val artifact = MethodModules.artifact(codec) ?: fail("no module for $codec")
+                assertTrue(artifact in error.message!! && "Codecs.REGISTRY" in error.message!!, error.message)
+                // Adding that module's registration to the reader's own coders reads the member.
+                val register = moduleRegistrations.getValue(codec)
+                SevenZipReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { codecs = register(SevenZipReader.METHODS) }).use {
+                    assertEquals("aaa", it.read(it.entries().first()).decodeToString(), codec.toString())
+                }
             }
         }
     }
+
+    private val moduleRegistrations: Map<CodecId, (CodecRegistry) -> CodecRegistry> = mapOf(
+        CodecId.DEFLATE to FlateCodecs::register, CodecId.DEFLATE64 to FlateCodecs::register,
+        CodecId.BZIP2 to Bzip2Codecs::register, CodecId.PPMD to PpmdCodecs::register,
+    )
 
     @Feature("7z", "encoded-header")
     @Feature("7z", "solid")

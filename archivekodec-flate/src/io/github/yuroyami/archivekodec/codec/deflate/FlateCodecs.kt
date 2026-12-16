@@ -1,14 +1,16 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
 import io.github.yuroyami.archivekodec.wrapper.GzipCodec
 import io.github.yuroyami.archivekodec.wrapper.ZlibCodec
 import kotlin.jvm.JvmStatic
 
 /**
- * The codecs of `archivekodec-flate`, for a consumer that depends on this module alone: register them with
- * `CodecRegistry.EMPTY.with(codec)`, or call them directly. Each member is the same object as the
- * core's `Codecs` member of the same name.
+ * The codecs of `archivekodec-flate`, for a consumer that depends on this module alone.
+ * [register] adds them, with their ZIP, 7z and SquashFS bindings, to a registry; each member
+ * is the same object as the core's `Codecs` member of the same name.
  */
 public object FlateCodecs {
     /** Raw DEFLATE (RFC 1951). The core's `Codecs.DEFLATE` is this codec. */
@@ -30,4 +32,17 @@ public object FlateCodecs {
     /** Every codec of this module: DEFLATE, DEFLATE64, GZIP, ZLIB. */
     @JvmStatic
     public val ALL: List<Codec> get() = listOf(DEFLATE, DEFLATE64, GZIP, ZLIB)
+
+    /**
+     * [registry] with this module's codecs and bindings added: DEFLATE and Deflate64 as ZIP methods
+     * 8 and 9 and 7z coders 040108 and 040109, gzip, zlib, and SquashFS's zlib compressor (1). Pass
+     * the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`, to read those
+     * methods without the core.
+     */
+    @JvmStatic
+    public fun register(registry: CodecRegistry): CodecRegistry =
+        registry.with(DEFLATE, zipMethod = 8).with(DEFLATE64, zipMethod = 9).with(GZIP).with(ZLIB)
+            .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
+            .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
+            .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
 }

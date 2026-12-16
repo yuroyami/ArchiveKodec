@@ -98,6 +98,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs { // io.githu
         final fun <get-LZMA2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs.LZMA2.<get-LZMA2>|<get-LZMA2>(){}[0]
     final val XZ // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs.XZ|{}XZ[0]
         final fun <get-XZ>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs.XZ.<get-XZ>|<get-XZ>(){}[0]
+
+    final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods { // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods|null[0]

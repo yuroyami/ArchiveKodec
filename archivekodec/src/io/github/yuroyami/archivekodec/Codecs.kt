@@ -36,13 +36,14 @@ import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodec
 import io.github.yuroyami.archivekodec.codec.snappy.SnappyCodec
 import io.github.yuroyami.archivekodec.codec.snappy.SnappyFramedCodec
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodec
-import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Methods
-import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
-import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
-import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
-import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
-import io.github.yuroyami.archivekodec.codec.ppmd.PpmdMethods
-import io.github.yuroyami.archivekodec.codec.zstd.ZstdMethods
+import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
+import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
+import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodecs
+import io.github.yuroyami.archivekodec.codec.fast.FastCodecs
+import io.github.yuroyami.archivekodec.codec.document.DocumentCodecs
 import io.github.yuroyami.archivekodec.wrapper.GzipCodec
 import io.github.yuroyami.archivekodec.wrapper.ZlibCodec
 
@@ -221,30 +222,10 @@ public object Codecs {
      * and so is every 7z coder and SquashFS compressor the built-in readers know.
      */
     @JvmField
-    public val REGISTRY: CodecRegistry = listOf(
-        STORE, DEFLATE, DEFLATE64, BZIP2, LZMA, LZMA2, XZ,
-        LZIP, ZSTD, BROTLI, PPMD, GZIP, ZLIB, LZ4, SNAPPY,
-        SNAPPY_FRAMED, LZW, PACKBITS, PALMDOC, COMPRESS, LZOP,
-    ).fold(CodecRegistry.EMPTY) { registry, codec -> registry.with(codec) }.let {
-        mapOf(0 to STORE, 8 to DEFLATE, 9 to DEFLATE64, 12 to BZIP2,
-            14 to LZMA, 93 to ZSTD, 95 to XZ, 98 to PPMD)
-            .entries.fold(it) { registry, (method, codec) -> registry.with(codec, method) }
-    }.withMethod("zip", "14", LzmaMethods.ZIP_LZMA)
-        .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
-        .withMethod("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA)
-        .withMethod("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2)
-        .withMethod("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA)
-        .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
-        .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
-        .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
-        .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
-        .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
-        .withMethod("squashfs", "2", LzmaMethods.SQUASHFS_LZMA)
-        .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
-        .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ)
-        .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
-        .withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
-        .let { registry -> LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(registry) { r, (id, filter) -> r.withMethod("7z", id, filter) } }
+    public val REGISTRY: CodecRegistry = listOf<(CodecRegistry) -> CodecRegistry>(
+        FlateCodecs::register, Bzip2Codecs::register, LzmaCodecs::register, ZstdCodecs::register,
+        BrotliCodecs::register, PpmdCodecs::register, FastCodecs::register, DocumentCodecs::register,
+    ).fold(CodecRegistry.EMPTY.with(STORE, zipMethod = 0)) { registry, register -> register(registry) }
 
     /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */
     internal fun formatCodec(format: ArchiveFormat): CodecId? = when (format) {

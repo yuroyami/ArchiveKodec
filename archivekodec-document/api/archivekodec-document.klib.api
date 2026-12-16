@@ -148,6 +148,8 @@ final object io.github.yuroyami.archivekodec.codec.document/DocumentCodecs { // 
         final fun <get-PACKBITS>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.document/DocumentCodecs.PACKBITS.<get-PACKBITS>|<get-PACKBITS>(){}[0]
     final val PALMDOC // io.github.yuroyami.archivekodec.codec.document/DocumentCodecs.PALMDOC|{}PALMDOC[0]
         final fun <get-PALMDOC>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.document/DocumentCodecs.PALMDOC.<get-PALMDOC>|<get-PALMDOC>(){}[0]
+
+    final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.document/DocumentCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.lzw/CompressCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.lzw/CompressCodec|null[0]

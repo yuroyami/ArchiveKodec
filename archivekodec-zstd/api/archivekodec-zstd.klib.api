@@ -29,6 +29,8 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.githu
         final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
     final val ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD|{}ZSTD[0]
         final fun <get-ZSTD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD.<get-ZSTD>|<get-ZSTD>(){}[0]
+
+    final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods { // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods|null[0]

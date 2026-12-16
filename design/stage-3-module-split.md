@@ -159,3 +159,17 @@ module gets a `<Name>Codecs` object listing its decoders and encoders, for regis
 
 Out of reach here: moving ImageKodec and KitePDF onto the new modules (other repositories), and
 running the size probes for Apple targets.
+
+- **Step 4 is done.** `MethodModules` in `base` maps each codec id to its artifact and module
+  object; ZIP (`ZipReader` and `ZipStreamReader`) and 7z build their missing-method messages
+  from it, and a method no module implements stays "not supported". SquashFS and CAB need no
+  message: their modules depend on every codec they bind, so their registries are never short.
+  Each `<Name>Codecs` object gained `register(registry)`, which adds its codecs with the ZIP, 7z
+  and SquashFS bindings the umbrella had, and `Codecs.REGISTRY` is now STORE folded through the
+  eight registrations. Tests: `ModuleCodecsTest` checks each registration binds exactly the
+  umbrella's wire methods for its codecs and that together they cover all of them;
+  `ZipMethodModulesTest` checks the message for each of the five methods outside the ZIP
+  module, in both ZIP readers, and that adding the registration reads the member; `SevenZipTest`
+  does the same for DEFLATE, Deflate64, bzip2 and PPMd coders; `ZipAloneTest` checks the
+  message on the ZIP module's own classpath; and `JavaInteropSmoke.moduleComposition` builds a
+  ZIP-and-zstd reader from `ZstdCodecs.register(ZipReader.METHODS)` in Java.

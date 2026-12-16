@@ -1,12 +1,13 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
 
 /**
- * The codec of `archivekodec-bzip2`, for a consumer that depends on this module alone: register them with
- * `CodecRegistry.EMPTY.with(codec)`, or call them directly. Each member is the same object as the
- * core's `Codecs` member of the same name.
+ * The codec of `archivekodec-bzip2`, for a consumer that depends on this module alone.
+ * [register] adds it, with its ZIP, 7z and SquashFS bindings, to a registry; each member
+ * is the same object as the core's `Codecs` member of the same name.
  */
 public object Bzip2Codecs {
     /** bzip2. The core's `Codecs.BZIP2` is this codec. */
@@ -16,4 +17,14 @@ public object Bzip2Codecs {
     /** Every codec of this module: BZIP2. */
     @JvmStatic
     public val ALL: List<Codec> get() = listOf(BZIP2)
+
+    /**
+     * [registry] with this module's codecs and bindings added: bzip2 as ZIP method 12 and 7z coder
+     * 040202. Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`,
+     * to read those methods without the core.
+     */
+    @JvmStatic
+    public fun register(registry: CodecRegistry): CodecRegistry =
+        registry.with(BZIP2, zipMethod = 12)
+            .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
 }

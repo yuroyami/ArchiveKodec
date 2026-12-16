@@ -410,6 +410,13 @@ public final class io/github/yuroyami/archivekodec/codec/MethodInput {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/archivekodec/codec/MethodModules {
+	public static final field GROUP Ljava/lang/String;
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/MethodModules;
+	public static final fun artifact (Lio/github/yuroyami/archivekodec/codec/CodecId;)Ljava/lang/String;
+	public static final fun missing (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/CodecId;)Ljava/lang/String;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/SourceBuffer {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;I)V
 	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;IILkotlin/jvm/internal/DefaultConstructorMarker;)V

@@ -18,6 +18,17 @@
   module alone: `ZstdCodecs.ZSTD`, `LzmaCodecs.XZ`, `FastCodecs.LZ4`, `DocumentCodecs.LZW`,
   `FlateCodecs.GZIP` and the rest, each with `ALL` for `CodecRegistry.EMPTY.with(codec)`. They
   are the same objects as the `Codecs` members of the same name.
+- Added: each codec module's object has `register(registry)`, which adds the module's codecs and
+  their ZIP, 7z and SquashFS method bindings to a registry. A ZIP reader with zstd is
+  `ZipReader(source, ZstdCodecs.register(ZipReader.METHODS))`, in Java as in Kotlin. The
+  umbrella's `Codecs.REGISTRY` is STORE plus every module's registration, so `Codecs.implemented`
+  now lists the codecs module by module.
+- Changed: a ZIP or 7z reader whose registry lacks a method names the artifact that decodes it
+  and the registration to add, for example "ZIP method 93 (zstd) has no decoder in this reader's
+  registry. It is in io.github.yuroyami:archivekodec-zstd: add that module and open with
+  ArchiveOpenOptions { codecs = ZstdCodecs.register(<the reader's METHODS>) }, or use
+  io.github.yuroyami:archivekodec, whose Codecs.REGISTRY has every module". `ZipStreamReader`
+  says the same.
 - Added: `ZipStreamReader` reads a ZIP forward from a non-seekable `ByteSource`, local header by
   local header, in a documented sequential profile: entries whose local header gives the sizes
   (ZIP64 included) with any method the registry binds, DEFLATE and Deflate64 entries sized by a

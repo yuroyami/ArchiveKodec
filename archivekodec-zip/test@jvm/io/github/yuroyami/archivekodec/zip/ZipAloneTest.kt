@@ -3,13 +3,16 @@ package io.github.yuroyami.archivekodec.zip
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
+import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -61,6 +64,24 @@ class ZipAloneTest {
         } finally {
             reader.close()
         }
+    }
+
+    @Test
+    fun aMethodOfAnotherModuleNamesThatModule() {
+        val stored = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", "abc".encodeToByteArray(), ZipMethod.STORED)))
+        // Mark the member zstd (93) in its local header and its central directory entry.
+        val zip = stored.copyOf()
+        fun method(at: Int) { zip[at] = 93; zip[at + 1] = 0 }
+        method(8)
+        method((0 until zip.size - 4).first { zip[it] == 0x50.toByte() && zip[it + 1] == 0x4b.toByte() && zip[it + 2] == 1.toByte() && zip[it + 3] == 2.toByte() } + 10)
+        val reader = ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS)
+        val error = try {
+            assertFailsWith<ArchiveUnsupportedException> { reader.read(reader.entries().single()) }
+        } finally {
+            reader.close()
+        }
+        val message = error.message!!
+        assertTrue("io.github.yuroyami:archivekodec-zstd" in message && "ZstdCodecs.register" in message, message)
     }
 
     @Test

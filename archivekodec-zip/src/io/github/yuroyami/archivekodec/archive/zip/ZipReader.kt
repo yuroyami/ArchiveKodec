@@ -33,6 +33,7 @@ import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.MethodModules
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.codec.Decoder
@@ -1141,9 +1142,10 @@ public class ZipReader(
 
         /**
          * The methods a ZIP reader decodes without being given a registry: STORE (0), DEFLATE (8)
-         * and Deflate64 (9). Pass `Codecs.REGISTRY`, or a registry built from
-         * [CodecRegistry.EMPTY], to read bzip2 (12), LZMA (14), zstd (93), xz (95) or PPMd (98)
-         * members. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
+         * and Deflate64 (9). To read zstd (93) members too, pass `ZstdCodecs.register(METHODS)`
+         * from archivekodec-zstd; bzip2 (12), LZMA (14), xz (95) and PPMd (98) come the same way
+         * from `Bzip2Codecs`, `LzmaCodecs` and `PpmdCodecs`. `Codecs.REGISTRY` of the umbrella
+         * artifact has them all, and [io.github.yuroyami.archivekodec.ArchiveKodec.open] passes it already.
          */
         @JvmField
         public val METHODS: CodecRegistry = CodecRegistry.EMPTY
@@ -1152,10 +1154,8 @@ public class ZipReader(
         /** The names of the ZIP methods that the built-in registry binds and [METHODS] leaves out. */
         private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
 
-        private fun missingMethod(method: Int): String = BOUND_ELSEWHERE[method]?.name?.let {
-            "ZIP method $method ($it) has no decoder in this reader's registry; pass Codecs.REGISTRY (the umbrella artifact), " +
-                "or a registry with a $it decoder bound to method $method"
-        } ?: "ZIP method $method not supported"
+        internal fun missingMethod(method: Int): String =
+            BOUND_ELSEWHERE[method]?.let { MethodModules.missing("ZIP method $method", it) } ?: "ZIP method $method not supported"
     }
 
     /**

@@ -377,6 +377,8 @@ final object io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs { // io.g
         final fun <get-GZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.GZIP.<get-GZIP>|<get-GZIP>(){}[0]
     final val ZLIB // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB|{}ZLIB[0]
         final fun <get-ZLIB>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB.<get-ZLIB>|<get-ZLIB>(){}[0]
+
+    final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/Inflate { // io.github.yuroyami.archivekodec.codec.deflate/Inflate|null[0]

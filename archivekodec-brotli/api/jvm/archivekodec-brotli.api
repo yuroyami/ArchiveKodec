@@ -17,5 +17,6 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCodecs;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 

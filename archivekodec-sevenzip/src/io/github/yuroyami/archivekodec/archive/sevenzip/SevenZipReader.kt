@@ -25,6 +25,7 @@ import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Crc32
+import io.github.yuroyami.archivekodec.codec.MethodModules
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.lzma.FilterSink
@@ -529,10 +530,7 @@ public class SevenZipReader(
             "0b" -> "RISC-V branch filter"
             else -> "method $method"
         }
-        BOUND_ELSEWHERE[method]?.let {
-            return ArchiveUnsupportedException("7z: $name ($it) has no decoder in this reader's registry; pass Codecs.REGISTRY (the umbrella artifact), " +
-                "or a registry with a $it method bound to 7z coder $method")
-        }
+        BOUND_ELSEWHERE[method]?.let { return ArchiveUnsupportedException("7z: " + MethodModules.missing(name, it)) }
         return ArchiveUnsupportedException("7z: $name is not supported")
     }
 
@@ -929,14 +927,18 @@ public class SevenZipReader(
         private const val AES = "06f10701"
         private const val BCJ_X86 = "03030103"
 
+        /** The coders that the built-in registry binds and [METHODS] leaves out. */
+        private val BOUND_ELSEWHERE = mapOf(
+            DEFLATE to CodecId.DEFLATE, DEFLATE64 to CodecId.DEFLATE64, BZIP2 to CodecId.BZIP2, PPMD to CodecId.PPMD,
+        )
+
         /**
          * The coders a 7z reader decodes without being given a registry: Copy, LZMA, LZMA2, the
-         * branch filters, Delta and AES. Pass `Codecs.REGISTRY` to read DEFLATE, Deflate64,
-         * bzip2 and PPMd coders too. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
+         * branch filters, Delta and AES. To read DEFLATE and Deflate64 coders too, pass
+         * `FlateCodecs.register(METHODS)`; bzip2 and PPMd come the same way from `Bzip2Codecs` and
+         * `PpmdCodecs`. `Codecs.REGISTRY` of the umbrella artifact has them all, and
+         * [io.github.yuroyami.archivekodec.ArchiveKodec.open] passes it already.
          */
-        /** The coders that the built-in registry binds and [METHODS] leaves out. */
-        private val BOUND_ELSEWHERE = mapOf(DEFLATE to "deflate", DEFLATE64 to "deflate64", BZIP2 to "bzip2", PPMD to "ppmd")
-
         @JvmField
         public val METHODS: CodecRegistry = LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(
             CodecRegistry.EMPTY.withMethod("7z", LZMA, LzmaMethods.SEVEN_ZIP_LZMA)

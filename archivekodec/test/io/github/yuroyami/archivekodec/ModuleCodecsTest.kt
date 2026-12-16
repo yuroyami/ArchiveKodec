@@ -1,6 +1,8 @@
 package io.github.yuroyami.archivekodec
 
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
@@ -12,6 +14,7 @@ import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** Each codec module's object hands out the same codecs as the core's [Codecs]. */
 class ModuleCodecsTest {
@@ -32,5 +35,37 @@ class ModuleCodecsTest {
         // Every codec of the core but STORE comes from one module.
         val modules = listOf(FlateCodecs.ALL, DocumentCodecs.ALL, BrotliCodecs.ALL, ZstdCodecs.ALL, Bzip2Codecs.ALL, PpmdCodecs.ALL, LzmaCodecs.ALL, FastCodecs.ALL).flatten()
         assertEquals(pairs.map { it.first }.toSet(), modules.toSet())
+    }
+
+    /**
+     * The umbrella's registry is STORE plus every module's [register]; each registration binds
+     * what the umbrella binds for its codecs, with the same decoders.
+     */
+    @Test
+    fun moduleRegistrationsAddUpToTheUmbrellaRegistry() {
+        val registrations: List<Pair<List<Codec>, (CodecRegistry) -> CodecRegistry>> = listOf(
+            FlateCodecs.ALL to FlateCodecs::register, Bzip2Codecs.ALL to Bzip2Codecs::register,
+            LzmaCodecs.ALL to LzmaCodecs::register, ZstdCodecs.ALL to ZstdCodecs::register,
+            BrotliCodecs.ALL to BrotliCodecs::register, PpmdCodecs.ALL to PpmdCodecs::register,
+            FastCodecs.ALL to FastCodecs::register, DocumentCodecs.ALL to DocumentCodecs::register,
+        )
+        val wire = listOf("zip" to "14", "zip" to "98", "7z" to "030101", "7z" to "21", "7z" to "03",
+            "7z" to "040108", "7z" to "040109", "7z" to "040202", "7z" to "030401") +
+            (1..6).map { "squashfs" to "$it" } + LzmaMethods.SEVEN_ZIP_BRANCH.keys.map { "7z" to it }
+        val bound = mutableSetOf<Pair<String, String>>()
+        for ((codecs, register) in registrations) {
+            val alone = register(CodecRegistry.EMPTY)
+            assertEquals(codecs.map { it.id }.toSet(), alone.implemented.toSet())
+            for (codec in codecs) assertSame(codec, alone.byId(codec.id))
+            for (method in 0..255) alone.idForZipMethod(method)?.let { assertEquals(it, Codecs.REGISTRY.idForZipMethod(method), "zip $method") }
+            for ((format, method) in wire) alone.method(format, method)?.let {
+                assertSame(Codecs.REGISTRY.method(format, method), it, "$format:$method")
+                assertTrue(bound.add(format to method), "$format:$method bound twice")
+            }
+        }
+        assertEquals(wire.toSet(), bound, "every wire method comes from one module")
+        val folded = registrations.fold(CodecRegistry.EMPTY.with(Codecs.STORE, zipMethod = 0)) { r, (_, register) -> register(r) }
+        assertEquals(Codecs.REGISTRY.toString(), folded.toString())
+        assertEquals(listOf(0, 8, 9, 12, 14, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
     }
 }

@@ -5,6 +5,7 @@ public final class io/github/yuroyami/archivekodec/codec/fast/FastCodecs {
 	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4 {

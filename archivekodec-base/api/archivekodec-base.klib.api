@@ -585,6 +585,14 @@ final object io.github.yuroyami.archivekodec.codec.huffman/LengthLimitedHuffman 
     }
 }
 
+final object io.github.yuroyami.archivekodec.codec/MethodModules { // io.github.yuroyami.archivekodec.codec/MethodModules|null[0]
+    final const val GROUP // io.github.yuroyami.archivekodec.codec/MethodModules.GROUP|{}GROUP[0]
+        final fun <get-GROUP>(): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodModules.GROUP.<get-GROUP>|<get-GROUP>(){}[0]
+
+    final fun artifact(io.github.yuroyami.archivekodec.codec/CodecId): kotlin/String? // io.github.yuroyami.archivekodec.codec/MethodModules.artifact|artifact(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+    final fun missing(kotlin/String, io.github.yuroyami.archivekodec.codec/CodecId): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodModules.missing|missing(kotlin.String;io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.codec/Store : io.github.yuroyami.archivekodec.codec/Codec { // io.github.yuroyami.archivekodec.codec/Store|null[0]
     final val id // io.github.yuroyami.archivekodec.codec/Store.id|{}id[0]
         final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/Store.id.<get-id>|<get-id>(){}[0]
