@@ -290,9 +290,9 @@ jobs:
         run: python3 integration-tests/android-device/run.py
 
   small-heap:
-    name: Codecs in a small heap
+    name: Codecs and readers in a small heap
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -305,10 +305,18 @@ jobs:
           restore-keys: kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - name: Stream 128 MiB through every codec in a 40 MiB heap
+      - name: Install the reference tools that build test archives
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends p7zip-full xorriso squashfs-tools wimtools gcab
+      - name: Stream 128 MiB through every codec and reader in a 40 MiB heap
         env:
           ARCHIVEKODEC_SMALL_HEAP: "1"
-        run: ./kotlin test -m archivekodec -p jvm --include-classes 'io.github.yuroyami.archivekodec.codec.SmallHeapCodecTest'
+          ARCHIVEKODEC_SMALL_HEAP_TOOLS: "1"
+        run: >-
+          ./kotlin test -m archivekodec -p jvm
+          --include-classes 'io.github.yuroyami.archivekodec.codec.SmallHeapCodecTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.ArchiveSmallHeapTest'
 
   verification:
     name: Verification
