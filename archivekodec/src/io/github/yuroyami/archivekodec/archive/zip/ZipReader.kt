@@ -962,7 +962,11 @@ public class ZipReader(
             }
             name = if (utf8) ArchiveNameDecoder.UTF8.decodeStoredName(nameBytes, nameOffset)
                 else centralUnicode ?: localUnicode ?: nameDecoder.decodeStoredName(nameBytes, nameOffset)
-            val entry = provisional.copy { this.name = name; isDirectory = name.endsWith("/") }.withNameBytes(nameBytes)
+            // An empty entry is also a directory when its attributes say so, as Info-ZIP and libarchive read it:
+            // MS-DOS archivers set the directory attribute without always ending the name with "/".
+            val attributeDirectory = uncompSize == 0L &&
+                ((windowsAttributes ?: 0) and 0x10 != 0 || (unixMode ?: 0) and 0xF000 == 0x4000)
+            val entry = provisional.copy { this.name = name; isDirectory = name.endsWith("/") || attributeDirectory }.withNameBytes(nameBytes)
             val member = Member(
                 entry, nameBytes, method, flags, localExtraLength, aes?.get(0) ?: 0, aes?.get(1) ?: 0, aes?.get(2) ?: 0,
                 localNameBytes = localNameBytes, sizedByDescriptor = sizedByDescriptor,

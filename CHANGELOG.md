@@ -2,6 +2,10 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: a ZIP entry with no data whose MS-DOS directory attribute or Unix mode marks a directory is
+  a directory, though its name does not end in "/", as Info-ZIP and libarchive read it. Found by the
+  new conformance corpora (`conformance/README.md`): 505 files from xz, zstd, brotli, libarchive, Go
+  and CPython, compared with the reference tools in CI.
 - Changed (development tooling): the benchmarks time every codec of `Codecs.REGISTRY`, decoding and
   encoding at the levels of a small table, plus streams from the reference tools, with output size
   and JVM allocation per call, on the JVM, Kotlin/JS, Kotlin/Wasm and linuxX64. The CI gate divides

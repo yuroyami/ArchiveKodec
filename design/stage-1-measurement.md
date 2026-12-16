@@ -223,6 +223,15 @@ Each step is a commit with the suites green.
   and the smoke gate already covers every codec. Small entries report `us_per_entry`. The consumer
   streams are generated in the harness rather than taken from ImageKodec and KitePDF, so the suite
   needs neither project.
+- **Conformance (step 7, S2).** Release tarballs, not repository checkouts, pin each set, as
+  their hosts are the ones CI reaches; `fetch.py` checks each SHA-256. Expected outcomes come from
+  the reference tools rather than from each project's own test expectations, which live in code
+  (Go, CPython, libarchive) rather than data. zstd is the exception: its folders say which files
+  must fail, and the packaged zstd 1.5.5 predates three of its 1.5.6 files, so the `zstandard`
+  module decodes the rest. The test is a ratchet over `status.tsv`, which lists the 96 of 505 files
+  that differ with a reason each; the first run found one bug (ZIP directories marked only by
+  attribute), fixed with it. The rest are features (LHA, RPM, mtree, 7z BCJ2 and zstd, multi-volume
+  RAR, zisofs), Stage 2's layer removal, name-charset choices, and eight cases to investigate.
 - **Findings.** On Node, zstd decodes 40 times and PPMd 9 times slower than on the JVM; on
   the JVM bzip2 allocates 3.8 MB to decode 64 KiB. These are Stage 4 leads.
 

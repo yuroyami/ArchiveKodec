@@ -142,24 +142,54 @@ jobs:
           path: benchmarks/build/results.json
           retention-days: 14
 
+  conformance:
+    name: Conformance corpora
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Cache the conformance downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: conformance/build/downloads
+          key: conformance-${{ hashFiles('conformance/sets.json') }}
+      - name: Install the Android SDK for the project model
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Download and unpack the conformance sets
+        run: python3 -I conformance/fetch.py
+      - name: Compare every file with the reference outcomes
+        env:
+          ARCHIVEKODEC_CONFORMANCE: ${{ github.workspace }}/conformance
+        run: ./kotlin test -m archivekodec -p jvm --include-classes 'io.github.yuroyami.archivekodec.ConformanceTest'
+
   verification:
     name: Verification
-    needs: [portable, apple, windows, benchmarks]
+    needs: [portable, apple, windows, benchmarks, conformance]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Require every platform lane and the benchmark check to pass
+      - name: Require every platform lane, the benchmark check and the conformance corpora to pass
         env:
           PORTABLE_RESULT: ${{ needs.portable.result }}
           APPLE_RESULT: ${{ needs.apple.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           BENCHMARK_RESULT: ${{ needs.benchmarks.result }}
+          CONFORMANCE_RESULT: ${{ needs.conformance.result }}
         run: |
           test "$PORTABLE_RESULT" = success
           test "$APPLE_RESULT" = success
           test "$WINDOWS_RESULT" = success
           test "$BENCHMARK_RESULT" = success
+          test "$CONFORMANCE_RESULT" = success
 
   docs:
     name: Build documentation
