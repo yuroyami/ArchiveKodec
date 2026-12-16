@@ -289,9 +289,30 @@ jobs:
       - name: Run the common tests on the device
         run: python3 integration-tests/android-device/run.py
 
+  small-heap:
+    name: Codecs in a small heap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Install the required Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Stream 128 MiB through every codec in a 40 MiB heap
+        env:
+          ARCHIVEKODEC_SMALL_HEAP: "1"
+        run: ./kotlin test -m archivekodec -p jvm --include-classes 'io.github.yuroyami.archivekodec.codec.SmallHeapCodecTest'
+
   verification:
     name: Verification
-    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes]
+    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes, small-heap]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -307,6 +328,7 @@ jobs:
           CONFORMANCE_RESULT: ${{ needs.conformance.result }}
           DIFFERENTIAL_RESULT: ${{ needs.differential.result }}
           SIZE_PROBES_RESULT: ${{ needs.size-probes.result }}
+          SMALL_HEAP_RESULT: ${{ needs.small-heap.result }}
         run: |
           test "$PORTABLE_RESULT" = success
           test "$APPLE_RESULT" = success
@@ -317,6 +339,7 @@ jobs:
           test "$CONFORMANCE_RESULT" = success
           test "$DIFFERENTIAL_RESULT" = success
           test "$SIZE_PROBES_RESULT" = success
+          test "$SMALL_HEAP_RESULT" = success
 
   docs:
     name: Build documentation
