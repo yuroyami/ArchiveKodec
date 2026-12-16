@@ -196,6 +196,86 @@ whose sink is null.
 Order: `readEach` and the 7z chain first (the small-heap rows), then LZX, then RAR, then
 `RandomAccessSink`.
 
+## Step 9 in detail: `open` through a compression layer, and initramfs segments
+
+**Where it is.** `open` already removes every layer the registry installs (gzip, bzip2, xz, lzip,
+Unix compress, lzop, zstd, LZ4, framed Snappy), but it decodes the layer whole into an array and
+opens the inner archive over that snapshot; `open(source)` also reads the whole compressed source
+into memory first. `InitramfsReader` refuses compressed segments. Decoders are push-only
+(`decompress(source, sink)`), and common code has no threads, so an inner reader cannot pull
+decoded bytes: whatever reads the inner archive must be fed by the decoder's sink.
+
+**Detection pass.** `open` decodes the layer, streaming its input from the source, into a capped
+collector (8 MiB, the CAB folder threshold). If the stream ends inside the cap, the collected
+bytes are the snapshot and everything happens exactly as today. Otherwise the decode is stopped
+(a private `Throwable` that no decoder catches) and the inner format is sniffed from the head:
+
+- **TAR** opens as a layered reader fed by `TarStreamSink`.
+- **cpio** opens as a layered reader fed by a new `CpioStreamSink`.
+- **Anything else** (ZIP, 7z, ISO, ar, ...) needs random access, or a name table that may be
+  large (ar), so it is decoded whole as today, under `maxUncompressedBytes`. This is the documented
+  exception; decompress such a layer to a file first to read it in bounded memory.
+
+**Layered reader.** It owns the compressed source and re-decodes from the start for each pass,
+with memory near the decoder's window and one header:
+
+- `entries()`: one pass through the stream sink, discarding data; the listing is cached.
+- `read(entry, sink)`: a pass that forwards the entry's data and stops right after it.
+- `read(entry)`: the same into an array, under the read's limits.
+- `readEach`: one pass for all the wanted entries, in archive order.
+
+Hard links read their target's data as the random-access readers do. For TAR, that is the last
+earlier member with the link's name. For cpio, it is the group's last nonempty payload within
+the segment, which the listing pass records from the device and inode key the stream sink
+exposes (an internal accessor). When the forward parser refuses a feature that the random-access
+reader accepts (TAR sparse members), `open` falls back to decoding whole, so no archive that opens
+today stops opening.
+
+Offsets in parser errors are decoded-stream offsets and in decoder errors compressed ones, as
+today. `entries()` of the layered reader equals the snapshot reader's for the same archive: a
+parity test forces the layered route with an internal threshold of zero.
+
+**`CpioStreamSink`** is the push-side partner of `CpioStreamReader`, as `TarStreamSink` is for
+TAR. Rather than a second parser, it drives a `CpioStreamReader` over a queue of pushed bytes and
+calls the reader only when the queue holds enough for the step: one header (128 KiB covers the
+110-byte header, a 64 KiB name and padding), or the bytes of data it asks for. At `finish` the
+queue is drained to the end. The reader thus never sees a short read that is not the real end,
+memory stays near one header plus one pushed piece, and the sink inherits every check of the
+reader. ar gets no sink: its GNU name table may be 16 MiB, which would set the lookahead.
+
+**Initramfs.** The kernel's initramfs is a sequence of segments, each either plain newc/crc
+records or one compressed stream holding them (gzip, bzip2, LZMA, xz, lzop, LZ4 legacy, zstd),
+with zero padding between. `InitramfsReader` takes an optional `CodecRegistry`; with one, a
+segment that starts with a compression magic is listed by decoding exactly one stream into a
+`CpioStreamSink`, and listing resumes after the stream's last byte. Reading an entry of a
+compressed segment decodes that segment again up to the entry. Without a registry, or for a codec
+it lacks, the reader refuses as today. Finding where a stream ends needs decoders that stop after
+one stream and report what they consumed, so an internal `MemberDecoder` interface in `base`
+(decode one stream from a `SourceBuffer`, leaving it positioned after the stream) is implemented
+by the built-in gzip, bzip2, LZMA, xz, lzop, LZ4 and zstd decoders. An LZ4 legacy stream has no
+end marker; it ends where the next 4 bytes are not a valid block size (zero padding, a cpio
+header or another magic), as in the kernel.
+
+**Tests.**
+
+- `ArchiveSmallHeapTest` gains rows that go through `ArchiveKodec.open` on a source:
+  - `open-tar-gz`, `open-tar-xz` and `open-tar-zst`, each with a 128 MiB member, read by
+    `read(entry, sink)`;
+  - `open-cpio-bz2`.
+- A parity test reads TAR and cpio fixtures through the layered route and the snapshot route,
+  comparing listings and every entry's data: hard links, a cpio hard-link group, empty files and
+  long names.
+- The sparse fallback has its own test.
+- Initramfs tests build mixed images with the reference tools (`cpio`, `gzip`, `xz --check=crc32`,
+  `zstd`, `lz4 -l`) and compare the reader's listing and data with what the tools put in. A
+  committed fixture covers targets without the tools.
+
+**Order.**
+
+1. `CpioStreamSink`.
+2. The layered reader and the detection pass in `open`.
+3. `MemberDecoder` and the initramfs segments.
+
 ## Plan
 
 1. **Acceptance test for codecs** with the gaps as a ratchet (this document's table). Done first,
@@ -208,5 +288,6 @@ Order: `readEach` and the 7z chain first (the small-heap rows), then LZX, then R
 7. **Archive acceptance test** with gaps as a ratchet; each reader's `read(entry, sink)` streams.
 8. **Solid folders** (7z, CAB) stream; 7z filter chains, CAB LZX and compressed RAR stream;
    `RandomAccessSink`.
-9. **`open` removes every compression layer** with bounded memory; initramfs segments.
+9. **`open` removes every compression layer** with bounded memory; initramfs segments. See
+   "Step 9 in detail".
 10. **Encoder memory** and **64-bit sizes** checks that the earlier steps leave open.
