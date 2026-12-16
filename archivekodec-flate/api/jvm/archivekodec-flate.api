@@ -138,6 +138,15 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy
 	public static fun values ()[Lio/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy;
 }
 
+public final class io/github/yuroyami/archivekodec/codec/deflate/FlateCodecs {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/FlateCodecs;
+	public static final fun getALL ()Ljava/util/List;
+	public static final fun getDEFLATE ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getDEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getGZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getZLIB ()Lio/github/yuroyami/archivekodec/codec/Codec;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/deflate/Inflate {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/Inflate;
 	public final fun decodeRange ([BIILio/github/yuroyami/archivekodec/codec/deflate/InflateOptions;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)Lio/github/yuroyami/archivekodec/codec/deflate/InflateResult;

@@ -122,5 +122,24 @@ module gets a `<Name>Codecs` object listing its decoders and encoders, for regis
   module is one manifest table plus `project.yaml`. The step generates five files, not seven: the
   umbrella's own settings, `io`, `crypto` and `js` stay hand-written, as D1 allows.
 
+- **Step 2 is done.** `archivekodec-document`, `-brotli`, `-zstd`, `-bzip2`, `-ppmd`, `-lzma` and
+  `-fast` hold their packages, with a proof test each: no other module's class is reachable,
+  every codec round-trips through the module's object and a registry built from it, and the jar
+  describes its JVM module. `crypto-builtin`, the one codec-layer module with platform sources,
+  moves first in step 3, beside its two users, ZIP and 7z.
+
+  Decisions:
+  - D4's per-module objects came with the move, not in step 4, because without them a module on
+    its own has no public way in: the codec objects are `@InternalArchiveKodecApi`. They are
+    `DocumentCodecs` (in a new `codec.document` package), `BrotliCodecs`, `ZstdCodecs`,
+    `Bzip2Codecs`, `PpmdCodecs`, `LzmaCodecs`, `FastCodecs` (in `codec.fast`) and, for the
+    module split in Stage 1, `FlateCodecs`. `ModuleCodecsTest` checks they are the `Codecs`
+    members.
+  - RAR drives PPMd var.H through a narrow `RarPpmd`/`RarPpmdCoder` pair, so the model, its heap
+    and its coders stay internal to `archivekodec-ppmd`. The PPMd tests observe restarts and
+    cut-offs through a `PpmdModelStats` interface, not the heap.
+  - The umbrella's tests keep testing the codecs: the helpers they reach are
+    `@InternalArchiveKodecApi` public, like Stage 1's.
+
 Out of reach here: moving ImageKodec and KitePDF onto the new modules (other repositories), and
 running the size probes for Apple targets.

@@ -11,7 +11,10 @@ the `ArchiveLimits` checks. It does no file I/O and depends on `kotlin-stdlib` o
 Some of this now lives in modules of its own, which this one depends on and exports, so a
 dependency on `archivekodec` sees all of it: `archivekodec-base` (the contracts, checksums,
 limits and exceptions), `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api`
-(the reader contract and format registries) and `archivekodec-unix` (TAR, ar, cpio). A consumer
+(the reader contract and format registries), `archivekodec-unix` (TAR, ar, cpio), and one module
+for each codec family: `archivekodec-document` (LZW, PackBits, PalmDoc, HUFF/CDIC),
+`archivekodec-brotli`, `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
+`archivekodec-lzma` (LZMA, LZMA2, xz, lzip) and `archivekodec-fast` (LZ4, Snappy, LZO). A consumer
 that needs only those can depend on them alone.
 
 ZIP reads ZipCrypto and WinZip AES and writes WinZip AES, and the 7z reader decrypts AES-256.

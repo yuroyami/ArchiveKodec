@@ -44,33 +44,61 @@ depends = ["archive-api"]
 packages = ["archive.tar", "archive.cpio", "archive.ar"]
 
 [document]
+dir = "archivekodec-document"
+pom = "ArchiveKodec document codecs"
+jvm = "io.github.yuroyami.archivekodec.document"
+description = "LZW (TIFF, PDF, GIF and Unix compress), PackBits, PalmDoc and MOBI HUFF/CDIC for ArchiveKodec: the codecs of document and image formats. kotlin-stdlib only."
 depends = ["base"]
-packages = ["codec.lzw", "codec.packbits", "codec.palmdoc", "codec.huffcdic"]
+packages = ["codec.document", "codec.lzw", "codec.packbits", "codec.palmdoc", "codec.huffcdic"]
 
 # Brotli's static dictionary ships DEFLATE-packed.
 [brotli]
+dir = "archivekodec-brotli"
+pom = "ArchiveKodec Brotli"
+jvm = "io.github.yuroyami.archivekodec.brotli"
+description = "Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
 depends = ["base", "flate"]
 packages = ["codec.brotli"]
 
 [zstd]
+dir = "archivekodec-zstd"
+pom = "ArchiveKodec Zstandard"
+jvm = "io.github.yuroyami.archivekodec.zstd"
+description = "Zstandard (RFC 8878) for ArchiveKodec: whole-array and streaming encode and decode, concatenated and skippable frames. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.zstd"]
 
 [bzip2]
+dir = "archivekodec-bzip2"
+pom = "ArchiveKodec bzip2"
+jvm = "io.github.yuroyami.archivekodec.bzip2"
+description = "bzip2 for ArchiveKodec: whole-array and streaming encode and decode, multi-stream files included. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.bzip2"]
 
 [ppmd]
+dir = "archivekodec-ppmd"
+pom = "ArchiveKodec PPMd"
+jvm = "io.github.yuroyami.archivekodec.ppmd"
+description = "PPMd variant H (7z) and variant I (ZIP) for ArchiveKodec: encode and decode. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.ppmd"]
 
 [lzma]
+dir = "archivekodec-lzma"
+pom = "ArchiveKodec LZMA"
+jvm = "io.github.yuroyami.archivekodec.lzma"
+description = "LZMA, LZMA2, xz, lzip and the BCJ and delta filters for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.lzma"]
 
 [fast]
+dir = "archivekodec-fast"
+pom = "ArchiveKodec LZ4, Snappy and LZO"
+jvm = "io.github.yuroyami.archivekodec.fast"
+description = "The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X with the lzop container. kotlin-stdlib only."
 depends = ["base"]
-packages = ["codec.lz4", "codec.snappy", "codec.lzo"]
+packages = ["codec.fast", "codec.lz4", "codec.snappy", "codec.lzo"]
 
 [crypto-builtin]
 depends = ["base"]

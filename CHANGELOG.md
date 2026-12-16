@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: the codecs moved out of the core into modules of their own, which the core depends on
+  and exports, so a dependency on `archivekodec` sees the same API: `archivekodec-document` (LZW,
+  PackBits, PalmDoc, HUFF/CDIC), `archivekodec-brotli`, `archivekodec-zstd`,
+  `archivekodec-bzip2`, `archivekodec-ppmd`, `archivekodec-lzma` (LZMA, LZMA2, xz, lzip, BCJ) and
+  `archivekodec-fast` (LZ4, Snappy, LZO). Each is a named JVM module
+  (`io.github.yuroyami.archivekodec.zstd` and so on).
+- Added: an object per codec module listing its codecs, for a consumer that depends on that
+  module alone: `ZstdCodecs.ZSTD`, `LzmaCodecs.XZ`, `FastCodecs.LZ4`, `DocumentCodecs.LZW`,
+  `FlateCodecs.GZIP` and the rest, each with `ALL` for `CodecRegistry.EMPTY.with(codec)`. They
+  are the same objects as the `Codecs` members of the same name.
 - Added: `ZipStreamReader` reads a ZIP forward from a non-seekable `ByteSource`, local header by
   local header, in a documented sequential profile: entries whose local header gives the sizes
   (ZIP64 included) with any method the registry binds, DEFLATE and Deflate64 entries sized by a

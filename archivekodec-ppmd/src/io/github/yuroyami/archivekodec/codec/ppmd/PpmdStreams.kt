@@ -1,0 +1,265 @@
+package io.github.yuroyami.archivekodec.codec.ppmd
+
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.util.LzOutput
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+
+/**
+ * The model memory a stream asks for is allocated up front, as the reference decoders do.
+ * It is refused above [ArchiveLimits.maxDecoderMemory], so a tiny hostile header cannot
+ * demand gigabytes, and above what one array can hold.
+ */
+private fun checkModelSize(size: Long, limits: ArchiveLimits) {
+    if (size > limits.maxDecoderMemory) {
+        throw DecompressionBombException("PPMd: model size $size B exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+    }
+    if (size > Int.MAX_VALUE - 64) throw ArchiveUnsupportedException("PPMd: model size $size B is too large")
+}
+
+/** Run [block], reporting a model or range-coder failure on malformed input as corrupt data. */
+private inline fun <T> guarded(block: () -> T): T = try {
+    block()
+} catch (e: ArchiveException) {
+    throw e
+} catch (e: RuntimeException) {
+    throw ArchiveFormatException("PPMd: corrupt data (${e::class.simpleName})")
+}
+
+/**
+ * PPMd var.I revision 1 with ZIP's framing (method 98): a 16-bit little-endian header of
+ * order - 1 (4 bits), memory in MiB - 1 (8 bits) and the restore method (4 bits), then the
+ * range-coded symbols and an end marker.
+ */
+@InternalArchiveKodecApi public object PpmdZip {
+    public fun decompress(data: ByteArray, limits: ArchiveLimits, expectedSize: Long? = null, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
+        if (data.size < 2) throw ArchiveFormatException("PPMd: missing header")
+        val header = (data[0].toInt() and 0xFF) or ((data[1].toInt() and 0xFF) shl 8)
+        val order = (header and 0xF) + 1
+        val memory = (((header ushr 4) and 0xFF) + 1).toLong() shl 20
+        val restore = header ushr 12
+        if (order < 2) throw ArchiveFormatException("PPMd: model order $order is below 2")
+        if (restore == 2) throw ArchiveUnsupportedException("PPMd: the freeze restore method is not supported")
+        if (restore > 2) throw ArchiveFormatException("PPMd: invalid restore method $restore")
+        checkModelSize(memory, limits)
+        if (expectedSize != null) limits.checkOutputSize(expectedSize)
+        val input = PpmdInput(data, 2, data.size)
+        val out = LzOutput(limits, data.size)
+        guarded {
+            val rc = RangeDecoder8(input)
+            if (!rc.init()) throw ArchiveFormatException("PPMd: invalid range coder start")
+            val model = Ppmd8(memory.toInt(), order, restore)
+            if (expectedSize != null) {
+                for (n in 0 until expectedSize) {
+                    val symbol = model.decodeSymbol(rc)
+                    if (symbol < 0) {
+                        throw ArchiveFormatException(if (symbol == -1) "PPMd: end marker after $n of $expectedSize bytes" else "PPMd: corrupt data")
+                    }
+                    out.put(symbol)
+                }
+            } else {
+                while (true) {
+                    val symbol = model.decodeSymbol(rc)
+                    if (symbol == -1) break
+                    if (symbol < 0) throw ArchiveFormatException("PPMd: corrupt data")
+                    out.put(symbol)
+                }
+                if (!rc.finishedOk) throw ArchiveFormatException("PPMd: range coder did not finish cleanly")
+            }
+            observe?.invoke(model)
+        }
+        return out.take()
+    }
+
+    /**
+     * Decode the stream read from [source] to [sink] and return the byte count. Memory is the
+     * model the header asks for, within [ArchiveLimits.maxDecoderMemory], and a window of output.
+     */
+    public fun decompress(
+        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
+        expectedSize: Long? = null,
+    ): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val first = input.read()
+        val second = input.read()
+        if (second < 0) throw ArchiveFormatException("PPMd: missing header")
+        val header = first or (second shl 8)
+        val order = (header and 0xF) + 1
+        val memory = (((header ushr 4) and 0xFF) + 1).toLong() shl 20
+        val restore = header ushr 12
+        if (order < 2) throw ArchiveFormatException("PPMd: model order $order is below 2")
+        if (restore == 2) throw ArchiveUnsupportedException("PPMd: the freeze restore method is not supported")
+        if (restore > 2) throw ArchiveFormatException("PPMd: invalid restore method $restore")
+        checkModelSize(memory, limits)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = 0)
+        out.compressedProgress = { input.streamPosition }
+        guarded {
+            val rc = RangeDecoder8(PpmdInput(ByteArray(0), 0, 0, input))
+            if (!rc.init()) throw ArchiveFormatException("PPMd: invalid range coder start")
+            val model = Ppmd8(memory.toInt(), order, restore)
+            if (expectedSize != null) {
+                // ZIP's framing: the entry's size ends the stream, as in the array decoder.
+                limits.checkOutputSize(expectedSize)
+                for (n in 0 until expectedSize) {
+                    val symbol = model.decodeSymbol(rc)
+                    if (symbol < 0) {
+                        throw ArchiveFormatException(if (symbol == -1) "PPMd: end marker after $n of $expectedSize bytes" else "PPMd: corrupt data")
+                    }
+                    out.put(symbol)
+                }
+                out.flush()
+                return out.produced
+            }
+            while (true) {
+                val symbol = model.decodeSymbol(rc)
+                if (symbol == -1) break
+                if (symbol < 0) throw ArchiveFormatException("PPMd: corrupt data")
+                out.put(symbol)
+            }
+            if (!rc.finishedOk) throw ArchiveFormatException("PPMd: range coder did not finish cleanly")
+        }
+        out.flush()
+        if (!input.atEnd()) throw ArchiveFormatException("PPMd: trailing bytes after stream", input.streamPosition)
+        return out.produced
+    }
+
+    public fun compress(data: ByteArray): ByteArray {
+        val encoder = Encoder(memoryMiB(data.size), maxOf(64, data.size / 3))
+        encoder.feed(data, 0, data.size)
+        encoder.finish()
+        return encoder.out.takeByteArray()
+    }
+
+    /** The model size [compress] picks: 1 MiB per 64 KiB of input, from 1 to 16 MiB. */
+    private fun memoryMiB(size: Int) = (size / (64 * 1024)).coerceIn(1, MAX_MEMORY_MIB)
+
+    private const val MAX_MEMORY_MIB = 16
+    private const val ORDER = 6
+
+    /** The header, then symbols as they are fed; output accumulates in [out]. */
+    private class Encoder(memoryMiB: Int, capacity: Int) {
+        val out = ByteArrayBuilder(capacity)
+        private val rc = RangeEncoder8(out)
+        private val model: Ppmd8
+
+        init {
+            val restore = Ppmd8.RESTORE_RESTART
+            val header = (ORDER - 1) or ((memoryMiB - 1) shl 4) or (restore shl 12)
+            out.append(header.toByte())
+            out.append((header ushr 8).toByte())
+            model = Ppmd8(memoryMiB shl 20, ORDER, restore)
+        }
+
+        fun feed(data: ByteArray, offset: Int, length: Int) {
+            for (i in offset until offset + length) model.encodeSymbol(rc, data[i].toInt() and 0xFF)
+        }
+
+        fun finish() {
+            model.encodeSymbol(rc, -1)
+            rc.flush()
+        }
+    }
+
+    /**
+     * Streaming [compress], with the same output: the first MiB is held, since the model's size
+     * depends on the input's below that; past it the model is the 16 MiB [compress] picks too,
+     * and output is written as it accumulates.
+     */
+    public class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private var held: ByteArray? = ByteArray(HOLD)
+        private var size = 0
+        private var encoder: Encoder? = null
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            val buffer = held
+            if (buffer != null) {
+                val n = minOf(length, HOLD - size)
+                bytes.copyInto(buffer, size, at, at + n)
+                size += n
+                at += n
+                if (size < HOLD) return
+                encoder = Encoder(MAX_MEMORY_MIB, DRAIN + 64).also { it.feed(buffer, 0, size) }
+                held = null
+            }
+            val e = encoder!!
+            while (at < end) {
+                val n = minOf(end - at, DRAIN)
+                e.feed(bytes, at, n)
+                at += n
+                if (e.out.size >= DRAIN) drain(e)
+            }
+            if (e.out.size >= DRAIN) drain(e)
+        }
+
+        /** Writes the bytes coded so far; PPMd cannot end a piece early. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            encoder?.let { drain(it) }
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            val buffer = held
+            if (buffer != null) {
+                val bytes = compress(buffer.copyOf(size))
+                sink.write(bytes, 0, bytes.size)
+                held = null
+                return
+            }
+            val e = encoder!!
+            e.finish()
+            drain(e)
+        }
+
+        private fun drain(e: Encoder) {
+            if (e.out.size == 0) return
+            val bytes = e.out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+
+        private companion object {
+            const val HOLD = MAX_MEMORY_MIB * 64 * 1024
+            const val DRAIN = 64 * 1024
+        }
+    }
+}
+
+/** PPMd var.H as 7z stores it (method 03 04 01): properties are the order and a 32-bit memory size. */
+@InternalArchiveKodecApi public object Ppmd7z {
+    public fun decompress(data: ByteArray, properties: ByteArray, size: Long, limits: ArchiveLimits, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
+        if (properties.size < 5) throw ArchiveFormatException("7z: PPMd properties are too short")
+        val order = properties[0].toInt() and 0xFF
+        val memory = (properties[1].toLong() and 0xFF) or ((properties[2].toLong() and 0xFF) shl 8) or
+            ((properties[3].toLong() and 0xFF) shl 16) or ((properties[4].toLong() and 0xFF) shl 24)
+        if (order < 2 || order > Ppmd7.MAX_ORDER) throw ArchiveFormatException("7z: invalid PPMd order $order")
+        if (memory < (1 shl 11) || memory > 0xFFFFFFFFL - 12 * 3) throw ArchiveFormatException("7z: invalid PPMd memory size $memory")
+        checkModelSize(memory, limits)
+        limits.checkOutputSize(size)
+        val input = PpmdInput(data, 0, data.size)
+        val out = LzOutput(limits, data.size)
+        guarded {
+            val rc = RangeDecoder7(input)
+            if (!rc.init()) throw ArchiveFormatException("7z: invalid PPMd range coder start")
+            val model = Ppmd7(memory.toInt(), order)
+            for (n in 0 until size) {
+                val symbol = model.decodeSymbol(rc)
+                if (symbol < 0) {
+                    throw ArchiveFormatException(if (symbol == -1) "7z: PPMd end marker after $n of $size bytes" else "7z: corrupt PPMd data")
+                }
+                out.put(symbol)
+            }
+            observe?.invoke(model)
+        }
+        return out.take()
+    }
+}

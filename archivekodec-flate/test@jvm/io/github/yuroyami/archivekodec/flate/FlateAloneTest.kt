@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.flate
 
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
+import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
@@ -50,6 +51,7 @@ class FlateAloneTest {
         assertContentEquals(data, Inflate.inflate(Deflate.encode(data), ArchiveLimits.DEFAULT))
         assertContentEquals(data, Gzip.decompress(Gzip.compress(data), ArchiveLimits.DEFAULT))
         assertContentEquals(data, Zlib.decompress(Zlib.compress(data), ArchiveLimits.DEFAULT))
+        for (codec in FlateCodecs.ALL) assertContentEquals(data, codec.decompress(codec.compress(data)), codec.id.name)
     }
 
     @Test

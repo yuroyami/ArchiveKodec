@@ -40,6 +40,13 @@ dependencies:
   - ../archivekodec-flate: exported
   - ../archivekodec-archive-api: exported
   - ../archivekodec-unix: exported
+  - ../archivekodec-document: exported
+  - ../archivekodec-brotli: exported
+  - ../archivekodec-zstd: exported
+  - ../archivekodec-bzip2: exported
+  - ../archivekodec-ppmd: exported
+  - ../archivekodec-lzma: exported
+  - ../archivekodec-fast: exported
 
 settings:
   kotlin:
@@ -223,7 +230,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix, io.github.yuroyami.archivekodec.document, io.github.yuroyami.archivekodec.brotli, io.github.yuroyami.archivekodec.zstd, io.github.yuroyami.archivekodec.bzip2, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.lzma, io.github.yuroyami.archivekodec.fast ]
   version-constant:
     enabled: true
     file: src/io/github/yuroyami/archivekodec/GeneratedVersion.kt

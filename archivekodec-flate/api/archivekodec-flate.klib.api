@@ -366,6 +366,19 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods { // i
         final fun <get-SQUASHFS_ZLIB>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB.<get-SQUASHFS_ZLIB>|<get-SQUASHFS_ZLIB>(){}[0]
 }
 
+final object io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs { // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs|null[0]
+    final val ALL // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
+    final val DEFLATE // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.DEFLATE|{}DEFLATE[0]
+        final fun <get-DEFLATE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.DEFLATE.<get-DEFLATE>|<get-DEFLATE>(){}[0]
+    final val DEFLATE64 // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.DEFLATE64|{}DEFLATE64[0]
+        final fun <get-DEFLATE64>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.DEFLATE64.<get-DEFLATE64>|<get-DEFLATE64>(){}[0]
+    final val GZIP // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.GZIP|{}GZIP[0]
+        final fun <get-GZIP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.GZIP.<get-GZIP>|<get-GZIP>(){}[0]
+    final val ZLIB // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB|{}ZLIB[0]
+        final fun <get-ZLIB>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB.<get-ZLIB>|<get-ZLIB>(){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.codec.deflate/Inflate { // io.github.yuroyami.archivekodec.codec.deflate/Inflate|null[0]
     final fun decodeRange(kotlin/ByteArray, kotlin/Int, kotlin/Int, io.github.yuroyami.archivekodec.codec.deflate/InflateOptions, kotlin/String, kotlin/Function2<io.github.yuroyami.archivekodec.codec.deflate/Inflate.Output, io.github.yuroyami.archivekodec.codec.deflate/InflateBlockListener?, kotlin/Int>): io.github.yuroyami.archivekodec.codec.deflate/InflateResult // io.github.yuroyami.archivekodec.codec.deflate/Inflate.decodeRange|decodeRange(kotlin.ByteArray;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.deflate.InflateOptions;kotlin.String;kotlin.Function2<io.github.yuroyami.archivekodec.codec.deflate.Inflate.Output,io.github.yuroyami.archivekodec.codec.deflate.InflateBlockListener?,kotlin.Int>){}[0]
     final fun inflate(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Inflate.inflate|inflate(kotlin.ByteArray){}[0]

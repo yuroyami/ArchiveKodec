@@ -1,0 +1,47 @@
+package io.github.yuroyami.archivekodec.codec.lz4
+
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.BuiltinCodec
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.ChunkedEncoderSession
+import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.codec.Encoder
+import io.github.yuroyami.archivekodec.codec.EncoderSession
+
+// One object per codec: referencing one does not initialize, or keep, the others.
+
+/** The implementation of `Codecs.LZ4`. */
+internal object Lz4Decoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
+    override val id = CodecId.LZ4
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.decodeMember(source, sink, limits)
+    override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
+        Lz4.frameDecompress(data, limits)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.frameDecompress(source, sink, limits)
+}
+
+internal object Lz4Encoding : Encoder {
+    override val id = CodecId.LZ4
+    override fun compress(data: ByteArray): ByteArray = Lz4.frameCompress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lz4.frameCompress(
+        data, options as? Lz4Options ?: throw IllegalArgumentException("$id takes Lz4Options, not ${options::class.simpleName}"),
+    )
+    override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(4 shl 20, { compress(it) }, sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
+        compress(ByteArray(0), options)
+        return ChunkedEncoderSession(4 shl 20, { compress(it, options) }, sink)
+    }
+}
+
+@InternalArchiveKodecApi public object Lz4Codec : Codec, BuiltinCodec, Decoder by Lz4Decoding, Encoder by Lz4Encoding {
+    override val id: CodecId = CodecId.LZ4
+    override val decoding: Decoder get() = Lz4Decoding
+    override val encoding: Encoder get() = Lz4Encoding
+}

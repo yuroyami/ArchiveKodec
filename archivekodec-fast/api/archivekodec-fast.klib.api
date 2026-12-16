@@ -1,0 +1,203 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:archivekodec-fast>
+final enum class io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize : kotlin/Enum<io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize> { // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize|null[0]
+    enum entry KB_256 // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.KB_256|null[0]
+    enum entry KB_64 // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.KB_64|null[0]
+    enum entry MB_1 // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.MB_1|null[0]
+    enum entry MB_4 // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.MB_4|null[0]
+
+    final val bytes // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val code // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.code|{}code[0]
+        final fun <get-code>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.code.<get-code>|<get-code>(){}[0]
+    final val entries // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize> // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize> // io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize.values|values#static(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec.lz4/Lz4Options : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options|null[0]
+    final val blockChecksum // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.blockChecksum|{}blockChecksum[0]
+        final fun <get-blockChecksum>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.blockChecksum.<get-blockChecksum>|<get-blockChecksum>(){}[0]
+    final val blockSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.blockSize|{}blockSize[0]
+        final fun <get-blockSize>(): io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
+    final val contentChecksum // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentChecksum|{}contentChecksum[0]
+        final fun <get-contentChecksum>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentChecksum.<get-contentChecksum>|<get-contentChecksum>(){}[0]
+    final val contentSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentSize|{}contentSize[0]
+        final fun <get-contentSize>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.contentSize.<get-contentSize>|<get-contentSize>(){}[0]
+    final val linkedBlocks // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.linkedBlocks|{}linkedBlocks[0]
+        final fun <get-linkedBlocks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.linkedBlocks.<get-linkedBlocks>|<get-linkedBlocks>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.<init>|<init>(){}[0]
+
+        final var blockChecksum // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockChecksum|{}blockChecksum[0]
+            final fun <get-blockChecksum>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockChecksum.<get-blockChecksum>|<get-blockChecksum>(){}[0]
+            final fun <set-blockChecksum>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockChecksum.<set-blockChecksum>|<set-blockChecksum>(kotlin.Boolean){}[0]
+        final var blockSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockSize|{}blockSize[0]
+            final fun <get-blockSize>(): io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
+            final fun <set-blockSize>(io.github.yuroyami.archivekodec.codec.lz4/Lz4BlockSize) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.blockSize.<set-blockSize>|<set-blockSize>(io.github.yuroyami.archivekodec.codec.lz4.Lz4BlockSize){}[0]
+        final var contentChecksum // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentChecksum|{}contentChecksum[0]
+            final fun <get-contentChecksum>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentChecksum.<get-contentChecksum>|<get-contentChecksum>(){}[0]
+            final fun <set-contentChecksum>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentChecksum.<set-contentChecksum>|<set-contentChecksum>(kotlin.Boolean){}[0]
+        final var contentSize // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize|{}contentSize[0]
+            final fun <get-contentSize>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize.<get-contentSize>|<get-contentSize>(){}[0]
+            final fun <set-contentSize>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.contentSize.<set-contentSize>|<set-contentSize>(kotlin.Boolean){}[0]
+        final var linkedBlocks // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks|{}linkedBlocks[0]
+            final fun <get-linkedBlocks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks.<get-linkedBlocks>|<get-linkedBlocks>(){}[0]
+            final fun <set-linkedBlocks>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.linkedBlocks.<set-linkedBlocks>|<set-linkedBlocks>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.lz4/Lz4Options // io.github.yuroyami.archivekodec.codec.lz4/Lz4Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final object io.github.yuroyami.archivekodec.codec.fast/FastCodecs { // io.github.yuroyami.archivekodec.codec.fast/FastCodecs|null[0]
+    final val ALL // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
+    final val LZ4 // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZ4|{}LZ4[0]
+        final fun <get-LZ4>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZ4.<get-LZ4>|<get-LZ4>(){}[0]
+    final val LZOP // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZOP|{}LZOP[0]
+        final fun <get-LZOP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZOP.<get-LZOP>|<get-LZOP>(){}[0]
+    final val SNAPPY // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.SNAPPY|{}SNAPPY[0]
+        final fun <get-SNAPPY>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.SNAPPY.<get-SNAPPY>|<get-SNAPPY>(){}[0]
+    final val SNAPPY_FRAMED // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.SNAPPY_FRAMED|{}SNAPPY_FRAMED[0]
+        final fun <get-SNAPPY_FRAMED>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.SNAPPY_FRAMED.<get-SNAPPY_FRAMED>|<get-SNAPPY_FRAMED>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lz4/Lz4 { // io.github.yuroyami.archivekodec.codec.lz4/Lz4|null[0]
+    final fun blockCompress(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ..., io.github.yuroyami.archivekodec.codec/EncoderMatchTable? = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4.blockCompress|blockCompress(kotlin.ByteArray;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.EncoderMatchTable?){}[0]
+    final fun blockDecompress(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/Int = ..., kotlin/Int = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4.blockDecompress|blockDecompress(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun frameCompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4.frameCompress|frameCompress(kotlin.ByteArray){}[0]
+    final fun frameCompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec.lz4/Lz4Options): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4.frameCompress|frameCompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.lz4.Lz4Options){}[0]
+    final fun frameDecompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lz4/Lz4.frameDecompress|frameDecompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun frameDecompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4.frameDecompress|frameDecompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods|null[0]
+    final val SQUASHFS_LZ4 // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4|{}SQUASHFS_LZ4[0]
+        final fun <get-SQUASHFS_LZ4>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4.<get-SQUASHFS_LZ4>|<get-SQUASHFS_LZ4>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lzo/LzoMethods { // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods|null[0]
+    final val SQUASHFS_LZO // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO|{}SQUASHFS_LZO[0]
+        final fun <get-SQUASHFS_LZO>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO.<get-SQUASHFS_LZO>|<get-SQUASHFS_LZO>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lzo/Lzop { // io.github.yuroyami.archivekodec.codec.lzo/Lzop|null[0]
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzop.compress|compress(kotlin.ByteArray){}[0]
+    final fun decodeMember(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decodeMember|decodeMember(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun isLzop(kotlin/ByteArray): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lzo/Lzop.isLzop|isLzop(kotlin.ByteArray){}[0]
+
+    final class Session : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session|null[0]
+        constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+
+        final fun finish() // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.finish|finish(){}[0]
+        final fun flush() // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.flush|flush(){}[0]
+        final fun fullFlush() // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.fullFlush|fullFlush(){}[0]
+        final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    }
+}
+
+final object io.github.yuroyami.archivekodec.codec.lzo/LzopCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lzo/LzopCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.snappy/Snappy { // io.github.yuroyami.archivekodec.codec.snappy/Snappy|null[0]
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/Snappy.compress|compress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/Snappy.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun frameCompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/Snappy.frameCompress|frameCompress(kotlin.ByteArray){}[0]
+    final fun frameDecompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/Snappy.frameDecompress|frameDecompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.snappy/SnappyCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.snappy/SnappyFramedCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.snappy/SnappyFraming { // io.github.yuroyami.archivekodec.codec.snappy/SnappyFraming|null[0]
+    final fun hasIdentifier(kotlin/ByteArray, kotlin/Int = ...): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.snappy/SnappyFraming.hasIdentifier|hasIdentifier(kotlin.ByteArray;kotlin.Int){}[0]
+}

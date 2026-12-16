@@ -2,8 +2,8 @@ package io.github.yuroyami.archivekodec.codec.rar
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7
-import io.github.yuroyami.archivekodec.codec.ppmd.RangeDecoderRar
+import io.github.yuroyami.archivekodec.codec.ppmd.RarPpmd
+import io.github.yuroyami.archivekodec.codec.ppmd.RarPpmdCoder
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 
 /**
@@ -143,8 +143,8 @@ internal class Rar29Unpacker(
     private var lowOffsetRepeats = 0
 
     private var ppmBlock = false
-    private var ppmd: Ppmd7? = null
-    private var ppmCoder: RangeDecoderRar? = null
+    private var ppmd: RarPpmd? = null
+    private var ppmCoder: RarPpmdCoder? = null
     private var ppmEscape = 2
 
     private val vm by lazy { RarVm() }
@@ -393,10 +393,10 @@ internal class Rar29Unpacker(
                 // Let the old model go first, so two never live at once.
                 ppmd = null
                 ppmdMemory = 0
-                ppmd = Ppmd7(bytes.toInt(), order)
+                ppmd = RarPpmd(bytes.toInt(), order)
                 ppmdMemory = bytes
             } else if (ppmd == null) fail("PPMd block continues a model that was never started")
-            ppmCoder = RangeDecoderRar { byte() }
+            ppmCoder = RarPpmdCoder { byte() }
             return
         }
         lastLowOffset = 0
@@ -466,13 +466,13 @@ internal class Rar29Unpacker(
             if (ppmBlock) {
                 val model = ppmd!!
                 val coder = ppmCoder!!
-                val symbol = model.decodeSymbol(coder)
+                val symbol = coder.decodeSymbol(model)
                 if (symbol < 0) fail("PPMd data is corrupt")
                 if (symbol != ppmEscape) { literal(symbol); continue }
-                when (model.decodeSymbol(coder)) {
+                when (coder.decodeSymbol(model)) {
                     0 -> readTables()
                     2 -> { newFile = true; newTables = true; return minOf(position, stop) }
-                    3 -> { readFilter { model.decodeSymbol(coder).also { if (it < 0) fail("PPMd data is corrupt") } }; stop = minOf(stop, filterStart) }
+                    3 -> { readFilter { coder.decodeSymbol(model).also { if (it < 0) fail("PPMd data is corrupt") } }; stop = minOf(stop, filterStart) }
                     4 -> {
                         var offset = 0
                         repeat(3) { offset = (offset shl 8) or ppmByte(model, coder) }
@@ -557,8 +557,8 @@ internal class Rar29Unpacker(
         return minOf(position, stop)
     }
 
-    private fun ppmByte(model: Ppmd7, coder: RangeDecoderRar): Int {
-        val value = model.decodeSymbol(coder)
+    private fun ppmByte(model: RarPpmd, coder: RarPpmdCoder): Int {
+        val value = coder.decodeSymbol(model)
         if (value < 0) fail("PPMd data is corrupt")
         return value
     }

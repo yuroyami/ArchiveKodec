@@ -1,0 +1,68 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:archivekodec-bzip2>
+final class io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options|null[0]
+    final val level // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.level.<get-level>|<get-level>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder.<init>|<init>(){}[0]
+
+        final var level // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs|null[0]
+    final val ALL // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs.ALL.<get-ALL>|<get-ALL>(){}[0]
+    final val BZIP2 // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs.BZIP2|{}BZIP2[0]
+        final fun <get-BZIP2>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Codecs.BZIP2.<get-BZIP2>|<get-BZIP2>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Encoder { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Encoder|null[0]
+    final fun compress(kotlin/ByteArray, kotlin/Int = ..., kotlin/Boolean = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Encoder.compress|compress(kotlin.ByteArray;kotlin.Int;kotlin.Boolean){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods|null[0]
+    final val SEVEN_ZIP_BZIP2 // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2|{}SEVEN_ZIP_BZIP2[0]
+        final fun <get-SEVEN_ZIP_BZIP2>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2.<get-SEVEN_ZIP_BZIP2>|<get-SEVEN_ZIP_BZIP2>(){}[0]
+}

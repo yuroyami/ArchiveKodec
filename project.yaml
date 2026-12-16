@@ -7,6 +7,13 @@ modules:
   - archivekodec-io
   - archivekodec-js
   - archivekodec-unix
+  - archivekodec-document
+  - archivekodec-brotli
+  - archivekodec-zstd
+  - archivekodec-bzip2
+  - archivekodec-ppmd
+  - archivekodec-lzma
+  - archivekodec-fast
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm

@@ -1,0 +1,59 @@
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Codec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Codec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Codecs {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Codecs;
+	public static final fun getALL ()Ljava/util/List;
+	public static final fun getBZIP2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Encoder;
+	public final fun compress ([BIZ)[B
+	public static synthetic fun compress$default (Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Encoder;[BIZILjava/lang/Object;)[B
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Methods {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Methods;
+	public final fun getSEVEN_ZIP_BZIP2 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options : io/github/yuroyami/archivekodec/codec/CodecOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()I
+	public fun hashCode ()I
+	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public final fun getLevel ()I
+	public final fun setLevel (I)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options$Companion {
+	public final fun invoke ()Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options;
+}
+

@@ -1,0 +1,40 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:archivekodec-zstd>
+final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.id.<get-id>|<get-id>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs|null[0]
+    final val ALL // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ALL|{}ALL[0]
+        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
+    final val ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD|{}ZSTD[0]
+        final fun <get-ZSTD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD.<get-ZSTD>|<get-ZSTD>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods { // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods|null[0]
+    final val SQUASHFS_ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD|{}SQUASHFS_ZSTD[0]
+        final fun <get-SQUASHFS_ZSTD>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD.<get-SQUASHFS_ZSTD>|<get-SQUASHFS_ZSTD>(){}[0]
+}
+
+final const val io.github.yuroyami.archivekodec.codec.zstd/ZSTD_WRITER_MAX_WINDOW // io.github.yuroyami.archivekodec.codec.zstd/ZSTD_WRITER_MAX_WINDOW|{}ZSTD_WRITER_MAX_WINDOW[0]
+    final fun <get-ZSTD_WRITER_MAX_WINDOW>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZSTD_WRITER_MAX_WINDOW.<get-ZSTD_WRITER_MAX_WINDOW>|<get-ZSTD_WRITER_MAX_WINDOW>(){}[0]
