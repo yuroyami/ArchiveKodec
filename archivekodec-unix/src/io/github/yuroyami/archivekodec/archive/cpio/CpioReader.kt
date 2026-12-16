@@ -8,6 +8,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
@@ -99,6 +101,32 @@ public class CpioReader private constructor(
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "cpio")
         return readListed(listed, directory.groups[listed.slotIn(this)], limits)
+    }
+
+    /**
+     * Stream the member to [sink] in pieces of at most a MiB. A crc record's byte sum is
+     * checked over the stored bytes first, so a mismatch fails before anything is written.
+     */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "cpio")
+        val group = directory.groups[listed.slotIn(this)]
+        return withEntryContext(listed.name, listed.dataOffset) {
+            val source = ownedSource.source
+            limits.checkOutputSize(listed.size)
+            limits.checkRatio(listed.size, listed.size)
+            var buffer: ByteArray? = null
+            for (record in group.records) {
+                if (record.checksum == null) continue
+                val sum = if (record.storedSize == 0L) 0L
+                    else storedSum(source, record, buffer ?: ByteArray(8192).also { buffer = it })
+                checkSum(record.entry.name, record.checksumOffset, record.checksum, sum)
+            }
+            if (listed.isDirectory || listed.size == 0L) 0L
+            else source.copyRangeTo(group.payload.entry.dataOffset, group.payload.storedSize, sink, null)
+        }
     }
 
     private fun readListed(entry: ArchiveEntry, group: Group, limits: ArchiveLimits): ByteArray = withEntryContext(entry.name, entry.dataOffset) {

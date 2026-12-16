@@ -21,6 +21,8 @@ import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
@@ -107,6 +109,31 @@ public class IsoReader(
                     out
                 }
             }
+        }
+    }
+
+    /** Stream the file's extents to [sink] in pieces of at most a MiB. */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "ISO 9660")
+        val item = directory.items[listed.slotIn(this)]
+        if (listed.isDirectory || item.target != null || item.interleaved) return super.read(listed, sink, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            limits.checkRatio(listed.size, listed.size)
+            for (i in item.extents.indices step 2) {
+                if (item.extents[i + 1] > 0) source.requireRange(item.extents[i], item.extents[i + 1])
+            }
+            var buffer: ByteArray? = null
+            for (i in item.extents.indices step 2) {
+                val length = item.extents[i + 1]
+                if (length == 0L) continue
+                val piece = buffer ?: ByteArray(minOf(listed.size, 1L shl 20).toInt()).also { buffer = it }
+                source.copyRangeTo(item.extents[i], length, sink, piece)
+            }
+            listed.size
         }
     }
 

@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
  * Browse an entire uncompressed Linux initramfs buffer of newc/crc records.
@@ -63,6 +64,9 @@ public class InitramfsReader(
 
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, limits: ArchiveLimits): ByteArray = delegate.read(entry, limits)
+
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long = delegate.read(entry, sink, limits)
 
     @Throws(ArchiveException::class)
     override fun close(): Unit = delegate.close()

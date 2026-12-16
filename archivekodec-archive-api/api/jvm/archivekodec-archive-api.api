@@ -396,6 +396,7 @@ public final class io/github/yuroyami/archivekodec/archive/RandomAccessSource$De
 }
 
 public final class io/github/yuroyami/archivekodec/archive/RandomAccessSources {
+	public static final fun copyRangeTo (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;JJLio/github/yuroyami/archivekodec/codec/ByteSink;[B)J
 	public static final fun readEntryChecked (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;JJ)[B
 	public static final fun readFully (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;JI)[B
 	public static final fun readFullyChecked (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;JJ)[B

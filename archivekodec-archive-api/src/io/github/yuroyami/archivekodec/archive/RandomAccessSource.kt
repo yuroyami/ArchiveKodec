@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import kotlin.jvm.JvmName
 import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
  * A seekable, random-access byte source. Every container reader works against this
@@ -104,6 +105,25 @@ public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
  */
 @InternalArchiveKodecApi public fun requireByteArraySize(length: Long, offset: Long? = null) {
     if (length > Int.MAX_VALUE) throw ArchiveSizeException("result of $length bytes cannot fit in one ByteArray (maximum ${Int.MAX_VALUE})", offset)
+}
+
+/**
+ * Copy [length] bytes at [offset] to [sink] in pieces of at most a MiB, after checking the
+ * whole range, and return [length]: how a reader streams stored data without holding it.
+ * [scratch], when given, is the piece buffer and sets the piece size.
+ */
+@InternalArchiveKodecApi public fun RandomAccessSource.copyRangeTo(offset: Long, length: Long, sink: ByteSink, scratch: ByteArray?): Long {
+    requireRange(offset, length)
+    if (length == 0L) return 0L
+    val buffer = scratch ?: ByteArray(minOf(length, 1L shl 20).toInt())
+    var done = 0L
+    while (done < length) {
+        val n = minOf(length - done, buffer.size.toLong()).toInt()
+        readFullyInto(offset + done, buffer, n)
+        sink.write(buffer, 0, n)
+        done += n
+    }
+    return length
 }
 
 /** Fill `into[0, count)` from [offset], which the caller has range-checked. */

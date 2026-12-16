@@ -21,6 +21,8 @@ import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
 
 /**
  * TAR reader (v7 / ustar / GNU). TAR has no compression of its own — it is a
@@ -105,14 +107,63 @@ public class TarReader(
         }
     }
 
-    private fun readListed(entry: ArchiveEntry, sparse: SparseMap?, limits: ArchiveLimits): ByteArray = withEntryContext(entry.name, entry.dataOffset) {
+    /**
+     * Stream the member to [sink] in pieces of at most a MiB: a regular member is a range of
+     * the archive, a sparse one its stored runs with zeros written for the holes between.
+     */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "TAR")
+        val slot = listed.slotIn(this)
+        return when (val link = directory.links[slot]) {
+            is ByteArray -> withEntryContext(listed.name, listed.dataOffset) {
+                limits.checkOutputSize(link.size.toLong())
+                if (link.isNotEmpty()) sink.write(link.copyOf(), 0, link.size)
+                link.size.toLong()
+            }
+            is Int -> {
+                val target = directory.entries[link]
+                withEntryContext(listed.name, listed.dataOffset) { streamListed(target, directory.sparse[link], sink, limits) }
+            }
+            is String -> throw ArchiveFormatException("TAR: hard link names '$link', which is not an earlier member", listed.dataOffset, listed.name)
+            else -> streamListed(listed, directory.sparse[slot], sink, limits)
+        }
+    }
+
+    private fun streamListed(entry: ArchiveEntry, sparse: SparseMap?, sink: ByteSink, limits: ArchiveLimits): Long = withEntryContext(entry.name, entry.dataOffset) {
         val source = ownedSource.source
+        checkListed(entry, sparse, limits)
+        if (entry.isDirectory || entry.size == 0L) return@withEntryContext 0L
+        if (sparse == null) return@withEntryContext source.copyRangeTo(entry.dataOffset, entry.size, sink, null)
+        source.requireRange(entry.dataOffset, sparse.storedSize)
+        val buffer = ByteArray(minOf(entry.size, COPY_PIECE.toLong()).toInt())
+        var stored = entry.dataOffset
+        var written = 0L
+        for (i in sparse.offsets.indices) {
+            val gap = sparse.offsets[i] - written
+            if (gap > 0) { buffer.fill(0); sink.writeZeros(gap, buffer) }
+            source.copyRangeTo(stored, sparse.lengths[i], sink, buffer)
+            stored += sparse.lengths[i]
+            written = sparse.offsets[i] + sparse.lengths[i]
+        }
+        if (entry.size > written) { buffer.fill(0); sink.writeZeros(entry.size - written, buffer) }
+        entry.size
+    }
+
+    private fun checkListed(entry: ArchiveEntry, sparse: SparseMap?, limits: ArchiveLimits) {
         limits.checkOutputSize(entry.size)
         // Holes cost no input per byte, but a sparse member's output is measured against the
         // larger of its stored bytes and the whole archive, so a small archive cannot claim
         // gigabytes of zeros under the ratio limit. A member without holes reads 1:1.
         if (sparse == null) limits.checkRatio(entry.compressedSize, entry.compressedSize)
-        else limits.checkRatio(maxOf(entry.compressedSize, source.size, 1L), entry.size)
+        else limits.checkRatio(maxOf(entry.compressedSize, ownedSource.source.size, 1L), entry.size)
+    }
+
+    private fun readListed(entry: ArchiveEntry, sparse: SparseMap?, limits: ArchiveLimits): ByteArray = withEntryContext(entry.name, entry.dataOffset) {
+        val source = ownedSource.source
+        checkListed(entry, sparse, limits)
         if (entry.isDirectory || entry.size == 0L) return@withEntryContext ByteArray(0)
         if (sparse == null) return@withEntryContext source.readEntryChecked(entry.dataOffset, entry.size)
         requireByteArraySize(entry.size, entry.dataOffset)

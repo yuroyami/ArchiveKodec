@@ -1,0 +1,147 @@
+package io.github.yuroyami.archivekodec.archive
+
+import io.github.yuroyami.archivekodec.ArchiveKodec
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.nio.file.Files
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * Stage 2 step 7: a reader that streams an entry to a sink must write exactly what [ArchiveReader.read]
+ * returns. Each row archives a small tree with a reference tool (skipped when the tool is missing)
+ * and compares the two reads for every entry. The tree has an empty file, a file larger than the
+ * 1 MiB pieces readers copy in, a file with holes for GNU tar's sparse members, links and a folder.
+ */
+class SinkReadParityTest {
+    private class Row(val name: String, val output: String, vararg val command: String)
+
+    private val rows = listOf(
+        Row("tar-gnu-sparse", "a.tar", "tar", "--format=gnu", "--sparse", "-cf", "a.tar", "d"),
+        Row("tar-pax-sparse", "a.tar", "tar", "--format=pax", "--sparse", "-cf", "a.tar", "d"),
+        Row("tar-ustar", "a.tar", "tar", "--format=ustar", "-cf", "a.tar", "d"),
+        Row("cpio-crc", "a.cpio", "sh", "-c", "find d | cpio -o -H crc > a.cpio 2>/dev/null"),
+        Row("cpio-newc", "a.cpio", "sh", "-c", "find d | cpio -o -H newc > a.cpio 2>/dev/null"),
+        Row("cpio-odc", "a.cpio", "sh", "-c", "find d | cpio -o -H odc > a.cpio 2>/dev/null"),
+        Row("ar", "a.a", "sh", "-c", "ar rc a.a d/big.bin d/small.txt d/empty"),
+        Row("iso-rock-ridge", "a.iso", "xorriso", "-as", "mkisofs", "-quiet", "-R", "-J", "-o", "a.iso", "d"),
+        Row("zip-lzma", "a.zip", "7z", "a", "-tzip", "-mm=LZMA", "a.zip", "d"),
+        Row("zip-aes", "a.zip", "7z", "a", "-tzip", "-mem=AES256", "-p$PASSWORD", "a.zip", "d"),
+        Row("zip-zipcrypto", "a.zip", "7z", "a", "-tzip", "-mem=ZipCrypto", "-p$PASSWORD", "a.zip", "d"),
+        Row("7z-solid", "a.7z", "7z", "a", "-t7z", "-ms=on", "a.7z", "d"),
+        Row("7z-not-solid", "a.7z", "7z", "a", "-t7z", "-ms=off", "a.7z", "d"),
+        Row("squashfs-gzip", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "gzip", "-noappend", "-quiet", "-b", "131072"),
+        Row("squashfs-xz", "a.sqfs", "mksquashfs", "d", "a.sqfs", "-comp", "xz", "-noappend", "-quiet"),
+        Row("wim-xpress", "a.wim", "wimcapture", "d", "a.wim", "--compress=xpress"),
+        Row("wim-lzx", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzx"),
+        Row("cab-mszip", "a.cab", "gcab", "-c", "-z", "--nopath", "a.cab", "d/big.bin", "d/small.txt", "d/empty"),
+    )
+
+    @Test
+    fun aReadToASinkWritesWhatAReadReturns() {
+        val dir = Files.createTempDirectory("archivekodec-parity").toFile()
+        val failures = mutableListOf<String>()
+        try {
+            val tree = File(dir, "d").apply { mkdirs() }
+            build(tree)
+            for (row in rows) {
+                if (!onPath(row.command[0]) || (row.command[0] == "sh" && !onPath(row.command[2].substringAfter("| ").substringBefore(' ')))) continue
+                val archive = runCatching { run(dir, row) }.getOrElse { println("Skipped ${row.name}: ${it.message}"); continue }
+                runCatching { compare(archive.readBytes()) }.onFailure { failures += "${row.name}: $it" }
+                archive.delete()
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+        if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
+    }
+
+    @Test
+    fun aCpioSumMismatchFailsBeforeTheSinkSeesAByte() {
+        if (!onPath("cpio")) return
+        val dir = Files.createTempDirectory("archivekodec-parity").toFile()
+        try {
+            build(File(dir, "d").apply { mkdirs() })
+            val bytes = run(dir, Row("cpio-crc", "a.cpio", "sh", "-c", "find d | cpio -o -H crc > a.cpio 2>/dev/null")).readBytes()
+            val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes.copyOf()))
+            val big = reader.entries().first { it.name.endsWith("big.bin") }
+            bytes[(big.dataOffset + big.size / 2).toInt()] = (bytes[(big.dataOffset + big.size / 2).toInt()].toInt() xor 1).toByte()
+            val damaged = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes))
+            val entry = damaged.entries().first { it.name.endsWith("big.bin") }
+            var written = 0L
+            assertFailsWith<ArchiveFormatException> { damaged.read(entry, ByteSink { _, _, n -> written += n }) }
+            assertEquals(0L, written)
+            assertFailsWith<ArchiveFormatException> { damaged.read(entry) }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun compare(bytes: ByteArray) {
+        val options = ArchiveOpenOptions { password = ArchivePasswordProvider { PASSWORD.toCharArray() } }
+        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), null, options)
+        var compared = 0
+        for (entry in reader.entries()) {
+            val whole = runCatching { reader.read(entry) }
+            val out = ByteArrayOutputStream()
+            val streamed = runCatching { reader.read(entry, ByteSink { b, o, n -> out.write(b, o, n) }) }
+            if (whole.isFailure) {
+                val failure = whole.exceptionOrNull()!!
+                check(failure is ArchiveException) { "${entry.name}: read threw $failure" }
+                check(streamed.isFailure) { "${entry.name}: read threw $failure, the sink read did not" }
+                check(streamed.exceptionOrNull()!!::class == failure::class) { "${entry.name}: read threw $failure, the sink read ${streamed.exceptionOrNull()}" }
+                continue
+            }
+            val count = streamed.getOrElse { throw AssertionError("${entry.name}: the sink read threw $it", it) }
+            assertContentEquals(whole.getOrThrow(), out.toByteArray(), entry.name)
+            assertEquals(whole.getOrThrow().size.toLong(), count, entry.name)
+            compared++
+        }
+        reader.close()
+        assertTrue(compared >= 3, "compared $compared entries")
+    }
+
+    private fun build(tree: File) {
+        val random = Random(154)
+        File(tree, "big.bin").writeBytes(ByteArray(3 * (1 shl 20) + 12_345) { i -> if (i % 7 == 0) random.nextInt().toByte() else (i / 97).toByte() })
+        File(tree, "small.txt").writeText("small text\n".repeat(40))
+        File(tree, "empty").writeBytes(ByteArray(0))
+        // Holes of 2 MiB around 70 KiB stretches of data, for the sparse TAR rows.
+        java.io.RandomAccessFile(File(tree, "holes.bin"), "rw").use { file ->
+            for (at in longArrayOf(2L shl 20, 5L shl 20)) {
+                file.seek(at)
+                file.write(ByteArray(70_000) { (it * 31 + at.toInt()).toByte() })
+            }
+            file.setLength(9L shl 20)
+        }
+        File(tree, "sub").mkdirs()
+        File(tree, "sub/inner.txt").writeText("inner\n")
+        runCatching {
+            Files.createSymbolicLink(File(tree, "link").toPath(), File("small.txt").toPath())
+            Files.createLink(File(tree, "hard.txt").toPath(), File(tree, "small.txt").toPath())
+        }
+    }
+
+    private fun run(dir: File, row: Row): File {
+        val out = File(dir, row.output).apply { delete() }
+        val process = ProcessBuilder(*row.command).directory(dir).redirectErrorStream(true).start()
+        val log = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0 && out.length() > 0) { "${row.command.joinToString(" ")} failed: ${log.takeLast(300)}" }
+        return out
+    }
+
+    private fun onPath(tool: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, tool).canExecute() }
+
+    private companion object {
+        const val PASSWORD = "parity"
+    }
+}

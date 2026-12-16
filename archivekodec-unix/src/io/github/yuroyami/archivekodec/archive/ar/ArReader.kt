@@ -7,6 +7,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
@@ -91,6 +93,20 @@ public class ArReader(
             throw ArchiveFormatException("ar: external member has ${bytes.size} bytes, the archive says ${listed.size}", entryName = listed.name)
         }
         return bytes.copyOf()
+    }
+
+    /** Stream a member stored in the archive to [sink] in pieces of at most a MiB. */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "ar")
+        if (directory.external[listed.slotIn(this)]) return super.read(listed, sink, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            limits.checkRatio(listed.size, listed.size)
+            ownedSource.source.copyRangeTo(listed.dataOffset, listed.size, sink, null)
+        }
     }
 
     private fun readListed(entry: ArchiveEntry, limits: ArchiveLimits): ByteArray = withEntryContext(entry.name, entry.dataOffset) {
