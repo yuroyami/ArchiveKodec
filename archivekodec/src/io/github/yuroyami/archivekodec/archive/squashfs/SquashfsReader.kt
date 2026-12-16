@@ -418,13 +418,15 @@ public class SquashfsReader(
 
     private fun fileBytes(item: Item, size: Long, limits: ArchiveLimits): ByteArray {
         requireByteArraySize(size)
-        val out = ByteArray(size.toInt())
+        // Allocated at the first output, once fileData has checked every block against the image.
+        var out: ByteArray? = null
         var at = 0
         fileData(item, size, limits) { bytes, offset, length ->
-            bytes.copyInto(out, at, offset, offset + length)
+            val into = out ?: ByteArray(size.toInt()).also { out = it }
+            bytes.copyInto(into, at, offset, offset + length)
             at += length
         }
-        return out
+        return out ?: ByteArray(size.toInt())
     }
 
     /** Pass a file's bytes to [emit] a block at a time: its blocks, holes as zeros, then its fragment tail. */

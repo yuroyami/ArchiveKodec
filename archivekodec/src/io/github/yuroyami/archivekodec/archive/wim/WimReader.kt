@@ -188,13 +188,15 @@ public class WimReader(
 
     /** Expand a compressed resource: a chunk offset table, then chunks compressed alone. */
     private fun chunks(resource: Resource): ByteArray {
-        val out = ByteArray(resource.size.toInt())
+        // Allocated at the first output, once chunkData has checked every chunk against the resource.
+        var out: ByteArray? = null
         var at = 0
         chunkData(resource) { bytes, offset, length ->
-            bytes.copyInto(out, at, offset, offset + length)
+            val into = out ?: ByteArray(resource.size.toInt()).also { out = it }
+            bytes.copyInto(into, at, offset, offset + length)
             at += length
         }
-        return out
+        return out ?: ByteArray(resource.size.toInt())
     }
 
     /** Pass a compressed resource's chunks to [emit] in order, reading and expanding one at a time. */
