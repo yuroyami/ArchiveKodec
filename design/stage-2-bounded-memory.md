@@ -130,6 +130,53 @@ The read side, by reader:
 - **RAR**: the stored method copies ranges; compressed methods keep their window (up to the
   header's dictionary size, within `maxDecoderMemory`) and write as they decode.
 
+## Step 8 in detail: solid folders, filters, LZX, RAR, `RandomAccessSink`
+
+Step 7 left four readers that hold a whole folder or member before writing. Step 8 makes them
+stream, and adds the one-pass visit the solid formats need to stay linear.
+
+**One pass over many entries.** Streaming a solid folder per entry decodes the folder prefix
+again for every entry: quadratic for an extraction loop. A new `ArchiveReader.readEach(entries,
+limits, open)` reads the listed `entries` in archive order, calling `open(entry)` for the sink of
+each (null skips the entry). The default reads each entry with `read(entry, sink, limits)`. 7z
+overrides it to decode each folder once, routing every file's range to its sink; CAB does the
+same for its folders. `extract` in `archivekodec-io` moves onto it, so extracting a solid archive
+decodes each folder once with memory bounded by the decoder's window.
+
+**7z.** `streamFolder` generalises from one coder to a chain: the packed stream, AES if present,
+one decoder, then output filters applied as sink wrappers. Delta keeps 256 bytes of history. The
+branch filters with aligned instructions (x86 via a stateful converter that holds back its last
+four bytes, PowerPC, SPARC, ARM, ARM64, IA-64) run over pieces whose length is a multiple of the
+alignment, with the stream position as the start. ARM Thumb, whose 4-byte calls sit on 2-byte
+boundaries, keeps the whole route. Solid folders stream per entry (decode to the entry's range,
+discard before) when read alone, and once per folder through `readEach`.
+
+**CAB LZX.** `Lzx` decodes frame by frame from a byte source into its window and writes each
+frame, after the E8 translation that applies to the first 32768 frames, to the sink. The CAB
+reader feeds it the folder's data blocks as one stream, checking each block's checksum as it
+is read.
+
+**RAR.** Both unpackers take their input from a `SourceBuffer` over the member's packed range and
+write decoded bytes from their window to a sink. RAR5 filters (delta, E8, E8E9, ARM) apply to a
+range of output that ends at most a filter block (4 MiB) past the write position: output is held
+back until every filter that covers it has run, so memory is the window plus one filter block.
+RAR 2.9 VM filters work the same way on its 4 MiB window. Solid members keep the unpacker across
+reads as today.
+
+**`RandomAccessSink`** joins `archive-api`: `write(offset, bytes, from, length)`, `size`,
+`close`, with an in-memory implementation and a JVM file one in `archivekodec-io`, ready for the
+Stage 6 writers that patch forward pointers (7z, ISO).
+
+**Tests.** `ArchiveSmallHeapTest` gains `7z-solid` (several files with the 128 MiB one last, read
+by `readEach`) and `7z-bcj`. LZX and compressed RAR have no free writer for a 128 MiB archive;
+their streaming is covered by `SinkReadParityTest` over the existing fixtures and a JVM test that
+bounds allocation while reading the largest fixture member. `readEach` gets a contract test over
+every reader: it writes what `read` returns for each entry, in archive order, and skips entries
+whose sink is null.
+
+Order: `readEach` and the 7z chain first (the small-heap rows), then LZX, then RAR, then
+`RandomAccessSink`.
+
 ## Plan
 
 1. **Acceptance test for codecs** with the gaps as a ratchet (this document's table). Done first,
