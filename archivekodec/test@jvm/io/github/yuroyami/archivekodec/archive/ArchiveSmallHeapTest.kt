@@ -161,10 +161,6 @@ class ArchiveSmallHeapTest {
 
         /** Stage 2's work list for readers. */
         val KNOWN: Map<String, String> = mapOf(
-            "zip-lzma" to "the LZMA method binding decodes in memory",
-            "zip-ppmd" to "the PPMd method binding decodes in memory",
-            "zip-zipcrypto" to "decrypts the member whole",
-            "zip-aes" to "decrypts the member whole",
             "7z-copy" to "reads the folder whole",
             "7z-lzma2" to "decodes the folder whole",
             "squashfs-gzip" to "decodes the file whole",

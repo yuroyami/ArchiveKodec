@@ -2,7 +2,9 @@ package io.github.yuroyami.archivekodec.codec.lzma
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodInput
@@ -12,7 +14,11 @@ import io.github.yuroyami.archivekodec.util.LzOutput
 /** The archive wire methods that LZMA, LZMA2 and the 7z filters decode. */
 internal object LzmaMethods {
     /** ZIP method 14: ZIP's own LZMA header, then one LZMA stream of the entry's size. */
-    val ZIP_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes -> ZipLzma.decompress(bytes, input.limits, input.expectedSize) }
+    val ZIP_LZMA: MethodDecoder = StreamingMethod(
+        CodecId.LZMA,
+        { input, bytes -> ZipLzma.decompress(bytes, input.limits, input.expectedSize) },
+        { input, sink -> ZipLzma.decompress(input.source, sink, input.limits, input.expectedSize) },
+    )
 
     /** 7z's LZMA coder (`030101`): five property bytes, then a raw LZMA stream. */
     val SEVEN_ZIP_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes ->
@@ -70,4 +76,19 @@ internal object LzmaMethods {
 
     /** SquashFS compressor 4: one `.xz` stream per block. */
     val SQUASHFS_XZ: MethodDecoder = ArrayMethod(CodecId.XZ) { input, bytes -> Xz.decompress(bytes, input.limits) }
+}
+
+/**
+ * A method decoder with an array route for whole reads and a streaming one for reads to a sink,
+ * whose memory is the method's window rather than its output.
+ */
+@OptIn(ExperimentalArchiveImplementation::class)
+private class StreamingMethod(
+    override val id: CodecId,
+    private val array: (MethodInput, ByteArray) -> ByteArray,
+    private val stream: (MethodInput, ByteSink) -> Long,
+) : MethodDecoder {
+    private val whole = ArrayMethod(id, array)
+    override fun decode(input: MethodInput, sink: ByteSink): Long = stream(input, sink)
+    override fun decodeToArray(input: MethodInput): ByteArray = whole.decodeToArray(input)
 }

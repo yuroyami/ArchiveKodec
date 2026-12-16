@@ -429,4 +429,33 @@ internal object ZipLzma {
         if (rc.position != input.size) throw ArchiveFormatException("ZIP LZMA: trailing bytes after stream", rc.position.toLong())
         return out.take()
     }
+
+    /**
+     * Decode one ZIP LZMA member read from [source] to [sink]: [size] bytes, or up to the end
+     * marker when [size] is -1. Output leaves through a window of the dictionary, or of the
+     * size when that is smaller, which [ArchiveLimits.maxDecoderMemory] bounds.
+     */
+    fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits, size: Long): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val header = ByteArray(9)
+        input.readFully(header, 0, 9, "ZIP LZMA header")
+        val propertiesLength = (header[2].toInt() and 0xFF) or (header[3].toInt() and 0xFF shl 8)
+        if (propertiesLength != 5) throw ArchiveFormatException("ZIP LZMA: properties length $propertiesLength is not 5", 2)
+        val properties = LzmaProperties.of(header[4].toInt() and 0xFF, 4)
+        val dictionary = maxOf(4096L, readI32Le(header, 5).toLong() and 0xFFFFFFFFL)
+        if (size >= 0) limits.checkOutputSize(size)
+        val window = if (size >= 0) minOf(dictionary, maxOf(size, 4096L)) else dictionary
+        if (window > limits.maxDecoderMemory) {
+            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                "ZIP LZMA: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
+        val rc = RangeDecoder(input)
+        out.compressedProgress = { rc.offset }
+        decodeLzma(rc, LzmaModel.checked(properties, limits), out, size, dictionary, markerAllowed = true)
+        rc.release()
+        out.flush()
+        if (!input.atEnd()) throw ArchiveFormatException("ZIP LZMA: trailing bytes after stream", input.streamPosition)
+        return out.produced
+    }
 }

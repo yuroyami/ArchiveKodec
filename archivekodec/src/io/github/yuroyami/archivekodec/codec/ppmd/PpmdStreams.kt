@@ -80,6 +80,7 @@ internal object PpmdZip {
      */
     fun decompress(
         source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
+        expectedSize: Long? = null,
     ): Long {
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
         val first = input.read()
@@ -99,6 +100,19 @@ internal object PpmdZip {
             val rc = RangeDecoder8(PpmdInput(ByteArray(0), 0, 0, input))
             if (!rc.init()) throw ArchiveFormatException("PPMd: invalid range coder start")
             val model = Ppmd8(memory.toInt(), order, restore)
+            if (expectedSize != null) {
+                // ZIP's framing: the entry's size ends the stream, as in the array decoder.
+                limits.checkOutputSize(expectedSize)
+                for (n in 0 until expectedSize) {
+                    val symbol = model.decodeSymbol(rc)
+                    if (symbol < 0) {
+                        throw ArchiveFormatException(if (symbol == -1) "PPMd: end marker after $n of $expectedSize bytes" else "PPMd: corrupt data")
+                    }
+                    out.put(symbol)
+                }
+                out.flush()
+                return out.produced
+            }
             while (true) {
                 val symbol = model.decodeSymbol(rc)
                 if (symbol == -1) break

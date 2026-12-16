@@ -83,12 +83,16 @@ public interface ArchiveReader {
      * Read one entry's uncompressed bytes into [sink] in chunks rather than one array, and
      * return the number written. [limits] are checked before every write.
      *
-     * ZIP streams stored, DEFLATE, Deflate64, bzip2, zstd and xz members that are not
-     * encrypted and whose sizes are in the central directory: the input is read as the
-     * decoder needs it and the output written as it is produced, so neither side has to fit
-     * in memory (raise [ArchiveLimits.maxUncompressedBytes] above its 2 GiB default for a
-     * larger output). Their CRC-32 is checked at the end, after the data was written. Other members and readers read the whole entry
-     * first and then write it, which is also this default.
+     * The built-in readers stream: the input is read as the decoder needs it and the output
+     * written as it is produced, so neither side has to fit in memory (raise
+     * [ArchiveLimits.maxUncompressedBytes] above its 2 GiB default for a larger output). TAR,
+     * ar, cpio and ISO 9660 copy stored data in pieces of at most a MiB. ZIP streams every
+     * built-in method whose sizes are in the central directory, decrypting ZipCrypto and
+     * WinZip AES on the way; a WinZip AES member's authentication code is checked over the
+     * whole ciphertext before anything is decrypted. A CRC-32 or a cpio byte sum computed over
+     * the output is checked at the end, after the data was written. Members a reader cannot
+     * stream, and other readers, read the whole entry first and then write it, which is also
+     * this default.
      *
      * @throws ArchiveException for the listing, decoding, integrity and limit failures documented by [read],
      *   and for failures the sink reports. Output written before a failure stays written.
