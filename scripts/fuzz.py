@@ -9,7 +9,9 @@ output folder; keep each one as a test fixture once it is fixed.
   python3 scripts/fuzz.py archive                    # every archive format, detected
   python3 scripts/fuzz.py archive --format zip       # one format, chosen by id
   python3 scripts/fuzz.py codec --codec zstd --seconds 3600
+  python3 scripts/fuzz.py list                       # every target, as a CI matrix in JSON
 """
+import json
 import argparse
 import hashlib
 import http.client
@@ -28,14 +30,18 @@ JAZZER = {
     "jazzer": "5b04a75bfd3dedd1ef38366561d0182e6cfb9bf4aed2dd3dc811fa6922ddc8bb",
     "jazzer-api": "71f8492434a612bb4d6be26b1fcd408d284204637df8dd5570805fca48968da4",
 }
-# Only the jar: a full build also resolves the test dependencies of every platform.
-CORE_TASK = ":archivekodec:jarJvm"
-CORE_JAR = ROOT / "build/tasks/_archivekodec_jarJvm/archivekodec-jvm.jar"
+# Only the jars: a full build also resolves the test dependencies of every platform. The core
+# exports the modules split from it, so the harnesses need all of their jars.
+CORE_MODULES = ("archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix")
+CORE_TASKS = tuple(f":{module}:jarJvm" for module in CORE_MODULES)
+CORE_JARS = tuple(ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in CORE_MODULES)
 WORK = ROOT / "build/fuzz"
 
 
 def run(*args, **kwargs):
-    print("Running " + " ".join(str(a) for a in args[:4]) + (" ..." if len(args) > 4 else ""), flush=True)
+    """Run a command; its output and this progress line go to stderr, so `list` keeps stdout for JSON."""
+    print("Running " + " ".join(str(a) for a in args[:4]) + (" ..." if len(args) > 4 else ""), file=sys.stderr, flush=True)
+    kwargs.setdefault("stdout", sys.stderr)
     return subprocess.run([str(a) for a in args], check=True, **kwargs)
 
 
@@ -85,7 +91,7 @@ def kotlin_stdlib():
         if "sources" not in jar.name and "javadoc" not in jar.name
     ]
     if not jars:
-        raise RuntimeError(f"No kotlin-stdlib jar in the Kotlin Toolchain cache; run ./kotlin task {CORE_TASK} first")
+        raise RuntimeError(f"No kotlin-stdlib jar in the Kotlin Toolchain cache; run ./kotlin task :archivekodec:jarJvm first")
 
     def version(jar):
         return [int(part) if part.isdigit() else -1 for part in jar.parent.name.replace("-", ".").split(".")]
@@ -95,7 +101,7 @@ def kotlin_stdlib():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=("archive", "codec"))
+    parser.add_argument("target", choices=("archive", "codec", "list"))
     parser.add_argument("--format", help="archive: a format id such as zip or seven_zip (default: detect)")
     parser.add_argument("--codec", default="deflate", help="codec: a codec id such as zstd (default: deflate)")
     parser.add_argument("--seconds", type=int, default=600, help="how long to run (default: 600)")
@@ -105,9 +111,10 @@ def main():
 
     if not args.skip_build:
         kotlin = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
-        run(kotlin, "task", CORE_TASK, cwd=ROOT)
-    if not CORE_JAR.is_file():
-        raise RuntimeError(f"No core jar at {CORE_JAR}. Run without --skip-build.")
+        run(kotlin, "task", *CORE_TASKS, cwd=ROOT)
+    missing = [jar for jar in CORE_JARS if not jar.is_file()]
+    if missing:
+        raise RuntimeError(f"No jar at {missing[0]}. Run without --skip-build.")
     stdlib = kotlin_stdlib()
     jazzer, api = jazzer_jar("jazzer"), jazzer_jar("jazzer-api")
 
@@ -115,7 +122,15 @@ def main():
     shutil.rmtree(classes, ignore_errors=True)
     classes.mkdir(parents=True)
     sources = sorted((ROOT / "fuzz/src").glob("*.java"))
-    run("javac", "-d", classes, "-cp", os.pathsep.join(map(str, (CORE_JAR, stdlib, api))), *sources)
+    run("javac", "-d", classes, "-cp", os.pathsep.join(map(str, (*CORE_JARS, stdlib, api))), *sources)
+
+    if args.target == "list":
+        listed = subprocess.run(["java", "-cp", os.pathsep.join(map(str, (*CORE_JARS, stdlib, classes))), "Targets"],
+                                check=True, capture_output=True, text=True).stdout.split()
+        targets = [{"target": "archive", "id": "any"}]
+        targets += [{"target": target, "id": id} for target, id in zip(listed[::2], listed[1::2])]
+        print(json.dumps({"include": targets}))
+        return
 
     name = f"archive-{args.format or 'any'}" if args.target == "archive" else f"codec-{args.codec}"
     corpus = WORK / "corpus" / name
@@ -128,7 +143,7 @@ def main():
     target_class = "ArchiveFuzzer" if args.target == "archive" else "CodecFuzzer"
     # Jazzer started from its own jar ignores --cp, so every class goes on the JVM class path.
     run(
-        "java", "-cp", os.pathsep.join(map(str, (jazzer, api, CORE_JAR, stdlib, classes))),
+        "java", "-cp", os.pathsep.join(map(str, (jazzer, api, *CORE_JARS, stdlib, classes))),
         "com.code_intelligence.jazzer.Jazzer",
         f"--target_class={target_class}",
         "--instrumentation_includes=io.github.yuroyami.archivekodec.**",

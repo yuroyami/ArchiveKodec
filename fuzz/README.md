@@ -7,7 +7,7 @@ endless loop, or memory past the fuzzer's cap is a finding.
 
 | Harness | What it does |
 | --- | --- |
-| `CodecFuzzer` | Decodes the input with one codec, chosen with `-Dfuzz.codec=<id>` |
+| `CodecFuzzer` | Decodes the input with one decoder of `Codecs.REGISTRY`, chosen with `-Dfuzz.codec=<id>` |
 | `ArchiveFuzzer` | Opens the input as an archive (detected, or `-Dfuzz.format=<id>`), lists it, and reads every entry twice, so state a failed read leaves behind is exercised |
 
 Both use small limits (16 MiB of output, 64 MiB of decoder memory), so a broken limit shows long
@@ -19,9 +19,14 @@ python3 scripts/fuzz.py archive --seconds 3600 --seeds path/to/sample/archives
 python3 scripts/fuzz.py codec --codec zstd
 ```
 
-The script builds the core's JVM jar, downloads Jazzer 0.24.0 from Maven Central and checks its
+`python3 scripts/fuzz.py list` prints every target, one per decoder and format of the registries,
+as the JSON matrix the nightly workflow and the pull-request workflow (`fuzz-pr.yml`, 5 minutes per
+target) fuzz, so a new codec or format is fuzzed without a workflow edit.
+
+The script builds the core's JVM jars, downloads Jazzer 0.24.0 from Maven Central and checks its
 SHA-256, and keeps the corpus and findings under `build/fuzz/`. A finding is a `crash-*` file.
-Once it is fixed, add it as a regression test that runs on every platform.
+Once it is fixed, add it under `archivekodec/testResources@jvm/fuzz-regressions/` (see the README
+there), and a common test runs it on every platform.
 
 The release bar for 1.0, set in [#154](https://github.com/yuroyami/ArchiveKodec/issues/154), is
 30 days of continuous fuzzing with no open finding.

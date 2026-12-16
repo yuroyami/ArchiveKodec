@@ -256,6 +256,73 @@ Each step is a commit with the suites green.
 - **Findings.** On Node, zstd decodes 40 times and PPMd 9 times slower than on the JVM; on
   the JVM bzip2 allocates 3.8 MB to decode 64 KiB. These are Stage 4 leads.
 
+## Steps 8 and 9: detailed design and plan
+
+### Compliance matrix (S5)
+
+- `Feature(format, feature, support)` is a repeatable runtime annotation in common test code;
+  `Support` is `Accepted` or `Refused`. The feature table is
+  `archivekodec/testResources@jvm/compliance/features.tsv`: format, feature id, description.
+- `ComplianceMatrixTest` (JVM) walks the compiled test classes, collects the marks, and fails
+  on a mark the table does not list, or a feature marked both accepted and refused. It renders
+  `docs/compliance.md`, a summary row per format and a table per format, and fails when the
+  committed file differs; `ARCHIVEKODEC_COMPLIANCE_WRITE=1` writes it.
+- `docs/formats.md` keeps its capability tables, which say *how much* of each codec is there
+  (levels, options), and links the matrix for *what is tested*. One table cannot say both
+  without becoming unreadable.
+
+### Fuzzing (S3)
+
+- **Targets from the registries.** `fuzz/src/Targets.java` prints every decoder id of
+  `Codecs.REGISTRY` and every format id of `Formats.REGISTRY`; `scripts/fuzz.py --list` prints
+  them as a JSON matrix. `CodecFuzzer` takes a decoder by id, so decode-only codecs (HUFF/CDIC)
+  are covered. The nightly workflow builds its matrix from `--list`, so a new codec or format
+  is fuzzed without a workflow edit.
+- **Pull requests.** A `fuzz-pr` workflow runs on pull requests that change library sources:
+  it lists the targets, then fuzzes each for 5 minutes in a matrix job, seeded from the test
+  resources and the nightly corpus cache. ClusterFuzzLite, as first planned, builds harnesses
+  inside OSS-Fuzz's Docker images; this project's Kotlin Toolchain build and pinned Jazzer
+  already run on the runner, so the same harnesses run there without a second build system.
+  The difference is reporting: findings are job artifacts, not ClusterFuzzLite's SARIF.
+- **Regressions.** A finding, once fixed, goes to
+  `archivekodec/testResources@jvm/fuzz-regressions/<target>/<name>`. `scripts/fuzz.py
+  regressions` embeds every file into `archivekodec/test/.../FuzzRegressions.kt` (hex), which a
+  common test runs on every platform: each input must return within the limits or throw an
+  `ArchiveException`. A JVM test fails when the generated file is out of date; the generator is
+  that JVM test (`ARCHIVEKODEC_FUZZ_REGRESSIONS_WRITE=1`), not the script, so there is one
+  implementation. The folder starts empty: a first pass of 4 minutes over detection and 45
+  seconds over each of zstd, brotli, xz, LZ4, bzip2, PPMd and LZW found nothing. Building
+  `--list` also showed the fuzz script compiled against the core jar alone, which the module
+  split of Stage 1 step 5 had left without base, flate, archive-api and unix: fixed.
+
+### Runtime coverage (S4)
+
+- **Browsers.** `integration-tests/web-tests/run.py --browser` links the core's JS and wasmJs
+  tests and runs each in headless Chromium through Playwright: `browser.mjs` opens
+  `browser.html` over a local HTTP server, which defines Mocha-style `describe`/`it` so that
+  kotlin-test on both Kotlin/JS and Kotlin/Wasm registers its tests there, then runs them one by
+  one and reports a count. The toolchain's own wasmJs runner also uses Chromium, but gives a
+  module 30 seconds in all, which the core's 1,078 tests do not finish in; this one has no such
+  cap. A `browsers` CI job installs Playwright 1.63.0 and its Chromium.
+- **Android.** The core's Android unit tests run on the host JVM. `integration-tests/
+  android-device/run.py` runs the common tests on Android's runtime instead: it takes them as
+  the JVM build compiles them, dexes them with the library, kotlin-test and the JUnit 5
+  annotations for API 21 with D8 (from the R8 jar the size probes pin), pushes them, and runs
+  `Runner.java` with `dalvikvm`, a reflective runner that finds the JUnit 5 annotations by name.
+  Instrumented tests would need an APK and the Android Gradle plugin, which this build does not
+  use. `emulator.sh` starts an emulator with the SDK's own tools (no third-party action), and an
+  `android-device` CI job runs API 21 and the newest image. `--host` runs the same classes on
+  the local JVM, which is how the runner was checked: 1,078 passed. The emulator itself needs
+  KVM, so its first proof is CI's first run.
+
+### Plan
+
+1. Compliance matrix: annotation, table, generator test, marks across the suite, docs.
+2. Fuzz targets from the registries, nightly matrix from `--list`, `fuzz-pr` workflow.
+3. Regression corpus, generator, common test.
+4. Browser test runner and CI job.
+5. Android emulator CI job.
+
 ## Risks
 
 - **Runner noise beats the calibration.** If the re-run still flakes, the gate moves to a

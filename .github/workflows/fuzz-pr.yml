@@ -1,0 +1,100 @@
+name: Fuzz pull request
+
+# Every fuzz target, 5 minutes each, on a pull request that changes library code
+# (design/stage-1-measurement.md, S3). Targets come from the registries, as in the nightly run,
+# and each starts from the nightly corpus in the Actions cache. A finding fails the job and is
+# kept as an artifact; once fixed, it goes to archivekodec/testResources@jvm/fuzz-regressions.
+on:
+  pull_request:
+    paths:
+      - 'archivekodec*/src*/**'
+      - 'fuzz/**'
+      - 'scripts/fuzz.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  targets:
+    name: List the fuzz targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      - name: Cache the Jazzer jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/fuzz/jazzer
+          key: fuzz-jazzer-${{ hashFiles('scripts/fuzz.py') }}
+          restore-keys: fuzz-jazzer-
+      # Every decoder of Codecs.REGISTRY and every format of Formats.REGISTRY, so a new one is
+      # fuzzed without an edit here.
+      - id: list
+        run: echo "matrix=$(python3 scripts/fuzz.py list)" >> "$GITHUB_OUTPUT"
+
+  fuzz:
+    name: ${{ matrix.target }} ${{ matrix.id }}
+    needs: targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      # The jobs start together, and Maven Central refuses some of their downloads with HTTP 429.
+      # scripts/fuzz.py uses a cached jar only if its SHA-256 matches the pinned one.
+      - name: Cache the Jazzer jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/fuzz/jazzer
+          key: fuzz-jazzer-${{ hashFiles('scripts/fuzz.py') }}
+          restore-keys: fuzz-jazzer-
+      - name: Restore the corpus
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/fuzz/corpus
+          key: fuzz-corpus-${{ matrix.target }}-${{ matrix.id }}-pr-${{ github.run_id }}
+          restore-keys: fuzz-corpus-${{ matrix.target }}-${{ matrix.id }}-
+      - name: Fuzz
+        env:
+          TARGET: ${{ matrix.target }}
+          ID: ${{ matrix.id }}
+          SECONDS_EACH: 300
+        run: |
+          args=("$TARGET" --seconds "$SECONDS_EACH" --seeds archivekodec/testResources@jvm)
+          if [[ "$TARGET" == archive && "$ID" != any ]]; then args+=(--format "$ID"); fi
+          if [[ "$TARGET" == codec ]]; then args+=(--codec "$ID"); fi
+          python3 scripts/fuzz.py "${args[@]}"
+      - name: Keep the findings
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-pr-findings-${{ matrix.target }}-${{ matrix.id }}
+          path: build/fuzz/findings/
+          retention-days: 90
