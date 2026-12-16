@@ -440,7 +440,6 @@ internal object Xz {
     fun compress(data: ByteArray): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         fun u32(v: Long) { for (i in 0 until 4) out.append((v ushr (8 * i)).toByte()) }
-        fun varint(v: Long) { var x = v; while (x >= 0x80) { out.append((x or 0x80).toByte()); x = x ushr 7 }; out.append(x.toByte()) }
         val flags = byteArrayOf(0, CHECK_CRC64.toByte())
         out.append(MAGIC); out.append(flags); u32(Crc32.of(flags))
 
@@ -458,12 +457,16 @@ internal object Xz {
             for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
         }
 
+        // The index is a few bytes; it is built apart so its CRC needs no copy of the output.
+        val index = ByteArrayBuilder(16)
+        fun varint(v: Long) { var x = v; while (x >= 0x80) { index.append((x or 0x80).toByte()); x = x ushr 7 }; index.append(x.toByte()) }
         val indexStart = out.size
-        out.append(0)
+        index.append(0)
         if (compressed < 0) varint(0) else { varint(1); varint(12L + compressed + 8); varint(data.size.toLong()) }
-        while ((out.size - indexStart) % 4 != 0) out.append(0)
-        val index = out.toByteArray().copyOfRange(indexStart, out.size)
-        u32(Crc32.of(index))
+        while (index.size % 4 != 0) index.append(0)
+        val indexBytes = index.takeByteArray()
+        out.append(indexBytes)
+        u32(Crc32.of(indexBytes))
         val backward = byteArrayOf(0, 0, 0, 0, 0, CHECK_CRC64.toByte())
         val backwardSize = (out.size - indexStart) / 4 - 1
         for (i in 0 until 4) backward[i] = (backwardSize ushr (8 * i)).toByte()

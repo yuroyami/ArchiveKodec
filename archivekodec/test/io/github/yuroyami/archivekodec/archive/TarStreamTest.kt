@@ -259,4 +259,22 @@ class TarStreamTest {
         assertEquals(files.map { it.first }, seen.keys.toList())
         for ((name, data) in files) assertContentEquals(data, seen.getValue(name).takeByteArray())
     }
+
+    @Test
+    fun aTimeOutsideTheUstarFieldGoesInAPaxRecord() {
+        for (time in listOf(-86_400L, 0x2_0000_0000L, 0L, 1_700_000_000L)) {
+            val out = ByteArrayBuilder()
+            TarStreamWriter(ByteSink { b, o, n -> out.append(b, o, n) }).apply {
+                putFile("f", 1, ByteSource.of(byteArrayOf(3)), modificationTime = time); finish()
+            }
+            val bytes = out.takeByteArray()
+            TarReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
+                val entry = reader.entries().single()
+                assertEquals(time, entry.lastModifiedEpochSeconds, "time $time")
+                assertContentEquals(byteArrayOf(3), reader.read(entry))
+            }
+            // Only the times ustar cannot hold add a record.
+            assertEquals(time !in 0..0x1_FFFF_FFFFL, bytes.decodeToString(0, 1024).contains("mtime="), "time $time")
+        }
+    }
 }

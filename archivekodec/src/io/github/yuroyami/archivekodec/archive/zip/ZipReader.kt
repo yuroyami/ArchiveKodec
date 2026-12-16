@@ -506,7 +506,7 @@ public class ZipReader(
                 if (decrypted == cipherLength) return@ByteSource -1
                 val n = minOf(buffer.size.toLong(), cipherLength - decrypted).toInt()
                 source.readFullyInto(cipherStart + decrypted, buffer, n)
-                WinZipAes.xorKeystream(crypto, material, strength, buffer, 0, n, 1 + (decrypted / 16).toInt())
+                WinZipAes.xorKeystream(crypto, material, strength, buffer, 0, n, 1 + decrypted / 16)
                 decrypted += n
                 at = 0
                 end = n

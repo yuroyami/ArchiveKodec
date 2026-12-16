@@ -88,15 +88,17 @@ internal class ConstantTimeAes(key: ByteArray) {
      * XOR [data] in place with the keystream of WinZip AES: the encrypted counter blocks [first],
      * [first] + 1 and so on, each a little-endian number in a 16-byte block.
      */
-    fun xorCounterKeystream(data: ByteArray, first: Int) {
+    fun xorCounterKeystream(data: ByteArray, first: Long) {
         val q = IntArray(8)
         var counter = first
         var offset = 0
         while (offset < data.size) {
-            // Word 0 of each block holds the counter; the other words are zero.
-            q[0] = counter
-            q[1] = counter + 1
-            q.fill(0, 2, 8)
+            // Words 0 and 1 of each block hold the 64-bit little-endian counter; the others are zero.
+            q.fill(0, 4, 8)
+            q[0] = counter.toInt()
+            q[2] = (counter ushr 32).toInt()
+            q[1] = (counter + 1).toInt()
+            q[3] = ((counter + 1) ushr 32).toInt()
             ortho(q)
             encryptRounds(q)
             ortho(q)

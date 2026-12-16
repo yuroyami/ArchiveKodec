@@ -228,18 +228,29 @@ public object TarWriter {
                 base = "LongName".encodeToByteArray()
             }
         }
-        val ustarSize = if (size > MAX_USTAR_SIZE) {
-            // "NN size=VALUE\n", where NN counts the whole record including itself.
-            val body = " size=$size\n"
-            var length = body.length + 2
-            while ((length.toString() + body).length != length) length = (length.toString() + body).length
-            val record = (length.toString() + body).encodeToByteArray()
-            out.append(header("././@PaxHeader".encodeToByteArray(), byteArrayOf(), record.size.toLong(), 'x', 0x1a4, 0, 0, 0))
-            out.append(record)
+        // pax records for what the 11 octal digits of ustar cannot hold: a size of 8 GiB or more,
+        // and a time before 1970 or after 2514. The ustar fields then hold 0 and the clamped time.
+        val pax = buildList {
+            if (size > MAX_USTAR_SIZE) add("size=$size")
+            if (time !in 0..MAX_USTAR_SIZE) add("mtime=$time")
+        }
+        if (pax.isNotEmpty()) {
+            val records = ByteArrayBuilder(64)
+            for (field in pax) {
+                // "NN key=value\n", where NN counts the whole record including itself.
+                val body = " $field\n"
+                var length = body.length + 2
+                while ((length.toString() + body).length != length) length = (length.toString() + body).length
+                records.append((length.toString() + body).encodeToByteArray())
+            }
+            val bytes = records.takeByteArray()
+            out.append(header("././@PaxHeader".encodeToByteArray(), byteArrayOf(), bytes.size.toLong(), 'x', 0x1a4, 0, 0, 0))
+            out.append(bytes)
             pad(out)
-            0L
-        } else size
-        out.append(header(base, prefix, ustarSize, if (isDirectory) '5' else '0', mode, uid, gid, time))
+        }
+        val ustarSize = if (size > MAX_USTAR_SIZE) 0L else size
+        val ustarTime = time.coerceIn(0, MAX_USTAR_SIZE)
+        out.append(header(base, prefix, ustarSize, if (isDirectory) '5' else '0', mode, uid, gid, ustarTime))
         return out.takeByteArray()
     }
 

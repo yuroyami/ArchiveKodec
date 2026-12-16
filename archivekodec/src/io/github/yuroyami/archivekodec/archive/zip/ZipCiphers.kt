@@ -184,7 +184,7 @@ internal object WinZipAes {
      * XOR `data[offset, offset + length)` with the keystream from block [firstBlock] on, counted
      * from 1 as the format does. [offset] and every piece but the last are whole blocks.
      */
-    fun xorKeystream(crypto: CryptoProvider, material: ByteArray, strength: Int, data: ByteArray, offset: Int, length: Int, firstBlock: Int) {
+    fun xorKeystream(crypto: CryptoProvider, material: ByteArray, strength: Int, data: ByteArray, offset: Int, length: Int, firstBlock: Long) {
         val key = material.copyOf(keyBytes(strength))
         val piece = data.copyOfRange(offset, offset + length)
         counterMode(crypto, key, piece, firstBlock)
@@ -232,8 +232,8 @@ internal object WinZipAes {
     }
 
     /** XOR [data] in place with the keystream of counter blocks 1, 2, 3, ... (little-endian). */
-    private fun counterMode(crypto: CryptoProvider, key: ByteArray, data: ByteArray, first: Int = 1) {
-        // Below 2^31 blocks, 32 TiB, an Int counter never wraps and its upper bytes stay zero.
+    private fun counterMode(crypto: CryptoProvider, key: ByteArray, data: ByteArray, first: Long = 1) {
+        // A 64-bit counter: an entry would need 2^64 blocks to wrap it, and its upper 8 bytes stay zero.
         var counter = first
         var position = 0
         try {
@@ -246,7 +246,7 @@ internal object WinZipAes {
                 val blocks = minOf(CHUNK_BLOCKS, (data.size - position + 15) / 16)
                 val counters = ByteArray(blocks * 16)
                 for (b in 0 until blocks) {
-                    for (i in 0 until 4) counters[16 * b + i] = (counter ushr (8 * i)).toByte()
+                    for (i in 0 until 8) counters[16 * b + i] = (counter ushr (8 * i)).toByte()
                     counter++
                 }
                 val stream = crypto.aesEcbEncrypt(key, counters)

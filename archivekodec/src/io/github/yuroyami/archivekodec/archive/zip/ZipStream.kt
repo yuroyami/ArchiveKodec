@@ -151,7 +151,7 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         val descriptor = ByteArrayBuilder(24)
         descriptor.le32(ZipFormat.DATA_DESCRIPTOR)
         descriptor.le32(value)
-        if (compressed > MAX_32 || size > MAX_32) {
+        if (compressed >= MAX_32 || size >= MAX_32) {
             descriptor.le64(compressed); descriptor.le64(size)
         } else {
             descriptor.le32(compressed); descriptor.le32(size)

@@ -53,7 +53,9 @@ public class CpioStreamWriter @JvmOverloads public constructor(
     @JvmOverloads
     public fun putFile(name: String, size: Long, data: ByteSource, mode: Int = 0x81A4, modificationTime: Long = 0, uid: Long = 0, gid: Long = 0): Unit = failure.guardedWrite {
         require(mode in 0..0xFFFF && (mode and 0xF000 == 0 || mode and 0xF000 == 0x8000)) { "cpio: mode must be permission bits or a regular file mode" }
-        require(size in 0..0xFFFFFFFFL) { "cpio: size must fit an unsigned 32-bit field" }
+        // newc holds 8 hex digits, odc 11 octal digits.
+        val maxSize = if (dialect == CpioWriter.Dialect.ODC) 0x1FFFFFFFFL else 0xFFFFFFFFL
+        require(size in 0..maxSize) { "cpio: size must fit the ${dialect.name.lowercase()} size field (at most $maxSize)" }
         val buffer = ByteArray(minOf(size, 64L * 1024).toInt().coerceAtLeast(1))
         record(name, mode or 0x8000, size, modificationTime, uid, gid)
         var copied = 0L

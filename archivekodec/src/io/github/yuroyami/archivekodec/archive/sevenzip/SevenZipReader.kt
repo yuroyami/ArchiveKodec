@@ -440,6 +440,11 @@ public class SevenZipReader(
         val packedTotal = folder.packedStreams.indices.sumOf { streams.packSizes[folder.firstPackStream + it] }
         limits.checkOutputSize(folder.size)
         limits.checkRatio(packedTotal, folder.size)
+        if (folder.size > Int.MAX_VALUE - 8) {
+            // A folder that streams never comes here; one that does not (BCJ2, several packed
+            // streams) is decoded whole, which an array cannot hold above 2 GiB.
+            throw ArchiveUnsupportedException("7z: a folder of ${folder.size} bytes with this coder chain is decoded whole and exceeds an array", entryName = name)
+        }
         val encrypted = folder.coders.any { it.method == AES }
         val password = if (encrypted) {
             val subject = if (name == null) "7z: the header is encrypted" else "7z: entry is encrypted"
@@ -834,7 +839,6 @@ public class SevenZipReader(
                     if (isAnti) continue
                     isDirectory = !emptyIsFile || attribute?.let { it and 0x10L != 0L } == true
                 }
-                if (offset > Int.MAX_VALUE) fail("folder exceeds the ByteArray range")
                 val mode = attribute?.takeIf { it and 0x8000L != 0L }?.let { (it ushr 16).toInt() }
                 entries.add(ArchiveEntry(name, size, isDirectory) {
                     lastModified = modified[i]

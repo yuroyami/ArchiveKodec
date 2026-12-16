@@ -228,4 +228,18 @@ class BuiltInCryptoProviderTest {
         assertContentEquals(byteArrayOf(1, 2, 'a'.code.toByte(), 0, 'b'.code.toByte(), 0) + ByteArray(26), SevenZipAes.deriveKey("ab".toCharArray(), byteArrayOf(1, 2), 0x3F))
         assertFailsWith<IllegalArgumentException> { SevenZipAes.deriveKey(password, salt, 25) }
     }
+
+    @Test
+    fun counterKeystreamCarriesPastThirtyTwoBits() {
+        val key = ByteArray(32) { (it * 11 + 3).toByte() }
+        for (first in listOf(1L, 0xFFFFFFFEL, 0x1_0000_0000L, 0x7FFF_FFFF_FFFF_FFFEL)) {
+            val data = ByteArray(16 * 5 + 7) { (it * 29).toByte() }
+            val counters = ByteArray(16 * 6)
+            for (b in 0 until 6) for (i in 0 until 8) counters[16 * b + i] = ((first + b) ushr (8 * i)).toByte()
+            val stream = ConstantTimeAes(key).encryptEcb(counters)
+            val want = ByteArray(data.size) { (data[it].toInt() xor stream[it].toInt()).toByte() }
+            ConstantTimeAes(key).xorCounterKeystream(data, first)
+            assertContentEquals(want, data, "counter $first")
+        }
+    }
 }

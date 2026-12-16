@@ -67,6 +67,24 @@ entry first. There is no `RandomAccessSink`.
   raw LZMA2 names no dictionary and keeps that much history; the `.lzma` session uses a 4 MiB
   dictionary and an end marker; `LzOutput` grows by doubling, so a large window costs memory only
   as the output fills it.
+- Step 9 is done: `open` reads a TAR or cpio archive inside a layer forward through a
+  `LayeredReader`, and `InitramfsReader` reads compressed segments with a `CodecRegistry`.
+  `ArchiveSmallHeapTest` gains `open-tar-gz`, `open-tar-xz`, `open-tar-zst` and `open-cpio-bz2`.
+  Decisions made in step 9:
+  - The detection pass collects at least 64 KiB even when the snapshot limit is lower, so the
+    inner format can always be sniffed.
+  - A listing failure is thrown by `open`, not by the first `entries()`, as with a snapshot.
+  - GNU `cpio -H crc` writes a sum of 0 for symlinks. The layered listing does not fail on a
+    sum mismatch; it refuses only reads of that hard-link group, as the random-access reader
+    does when reading.
+  - A cpio directory with a body is refused by the stream sink above 32 KiB, so the outcome does
+    not depend on how the pushed pieces fall.
+  - `MemberDecoder.decodeMember` takes a `ByteSource` and returns the bytes it consumed, since
+    the decoders already read through `ByteSource`; the reader positions the next segment by it.
+  - Mixed images are tested with the reference tools on the JVM and with the library's own
+    encoders in common code, instead of a committed fixture.
+
+- Step 10 is done; see "Step 10 in detail" for what the audit found and what stays open.
 
 ## Design
 
@@ -196,23 +214,6 @@ whose sink is null.
 Order: `readEach` and the 7z chain first (the small-heap rows), then LZX, then RAR, then
 `RandomAccessSink`.
 
-- Step 9 is done: `open` reads a TAR or cpio archive inside a layer forward through a
-  `LayeredReader`, and `InitramfsReader` reads compressed segments with a `CodecRegistry`.
-  `ArchiveSmallHeapTest` gains `open-tar-gz`, `open-tar-xz`, `open-tar-zst` and `open-cpio-bz2`.
-  Decisions made in step 9:
-  - The detection pass collects at least 64 KiB even when the snapshot limit is lower, so the
-    inner format can always be sniffed.
-  - A listing failure is thrown by `open`, not by the first `entries()`, as with a snapshot.
-  - GNU `cpio -H crc` writes a sum of 0 for symlinks. The layered listing does not fail on a
-    sum mismatch; it refuses only reads of that hard-link group, as the random-access reader
-    does when reading.
-  - A cpio directory with a body is refused by the stream sink above 32 KiB, so the outcome does
-    not depend on how the pushed pieces fall.
-  - `MemberDecoder.decodeMember` takes a `ByteSource` and returns the bytes it consumed, since
-    the decoders already read through `ByteSource`; the reader positions the next segment by it.
-  - Mixed images are tested with the reference tools on the JVM and with the library's own
-    encoders in common code, instead of a committed fixture.
-
 ## Step 9 in detail: `open` through a compression layer, and initramfs segments
 
 **Where it is.** `open` already removes every layer the registry installs (gzip, bzip2, xz, lzip,
@@ -292,6 +293,40 @@ header or another magic), as in the kernel.
 1. `CpioStreamSink`.
 2. The layered reader and the detection pass in `open`.
 3. `MemberDecoder` and the initramfs segments.
+
+## Step 10 in detail: encoder memory and 64-bit sizes
+
+**Encoder memory.** An audit of every encoder found the match structures already bounded: the
+zstd, LZMA and brotli encoders keep chains of `ringSize(window)` and DEFLATE a window-sized
+`prev`, so no encoder allocates an array of the input's size beyond the input and output
+themselves. The one leftover was the xz writer copying its whole output to checksum the index;
+the index is now built apart (a few bytes) and appended.
+
+**64-bit sizes.** An audit of every writer and every `read(entry, sink)` path, with the fixes:
+
+- 7z refused to list a folder whose files pass 2 GiB of output, though the streaming read keeps
+  64-bit offsets. The listing no longer checks; a folder that does not stream (BCJ2, several
+  packed streams) and is above 2 GiB is refused when it would be decoded whole.
+- The WinZip AES counter was 32 bits and would wrap after 64 GiB of an entry, decrypting wrong
+  data silently (AE-2 has no CRC). It is 64 bits on both the built-in and provider paths.
+- `ZipStreamWriter` wrote a 4-byte data descriptor for an entry of exactly 0xFFFFFFFF bytes while
+  its central record used ZIP64; both now switch at 0xFFFFFFFF, as Go and Java do.
+- `CpioStreamWriter` capped odc sizes at 4 GiB; odc holds 11 octal digits (8 GiB).
+- `TarStreamWriter` wrote a time outside the 11 octal digits of ustar truncated; it now adds a
+  pax `mtime` record, as it does `size` above 8 GiB.
+
+`LargeEntryTest` writes TAR (9 GiB, pax size), ZIP64 (5 GiB and exactly 0xFFFFFFFF), cpio odc
+(5 GiB) and newc (3 GiB), ar (5 GiB) with the streaming writers, and a hand-built stored 7z
+folder of two 1.5 GiB files, then reads each into a sink by the random-access reader and, where
+one exists, the forward reader. The data is zeros, kept as holes, so it runs in memory.
+
+**What stays open, documented.** The whole-array writers (`ZipWriter`, `TarWriter`,
+`CpioWriter`, `ArWriter`) take `ByteArray` entries and are bounded at 2 GiB by design; the
+streaming writers are the large-data route, and encrypted ZIP writing is whole-array only. Three
+read paths decode an entry whole and are refused above an array: a ZIP member whose central
+record carries no sizes (bit 3 with zeros, which only broken writers produce), a 7z folder that
+does not stream (BCJ2), and `open` through a layer whose inner format is not TAR or cpio (step
+9). `maxUncompressedBytes` defaults to 2 GiB, so a read above it is a limit to raise, not a cap.
 
 ## Plan
 

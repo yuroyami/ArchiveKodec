@@ -2,6 +2,17 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: `SevenZipReader` lists a folder whose files pass 2 GiB of output instead of refusing
+  the archive, and streams such files to a sink; a folder above 2 GiB that does not stream
+  (BCJ2) is refused when read whole.
+- Fixed: the WinZip AES counter is 64 bits, so an AES entry above 64 GiB no longer decrypts to
+  wrong data.
+- Fixed: `ZipStreamWriter` writes a ZIP64 data descriptor for an entry of exactly 0xFFFFFFFF
+  bytes, matching its central record.
+- Fixed: `CpioStreamWriter` writes odc members up to 8 GiB, the field's limit, rather than 4 GiB;
+  `TarStreamWriter` writes a time outside the ustar field as a pax `mtime` record instead of
+  truncating it.
+- Changed: the xz writer no longer copies its whole output to checksum the index.
 - Changed: `ArchiveKodec.open` reads a TAR or cpio archive inside a compression layer forward when
   the layer decodes to more than 8 MiB: it lists in one decoding pass and reads an entry, or a
   `readEach` run, in another, holding the decoder's window and one header instead of the decoded
