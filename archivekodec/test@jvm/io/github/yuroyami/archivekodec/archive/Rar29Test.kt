@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
-import io.github.yuroyami.archivekodec.codec.rar.RarFilter
+import io.github.yuroyami.archivekodec.codec.rar.RarVmTesting
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
 import kotlin.random.Random
@@ -52,11 +52,11 @@ class Rar29Test {
     fun theVirtualMachineRunsRarsOwnFilterBytecode() {
         // The x86 filter normally runs natively once its bytecode is recognized; run that bytecode
         // in the machine instead, and the CRC-32 still has to match.
-        RarFilter.interpretStandardFilters = true
+        RarVmTesting.interpretStandardFilters = true
         try {
             assertEquals(listOf(204288), readAll(fixture("filter")))
         } finally {
-            RarFilter.interpretStandardFilters = false
+            RarVmTesting.interpretStandardFilters = false
         }
     }
 

@@ -30,8 +30,10 @@ After 0.2.0 the core is built from smaller artifacts, which it depends on and ex
 `archivekodec-base`, `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api`,
 `archivekodec-unix` (TAR, ar, cpio), `archivekodec-document` (LZW, PackBits, PalmDoc,
 HUFF/CDIC), `archivekodec-brotli`, `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
-`archivekodec-lzma` (LZMA, LZMA2, xz, lzip) and `archivekodec-fast` (LZ4, Snappy, LZO). Depending
-on the core still brings everything. An app that
+`archivekodec-lzma` (LZMA, LZMA2, xz, lzip), `archivekodec-fast` (LZ4, Snappy, LZO),
+`archivekodec-crypto-builtin` (the built-in AES), `archivekodec-zip`, `archivekodec-sevenzip`,
+`archivekodec-rar`, `archivekodec-iso`, `archivekodec-cab-wim` and `archivekodec-squashfs`. The
+core keeps the facade. Depending on the core still brings everything. An app that
 needs only gzip, say, can depend on `archivekodec-flate` alone once these are published.
 
 ```kotlin

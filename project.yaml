@@ -14,6 +14,13 @@ modules:
   - archivekodec-ppmd
   - archivekodec-lzma
   - archivekodec-fast
+  - archivekodec-crypto-builtin
+  - archivekodec-zip
+  - archivekodec-sevenzip
+  - archivekodec-rar
+  - archivekodec-iso
+  - archivekodec-cab-wim
+  - archivekodec-squashfs
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm

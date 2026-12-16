@@ -1,0 +1,187 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:archivekodec-zip>
+final enum class io.github.yuroyami.archivekodec.archive.zip/ZipMethod : kotlin/Enum<io.github.yuroyami.archivekodec.archive.zip/ZipMethod> { // io.github.yuroyami.archivekodec.archive.zip/ZipMethod|null[0]
+    enum entry DEFLATED // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.DEFLATED|null[0]
+    enum entry STORED // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.STORED|null[0]
+
+    final val code // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.code|{}code[0]
+        final fun <get-code>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.code.<get-code>|<get-code>(){}[0]
+    final val entries // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.archive.zip/ZipMethod> // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.archive.zip/ZipMethod // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.archive.zip/ZipMethod> // io.github.yuroyami.archivekodec.archive.zip/ZipMethod.values|values#static(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.zip/ZipCrypto { // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto|null[0]
+    constructor <init>(kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto.<init>|<init>(kotlin.ByteArray){}[0]
+
+    final fun decrypt(kotlin/ByteArray, kotlin/Int, kotlin/Int?): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto.decrypt|decrypt(kotlin.ByteArray;kotlin.Int;kotlin.Int?){}[0]
+    final fun decryptInPlace(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto.decryptInPlace|decryptInPlace(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final fun encrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto.encrypt|encrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int){}[0]
+    final fun header(kotlin/ByteArray, kotlin/Int, kotlin/Int?) // io.github.yuroyami.archivekodec.archive.zip/ZipCrypto.header|header(kotlin.ByteArray;kotlin.Int;kotlin.Int?){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.zip/ZipEncryption { // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption|null[0]
+    constructor <init>(kotlin/CharArray, kotlin/Int = ..., io.github.yuroyami.archivekodec.crypto/CryptoProvider = ...) // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.<init>|<init>(kotlin.CharArray;kotlin.Int;io.github.yuroyami.archivekodec.crypto.CryptoProvider){}[0]
+
+    final val crypto // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.crypto|{}crypto[0]
+        final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.crypto.<get-crypto>|<get-crypto>(){}[0]
+    final val keyBits // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.keyBits|{}keyBits[0]
+        final fun <get-keyBits>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.keyBits.<get-keyBits>|<get-keyBits>(){}[0]
+    final val scheme // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.scheme|{}scheme[0]
+        final fun <get-scheme>(): io.github.yuroyami.archivekodec.crypto/ArchiveEncryption // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.scheme.<get-scheme>|<get-scheme>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.Companion|null[0]
+        final fun insecureZipCrypto(kotlin/CharArray, io.github.yuroyami.archivekodec.crypto/CryptoProvider = ...): io.github.yuroyami.archivekodec.archive.zip/ZipEncryption // io.github.yuroyami.archivekodec.archive.zip/ZipEncryption.Companion.insecureZipCrypto|insecureZipCrypto(kotlin.CharArray;io.github.yuroyami.archivekodec.crypto.CryptoProvider){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.archive.zip/ZipReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.zip/ZipReader|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive.zip/ZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+
+    final val codecs // io.github.yuroyami.archivekodec.archive.zip/ZipReader.codecs|{}codecs[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.zip/ZipReader.codecs.<get-codecs>|<get-codecs>(){}[0]
+    final val format // io.github.yuroyami.archivekodec.archive.zip/ZipReader.format|{}format[0]
+        final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.zip/ZipReader.format.<get-format>|<get-format>(){}[0]
+    final val limits // io.github.yuroyami.archivekodec.archive.zip/ZipReader.limits|{}limits[0]
+        final fun <get-limits>(): io.github.yuroyami.archivekodec.security/ArchiveLimits // io.github.yuroyami.archivekodec.archive.zip/ZipReader.limits.<get-limits>|<get-limits>(){}[0]
+
+    final fun close() // io.github.yuroyami.archivekodec.archive.zip/ZipReader.close|close(){}[0]
+    final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.zip/ZipReader.entries|entries(){}[0]
+    final fun entry(kotlin/String): io.github.yuroyami.archivekodec.archive/ArchiveEntry? // io.github.yuroyami.archivekodec.archive.zip/ZipReader.entry|entry(kotlin.String){}[0]
+    final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun readPrefix(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Int, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipReader.readPrefix|readPrefix(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.Int;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipReader.toString|toString(){}[0]
+    final fun verify(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.zip/ZipReader.verify|verify(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
+    final fun verify(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.zip/ZipReader.verify|verify(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion|null[0]
+        final val FORMAT // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.FORMAT|{}FORMAT[0]
+            final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+        final val HEADER // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.HEADER|{}HEADER[0]
+            final fun <get-HEADER>(): io.github.yuroyami.archivekodec.archive/HeaderMatcher // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.HEADER.<get-HEADER>|<get-HEADER>(){}[0]
+        final val METHODS // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.METHODS|{}METHODS[0]
+            final fun <get-METHODS>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.zip/ZipReader.Companion.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader { // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder = ..., io.github.yuroyami.archivekodec.codec/CodecRegistry = ...) // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+
+    final val codecs // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.codecs|{}codecs[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.codecs.<get-codecs>|<get-codecs>(){}[0]
+
+    final var current // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.current|{}current[0]
+        final fun <get-current>(): io.github.yuroyami.archivekodec.archive/ArchiveEntry? // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.current.<get-current>|<get-current>(){}[0]
+
+    final fun next(): io.github.yuroyami.archivekodec.archive/ArchiveEntry? // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.next|next(){}[0]
+    final fun read(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipStreamReader.read|read(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter { // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+
+    final fun finish() // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter.finish|finish(){}[0]
+    final fun finish(kotlin/String) // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter.finish|finish(kotlin.String){}[0]
+    final fun putDirectory(kotlin/String, kotlin/Long? = ..., kotlin/Int? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter.putDirectory|putDirectory(kotlin.String;kotlin.Long?;kotlin.Int?;kotlin.String?){}[0]
+    final fun putFile(kotlin/String, io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.archive.zip/ZipMethod = ..., kotlin/Long? = ..., kotlin/Int? = ..., kotlin/String? = ..., io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions? = ...) // io.github.yuroyami.archivekodec.archive.zip/ZipStreamWriter.putFile|putFile(kotlin.String;io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.archive.zip.ZipMethod;kotlin.Long?;kotlin.Int?;kotlin.String?;io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions?){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.archive.zip/ZipFormat { // io.github.yuroyami.archivekodec.archive.zip/ZipFormat|null[0]
+    final const val CEN // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.CEN|{}CEN[0]
+        final fun <get-CEN>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.CEN.<get-CEN>|<get-CEN>(){}[0]
+    final const val CEN_SIGNATURE // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.CEN_SIGNATURE|{}CEN_SIGNATURE[0]
+        final fun <get-CEN_SIGNATURE>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.CEN_SIGNATURE.<get-CEN_SIGNATURE>|<get-CEN_SIGNATURE>(){}[0]
+    final const val DATA_DESCRIPTOR // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.DATA_DESCRIPTOR|{}DATA_DESCRIPTOR[0]
+        final fun <get-DATA_DESCRIPTOR>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.DATA_DESCRIPTOR.<get-DATA_DESCRIPTOR>|<get-DATA_DESCRIPTOR>(){}[0]
+    final const val EOCD // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.EOCD|{}EOCD[0]
+        final fun <get-EOCD>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.EOCD.<get-EOCD>|<get-EOCD>(){}[0]
+    final const val LOC // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.LOC|{}LOC[0]
+        final fun <get-LOC>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.LOC.<get-LOC>|<get-LOC>(){}[0]
+    final const val Z64_EOCD // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.Z64_EOCD|{}Z64_EOCD[0]
+        final fun <get-Z64_EOCD>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.Z64_EOCD.<get-Z64_EOCD>|<get-Z64_EOCD>(){}[0]
+    final const val Z64_LOC // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.Z64_LOC|{}Z64_LOC[0]
+        final fun <get-Z64_LOC>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.zip/ZipFormat.Z64_LOC.<get-Z64_LOC>|<get-Z64_LOC>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.archive.zip/ZipWriter { // io.github.yuroyami.archivekodec.archive.zip/ZipWriter|null[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec>): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec>){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec>, io.github.yuroyami.archivekodec.archive.zip/ZipEncryption): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec>;io.github.yuroyami.archivekodec.archive.zip.ZipEncryption){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec>, kotlin/String): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec>;kotlin.String){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec>, kotlin/String, io.github.yuroyami.archivekodec.archive.zip/ZipEncryption): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec>;kotlin.String;io.github.yuroyami.archivekodec.archive.zip.ZipEncryption){}[0]
+
+    final class FileSpec { // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec|null[0]
+        constructor <init>(kotlin/String, kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.<init>|<init>(kotlin.String;kotlin.ByteArray){}[0]
+        constructor <init>(kotlin/String, kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.zip/ZipMethod) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.<init>|<init>(kotlin.String;kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.zip.ZipMethod){}[0]
+
+        final val comment // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.comment|{}comment[0]
+            final fun <get-comment>(): kotlin/String? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.comment.<get-comment>|<get-comment>(){}[0]
+        final val data // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.data|{}data[0]
+            final fun <get-data>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.data.<get-data>|<get-data>(){}[0]
+        final val deflateOptions // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.deflateOptions|{}deflateOptions[0]
+            final fun <get-deflateOptions>(): io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.deflateOptions.<get-deflateOptions>|<get-deflateOptions>(){}[0]
+        final val lastModifiedEpochSeconds // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.lastModifiedEpochSeconds|{}lastModifiedEpochSeconds[0]
+            final fun <get-lastModifiedEpochSeconds>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.lastModifiedEpochSeconds.<get-lastModifiedEpochSeconds>|<get-lastModifiedEpochSeconds>(){}[0]
+        final val method // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.method|{}method[0]
+            final fun <get-method>(): io.github.yuroyami.archivekodec.archive.zip/ZipMethod // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.method.<get-method>|<get-method>(){}[0]
+        final val name // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.name|{}name[0]
+            final fun <get-name>(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.name.<get-name>|<get-name>(){}[0]
+        final val unixMode // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.unixMode|{}unixMode[0]
+            final fun <get-unixMode>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.unixMode.<get-unixMode>|<get-unixMode>(){}[0]
+
+        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec.Builder,kotlin.Unit>){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.toString|toString(){}[0]
+
+        final class Builder { // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder|null[0]
+            constructor <init>(kotlin/String, kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.<init>|<init>(kotlin.String;kotlin.ByteArray){}[0]
+
+            final var comment // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.comment|{}comment[0]
+                final fun <get-comment>(): kotlin/String? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.comment.<get-comment>|<get-comment>(){}[0]
+                final fun <set-comment>(kotlin/String?) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.comment.<set-comment>|<set-comment>(kotlin.String?){}[0]
+            final var data // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.data|{}data[0]
+                final fun <get-data>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.data.<get-data>|<get-data>(){}[0]
+                final fun <set-data>(kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.data.<set-data>|<set-data>(kotlin.ByteArray){}[0]
+            final var deflateOptions // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.deflateOptions|{}deflateOptions[0]
+                final fun <get-deflateOptions>(): io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.deflateOptions.<get-deflateOptions>|<get-deflateOptions>(){}[0]
+                final fun <set-deflateOptions>(io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions?) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.deflateOptions.<set-deflateOptions>|<set-deflateOptions>(io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions?){}[0]
+            final var lastModifiedEpochSeconds // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.lastModifiedEpochSeconds|{}lastModifiedEpochSeconds[0]
+                final fun <get-lastModifiedEpochSeconds>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.lastModifiedEpochSeconds.<get-lastModifiedEpochSeconds>|<get-lastModifiedEpochSeconds>(){}[0]
+                final fun <set-lastModifiedEpochSeconds>(kotlin/Long?) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.lastModifiedEpochSeconds.<set-lastModifiedEpochSeconds>|<set-lastModifiedEpochSeconds>(kotlin.Long?){}[0]
+            final var method // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.method|{}method[0]
+                final fun <get-method>(): io.github.yuroyami.archivekodec.archive.zip/ZipMethod // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.method.<get-method>|<get-method>(){}[0]
+                final fun <set-method>(io.github.yuroyami.archivekodec.archive.zip/ZipMethod) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.method.<set-method>|<set-method>(io.github.yuroyami.archivekodec.archive.zip.ZipMethod){}[0]
+            final var name // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.name|{}name[0]
+                final fun <get-name>(): kotlin/String // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.name.<get-name>|<get-name>(){}[0]
+                final fun <set-name>(kotlin/String) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.name.<set-name>|<set-name>(kotlin.String){}[0]
+            final var unixMode // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.unixMode|{}unixMode[0]
+                final fun <get-unixMode>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.unixMode.<get-unixMode>|<get-unixMode>(){}[0]
+                final fun <set-unixMode>(kotlin/Int?) // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.unixMode.<set-unixMode>|<set-unixMode>(kotlin.Int?){}[0]
+
+            final fun build(): io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder.build|build(){}[0]
+        }
+
+        final object Companion { // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Companion|null[0]
+            final fun invoke(kotlin/String, kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.zip/ZipMethod = ..., kotlin/Function1<io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec // io.github.yuroyami.archivekodec.archive.zip/ZipWriter.FileSpec.Companion.invoke|invoke(kotlin.String;kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.zip.ZipMethod;kotlin.Function1<io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec.Builder,kotlin.Unit>){}[0]
+        }
+    }
+}

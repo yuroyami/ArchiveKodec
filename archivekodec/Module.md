@@ -14,8 +14,12 @@ limits and exceptions), `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekode
 (the reader contract and format registries), `archivekodec-unix` (TAR, ar, cpio), and one module
 for each codec family: `archivekodec-document` (LZW, PackBits, PalmDoc, HUFF/CDIC),
 `archivekodec-brotli`, `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
-`archivekodec-lzma` (LZMA, LZMA2, xz, lzip) and `archivekodec-fast` (LZ4, Snappy, LZO). A consumer
-that needs only those can depend on them alone.
+`archivekodec-lzma` (LZMA, LZMA2, xz, lzip) and `archivekodec-fast` (LZ4, Snappy, LZO), and one
+module for each archive format: `archivekodec-zip`, `archivekodec-sevenzip`, `archivekodec-rar`,
+`archivekodec-iso`, `archivekodec-cab-wim` and `archivekodec-squashfs`, with
+`archivekodec-crypto-builtin` for their AES. This module keeps the facade: `ArchiveKodec`,
+`Codecs`, `Formats`, the sniffer and the layered readers. A consumer that needs only some of
+those can depend on them alone.
 
 ZIP reads ZipCrypto and WinZip AES and writes WinZip AES, and the 7z reader decrypts AES-256.
 `BuiltInCryptoProvider` supplies the AES on every target: a constant-time port of BearSSL's

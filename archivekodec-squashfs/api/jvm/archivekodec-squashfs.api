@@ -1,0 +1,24 @@
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion;
+	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun close ()V
+	public fun entries ()Ljava/util/List;
+	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
+	public fun getFormat ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)[B
+	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;)[B
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readEach (Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/EntrySinks;)V
+	public fun readPrefix (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;ILio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion {
+}
+

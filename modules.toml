@@ -101,30 +101,58 @@ depends = ["base"]
 packages = ["codec.fast", "codec.lz4", "codec.snappy", "codec.lzo"]
 
 [crypto-builtin]
+dir = "archivekodec-crypto-builtin"
+pom = "ArchiveKodec built-in crypto"
+jvm = "io.github.yuroyami.archivekodec.crypto.builtin"
+description = "The built-in CryptoProvider of ArchiveKodec: constant-time AES, HMAC-SHA1, PBKDF2 and the operating system's secure random generator, on every target. kotlin-stdlib only."
 depends = ["base"]
 packages = ["crypto.builtin"]
 
 [zip]
+dir = "archivekodec-zip"
+pom = "ArchiveKodec ZIP"
+jvm = "io.github.yuroyami.archivekodec.zip"
+description = "ZIP for ArchiveKodec: the reader, the forward stream reader and the writers, ZIP64, ZipCrypto and WinZip AES. kotlin-stdlib only."
 depends = ["archive-api", "flate", "crypto-builtin"]
 packages = ["archive.zip"]
 
 [sevenzip]
+dir = "archivekodec-sevenzip"
+pom = "ArchiveKodec 7z"
+jvm = "io.github.yuroyami.archivekodec.sevenzip"
+description = "The 7z reader for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch and delta filters, other coders through a codec registry, and AES-256. kotlin-stdlib only."
 depends = ["archive-api", "lzma", "crypto-builtin"]
 packages = ["archive.sevenzip"]
 
 # RAR 2.9 blocks may be PPMd var.H.
 [rar]
+dir = "archivekodec-rar"
+pom = "ArchiveKodec RAR"
+jvm = "io.github.yuroyami.archivekodec.rar"
+description = "The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, stored members, RAR 2.9 compression with PPMd and the filter VM, and RAR5 compression. kotlin-stdlib only."
 depends = ["archive-api", "ppmd"]
 packages = ["archive.rar", "codec.rar"]
 
 [iso]
+dir = "archivekodec-iso"
+pom = "ArchiveKodec ISO 9660"
+jvm = "io.github.yuroyami.archivekodec.iso"
+description = "The ISO 9660 reader for ArchiveKodec, with Joliet and Rock Ridge names. kotlin-stdlib only."
 depends = ["archive-api"]
 packages = ["archive.iso"]
 
 [cab-wim]
+dir = "archivekodec-cab-wim"
+pom = "ArchiveKodec CAB and WIM"
+jvm = "io.github.yuroyami.archivekodec.cabwim"
+description = "The CAB and WIM readers for ArchiveKodec: stored, MSZIP and LZX cabinets, and WIM images with XPRESS Huffman and LZX resources. kotlin-stdlib only."
 depends = ["archive-api", "flate"]
 packages = ["archive.cab", "archive.wim", "codec.lzx", "codec.xpress"]
 
 [squashfs]
+dir = "archivekodec-squashfs"
+pom = "ArchiveKodec SquashFS"
+jvm = "io.github.yuroyami.archivekodec.squashfs"
+description = "The SquashFS 4 reader for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only."
 depends = ["archive-api", "flate", "lzma", "fast", "zstd"]
 packages = ["archive.squashfs"]

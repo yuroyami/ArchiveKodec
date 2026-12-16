@@ -47,6 +47,13 @@ dependencies:
   - ../archivekodec-ppmd: exported
   - ../archivekodec-lzma: exported
   - ../archivekodec-fast: exported
+  - ../archivekodec-crypto-builtin: exported
+  - ../archivekodec-zip: exported
+  - ../archivekodec-sevenzip: exported
+  - ../archivekodec-rar: exported
+  - ../archivekodec-iso: exported
+  - ../archivekodec-cab-wim: exported
+  - ../archivekodec-squashfs: exported
 
 settings:
   kotlin:
@@ -230,7 +237,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix, io.github.yuroyami.archivekodec.document, io.github.yuroyami.archivekodec.brotli, io.github.yuroyami.archivekodec.zstd, io.github.yuroyami.archivekodec.bzip2, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.lzma, io.github.yuroyami.archivekodec.fast ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix, io.github.yuroyami.archivekodec.document, io.github.yuroyami.archivekodec.brotli, io.github.yuroyami.archivekodec.zstd, io.github.yuroyami.archivekodec.bzip2, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.lzma, io.github.yuroyami.archivekodec.fast, io.github.yuroyami.archivekodec.crypto.builtin, io.github.yuroyami.archivekodec.zip, io.github.yuroyami.archivekodec.sevenzip, io.github.yuroyami.archivekodec.rar, io.github.yuroyami.archivekodec.iso, io.github.yuroyami.archivekodec.cabwim, io.github.yuroyami.archivekodec.squashfs ]
   version-constant:
     enabled: true
     file: src/io/github/yuroyami/archivekodec/GeneratedVersion.kt

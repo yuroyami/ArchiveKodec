@@ -141,5 +141,21 @@ module gets a `<Name>Codecs` object listing its decoders and encoders, for regis
   - The umbrella's tests keep testing the codecs: the helpers they reach are
     `@InternalArchiveKodecApi` public, like Stage 1's.
 
+- **Step 3 is done.** `archivekodec-crypto-builtin` (with its platform sources), `-zip`,
+  `-sevenzip`, `-rar` (with `codec.rar`), `-iso`, `-cab-wim` (CAB, WIM, LZX, XPRESS) and
+  `-squashfs` hold their packages. The umbrella keeps only the root package. Each module has a
+  proof test: no module outside its closure is reachable, its readers run alone (ZIP round-trips
+  an AES archive through `FormatRegistry.of(ZipReader.FORMAT)`; the read-only formats detect and
+  list nothing in junk, since no fixture travels with them) and its jar describes its JVM module.
+
+  Decisions:
+  - The core's tests stay where they are, with their fixtures. The helpers they reach
+    (`ZipCrypto`, `ZipFormat`, `ConstantTimeAes`, `HmacSha1`, `SevenZipAes`) are
+    `@InternalArchiveKodecApi` public, as Stage 1 did. `folderDecodes` on the CAB and 7z readers
+    is `@InternalArchiveKodecApi` with a private setter. Two exceptions, to keep internals
+    internal: RAR's VM switch is a one-property `RarVmTesting` object rather than an open
+    `RarFilter`, and the AES layer tests (S-box, inverse layers) moved into
+    `archivekodec-crypto-builtin`'s own tests.
+
 Out of reach here: moving ImageKodec and KitePDF onto the new modules (other repositories), and
 running the size probes for Apple targets.

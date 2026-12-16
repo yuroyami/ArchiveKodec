@@ -8,6 +8,12 @@
   `archivekodec-bzip2`, `archivekodec-ppmd`, `archivekodec-lzma` (LZMA, LZMA2, xz, lzip, BCJ) and
   `archivekodec-fast` (LZ4, Snappy, LZO). Each is a named JVM module
   (`io.github.yuroyami.archivekodec.zstd` and so on).
+- Changed: the archive formats and the built-in crypto moved out of the core the same way:
+  `archivekodec-crypto-builtin` (`BuiltInCryptoProvider`), `archivekodec-zip`,
+  `archivekodec-sevenzip`, `archivekodec-rar`, `archivekodec-iso`, `archivekodec-cab-wim` (CAB and
+  WIM) and `archivekodec-squashfs`. The core keeps the facade (`ArchiveKodec`, `Codecs`, `Formats`,
+  the sniffer and the layered readers) and exports every module. A consumer that reads only ZIP
+  can depend on `archivekodec-zip` and open archives with `FormatRegistry.of(ZipReader.FORMAT)`.
 - Added: an object per codec module listing its codecs, for a consumer that depends on that
   module alone: `ZstdCodecs.ZSTD`, `LzmaCodecs.XZ`, `FastCodecs.LZ4`, `DocumentCodecs.LZW`,
   `FlateCodecs.GZIP` and the rest, each with `ALL` for `CodecRegistry.EMPTY.with(codec)`. They
