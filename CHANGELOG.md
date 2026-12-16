@@ -22,6 +22,15 @@
   layers and reader-less streams. `Magic` runs the default registry's header probes and returns
   the same answers as before. `Formats.REGISTRY.formats` now lists descriptors in
   detection order, ISO 9660 and TAR first.
+- Added: the first modules split from the core, each published on its own:
+  `archivekodec-base` (the codec and method contracts, registries, byte sources, checksums,
+  limits, path checks, the crypto provider API and the exceptions), `archivekodec-flate`
+  (DEFLATE, Deflate64, gzip, zlib), `archivekodec-archive-api` (the reader contract, format
+  descriptors and registries) and `archivekodec-unix` (TAR, ar, cpio). `archivekodec` depends on
+  all four and exports them, so its consumers see the same API. A consumer of
+  `archivekodec-flate` alone gets no archive reader and no other codec. Each JVM jar has its own
+  `module-info`, and no two share a package. Helpers the modules share are public and marked
+  `InternalArchiveKodecApi`.
 - Changed: packages now follow the modules that 0.3 splits the library into
   (design/stage-1-module-boundaries.md). Moved, old package to new:
   - `ArchiveException` and its subclasses `ArchiveFormatException`, `ArchiveSizeException`,

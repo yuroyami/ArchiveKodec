@@ -1,0 +1,218 @@
+product:
+  type: kmp/lib
+  platforms:
+    - jvm
+    - android
+    - js
+    - wasmJs
+    - wasmWasi
+    - iosArm64
+    - iosSimulatorArm64
+    - iosX64
+    - macosArm64
+    - tvosArm64
+    - tvosSimulatorArm64
+    - watchosArm64
+    - watchosDeviceArm64
+    - watchosSimulatorArm64
+    - linuxX64
+    - linuxArm64
+    - mingwX64
+    - androidNativeArm32
+    - androidNativeArm64
+    - androidNativeX86
+    - androidNativeX64
+
+description: >-
+  TAR, ar and cpio for ArchiveKodec: readers, streaming readers and writers. kotlin-stdlib only.
+
+apply:
+  - ../library.module-template.yaml
+
+dependencies:
+  - ../archivekodec-archive-api: exported
+
+settings:
+  kotlin:
+    optIns: [ io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation, io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi ]
+  android:
+    namespace: io.github.yuroyami.archivekodec.unix
+  publishing:
+    pom:
+      name: ArchiveKodec TAR, ar and cpio
+
+test-settings:
+  jvm:
+    release: 21
+
+# Each artifact names its klib after its Maven coordinates, as the core does.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:archivekodec-unix ]
+
+settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:archivekodec-unix ]
+
+settings@wasmWasi:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:archivekodec-unix ]
+
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@watchosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@watchosDeviceArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@watchosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@linuxX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@linuxArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@mingwX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@androidNativeX86:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-unix, -Xshort-module-name=archivekodec_unix ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=archivekodec_unix_test ]
+
+test-settings@wasmJs:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=archivekodec_unix_test ]
+
+test-settings@wasmWasi:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=archivekodec_unix_test ]
+
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@watchosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@watchosDeviceArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@watchosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@linuxX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@linuxArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@mingwX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@androidNativeArm32:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@androidNativeArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@androidNativeX86:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+test-settings@androidNativeX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_unix_test, -Xshort-module-name=archivekodec_unix_test ]
+
+plugins:
+  jvm-module:
+    enabled: true
+    name: io.github.yuroyami.archivekodec.unix
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.archive.api ]
+  abi-check:
+    enabled: true
+    klibPlatforms: [ androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]
+  dokka:
+    enabled: true
+    moduleName: archivekodec-unix
+    includes: [ Module.md ]
+    customStyleSheets: [ ../docs/api-theme/kite.css ]
+    templatesDir: ../dokka-templates
+    footerMessage: Apache-2.0 · ArchiveKodec is part of the Kite family.
+    sourceLinkUrl: https://github.com/yuroyami/ArchiveKodec/blob/main/archivekodec-unix/src

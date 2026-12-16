@@ -10,6 +10,7 @@ import org.jetbrains.amper.plugins.TaskAction
 import org.jetbrains.kotlin.abi.tools.AbiFilters
 import org.jetbrains.kotlin.abi.tools.AbiTools
 import org.jetbrains.kotlin.abi.tools.KlibDump
+import org.jetbrains.kotlin.abi.tools.KlibTarget
 import java.nio.file.Path
 import kotlin.io.path.copyTo
 import kotlin.io.path.createParentDirectories
@@ -133,10 +134,10 @@ private fun mergeKlibDumps(moduleName: String, platforms: List<String>, buildDir
     }
     if (missing.isNotEmpty()) {
         check(merged.targets.isNotEmpty()) { "No klib of $moduleName to infer ${missing.joinToString()} from." }
-        val old = tools.loadKlibDump(baseline!!.toFile())
+        // A new module has no committed dump: its inferred targets get what every compiled one has.
+        val old = if (baseline!!.exists()) tools.loadKlibDump(baseline.toFile()) else tools.createKlibDump()
         for (platform in missing) {
-            val target = old.targets.firstOrNull { it.configurableName == platform }
-                ?: error("$baseline has no $platform target to infer from.")
+            val target = old.targets.firstOrNull { it.configurableName == platform } ?: KlibTarget.parse(platform)
             merged.merge(merged.inferAbiForUnsupportedTarget(old, target))
             println("$platform: inferred, because this host cannot compile it. Check it with `./kotlin check klibAbi` on macOS.")
         }

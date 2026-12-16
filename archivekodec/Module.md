@@ -8,6 +8,12 @@ cpio, 7z, RAR, ISO 9660, CAB, WIM and SquashFS, and writers exist for ZIP, TAR, 
 The module also has CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32, a format sniffer and
 the `ArchiveLimits` checks. It does no file I/O and depends on `kotlin-stdlib` only.
 
+Some of this now lives in modules of its own, which this one depends on and exports, so a
+dependency on `archivekodec` sees all of it: `archivekodec-base` (the contracts, checksums,
+limits and exceptions), `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api`
+(the reader contract and format registries) and `archivekodec-unix` (TAR, ar, cpio). A consumer
+that needs only those can depend on them alone.
+
 ZIP reads ZipCrypto and WinZip AES and writes WinZip AES, and the 7z reader decrypts AES-256.
 `BuiltInCryptoProvider` supplies the AES on every target: a constant-time port of BearSSL's
 AES, with HMAC-SHA1, PBKDF2 and the operating system's secure random generator.

@@ -33,7 +33,13 @@ description: >-
 apply:
   - ../library.module-template.yaml
 
-# Intentionally no dependencies. ArchiveKodec core depends on kotlin-stdlib only.
+# The modules split out so far (design/stage-1-module-boundaries.md). Exported, so a consumer of
+# the core sees the same API as before. Everything else is kotlin-stdlib only.
+dependencies:
+  - ../archivekodec-base: exported
+  - ../archivekodec-flate: exported
+  - ../archivekodec-archive-api: exported
+  - ../archivekodec-unix: exported
 
 settings:
   kotlin:
@@ -217,7 +223,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec
-    requires: [ kotlin.stdlib ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix ]
   version-constant:
     enabled: true
     file: src/io/github/yuroyami/archivekodec/GeneratedVersion.kt
@@ -237,5 +243,5 @@ plugins:
     sourceLinkUrl: https://github.com/yuroyami/ArchiveKodec/blob/main/archivekodec/src
     # `./kotlin do dokkaSite` merges the pages of these modules into build/dokka/html.
     siteName: ArchiveKodec
-    siteModules: [ archivekodec, archivekodec-io, archivekodec-crypto ]
-    siteIncludes: [ ../archivekodec-io/Module.md, ../archivekodec-crypto/Module.md ]
+    siteModules: [ archivekodec, archivekodec-base, archivekodec-flate, archivekodec-archive-api, archivekodec-unix, archivekodec-io, archivekodec-crypto ]
+    siteIncludes: [ ../archivekodec-base/Module.md, ../archivekodec-flate/Module.md, ../archivekodec-archive-api/Module.md, ../archivekodec-unix/Module.md, ../archivekodec-io/Module.md, ../archivekodec-crypto/Module.md ]

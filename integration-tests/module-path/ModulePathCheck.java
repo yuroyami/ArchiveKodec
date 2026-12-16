@@ -3,13 +3,25 @@ import java.util.Arrays;
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider;
 
 /**
- * Runs with the core and crypto jars on the Java module path. Java refuses to start when two modules
- * hold the same package, so reaching main() shows that the two jars share none.
+ * Runs with the core, the modules split from it, and the crypto jar on the Java module path. Java
+ * refuses to start when two modules hold the same package, so reaching main() shows that no two
+ * jars share one.
  */
 public class ModulePathCheck {
     public static void main(String[] args) throws Exception {
-        Module core = CryptoProvider.class.getModule();
+        Module core = BuiltInCryptoProvider.class.getModule();
         check(core.isNamed() && core.getName().equals("io.github.yuroyami.archivekodec"), "the core is not its named module: " + core);
+        String[][] split = {
+            {"io.github.yuroyami.archivekodec.base", "io.github.yuroyami.archivekodec.crypto.CryptoProvider"},
+            {"io.github.yuroyami.archivekodec.flate", "io.github.yuroyami.archivekodec.codec.deflate.Inflate"},
+            {"io.github.yuroyami.archivekodec.archive.api", "io.github.yuroyami.archivekodec.archive.ArchiveReader"},
+            {"io.github.yuroyami.archivekodec.unix", "io.github.yuroyami.archivekodec.archive.tar.TarReader"},
+        };
+        for (String[] pair : split) {
+            Module module = Class.forName(pair[1], false, ModulePathCheck.class.getClassLoader()).getModule();
+            check(module.isNamed() && module.getName().equals(pair[0]), pair[1] + " is not in " + pair[0] + ": " + module);
+            check(core.getDescriptor().requires().stream().anyMatch(r -> r.name().equals(pair[0])), "the core does not require " + pair[0]);
+        }
         // Loaded without initialization, so the cryptography-kotlin jars need not be present.
         Class<?> platform = Class.forName(
             "io.github.yuroyami.archivekodec.crypto.platform.CryptographyKotlinProvider", false, ModulePathCheck.class.getClassLoader());

@@ -11,7 +11,8 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTED = ("archivekodec", "archivekodec-io", "archivekodec-crypto")
+TESTED = ("archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix",
+          "archivekodec-io", "archivekodec-crypto")
 KOTLIN = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
 
 
@@ -53,6 +54,10 @@ class CiFailureCanaryTest {
 # Java 8, the floor of kotlin-stdlib and kotlinx-io. See Install in docs/index.md.
 MAX_CLASS_MAJOR = 52
 MODULE_NAMES = {"archivekodec": "io.github.yuroyami.archivekodec",
+                "archivekodec-base": "io.github.yuroyami.archivekodec.base",
+                "archivekodec-flate": "io.github.yuroyami.archivekodec.flate",
+                "archivekodec-archive-api": "io.github.yuroyami.archivekodec.archive.api",
+                "archivekodec-unix": "io.github.yuroyami.archivekodec.unix",
                 "archivekodec-io": "io.github.yuroyami.archivekodec.io"}
 
 

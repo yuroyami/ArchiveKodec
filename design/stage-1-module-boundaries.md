@@ -324,6 +324,22 @@ Step 4 found these, which the table above did not foresee:
 - `ModuleMapTest` (JVM) holds the package table and the dependency table and checks both on
   every test run.
 
+## Step 5 as built
+
+- `archivekodec-base`, `-flate`, `-archive-api` and `-unix` hold their packages, platform
+  sources included. The core depends on them as exported dependencies, and still holds every
+  test except each module's own proof test.
+- Each new module has a JVM test that its own classpath reaches none of the other modules'
+  classes, and that its own parts work. `archivekodec-flate`'s also reads its `module-info`.
+  `integration-tests/module-path` starts Java with all of the jars on the module path, which
+  Java refuses when two jars share a package.
+- About 150 `internal` declarations crossed a module line. Each became public and marked
+  `@InternalArchiveKodecApi`, never public alone. Their members got explicit visibility and
+  types, as the explicit API mode requires.
+- `ModuleMapTest` now also fails when a file sits in an artifact its package does not map to.
+- The klib dumps of the new modules infer their Apple targets on Linux, from what every compiled
+  target has. `./kotlin check klibAbi` on macOS confirms them.
+
 ## Risks
 
 - **Detection drift.** Moving `Magic` apart could change which format wins on an ambiguous input.

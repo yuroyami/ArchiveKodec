@@ -1,8 +1,12 @@
 modules:
   - archivekodec
+  - archivekodec-archive-api
+  - archivekodec-base
   - archivekodec-crypto
+  - archivekodec-flate
   - archivekodec-io
   - archivekodec-js
+  - archivekodec-unix
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm

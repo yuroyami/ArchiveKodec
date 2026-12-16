@@ -26,6 +26,11 @@ native binary. The core artifact depends on `kotlin-stdlib` and nothing else.
 | Files | `io.github.yuroyami:archivekodec-io:0.2.0` | A file source, `extract` and kotlinx-io adapters |
 | Crypto | `io.github.yuroyami:archivekodec-crypto:0.2.0` | Optional: the platform's AES, faster for large encrypted archives |
 
+After 0.2.0 the core is built from smaller artifacts, which it depends on and exports:
+`archivekodec-base`, `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api` and
+`archivekodec-unix` (TAR, ar, cpio). Depending on the core still brings everything. An app that
+needs only gzip, say, can depend on `archivekodec-flate` alone once these are published.
+
 ```kotlin
 kotlin {
     sourceSets {

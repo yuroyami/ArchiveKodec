@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start Java with the core and crypto jars on the module path, the way a Java module path consumer does.
+"""Start Java with the core, the modules split from it, and the crypto jar on the module path, the way a Java module path consumer does.
 
 Java refuses to start when two modules hold the same package. Run `./kotlin build -p jvm` first: this script reads
 the jars that it writes.
@@ -14,8 +14,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
-JARS = [ROOT / "build/tasks/_archivekodec_jarJvm/archivekodec-jvm.jar",
-        ROOT / "build/tasks/_archivekodec-crypto_jarJvm/archivekodec-crypto-jvm.jar"]
+MODULES = ["archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix",
+           "archivekodec-crypto"]
+JARS = [ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in MODULES]
 
 
 def kotlin_version():

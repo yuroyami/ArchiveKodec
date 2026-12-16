@@ -6,16 +6,25 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Checks the core's packages against the module layout of design/stage-1-module-boundaries.md
+ * Checks the packages of the core and of the modules split from it against the module layout of design/stage-1-module-boundaries.md
  * (D5). Every package belongs to one future module; this fails when a package holds files of two
- * modules, or when a file names a declaration of a module its own module may not use. The check
+ * modules, when a file sits in the wrong artifact, or when a file names a declaration of a module its own module may not use. The check
  * reads imports and qualified names, which is how every cross-package reference is written here.
  */
 class ModuleMapTest {
     @Test
     fun packagesFollowTheModuleMap() {
-        val files = sourceRoot().listFiles { file -> file.isDirectory && file.name.startsWith("src") }!!
-            .flatMap { set -> set.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+        val repository = repositoryRoot()
+        // Each artifact directory, with the modules whose packages it may hold. The core holds the
+        // modules not split out yet.
+        val artifacts = SPLIT.mapValues { (_, module) -> setOf(module) } +
+            ("archivekodec" to (DEPENDS.keys - SPLIT.values.toSet()))
+        val homeOf = HashMap<File, String>()
+        val files = artifacts.keys.flatMap { artifact ->
+            File(repository, artifact).listFiles { file -> file.isDirectory && file.name.startsWith("src") }.orEmpty()
+                .flatMap { set -> set.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+                .onEach { homeOf[it] = artifact }
+        }
         assertTrue(files.size > 100, "found only ${files.size} sources")
 
         val packageOf = files.associateWith { file -> PACKAGE.find(file.readText())?.groupValues?.get(1) ?: fail("no package in $file") }
@@ -33,12 +42,14 @@ class ModuleMapTest {
         for (file in files) {
             val pkg = packageOf.getValue(file)
             val module = moduleOf(pkg)
+            val home = homeOf.getValue(file)
+            if (module !in artifacts.getValue(home)) failures += "${file.relativeTo(repository)}: package $pkg belongs to $module, not $home"
             modulesByPackage.getOrPut(pkg) { HashSet() } += module
             val allowed = closure(module)
             val code = file.readText().replace(BLOCK_COMMENT, "").replace(LINE_COMMENT, "")
             for (reference in REFERENCE.findAll(code).map { it.value }.toSet()) {
                 val target = declared[reference] ?: continue
-                if (target !in allowed) failures += "${file.relativeTo(sourceRoot())}: $module uses $reference from $target"
+                if (target !in allowed) failures += "${file.relativeTo(repository)}: $module uses $reference from $target"
             }
         }
         for ((pkg, modules) in modulesByPackage) {
@@ -47,19 +58,25 @@ class ModuleMapTest {
         assertTrue(failures.isEmpty(), failures.joinToString("\n", "${failures.size} violation(s):\n"))
     }
 
-    private fun sourceRoot(): File {
+    private fun repositoryRoot(): File {
         var dir: File? = File(System.getProperty("user.dir")).absoluteFile
         while (dir != null) {
-            for (candidate in listOf(File(dir, "archivekodec"), dir)) {
-                if (File(candidate, "src/io/github/yuroyami/archivekodec/ArchiveKodec.kt").isFile) return candidate
-            }
+            if (File(dir, "archivekodec/src/io/github/yuroyami/archivekodec/ArchiveKodec.kt").isFile) return dir
             dir = dir.parentFile
         }
-        fail("cannot find archivekodec/src from ${System.getProperty("user.dir")}")
+        fail("cannot find the repository from ${System.getProperty("user.dir")}")
     }
 
     private companion object {
         const val ROOT = "io.github.yuroyami.archivekodec"
+
+        /** Artifact directories already split out, with the module each one holds. */
+        val SPLIT = mapOf(
+            "archivekodec-base" to "base",
+            "archivekodec-flate" to "flate",
+            "archivekodec-archive-api" to "archive-api",
+            "archivekodec-unix" to "unix",
+        )
 
         /** Package, relative to [ROOT], to module. A package not listed belongs to its closest listed parent. */
         val PACKAGES = mapOf(
