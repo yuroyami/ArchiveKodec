@@ -14,6 +14,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class Lz4HistoryTest {
     // lz4 1.10.0: -B4 -BD -BX --content-size; 70,000 A bytes in two linked blocks.
@@ -71,6 +72,7 @@ class Lz4HistoryTest {
         return out.toByteArray()
     }
 
+    @Feature("lz4", "frame")
     @Test
     fun genuineLinkedFrameRestoresThroughBothPublicEntryPoints() {
         val expected = ByteArray(70000) { 65 }

@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.checksum.Crc32
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -242,6 +243,7 @@ class BranchFilterTest {
         ),
     )
 
+    @Feature("xz", "branch-filters")
     @Test
     fun everyBranchFilterDecodesTheReferenceToolsOutput() {
         for (case in cases) {

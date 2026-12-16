@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
 import io.github.yuroyami.archivekodec.wrapper.Zlib
+import io.github.yuroyami.archivekodec.Feature
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -102,6 +103,10 @@ class CorpusRoundTripTest {
         roundTrips(corpus)
     }
 
+    @Feature("deflate", "decode")
+    @Feature("zlib", "encode")
+    @Feature("zlib", "decode")
+    @Feature("gzip", "decode")
     @Test
     fun canterburyDeflateMatchesTheJdk() = againstJdk(corpus)
 

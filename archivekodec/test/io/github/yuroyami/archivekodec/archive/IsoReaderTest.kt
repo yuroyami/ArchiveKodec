@@ -18,6 +18,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
+import io.github.yuroyami.archivekodec.Feature
 
 /**
  * ISO 9660 (#31). Images from genisoimage 1.1.11 (-r, -J -D, -D, -J -r) and xorriso 1.5.6
@@ -469,6 +470,7 @@ class IsoReaderTest {
     private fun read(gz: ByteArray, name: String): ByteArray =
         ArchiveKodec.open(image(gz)).use { reader -> reader.read(reader.entries().single { it.name == name }) }
 
+    @Feature("sniff", "iso-offset")
     @Test
     fun sniffsAtByte32769() {
         for (gz in listOf(rockGz, jolietGz, plainGz, bothGz, xorrisoGz)) {
@@ -481,6 +483,7 @@ class IsoReaderTest {
         assertEquals(ArchiveFormat.TAR, Magic.sniff(ByteArray(1024)))
     }
 
+    @Feature("iso9660", "rock-ridge")
     @Test
     fun rockRidgeNamesModesTimesLinksAndRelocatedDirectories() {
         for (gz in listOf(rockGz, bothGz, xorrisoGz)) {
@@ -533,6 +536,8 @@ class IsoReaderTest {
         }
     }
 
+    @Feature("iso9660", "joliet")
+    @Feature("iso9660", "plain")
     @Test
     fun jolietAndPlainNames() {
         val joliet = listing(jolietGz)

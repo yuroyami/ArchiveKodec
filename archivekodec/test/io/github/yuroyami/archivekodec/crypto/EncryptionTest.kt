@@ -25,6 +25,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.archive.zip.ZipCrypto
+import io.github.yuroyami.archivekodec.Feature
 
 /** Encryption (#42). Archives were written by 7-Zip 23.01 and Info-ZIP 3.0 with the password SECRET. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -227,6 +228,7 @@ class EncryptionTest {
         assertContentEquals(block + block, crypto.aesCbcDecrypt(key, iv, crypto.aesCbcEncrypt(key, iv, block + block)))
     }
 
+    @Feature("zip", "encryption")
     @Test
     fun winZipAesReadsWithThePasswordAndEitherProvider() {
         for ((zip, encryption) in listOf(aes256Zip to ArchiveEncryption.WINZIP_AES_256, aes128Zip to ArchiveEncryption.WINZIP_AES_128)) {
@@ -289,6 +291,7 @@ class EncryptionTest {
         assertEquals(1, deflate.calls, "the decompressor must not see unauthenticated data")
     }
 
+    @Feature("zip", "encryption")
     @Test
     fun zipCryptoIsReadAndMarkedInsecure() {
         for (zip in listOf(zipCrypto, zipCryptoStreamed)) {
@@ -303,6 +306,7 @@ class EncryptionTest {
         }
     }
 
+    @Feature("7z", "encryption")
     @Test
     fun sevenZipAesReadsDataAndEncryptedHeaders() {
         open(aes7z, options(null)).use { reader ->

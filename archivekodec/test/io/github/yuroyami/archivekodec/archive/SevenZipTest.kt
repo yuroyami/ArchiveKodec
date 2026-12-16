@@ -19,6 +19,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 /** 7z (#21). Fixtures come from py7zr 1.1.3: a.txt is "aaa" (mode 0755), b.txt is "bbb", all modified at 1700000001. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -294,6 +295,8 @@ class SevenZipTest {
         }
     }
 
+    @Feature("7z", "encoded-header")
+    @Feature("7z", "solid")
     @Test
     fun solidFolderListsBothFilesAndDecodesOnce() {
         val reader = ArchiveKodec.open(solid)
@@ -313,6 +316,7 @@ class SevenZipTest {
         assertEquals(ArchiveFormat.SEVEN_ZIP, ArchiveKodec.sniff(solid))
     }
 
+    @Feature("7z", "coders")
     @Test
     fun everySupportedCoderReads() {
         for ((codec, bytes) in coders) open(bytes).use { reader ->
@@ -323,6 +327,7 @@ class SevenZipTest {
         }
     }
 
+    @Feature("7z", "encoded-header")
     @Test
     fun treeMetadata() {
         open(tree).use { reader ->
@@ -338,6 +343,8 @@ class SevenZipTest {
         }
     }
 
+    @Feature("7z", "filters")
+    @Feature("7z", "solid")
     @Test
     fun bcjFilteredLargeMembersMatchTheirChecksums() {
         open(big).use { reader ->

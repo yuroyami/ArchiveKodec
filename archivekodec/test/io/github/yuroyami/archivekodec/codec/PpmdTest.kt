@@ -18,6 +18,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /**
  * PPMd (#15). The archives were written by 7-Zip 23.01; the inputs come from the generators
@@ -532,6 +534,7 @@ class PpmdTest {
         assertTrue(restarts > 1, "the fixture must restart the model, restarted $restarts times")
     }
 
+    @Feature("ppmd", "decode")
     @Test
     fun readsZipArchivesWithBothRestoreMethods() {
         for (zip in listOf(cutOffZip, restartZip)) {
@@ -554,6 +557,7 @@ class PpmdTest {
         assertSame(Codecs.PPMD, Codecs.REGISTRY.byName("PPMd"))
     }
 
+    @Feature("ppmd", "encode")
     @Test
     fun encoderRoundTrips() {
         val random = ByteArray(100_000).also { var x = 3L; for (i in it.indices) { x = x * 6364136223846793005L + 1442695040888963407L; it[i] = (x ushr 56).toByte() } }
@@ -563,6 +567,7 @@ class PpmdTest {
         assertTrue(Codecs.PPMD.compress(text(200_000)).size < 50_000)
     }
 
+    @Feature("ppmd", "freeze-restore", Support.Refused)
     @Test
     fun malformedStreamsFail() {
         val stream = firstEntryData(cutOffZip)

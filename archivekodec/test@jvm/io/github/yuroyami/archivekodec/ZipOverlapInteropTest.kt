@@ -16,6 +16,7 @@ import kotlin.test.assertFailsWith
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 class ZipOverlapInteropTest {
+    @Feature("zip", "overlap")
     @Test
     fun jdkDecodesBothOverlappingMembersWithValidChecksumsButReaderRejectsTheirStructure() {
         val fixtures = mutableListOf(zipOverlapIssueFixture() to 31L)

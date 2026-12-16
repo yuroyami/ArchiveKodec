@@ -12,6 +12,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.ArchivePathException
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -48,6 +49,7 @@ class CpioWriterTest {
         assertContentEquals(CpioWriter.write(emptyList(), CpioWriter.Dialect.NEWC), CpioWriter.write(emptyList()))
     }
 
+    @Feature("cpio", "write")
     @Test
     fun headersKeepAllThirteenFieldsInOrderWithoutSignedTruncation() {
         val file = CpioWriter.FileSpec("x", byteArrayOf(0, -1, -128, 1)) {
@@ -73,6 +75,7 @@ class CpioWriterTest {
         }
     }
 
+    @Feature("cpio", "write")
     @Test
     fun everyNameAndBodyRemainderUsesZeroPaddingAtFourByteBoundaries() {
         val files = (1..8).flatMap { nameLength -> (0..7).map { bodyLength ->
@@ -101,6 +104,7 @@ class CpioWriterTest {
         }
     }
 
+    @Feature("cpio", "crc")
     @Test
     fun crcChecksumsCoverUnsignedDataAndDetectCorruption() {
         val bytes = CpioWriter.write(listOf(CpioWriter.FileSpec("data", byteArrayOf(-1, -128, 0, 1))), CpioWriter.Dialect.CRC)
@@ -212,6 +216,7 @@ class CpioWriterTest {
         assertFailsWith<ArchiveSizeException> { CpioWriter.write(files) }
     }
 
+    @Feature("cpio", "write")
     @Test
     fun odcRoundTripsAndRefusesValuesItsFieldsCannotHold() {
         val files = listOf(

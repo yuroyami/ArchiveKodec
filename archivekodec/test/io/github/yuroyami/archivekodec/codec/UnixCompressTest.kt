@@ -10,6 +10,8 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.wrapper.Gzip
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -72,6 +74,7 @@ class UnixCompressTest {
         "VfDpyMCnomv3AchIuud1FmJeB4/R5bQn2YWQiclqz5MHsK2KxJu071Y10Fv9mDQdots0gNpm413NvlHt/yQPKf7q/wDfp+mo2g4AAA==",
     ), ArchiveLimits.UNBOUNDED)
 
+    @Feature("compress", "decode")
     @Test
     fun readsTheReferenceToolsOutput() {
         assertContentEquals("hello hello hello hello\n".encodeToByteArray(), Codecs.COMPRESS.decompress(hello))
@@ -82,6 +85,7 @@ class UnixCompressTest {
         assertContentEquals(text, ArchiveKodec.decompress(letters))
     }
 
+    @Feature("compress", "encode")
     @Test
     fun roundTripsThroughEveryWidthAndATableClear() {
         var x = 99
@@ -94,6 +98,7 @@ class UnixCompressTest {
         }
     }
 
+    @Feature("compress", "nine-bit", Support.Refused)
     @Test
     fun damageWidthNineAndLimitsFail() {
         assertFailsWith<ArchiveFormatException> { Codecs.COMPRESS.decompress(byteArrayOf(0x1f, 0x9d.toByte())) }

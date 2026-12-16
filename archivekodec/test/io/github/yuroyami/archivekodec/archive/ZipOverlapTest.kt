@@ -13,6 +13,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -25,11 +26,13 @@ class ZipOverlapTest {
         assertTrue(error.message!!.contains("overlap"), error.toString())
     }
 
+    @Feature("zip", "overlap")
     @Test
     fun storedPayloadContainingAnotherCompleteMemberIsRejected() {
         overlap(zipOverlappingPair(ZipMethod.STORED), 31)
     }
 
+    @Feature("zip", "overlap")
     @Test
     fun originalReportedStoreFixtureIsRejected() {
         overlap(zipOverlapIssueFixture(), 31)

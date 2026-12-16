@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.hex
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -21,6 +22,7 @@ class InflateCursorTest {
         "the quick brown fox jumps over the lazy dog ".repeat(1000).encodeToByteArray(),
     )
 
+    @Feature("deflate", "decode")
     @Test
     fun cursorStopsAfterStoredFixedAndDynamicStreams() {
         for (i in streams.indices) {

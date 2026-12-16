@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.wrapper
 
 import io.github.yuroyami.archivekodec.hex
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 
@@ -22,9 +23,11 @@ class GzipGoldenTest {
     // zlib stream, CPython zlib.compress(level=6).
     private val zlibVector = hex("789c732c4acec82c4bf5ce4f494d5648cfcf4949cd53284b4d2ec92fe202008eba09ff")
 
+    @Feature("gzip", "decode")
     @Test
     fun decodesRealGzip() = assertContentEquals(message, Gzip.decompress(gzipVector))
 
+    @Feature("zlib", "decode")
     @Test
     fun decodesRealZlib() = assertContentEquals(message, Zlib.decompress(zlibVector))
 
@@ -35,6 +38,7 @@ class GzipGoldenTest {
         assertContentEquals("hello\n".encodeToByteArray(), Gzip.decompress(vector))
     }
 
+    @Feature("gzip", "header-fields")
     @Test
     fun decodesForeignGzipOptionalHeaderFields() {
         // Verified with independent gzip/zlib readers. Individual fields expose

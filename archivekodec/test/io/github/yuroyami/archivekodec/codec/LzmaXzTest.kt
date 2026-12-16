@@ -9,6 +9,8 @@ import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -491,6 +493,11 @@ class LzmaXzTest {
         return out.subList(0, size).toByteArray()
     }
 
+    @Feature("lzma", "decode-end-marker")
+    @Feature("lzma2", "decode")
+    @Feature("xz", "decode")
+    @Feature("xz", "checks")
+    @Feature("xz", "delta-filter")
     @Test
     fun decodesXzToolOutput() {
         assertContentEquals(hello, Codecs.LZMA.decompress(helloLzma))
@@ -509,6 +516,7 @@ class LzmaXzTest {
         assertSame(Codecs.LZMA, Codecs.REGISTRY.byZipMethod(14))
     }
 
+    @Feature("xz", "concatenated")
     @Test
     fun concatenatedStreamsAndPaddingDecode() {
         assertContentEquals(hello + hello, Codecs.XZ.decompress(helloXz + helloCrc32))
@@ -526,6 +534,7 @@ class LzmaXzTest {
         }
     }
 
+    @Feature("xz", "riscv-filter", Support.Refused)
     @Test
     fun theArmFilterDecodesAndRiscVIsRefusedByName() {
         // "hello world" holds no ARM branch to rewrite, but its filter chain now decodes.
@@ -542,6 +551,8 @@ class LzmaXzTest {
         assertTrue(error.message!!.contains("RISC-V"), error.message)
     }
 
+    @Feature("xz", "checks")
+    @Feature("xz", "index")
     @Test
     fun corruptionIsDetected() {
         // A flipped payload byte must fail the block check or the LZMA2 framing, never pass silently.
@@ -559,6 +570,9 @@ class LzmaXzTest {
         }
     }
 
+    @Feature("lzma", "encode")
+    @Feature("lzma2", "encode")
+    @Feature("xz", "encode")
     @Test
     fun encodersRoundTrip() {
         val random = ByteArray(200_000).also { var x = 9L; for (i in it.indices) { x = x * 6364136223846793005L + 1442695040888963407L; it[i] = (x ushr 56).toByte() } }

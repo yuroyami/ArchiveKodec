@@ -10,6 +10,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.readU32Le
 import io.github.yuroyami.archivekodec.wrapper.Gzip
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -57,6 +58,7 @@ class Deflate64Test {
         out.toByteArray()
     }
 
+    @Feature("deflate64", "decode")
     @Test
     fun decodesTheDeflate64Extensions() {
         val output = Codecs.DEFLATE64.decompress(stream)
@@ -75,6 +77,7 @@ class Deflate64Test {
         assertFalse(plain != null && plain.contentEquals(expected))
     }
 
+    @Feature("deflate64", "encode")
     @Test
     fun compressedOutputUsesLongMatchesAndTheWideWindow() {
         // Long runs: Deflate64's 65,538-byte matches need far fewer codes than DEFLATE's 258.

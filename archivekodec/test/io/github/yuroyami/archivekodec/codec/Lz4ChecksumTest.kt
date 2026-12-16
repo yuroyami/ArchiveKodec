@@ -9,6 +9,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class Lz4ChecksumTest {
     private class Frame(val name: String, encoded: String) {
@@ -88,6 +89,7 @@ class Lz4ChecksumTest {
         for (frame in frames) assertContentEquals(frame.output(), Lz4.frameDecompress(frame.bytes), frame.name)
     }
 
+    @Feature("lz4", "checksums")
     @Test
     fun descriptorAndOptionalFieldsAreProtectedByHeaderChecksum() {
         for (frame in frames) {
@@ -100,6 +102,7 @@ class Lz4ChecksumTest {
         }
     }
 
+    @Feature("lz4", "checksums")
     @Test
     fun everyBlockChecksumCoversStoredBytesIncludingEmptyBlocks() {
         for (frame in frames.filter { it.flags and 16 != 0 }) {
@@ -122,6 +125,7 @@ class Lz4ChecksumTest {
         }
     }
 
+    @Feature("lz4", "checksums")
     @Test
     fun contentChecksumCoversCompleteDecodedOutputIncludingEmptyFrames() {
         for (frame in frames.filter { it.flags and 4 != 0 }) {

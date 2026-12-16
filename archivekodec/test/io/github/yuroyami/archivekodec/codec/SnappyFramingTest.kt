@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 class SnappyFramingTest {
     private val identifier = hex("ff060000734e61507059")
@@ -25,6 +26,7 @@ class SnappyFramingTest {
     private val storedOutput = "hello ArchiveKodec".encodeToByteArray()
     private val compressedOutput = "framed snappy ".repeat(20).encodeToByteArray()
 
+    @Feature("snappy", "framed")
     @Test fun decodesIndependentStoredCompressedAndMultipleChunks() {
         assertContentEquals(storedOutput, Snappy.frameDecompress(stored))
         assertContentEquals(compressedOutput, Snappy.frameDecompress(compressed))
@@ -55,6 +57,7 @@ class SnappyFramingTest {
         }
     }
 
+    @Feature("snappy", "framed")
     @Test fun encoderHandlesChunkBoundariesAndUsesStoredFallback() {
         for (size in listOf(0, 1, 65535, 65536, 65537, 131072, 131079)) {
             for (input in listOf(ByteArray(size) { 65 }, Random(size).nextBytes(size))) {
@@ -81,6 +84,7 @@ class SnappyFramingTest {
         assertEquals(0, Snappy.frameCompress(ByteArray(65536))[10].toInt())
     }
 
+    @Feature("snappy", "framed-chunks")
     @Test fun acceptsConcatenationRepeatIdentifiersAndUninterpretedSkippableChunks() {
         val skipped = chunk(0x80, hex("010203")) + chunk(0xfd, byteArrayOf()) + chunk(0xfe, hex("ff00ff"))
         assertContentEquals(storedOutput + compressedOutput, Snappy.frameDecompress(stored + skipped + identifier + compressed))
@@ -90,6 +94,7 @@ class SnappyFramingTest {
         assertFailsWith<ArchiveFormatException> { Snappy.frameDecompress(identifier + chunk(0xff, "sNaPpY!".encodeToByteArray())) }
     }
 
+    @Feature("snappy", "framed")
     @Test fun rejectsCorruptChecksumsInBothChunkTypes() {
         for (frame in listOf(stored, compressed)) {
             for (byte in 14..17) {

@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
 import io.github.yuroyami.archivekodec.hex
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -13,6 +14,7 @@ import kotlin.test.assertFailsWith
 class InflateErrorTest {
     private fun errorOf(stream: String): InflateError = assertFailsWith<InflateException> { Inflate.inflate(hex(stream)) }.error
 
+    @Feature("deflate", "malformed")
     @Test
     fun storedBlockLengthMustMatchItsComplement() {
         // LEN 0 with NLEN 0. zlib: invalid stored block lengths.
@@ -25,6 +27,7 @@ class InflateErrorTest {
         assertEquals(InflateError.TOO_MANY_LENGTH_OR_DISTANCE_CODES, errorOf("f500000000"))
     }
 
+    @Feature("deflate", "malformed")
     @Test
     fun codeLengthCodeMustBeComplete() {
         // One code of one bit, then three codes of one bit. zlib: invalid code lengths set.
@@ -50,6 +53,7 @@ class InflateErrorTest {
         assertEquals(InflateError.MISSING_END_OF_BLOCK_CODE, errorOf("050080e47f1b0000"))
     }
 
+    @Feature("deflate", "malformed")
     @Test
     fun literalLengthCodeCanBeNeitherOverSubscribedNorIncomplete() {
         // Three codes of one bit, then two codes of two bits. zlib: invalid literal/lengths set.

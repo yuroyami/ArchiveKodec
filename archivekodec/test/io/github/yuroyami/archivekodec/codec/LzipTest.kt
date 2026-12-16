@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.tar.TarWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -22,6 +23,8 @@ class LzipTest {
         "TFpJUAEMADQZSe6N6T8K3///3RIAAPb5ge0GAAAAAAAAACoAAAAAAAAATFpJUAEMADubyqt0BGO6M3///lVIAKhhON0GAAAAAAAAACoAAAAAAAAA",
     )
 
+    @Feature("lzip", "decode")
+    @Feature("lzip", "encode")
     @Test
     fun readsTheReferenceToolsMembersAndRoundTrips() {
         assertContentEquals("hello world\n".encodeToByteArray(), Codecs.LZIP.decompress(twoMembers))
@@ -34,6 +37,7 @@ class LzipTest {
         assertContentEquals(text, ArchiveKodec.decompress(Codecs.LZIP.compress(text)))
     }
 
+    @Feature("lzip", "decode")
     @Test
     fun damageAndLimitsFail() {
         val crc = twoMembers.copyOf().also { it[22] = (it[22].toInt() xor 1).toByte() }

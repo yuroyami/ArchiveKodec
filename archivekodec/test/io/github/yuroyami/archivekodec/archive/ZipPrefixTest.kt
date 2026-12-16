@@ -13,6 +13,7 @@ import kotlin.test.*
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.Feature
 
 class ZipPrefixTest {
     private val prefix = "#!/usr/bin/env python3\n".encodeToByteArray()
@@ -43,6 +44,7 @@ class ZipPrefixTest {
         return out
     }
 
+    @Feature("zip", "prefix")
     @Test fun classicLaunchersOpenThroughBothFacadeOverloadsAndDirectReader() {
         val bytes = prefix + zipMetadataBase()
         ZipReader(ByteArrayRandomAccessSource(bytes)).use { assertArchive(it, prefix.size.toLong()) }
@@ -50,6 +52,7 @@ class ZipPrefixTest {
         ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), ArchiveNameDecoder.UTF8).use { assertArchive(it, prefix.size.toLong()) }
     }
 
+    @Feature("zip", "prefix")
     @Test fun zip64LaunchersResolveEndAndLocalHeaderOffsets() {
         val bytes = prefix + zip64WithComment(0)
         ZipReader(ByteArrayRandomAccessSource(bytes)).use { assertArchive(it, prefix.size.toLong()) }

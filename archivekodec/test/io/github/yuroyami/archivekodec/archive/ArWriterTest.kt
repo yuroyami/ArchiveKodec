@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class ArWriterTest {
     private fun read(files: List<ArWriter.FileSpec>): Pair<List<String>, List<ByteArray>> {
@@ -28,6 +29,7 @@ class ArWriterTest {
         assertEquals(emptyList(), read(emptyList()).first)
     }
 
+    @Feature("ar", "write")
     @Test
     fun shortMembersUseFixedHeadersAndNewlinePadding() {
         val files = listOf(ArWriter.FileSpec("odd", byteArrayOf(1, 2, 3)), ArWriter.FileSpec("empty", byteArrayOf()))
@@ -44,6 +46,7 @@ class ArWriterTest {
         assertContentEquals(byteArrayOf(), bodies[1])
     }
 
+    @Feature("ar", "write")
     @Test
     fun longUnicodeAndSpaceNamesRoundTripWithoutNormalization() {
         val names = listOf("123456789012345", "1234567890123456", "12345678901234567", "雪雪雪雪雪", "雪雪雪雪雪雪", " leading", "trailing ", "inner space", "#1")
@@ -53,6 +56,7 @@ class ArWriterTest {
         for (i in files.indices) assertContentEquals(files[i].data, bodies[i])
     }
 
+    @Feature("ar", "write")
     @Test
     fun duplicateNamesKeepOrderAndReuseOnlyTheNameTable() {
         val name = "a-long-duplicate-member-name"

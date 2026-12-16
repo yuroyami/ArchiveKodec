@@ -15,6 +15,7 @@ import io.github.yuroyami.archivekodec.codec.lz4.Lz4
 import io.github.yuroyami.archivekodec.hex
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -53,6 +54,7 @@ class MalformedMutationTest {
         }
     }
 
+    @Feature("deflate", "malformed")
     @Test
     fun seededDecoderMutationsStayWithinTheTypedContract() {
         val started = TimeSource.Monotonic.markNow()

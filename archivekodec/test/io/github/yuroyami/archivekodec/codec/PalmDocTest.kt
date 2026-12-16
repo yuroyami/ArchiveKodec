@@ -12,6 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 class PalmDocTest {
 
@@ -19,6 +20,7 @@ class PalmDocTest {
     private val packed = byteArrayOf(0x61, 0x62, 0x63, 0x80.toByte(), 0x1B, 0xC1.toByte(), 0x02, 0x01, 0x02)
     private val text = "abcabcabc A\u0001\u0002".encodeToByteArray()
 
+    @Feature("palmdoc", "codec")
     @Test
     fun everyKindOfByteDecodesAndEncodesExactly() {
         assertContentEquals(text, PalmDoc.decode(packed))
@@ -26,6 +28,7 @@ class PalmDocTest {
         assertContentEquals(text, Codecs.PALMDOC.decompress(packed))
     }
 
+    @Feature("palmdoc", "codec")
     @Test
     fun recordsRoundTripAndTextCompresses() {
         val random = Random(17)

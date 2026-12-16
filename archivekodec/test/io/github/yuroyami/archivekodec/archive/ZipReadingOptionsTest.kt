@@ -21,6 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Formats
+import io.github.yuroyami.archivekodec.Feature
 
 /** CRC-32 policy, prefix reads, lookup by name, descriptor-sized entries and the mixed name decoder. */
 class ZipReadingOptionsTest {
@@ -138,6 +139,7 @@ class ZipReadingOptionsTest {
 
     // ---- Entries sized only by their data descriptor ----
 
+    @Feature("zip", "data-descriptor")
     @Test
     fun descriptorEntriesReadWithAndWithoutTheSignature() {
         val zip = RawZip.build(

@@ -13,6 +13,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 /** pax extended headers and sparse members, from GNU tar 1.35 and CPython tarfile (#35). */
 @OptIn(ExperimentalEncodingApi::class)
@@ -58,6 +59,7 @@ class TarPaxSparseTest {
     private fun reader(bytes: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT) =
         TarReader(ByteArrayRandomAccessSource(bytes), limits)
 
+    @Feature("tar", "pax")
     @Test
     fun paxPathAndMtimeOverrideTheUstarHeader() {
         val longName = "t/" + "d".repeat(120) + "/" + "e".repeat(120) + "/" + "f".repeat(60) + ".txt"
@@ -72,6 +74,7 @@ class TarPaxSparseTest {
         }
     }
 
+    @Feature("tar", "pax")
     @Test
     fun globalRecordsApplyToEveryLaterMember() {
         reader(global).use { reader ->
@@ -82,6 +85,7 @@ class TarPaxSparseTest {
         }
     }
 
+    @Feature("tar", "sparse")
     @Test
     fun sparseMembersExpandWithZeroFilledHoles() {
         val expected = ByteArray(1 shl 20).also {

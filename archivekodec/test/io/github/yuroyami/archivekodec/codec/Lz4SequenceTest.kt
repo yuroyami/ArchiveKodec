@@ -13,6 +13,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class Lz4SequenceTest {
     // lz4 1.10.0: -B4 -BI -c; sized variants add -BX --content-size.
@@ -39,12 +40,14 @@ class Lz4SequenceTest {
         return prefix + le32(block.size.toLong() or (if (stored) 0x80000000L else 0)) + block + le32(0)
     }
 
+    @Feature("lz4", "frame")
     @Test
     fun referenceConcatenationRestoresEveryFrameThroughBothEntryPoints() {
         assertContentEquals(expected, Lz4.frameDecompress(first + second))
         assertContentEquals(expected, ArchiveKodec.codec(CodecId.LZ4)!!.decompress(first + second))
     }
 
+    @Feature("lz4", "skippable")
     @Test
     fun allSkippableMagicsWorkBeforeBetweenAndAfterFrames() {
         for (id in 0..15) {
@@ -53,6 +56,7 @@ class Lz4SequenceTest {
         }
     }
 
+    @Feature("lz4", "skippable")
     @Test
     fun skippableOnlySequencesAndZeroLengthPayloadsProduceNoOutput() {
         for (id in 0..15) {
@@ -112,6 +116,7 @@ class Lz4SequenceTest {
         }
     }
 
+    @Feature("lz4", "legacy-frame")
     @Test
     fun legacyFramesDecodeAtAnyBoundary() {
         // lz4 1.9.4: `printf 'tiny\n' | lz4 -l`, then a standard frame of "x2\n".

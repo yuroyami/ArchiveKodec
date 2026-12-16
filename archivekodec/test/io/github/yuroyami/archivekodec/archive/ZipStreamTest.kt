@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -59,6 +60,7 @@ class ZipStreamTest {
         }
     }
 
+    @Feature("zip", "stream-write")
     @Test
     fun entriesRoundTripThroughZipReader() {
         for (step in listOf(1, 4093, 65_536)) {
@@ -91,6 +93,7 @@ class ZipStreamTest {
         assertContentEquals(ZipWriter.write(emptyList()), stream {})
     }
 
+    @Feature("zip", "stream-write")
     @Test
     fun filesWithDataUseADataDescriptor() {
         val data = "hello, descriptor".encodeToByteArray()

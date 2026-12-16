@@ -19,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /**
  * Microsoft cabinets (#33), gzipped. `stored` and `mszip` come from gcab 1.6 (`-c` and `-cz`)
@@ -260,6 +262,7 @@ class CabReaderTest {
 
     private fun reader(bytes: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT) = CabReader(ByteArrayRandomAccessSource(bytes), limits)
 
+    @Feature("sniff", "signatures")
     @Test
     fun sniffsAndOpens() {
         for (gz in listOf(storedGz, mszipGz, multiGz, spanGz, lzxGz)) {
@@ -270,6 +273,7 @@ class CabReaderTest {
         }
     }
 
+    @Feature("cab", "stored-mszip")
     @Test
     fun gcabStoredAndMszipFolders() {
         for ((gz, codec) in listOf(storedGz to CodecId.STORE, mszipGz to CodecId.DEFLATE)) {
@@ -291,6 +295,7 @@ class CabReaderTest {
         }
     }
 
+    @Feature("cab", "stored-mszip")
     @Test
     fun foldersReservesHistoryAndNames() {
         val reader = reader(cab(multiGz))
@@ -367,6 +372,7 @@ class CabReaderTest {
         }
     }
 
+    @Feature("cab", "spanning", Support.Refused)
     @Test
     fun cabinetSetMembers() {
         reader(cab(spanGz)).use {
@@ -378,6 +384,7 @@ class CabReaderTest {
         }
     }
 
+    @Feature("cab", "lzx")
     @Test
     fun lzxFolder() {
         val reader = reader(cab(lzxGz))
@@ -410,6 +417,7 @@ class CabReaderTest {
         }
     }
 
+    @Feature("cab", "quantum", Support.Refused)
     @Test
     fun unsupportedMethods() {
         val quantum = cab(storedGz).also { it[42] = 2; it[43] = 15 }

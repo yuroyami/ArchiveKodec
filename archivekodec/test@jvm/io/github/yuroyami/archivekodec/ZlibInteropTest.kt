@@ -52,6 +52,7 @@ class ZlibInteropTest {
         assertContentEquals(data, drain(inf))
     }
 
+    @Feature("zlib", "encode")
     @Test
     fun zlibReadByJdk() {
         val data = sample()
@@ -60,6 +61,7 @@ class ZlibInteropTest {
         assertContentEquals(data, drain(inf))
     }
 
+    @Feature("gzip", "encode")
     @Test
     fun gzipReadByJdk() {
         val data = sample()

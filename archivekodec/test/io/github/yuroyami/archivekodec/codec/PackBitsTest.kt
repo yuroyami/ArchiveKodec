@@ -15,6 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 class PackBitsTest {
 
@@ -22,6 +23,7 @@ class PackBitsTest {
     private val packed = hex("feaa0280002afdaa0380002a22f7aa")
     private val unpacked = hex("aaaaaa80002aaaaaaaaa80002a22aaaaaaaaaaaaaaaaaaaa")
 
+    @Feature("packbits", "codec")
     @Test
     fun tiffSpecificationExampleDecodesAndEncodesExactly() {
         assertContentEquals(unpacked, PackBits.decode(packed))
@@ -47,6 +49,7 @@ class PackBitsTest {
         assertContentEquals(unpacked, PackBits.decode(encoded + byteArrayOf(1, 2, 3), PackBitsOptions.PDF_RUN_LENGTH).output)
     }
 
+    @Feature("packbits", "codec")
     @Test
     fun runsAndLiteralsRoundTripAtEveryBoundary() {
         val random = Random(9)

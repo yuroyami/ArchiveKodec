@@ -21,6 +21,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 /** TAR written to a sink and read from a source, one entry at a time (#154, Stage 2). */
 @OptIn(ExperimentalEncodingApi::class)
@@ -104,6 +105,7 @@ class TarStreamTest {
         }.map { line -> line.replace(Regex("\\|[^|]*$"), "|") }
     }
 
+    @Feature("tar", "streaming")
     @Test
     fun forwardReadsAgreeWithTheSeekableReader() {
         for (tar in listOf(gnuPax, gnu, bsdPax)) {
@@ -122,6 +124,7 @@ class TarStreamTest {
         assertTrue(names.any { it.endsWith("\u00fcn\u00efc\u00f6d\u00e9.txt") }, "$names")
     }
 
+    @Feature("tar", "streaming")
     @Test
     fun theStreamWriterWritesWhatTarWriterWrites() {
         val long = "d/" + "x".repeat(120) + "/" + "y".repeat(90) + ".txt"

@@ -29,6 +29,7 @@ class ZipInteropTest {
     private val dataA = ByteArray(40) { 'A'.code.toByte() }
     private val dataB = "the quick brown fox jumps over the lazy dog ".repeat(20).encodeToByteArray()
 
+    @Feature("zip", "write")
     @Test
     fun ourZipReadByJdk() {
         val files = listOf(
@@ -65,6 +66,7 @@ class ZipInteropTest {
         assertFailsWith<ZipException> { withJdkZip(bytes) { error("Damaged central directory was accepted") } }
     }
 
+    @Feature("zip", "stored-deflate")
     @Test
     fun jdkZipReadByUs() {
         val bos = ByteArrayOutputStream()
@@ -79,6 +81,7 @@ class ZipInteropTest {
         }
     }
 
+    @Feature("zip", "zip64")
     @Test
     fun zip64LongCommentsAgreeWithJdkCentralDirectoryReader() {
         for (length in listOf(0, 65515, 65516, 65535)) {
@@ -95,6 +98,7 @@ class ZipInteropTest {
         }
     }
 
+    @Feature("zip", "write-zip64")
     @Test
     fun zip64EntryCountRoundTrip() {
         // > 65535 entries forces the ZIP64 end-of-central-directory on write + read.

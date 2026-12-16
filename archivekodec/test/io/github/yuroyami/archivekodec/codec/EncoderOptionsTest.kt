@@ -17,6 +17,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Gzip
 import io.github.yuroyami.archivekodec.wrapper.GzipHeader
 import io.github.yuroyami.archivekodec.wrapper.Zlib
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -44,6 +45,9 @@ class EncoderOptionsTest {
 
     private val mixed = text(60_000) + random(20_000) + ByteArray(30_000) + text(40_000, 2)
 
+    @Feature("deflate", "encode-levels")
+    @Feature("deflate", "encode-strategies")
+    @Feature("deflate", "encode-window-bits")
     @Test
     fun everyLevelStrategyAndWindowRoundTrips() {
         for (level in 0..9) for (strategy in DeflateStrategy.entries) {
@@ -78,6 +82,8 @@ class EncoderOptionsTest {
         assertTrue(huffman > sizes[6] && rle > sizes[6], "huffman $huffman rle $rle default ${sizes[6]}")
     }
 
+    @Feature("zlib", "fdict")
+    @Feature("deflate", "encode-dictionary")
     @Test
     fun zlibCarriesAPresetDictionary() {
         val dictionary = text(4000, 5)
@@ -125,6 +131,7 @@ class EncoderOptionsTest {
         }
     }
 
+    @Feature("lz4", "encode")
     @Test
     fun lz4FramesFollowTheirOptions() {
         val data = mixed + mixed

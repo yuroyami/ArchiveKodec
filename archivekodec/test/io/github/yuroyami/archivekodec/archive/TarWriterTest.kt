@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class TarWriterTest {
     private fun read(bytes: ByteArray): Pair<List<ArchiveEntry>, List<ByteArray>> {
@@ -32,6 +33,7 @@ class TarWriterTest {
         assertTrue(read(bytes).first.isEmpty())
     }
 
+    @Feature("tar", "write")
     @Test
     fun ustarHeaderContainsOctalMetadataMagicVersionAndUnsignedChecksum() {
         val file = TarWriter.FileSpec("雪.txt", byteArrayOf(1, 2, 3)) {
@@ -97,6 +99,7 @@ class TarWriterTest {
         assertEquals('0'.code.toByte(), bytes[156])
     }
 
+    @Feature("tar", "write")
     @Test
     fun unsplittableNamesUseGnuLongRecordsWithAFullTerminatedName() {
         for (name in listOf("n".repeat(101), "雪".repeat(36), "prefix/" + "x".repeat(101), "p".repeat(156) + "/x")) {

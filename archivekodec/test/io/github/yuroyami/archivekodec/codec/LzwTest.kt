@@ -16,11 +16,14 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 class LzwTest {
 
     private val dashes = "-----A---B".encodeToByteArray()
 
+    @Feature("lzw", "decode")
+    @Feature("lzw", "encode")
     @Test
     fun pdfSpecificationExampleDecodesAndEncodesExactly() {
         // ISO 32000-1, 7.4.4.2: codes 256 45 258 258 65 259 66 257 at 9 bits.
@@ -39,6 +42,8 @@ class LzwTest {
         assertTrue(result.isComplete)
     }
 
+    @Feature("lzw", "decode")
+    @Feature("lzw", "encode")
     @Test
     fun gifSpecificationSampleDecodesAndEncodesExactly() {
         // The 10 x 10 sample image of the GIF89a walkthrough: minimum code size 2, 22 data bytes.
@@ -51,6 +56,7 @@ class LzwTest {
         assertContentEquals(data, Lzw.encode(pixels, LzwOptions.gif(2)))
     }
 
+    @Feature("lzw", "encode")
     @Test
     fun everyFormRoundTripsAcrossTableFillsAndClears() {
         val forms = listOf(

@@ -19,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /**
  * RAR (#126) and RAR5 decompression. The RAR4 archives and `unicode5` come from libarchive's test suite
@@ -336,6 +338,7 @@ class RarReaderTest {
         }
     }
 
+    @Feature("rar", "rar4-stored")
     @Test
     fun rar4StoredMembersLinksAndDirectories() {
         reader(plain4).use {
@@ -352,6 +355,8 @@ class RarReaderTest {
         }
     }
 
+    @Feature("rar", "rar29")
+    @Feature("rar", "encryption", Support.Refused)
     @Test
     fun rar4UnicodeNamesCompressedMembersAndRefusals() {
         reader(unicode4).use {
@@ -399,6 +404,9 @@ class RarReaderTest {
         }
     }
 
+    @Feature("rar", "rar5")
+    @Feature("rar", "encryption", Support.Refused)
+    @Feature("rar", "multi-volume", Support.Refused)
     @Test
     fun rar5Refusals() {
         reader(compressed5).use {
@@ -419,6 +427,8 @@ class RarReaderTest {
         }
     }
 
+    @Feature("rar", "rar5")
+    @Feature("rar", "solid")
     @Test
     fun rar5SolidStreamsAndFilters() {
         val expected = mapOf(
@@ -441,6 +451,7 @@ class RarReaderTest {
         }
     }
 
+    @Feature("rar", "solid")
     @Test
     fun aFailedSolidReadDoesNotSkipAMember() {
         val expected = mapOf(

@@ -5,8 +5,10 @@ import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Feature
 
 class CpioWriterJvmTest {
+    @Feature("cpio", "crc")
     @Test
     fun crcByteSumWrapsAtThirtyTwoBits() {
         // 16,843,010 * 255 = 2^32 + 254; exercise a real overflow with unsigned bytes.

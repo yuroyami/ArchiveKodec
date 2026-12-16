@@ -1,5 +1,8 @@
 # Format support
 
+The tables below say how much of each format ArchiveKodec implements. The
+[compliance matrix](compliance.md) says which features a test checks, feature by feature.
+
 ## Codecs
 
 | Codec | Decode | Encode |

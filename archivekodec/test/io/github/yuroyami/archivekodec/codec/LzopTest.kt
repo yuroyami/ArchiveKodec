@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.tar.TarWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -30,6 +31,7 @@ class LzopTest {
         "iUxaTwANChoKEEAgoBABAwkDABEMAAAAAGr++UMAAAAAAPg1P6oAAAAdAAAAExxARSwXaGVsbG8gMBQAAmx6b3AKEQAAAAAAAA==",
     )
 
+    @Feature("lzop", "decode")
     @Test
     fun readsTheReferenceToolsOutput() {
         assertContentEquals(text, Codecs.LZOP.decompress(stored))
@@ -38,6 +40,7 @@ class LzopTest {
         assertContentEquals(text, ArchiveKodec.decompress(compressed))
     }
 
+    @Feature("lzop", "encode")
     @Test
     fun roundTripsAndCompresses() {
         var x = 7

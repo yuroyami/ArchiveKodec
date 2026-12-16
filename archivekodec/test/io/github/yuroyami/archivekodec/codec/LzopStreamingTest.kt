@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +14,7 @@ class LzopStreamingTest {
     private val reference = Base64.decode("iUxaTwANChoKEEAgoBABAQUDABEIAACBpGr/HzIAAAAABXIudHh0EfOukAAACJgAAAAtKJnMwwhsem9wIGJsb2Nr" +
         "ICAAAAAAAAAAAGMoAA5ibG9jayBsem9wIGJsb2NrIBEAAAAAAAA=")
 
+    @Feature("lzop", "decode")
     @Test
     fun blocksStoredAndCompressedDecodeTheSame() {
         assertEquals("lzop block ".repeat(200), StreamParity.arrayOutcome(Codecs.LZOP, reference))

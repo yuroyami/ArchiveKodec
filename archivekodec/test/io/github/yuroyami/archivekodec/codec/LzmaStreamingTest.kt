@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.hex
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,6 +15,7 @@ class LzmaStreamingTest {
     // xz 5.4.5: `printf 'marker stream %.0s' $(seq 1 30) | xz --format=lzma`, size unknown, with an end marker.
     private val marker = hex("5d00008000ffffffffffffffff0036984aab67db7fe343366f003283fe872341d30f0f37ffffed0c8000")
 
+    @Feature("lzma", "decode-end-marker")
     @Test
     fun bothFormatsDecodeTheSame() {
         assertEquals("marker stream ".repeat(30), StreamParity.arrayOutcome(Codecs.LZMA, marker, ArchiveLimits.DEFAULT))
@@ -205,6 +207,7 @@ class LzmaStreamingTest {
         "rYoTY/lKr6nmCb1uA59/SSqiWscxmg0+HG9sUabJNwM16u4a/u2ReY9hQ1C9Iv//putNAA=="
     )
 
+    @Feature("lzip", "decode")
     @Test
     fun referenceStreamsWithSmallDictionariesSlideTheWindow() {
         val expected = (1..20000).joinToString("\n", postfix = "\n")

@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
+import io.github.yuroyami.archivekodec.Feature
 
 /**
  * SquashFS 4.0 (#32), gzipped, from mksquashfs 4.6.1 with 4 KiB blocks (`-b 4096 -nopad`).
@@ -316,6 +317,7 @@ class SquashfsReaderTest {
 
     private val all get() = listOf(gzipGz, lzoGz, lz4Gz, xzGz, zstdGz, lzmaGz)
 
+    @Feature("sniff", "signatures")
     @Test
     fun sniffsAndOpens() {
         for (gz in all) {
@@ -325,6 +327,9 @@ class SquashfsReaderTest {
         }
     }
 
+    @Feature("squashfs", "compressors")
+    @Feature("squashfs", "fragments")
+    @Feature("squashfs", "special-files")
     @Test
     fun everyCompressorReadsTheSameFiles() {
         for (gz in all) {
@@ -345,6 +350,7 @@ class SquashfsReaderTest {
         }
     }
 
+    @Feature("squashfs", "special-files")
     @Test
     fun fullTreeTypesAndBlocks() {
         reader(image(gzipGz)).use {
@@ -428,6 +434,7 @@ class SquashfsReaderTest {
         return out
     }
 
+    @Feature("squashfs", "fragments")
     @Test
     fun aHandMadeImageReads() {
         reader(handMade(5, 12, fragment = true)).use {

@@ -13,6 +13,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -43,10 +44,12 @@ class ArLongNameTest {
         }
     }
 
+    @Feature("ar", "coff")
     @Test
     fun realCoffLibraryReturnsSeparateNamesAndExactObjectBytes() =
         assertRealArchive(coffArchive, listOf(388, 1056))
 
+    @Feature("ar", "gnu")
     @Test
     fun realGnuArchiveKeepsItsNamesOffsetsAndObjectBytes() =
         assertRealArchive(gnuArchive, listOf(284, 952))

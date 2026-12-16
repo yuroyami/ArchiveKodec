@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import io.github.yuroyami.archivekodec.Feature
 
 class TarNameLayoutTest {
     private val payload = "Archive member payload\u0000".encodeToByteArray() + byteArrayOf(0xff.toByte())
@@ -76,6 +77,7 @@ class TarNameLayoutTest {
         }
     }
 
+    @Feature("tar", "ustar")
     @Test
     fun independentUstarLongPathAndOldGnuTimeRecordsKeepTheirNames() {
         checkArchive(record(producedUstar) + ByteArray(1024), listOf("segment/".repeat(16) + "long-file-name.txt"))
@@ -120,6 +122,7 @@ class TarNameLayoutTest {
         checkArchive(record(terminated) + ByteArray(1024), listOf("prefix/actual"))
     }
 
+    @Feature("tar", "gnu-long-names")
     @Test
     fun gnuLongNamesOverrideEveryFollowingHeaderLayout() {
         val name = "long/".repeat(30) + "actual.txt"

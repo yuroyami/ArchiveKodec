@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 /**
  * RAR 2.9 decompression, which RAR 3.x and 4.x write, on libarchive's test archives. The reader
@@ -31,6 +32,7 @@ class Rar29Test {
 
     private fun fixture(name: String) = File(dir, "$name.rar").readBytes()
 
+    @Feature("rar", "rar29")
     @Test
     fun lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc() {
         // An HTML page, a link to it, a test file and a nested one, at RAR's normal and best methods.
@@ -45,6 +47,7 @@ class Rar29Test {
         assertEquals(listOf(241_647_978), readAll(fixture("ppmd_lzss_conversion"), large))
     }
 
+    @Feature("rar", "rar29")
     @Test
     fun theVirtualMachineRunsRarsOwnFilterBytecode() {
         // The x86 filter normally runs natively once its bytecode is recognized; run that bytecode

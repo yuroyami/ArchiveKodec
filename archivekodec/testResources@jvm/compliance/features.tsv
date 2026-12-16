@@ -1,0 +1,138 @@
+# The compliance matrix's feature list (design/stage-1-measurement.md, S5). One row per format
+# feature: format, feature id, what it is. Tests mark what they check with
+# @Feature(format, feature, Support.Accepted or Support.Refused); ComplianceMatrixTest writes
+# docs/compliance.md from both. A feature no test marks shows as untested.
+# Order here is the order in docs/compliance.md.
+deflate	decode	Decode a raw RFC 1951 stream: stored, fixed and dynamic blocks
+deflate	decode-dictionary	Decode with a preset dictionary
+deflate	encode-levels	Encode at zlib's levels 0 to 9
+deflate	encode-strategies	Encode with zlib's strategies (filtered, Huffman only, RLE, fixed)
+deflate	encode-window-bits	Encode with 9 to 15 window bits
+deflate	encode-dictionary	Encode with a preset dictionary
+deflate	malformed	Refuse a malformed stream with an ArchiveException
+deflate64	decode	Decode Deflate64 (64 KiB window, long matches)
+deflate64	encode	Encode Deflate64
+zlib	decode	Decode an RFC 1950 stream with its Adler-32 check
+zlib	fdict	FDICT: decode and encode with a preset dictionary
+zlib	encode	Encode
+zlib	bad-checksum	Refuse a wrong Adler-32
+gzip	decode	Decode an RFC 1952 member
+gzip	multi-member	Decode every concatenated member
+gzip	header-fields	Header fields: name, comment, extra field, header CRC
+gzip	trailer-checks	Refuse a wrong CRC-32 or size in the trailer
+gzip	encode	Encode
+bzip2	decode	Decode at any level
+bzip2	concatenated	Decode concatenated streams
+bzip2	randomized	Decode randomized blocks
+bzip2	crc	Refuse a wrong block or stream CRC
+bzip2	encode-levels	Encode at levels 1 to 9
+lzma	decode-known-size	Decode .lzma with a known size
+lzma	decode-end-marker	Decode .lzma with an end marker
+lzma	encode	Encode
+lzma2	decode	Decode raw LZMA2 chunks
+lzma2	encode	Encode LZMA chunks, stored when incompressible
+xz	decode	Decode a stream of LZMA2 blocks
+xz	checks	CRC-32, CRC-64 and SHA-256 checks
+xz	delta-filter	The delta filter
+xz	branch-filters	Branch filters: x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64
+xz	riscv-filter	The RISC-V branch filter
+xz	index	Check the index against the blocks
+xz	concatenated	Decode concatenated streams and stream padding
+xz	encode	Encode one LZMA2 block with CRC-64
+compress	decode	Decode .Z with 10- to 16-bit codes
+compress	nine-bit	Decode .Z with 9-bit codes
+compress	encode	Encode, block mode
+lzop	decode	Decode LZO1X blocks with Adler-32 and CRC-32 checks
+lzop	filters	lzop filters and multi-part files
+lzop	encode	Encode
+lzip	decode	Decode concatenated version 1 members with CRC-32 and size trailers
+lzip	encode	Encode
+zstd	decode	Decode all block, literal and table modes
+zstd	frames	Skippable and concatenated frames
+zstd	checksum	The xxHash64 content checksum
+zstd	dictionary	Decode with a dictionary
+zstd	encode	Encode
+brotli	decode	Decode with context modeling and block switching
+brotli	static-dictionary	The static dictionary with all 121 transforms
+brotli	encode	Encode
+ppmd	decode	Decode PPMd var.I rev. 1 with restart and cut-off restore
+ppmd	freeze-restore	The freeze restore method
+ppmd	encode	Encode
+lz4	frame	Decode LZ4 frames, concatenated
+lz4	legacy-frame	Decode legacy frames
+lz4	skippable	Skip all 16 skippable-frame types
+lz4	checksums	Descriptor, block and content checksums
+lz4	block	Decode a raw block
+lz4	dictionary	Decode a block that needs an external dictionary
+lz4	encode	Encode frames: block sizes, checksums, content size, linked blocks
+snappy	raw	Decode and encode a raw block
+snappy	framed	Decode and encode framed .sz with CRC-32C checks
+snappy	framed-chunks	Concatenated streams, repeated identifiers and skippable chunks
+lzw	decode	Decode PDF, TIFF and GIF LZW: bit orders, early change, literal widths
+lzw	encode	Encode in every form it decodes
+packbits	codec	Decode and encode PackBits
+palmdoc	codec	Decode and encode PalmDOC
+huffcdic	decode	Decode HUFF/CDIC MOBI text
+zip	stored-deflate	Read STORE and DEFLATE members
+zip	other-methods	Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members
+zip	zip64	ZIP64 sizes, offsets and counts
+zip	prefix	A launcher or self-extracting prefix before the archive
+zip	data-descriptor	Members whose sizes follow their data (flag bit 3)
+zip	header-consistency	Refuse a local header that contradicts the central directory
+zip	overlap	Refuse overlapping members
+zip	unicode-names	UTF-8 names (flag bit 11) and the Unicode path extra field
+zip	cp437-names	CP437 names
+zip	encryption	ZipCrypto and WinZip AES members
+zip	strong-encryption	PKWARE strong encryption
+zip	split	Split and spanned archives
+zip	write	Write STORE and DEFLATE members
+zip	stream-write	Write entry by entry to a ByteSink, with data descriptors
+zip	write-zip64	Write ZIP64 when sizes or counts need it
+tar	ustar	Read v7 and ustar, with the pathname prefix
+tar	gnu-long-names	GNU long names and long link names
+tar	pax	pax x and g records
+tar	sparse	Sparse members: GNU S, pax 0.0, 0.1 and 1.0
+tar	checksum	Check every header checksum, unsigned and signed
+tar	streaming	Read and write as a stream
+tar	write	Write ustar with GNU long names
+7z	coders	Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders
+7z	filters	Delta and the branch filters
+7z	bcj2	The BCJ2 filter
+7z	encoded-header	Compressed headers
+7z	solid	Solid folders, decoded once
+7z	encryption	AES-256 encrypted folders and headers
+ar	gnu	GNU long names through //
+ar	bsd	BSD #1/n names and the symbol index
+ar	coff	COFF long names
+ar	thin	GNU thin archives through an ExternalMemberResolver
+ar	write	Write GNU ar
+cpio	read	Read newc, crc, odc and old binary
+cpio	hard-links	Hard links share the last nonempty body
+cpio	crc	Check the crc format's byte sum
+cpio	write	Write newc, crc and odc
+iso9660	plain	Read ISO 9660 names and files
+iso9660	joliet	Joliet names
+iso9660	rock-ridge	Rock Ridge names, modes, times and symbolic links
+iso9660	multi-extent	Files recorded in several extents
+iso9660	interleaved	Interleaved files
+cab	stored-mszip	Stored and MSZIP folders
+cab	lzx	LZX folders
+cab	quantum	Quantum folders
+cab	spanning	Files that span cabinets
+wim	xpress-lzx	Uncompressed, XPRESS and LZX resources
+wim	dedup	Deduplicated resources with SHA-1 checks
+wim	images	Several images as 1/, 2/
+wim	lzms	LZMS resources and solid .esd images
+squashfs	compressors	gzip, LZMA, LZO, xz, LZ4 and zstd
+squashfs	fragments	Fragments and sparse blocks
+squashfs	special-files	Symbolic links, devices and FIFOs
+rar	rar4-stored	RAR4 stored members
+rar	rar29	RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine
+rar	rar5	RAR5 compression, delta, x86 and ARM filters
+rar	solid	Solid archives
+rar	old-methods	RAR 1.5 and 2.0 compression
+rar	encryption	Encrypted members and headers
+rar	multi-volume	Multi-volume members
+sniff	signatures	Name every signed format from its header
+sniff	iso-offset	ISO 9660's signature at byte 32769
+sniff	no-signature	Never name brotli, raw LZMA or raw Snappy

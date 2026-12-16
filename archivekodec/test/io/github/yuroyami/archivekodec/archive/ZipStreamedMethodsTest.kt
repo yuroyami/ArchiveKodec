@@ -17,6 +17,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 /**
  * ZIP members compressed with bzip2 (12), zstd (93) and xz (95) stream through
@@ -58,6 +59,7 @@ class ZipStreamedMethodsTest {
     private fun assertSame(zip: ByteArray, what: String, limits: ArchiveLimits = ArchiveLimits.DEFAULT) =
         assertEquals(outcome(zip, false, limits), outcome(zip, true, limits), what)
 
+    @Feature("zip", "other-methods")
     @Test
     fun membersStreamWithTheSameBytesAndFailures() {
         val data = StreamParity.text(300_000, 11)

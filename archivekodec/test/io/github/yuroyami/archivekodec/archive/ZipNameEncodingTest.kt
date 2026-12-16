@@ -8,8 +8,10 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import io.github.yuroyami.archivekodec.Feature
 
 class ZipNameEncodingTest {
+    @Feature("zip", "cp437-names")
     @Test
     fun independentJavaCp437NamesAndAllHighBytesDecodeExactly() {
         ZipReader(ByteArrayRandomAccessSource(NameEncodingFixtures.cp437Zip)).use { reader ->
@@ -21,6 +23,7 @@ class ZipNameEncodingTest {
         }
     }
 
+    @Feature("zip", "unicode-names")
     @Test
     fun independentJavaUtf8NamesIncludeSupplementaryCharacters() {
         ZipReader(ByteArrayRandomAccessSource(NameEncodingFixtures.utf8Zip)).use { reader ->
@@ -32,6 +35,7 @@ class ZipNameEncodingTest {
         }
     }
 
+    @Feature("zip", "cp437-names")
     @Test
     fun unflaggedUtf8LookingBytesAreCp437WithoutGuessing() {
         val data = ZipWriter.write(listOf(ZipWriter.FileSpec("é", byteArrayOf(42), ZipMethod.STORED)))

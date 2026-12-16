@@ -19,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /**
  * Windows images (#34), gzipped, from wimlib-imagex 1.14.4 `capture` with `--compress=none`,
@@ -287,6 +289,7 @@ class WimReaderTest {
         "empty.txt", "empty-dir/", "caf\u00e9 \u65e5\u672c.txt",
     )
 
+    @Feature("sniff", "signatures")
     @Test
     fun sniffsAndOpens() {
         for (gz in listOf(noneGz, xpressGz, lzxGz, twoGz)) {
@@ -296,6 +299,7 @@ class WimReaderTest {
         }
     }
 
+    @Feature("wim", "xpress-lzx")
     @Test
     fun readsEachCompression() {
         for ((gz, codec) in listOf(noneGz to CodecId.STORE, xpressGz to CodecId("xpress"), lzxGz to CodecId("lzx"))) {
@@ -318,6 +322,7 @@ class WimReaderTest {
         }
     }
 
+    @Feature("wim", "dedup")
     @Test
     fun identicalFilesShareOneResource() {
         reader(wim(xpressGz)).use {
@@ -330,6 +335,7 @@ class WimReaderTest {
         }
     }
 
+    @Feature("wim", "images")
     @Test
     fun imagesAreNumberedDirectories() {
         reader(wim(twoGz)).use {
@@ -340,6 +346,8 @@ class WimReaderTest {
         }
     }
 
+    @Feature("wim", "dedup")
+    @Feature("wim", "lzms", Support.Refused)
     @Test
     fun refusalsDamageAndLimits() {
         // LZMS (solid .esd images) is refused by name.

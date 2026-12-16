@@ -4,12 +4,14 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.hex
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.*
 
 class GzipHeaderTest {
     private val payload = "payload".encodeToByteArray()
     private val python = hex("1f8b080800f1536502ff7265706f72742e747874002b48acccc94f4c0100156a2c4207000000")
 
+    @Feature("gzip", "header-fields")
     @Test fun readsTheCpythonFilenameTimeOsAndCompressionHint() {
         val header = assertNotNull(Gzip.readHeader(python))
         assertEquals("report.txt", header.name)
@@ -23,6 +25,7 @@ class GzipHeaderTest {
         assertContentEquals(payload, Gzip.decompress(python))
     }
 
+    @Feature("gzip", "encode")
     @Test fun defaultHeaderAndRegisteredCodecPreserveReproducibleOutput() {
         val defaults = GzipHeader.DEFAULT
         assertEquals(GzipHeader(), defaults)
@@ -96,6 +99,7 @@ class GzipHeaderTest {
         assertFailsWith<IllegalArgumentException> { GzipHeader { extra = ByteArray(65536) } }
     }
 
+    @Feature("gzip", "header-fields")
     @Test fun headerCrcIsTheLow16BitsOfCrc32AndIsCheckedBeforeReturningMetadata() {
         val header = GzipHeader { name = "a"; comment = "b"; extra = byteArrayOf(7, 8, 9); hasHeaderCrc = true }
         val bytes = Gzip.compress(payload, header)

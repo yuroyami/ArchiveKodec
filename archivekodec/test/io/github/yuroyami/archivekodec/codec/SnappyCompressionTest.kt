@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class SnappyCompressionTest {
     @Test fun repetitiveInputActuallyShrinks() {
@@ -31,6 +32,7 @@ class SnappyCompressionTest {
         }
     }
 
+    @Feature("snappy", "raw")
     @Test fun copyOffsetsSelectAllThreeWireForms() {
         val prefix = hex("1c037afd920be4618d5e2a37")
         for ((distance, type) in listOf(300 to 1, 2047 to 1, 2048 to 2, 65535 to 2, 65536 to 3, 70000 to 3)) {

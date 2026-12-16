@@ -1,0 +1,328 @@
+# Compliance matrix
+
+Each row is a format feature and what the tests show about it: **Accepted** when a test
+checks that it reads or writes correctly, **Refused** when a test checks that ArchiveKodec
+throws an `ArchiveException` for it, and **Untested** when no test checks it yet.
+Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edit by hand.
+
+| Format | Accepted | Refused | Untested |
+| --- | ---: | ---: | ---: |
+| [deflate](#deflate) | 7 | 0 | 0 |
+| [deflate64](#deflate64) | 2 | 0 | 0 |
+| [zlib](#zlib) | 4 | 0 | 0 |
+| [gzip](#gzip) | 5 | 0 | 0 |
+| [bzip2](#bzip2) | 4 | 0 | 1 |
+| [lzma](#lzma) | 2 | 0 | 1 |
+| [lzma2](#lzma2) | 2 | 0 | 0 |
+| [xz](#xz) | 7 | 1 | 0 |
+| [compress](#compress) | 2 | 1 | 0 |
+| [lzop](#lzop) | 2 | 0 | 1 |
+| [lzip](#lzip) | 2 | 0 | 0 |
+| [zstd](#zstd) | 4 | 1 | 0 |
+| [brotli](#brotli) | 3 | 0 | 0 |
+| [ppmd](#ppmd) | 2 | 1 | 0 |
+| [lz4](#lz4) | 6 | 1 | 0 |
+| [snappy](#snappy) | 3 | 0 | 0 |
+| [lzw](#lzw) | 2 | 0 | 0 |
+| [packbits](#packbits) | 1 | 0 | 0 |
+| [palmdoc](#palmdoc) | 1 | 0 | 0 |
+| [huffcdic](#huffcdic) | 1 | 0 | 0 |
+| [zip](#zip) | 13 | 2 | 0 |
+| [tar](#tar) | 7 | 0 | 0 |
+| [7z](#7z) | 5 | 0 | 1 |
+| [ar](#ar) | 5 | 0 | 0 |
+| [cpio](#cpio) | 4 | 0 | 0 |
+| [iso9660](#iso9660) | 3 | 0 | 2 |
+| [cab](#cab) | 2 | 2 | 0 |
+| [wim](#wim) | 3 | 1 | 0 |
+| [squashfs](#squashfs) | 3 | 0 | 0 |
+| [rar](#rar) | 4 | 2 | 1 |
+| [sniff](#sniff) | 3 | 0 | 0 |
+
+## deflate
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode a raw RFC 1951 stream: stored, fixed and dynamic blocks | Accepted | `CorpusRoundTripTest.canterburyDeflateMatchesTheJdk`, `InflateCursorTest.cursorStopsAfterStoredFixedAndDynamicStreams`, `WrapperDecodeInteropTest.decodesIndependentJdkStreamsAtEveryLevelAndStrategy` |
+| Decode with a preset dictionary | Accepted | `EncoderOptionsJvmTest.jdkPresetDictionaryStreamsDecode` |
+| Encode at zlib's levels 0 to 9 | Accepted | `EncoderOptionsJvmTest.everySettingDecodesWithTheJdk`, `EncoderOptionsTest.everyLevelStrategyAndWindowRoundTrips` |
+| Encode with zlib's strategies (filtered, Huffman only, RLE, fixed) | Accepted | `EncoderOptionsJvmTest.everySettingDecodesWithTheJdk`, `EncoderOptionsTest.everyLevelStrategyAndWindowRoundTrips` |
+| Encode with 9 to 15 window bits | Accepted | `EncoderOptionsJvmTest.everySettingDecodesWithTheJdk`, `EncoderOptionsTest.everyLevelStrategyAndWindowRoundTrips` |
+| Encode with a preset dictionary | Accepted | `EncoderOptionsJvmTest.presetDictionaryDecodesWithTheJdk`, `EncoderOptionsTest.zlibCarriesAPresetDictionary` |
+| Refuse a malformed stream with an ArchiveException | Accepted | `InflateErrorTest.codeLengthCodeMustBeComplete`, `InflateErrorTest.literalLengthCodeCanBeNeitherOverSubscribedNorIncomplete`, `InflateErrorTest.storedBlockLengthMustMatchItsComplement`, and 1 more |
+
+## deflate64
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode Deflate64 (64 KiB window, long matches) | Accepted | `Deflate64Test.decodesTheDeflate64Extensions` |
+| Encode Deflate64 | Accepted | `Deflate64Test.compressedOutputUsesLongMatchesAndTheWideWindow` |
+
+## zlib
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode an RFC 1950 stream with its Adler-32 check | Accepted | `CorpusRoundTripTest.canterburyDeflateMatchesTheJdk`, `GzipGoldenTest.decodesRealZlib`, `WrapperDecodeInteropTest.decodesIndependentJdkStreamsAtEveryLevelAndStrategy` |
+| FDICT: decode and encode with a preset dictionary | Accepted | `EncoderOptionsJvmTest.presetDictionaryDecodesWithTheJdk`, `EncoderOptionsTest.zlibCarriesAPresetDictionary` |
+| Encode | Accepted | `CorpusRoundTripTest.canterburyDeflateMatchesTheJdk`, `ZlibInteropTest.zlibReadByJdk` |
+| Refuse a wrong Adler-32 | Accepted | `WrapperIntegrityTest.rejectsEveryCorruptedTrailerByte` |
+
+## gzip
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode an RFC 1952 member | Accepted | `CorpusRoundTripTest.canterburyDeflateMatchesTheJdk`, `GzipGoldenTest.decodesRealGzip`, `WrapperDecodeInteropTest.decodesIndependentJdkStreamsAtEveryLevelAndStrategy` |
+| Decode every concatenated member | Accepted | `WrapperDecodeInteropTest.decodesJdkConcatenatedGzipAndRejectsDamagedHeadersAndTrailers`, `WrapperIntegrityTest.concatenatesAllMembersIncludingEmptyMembers` |
+| Header fields: name, comment, extra field, header CRC | Accepted | `GzipGoldenTest.decodesForeignGzipOptionalHeaderFields`, `GzipHeaderTest.headerCrcIsTheLow16BitsOfCrc32AndIsCheckedBeforeReturningMetadata`, `GzipHeaderTest.readsTheCpythonFilenameTimeOsAndCompressionHint` |
+| Refuse a wrong CRC-32 or size in the trailer | Accepted | `WrapperDecodeInteropTest.decodesJdkConcatenatedGzipAndRejectsDamagedHeadersAndTrailers`, `WrapperIntegrityTest.rejectsEveryCorruptedTrailerByte` |
+| Encode | Accepted | `GzipHeaderTest.defaultHeaderAndRegisteredCodecPreserveReproducibleOutput`, `ZlibInteropTest.gzipReadByJdk` |
+
+## bzip2
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode at any level | Accepted | `Bzip2Test.decodesSystemBzip2Output` |
+| Decode concatenated streams | Accepted | `Bzip2Test.concatenatedStreamsDecodeAsOne` |
+| Decode randomized blocks | Untested |  |
+| Refuse a wrong block or stream CRC | Accepted | `Bzip2Test.corruptionIsDetected` |
+| Encode at levels 1 to 9 | Accepted | `Bzip2Test.everyLevelWritesItsBlockSize` |
+
+## lzma
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode .lzma with a known size | Untested |  |
+| Decode .lzma with an end marker | Accepted | `LzmaStreamingTest.bothFormatsDecodeTheSame`, `LzmaXzTest.decodesXzToolOutput` |
+| Encode | Accepted | `LzmaXzTest.encodersRoundTrip` |
+
+## lzma2
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode raw LZMA2 chunks | Accepted | `LzmaXzTest.decodesXzToolOutput` |
+| Encode LZMA chunks, stored when incompressible | Accepted | `LzmaXzTest.encodersRoundTrip` |
+
+## xz
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode a stream of LZMA2 blocks | Accepted | `LzmaXzTest.decodesXzToolOutput`, `XzStreamingTest.blocksStreamsPaddingDeltaAndBranchFiltersStream` |
+| CRC-32, CRC-64 and SHA-256 checks | Accepted | `LzmaXzTest.corruptionIsDetected`, `LzmaXzTest.decodesXzToolOutput` |
+| The delta filter | Accepted | `LzmaXzTest.decodesXzToolOutput`, `XzStreamingTest.blocksStreamsPaddingDeltaAndBranchFiltersStream` |
+| Branch filters: x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64 | Accepted | `BranchFilterTest.everyBranchFilterDecodesTheReferenceToolsOutput` |
+| The RISC-V branch filter | Refused | `LzmaXzTest.theArmFilterDecodesAndRiscVIsRefusedByName` |
+| Check the index against the blocks | Accepted | `LzmaXzTest.corruptionIsDetected` |
+| Decode concatenated streams and stream padding | Accepted | `LzmaXzTest.concatenatedStreamsAndPaddingDecode`, `XzStreamingTest.blocksStreamsPaddingDeltaAndBranchFiltersStream` |
+| Encode one LZMA2 block with CRC-64 | Accepted | `LzmaXzTest.encodersRoundTrip` |
+
+## compress
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode .Z with 10- to 16-bit codes | Accepted | `UnixCompressTest.readsTheReferenceToolsOutput` |
+| Decode .Z with 9-bit codes | Refused | `UnixCompressTest.damageWidthNineAndLimitsFail` |
+| Encode, block mode | Accepted | `UnixCompressTest.roundTripsThroughEveryWidthAndATableClear` |
+
+## lzop
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode LZO1X blocks with Adler-32 and CRC-32 checks | Accepted | `LzopStreamingTest.blocksStoredAndCompressedDecodeTheSame`, `LzopTest.readsTheReferenceToolsOutput` |
+| lzop filters and multi-part files | Untested |  |
+| Encode | Accepted | `LzopTest.roundTripsAndCompresses` |
+
+## lzip
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode concatenated version 1 members with CRC-32 and size trailers | Accepted | `LzipTest.damageAndLimitsFail`, `LzipTest.readsTheReferenceToolsMembersAndRoundTrips`, `LzmaStreamingTest.referenceStreamsWithSmallDictionariesSlideTheWindow` |
+| Encode | Accepted | `LzipTest.readsTheReferenceToolsMembersAndRoundTrips` |
+
+## zstd
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode all block, literal and table modes | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.decodesLibzstdFrames` |
+| Skippable and concatenated frames | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.skippableAndConcatenatedFrames` |
+| The xxHash64 content checksum | Accepted | `ZstdStreamingTest.damageAndLimitsFail`, `ZstdTest.corruptionIsDetected` |
+| Decode with a dictionary | Refused | `ZstdTest.dictionaryFramesAreRefused` |
+| Encode | Accepted | `ZstdTest.encoderRoundTrips` |
+
+## brotli
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode with context modeling and block switching | Accepted | `BrotliTest.decodesReferenceStreams` |
+| The static dictionary with all 121 transforms | Accepted | `BrotliTest.decodesReferenceStreams` |
+| Encode | Accepted | `BrotliTest.encoderRoundTrips` |
+
+## ppmd
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode PPMd var.I rev. 1 with restart and cut-off restore | Accepted | `PpmdTest.readsZipArchivesWithBothRestoreMethods` |
+| The freeze restore method | Refused | `PpmdTest.malformedStreamsFail` |
+| Encode | Accepted | `PpmdTest.encoderRoundTrips` |
+
+## lz4
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode LZ4 frames, concatenated | Accepted | `Lz4HistoryTest.genuineLinkedFrameRestoresThroughBothPublicEntryPoints`, `Lz4SequenceTest.referenceConcatenationRestoresEveryFrameThroughBothEntryPoints`, `Lz4Test.decodesCliFrame` |
+| Decode legacy frames | Accepted | `Lz4SequenceTest.legacyFramesDecodeAtAnyBoundary` |
+| Skip all 16 skippable-frame types | Accepted | `Lz4SequenceTest.allSkippableMagicsWorkBeforeBetweenAndAfterFrames`, `Lz4SequenceTest.skippableOnlySequencesAndZeroLengthPayloadsProduceNoOutput` |
+| Descriptor, block and content checksums | Accepted | `Lz4ChecksumTest.contentChecksumCoversCompleteDecodedOutputIncludingEmptyFrames`, `Lz4ChecksumTest.descriptorAndOptionalFieldsAreProtectedByHeaderChecksum`, `Lz4ChecksumTest.everyBlockChecksumCoversStoredBytesIncludingEmptyBlocks` |
+| Decode a raw block | Accepted | `Lz4ConformanceTest.completeReferenceBlockHonorsItsSlice` |
+| Decode a block that needs an external dictionary | Refused | `Lz4DescriptorTest.declaredDictionaryFailureNamesTheUnsignedIdAndMatchOffset` |
+| Encode frames: block sizes, checksums, content size, linked blocks | Accepted | `EncoderOptionsTest.lz4FramesFollowTheirOptions`, `Lz4CompressionSliceTest.frameBlocksReadTheirOwnSliceIncludingTheShortTail`, `Lz4Test.frameRoundTrip` |
+
+## snappy
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode and encode a raw block | Accepted | `SnappyCompressionTest.copyOffsetsSelectAllThreeWireForms`, `SnappyTest.decodesForeignCopyAndOverlapVectors`, `SnappyTest.decodesLibsnappyStreamWithHighOffsetBits` |
+| Decode and encode framed .sz with CRC-32C checks | Accepted | `SnappyFramingTest.decodesIndependentStoredCompressedAndMultipleChunks`, `SnappyFramingTest.encoderHandlesChunkBoundariesAndUsesStoredFallback`, `SnappyFramingTest.rejectsCorruptChecksumsInBothChunkTypes` |
+| Concatenated streams, repeated identifiers and skippable chunks | Accepted | `SnappyFramingTest.acceptsConcatenationRepeatIdentifiersAndUninterpretedSkippableChunks` |
+
+## lzw
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode PDF, TIFF and GIF LZW: bit orders, early change, literal widths | Accepted | `LzwTest.gifSpecificationSampleDecodesAndEncodesExactly`, `LzwTest.pdfSpecificationExampleDecodesAndEncodesExactly` |
+| Encode in every form it decodes | Accepted | `LzwTest.everyFormRoundTripsAcrossTableFillsAndClears`, `LzwTest.gifSpecificationSampleDecodesAndEncodesExactly`, `LzwTest.pdfSpecificationExampleDecodesAndEncodesExactly` |
+
+## packbits
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode and encode PackBits | Accepted | `PackBitsTest.runsAndLiteralsRoundTripAtEveryBoundary`, `PackBitsTest.tiffSpecificationExampleDecodesAndEncodesExactly` |
+
+## palmdoc
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode and encode PalmDOC | Accepted | `PalmDocTest.everyKindOfByteDecodesAndEncodesExactly`, `PalmDocTest.recordsRoundTripAndTextCompresses` |
+
+## huffcdic
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode HUFF/CDIC MOBI text | Accepted | `HuffCdicTest.codesOfThreeNineAndTwelveBitsAcrossTwoCdicRecords`, `HuffCdicTest.eightBitCodesPickPhrasesAndAPhraseMadeOfPhrases` |
+
+## zip
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Read STORE and DEFLATE members | Accepted | `ZipInteropTest.jdkZipReadByUs`, `ZipReaderTest.listsAndExtractsRealZip` |
+| Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members | Accepted | `ZipStreamedMethodsTest.membersStreamWithTheSameBytesAndFailures` |
+| ZIP64 sizes, offsets and counts | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `ZipEndMetadataInteropTest.conditionalZip64EntryPayloadsAgreeWithJdk`, `ZipInteropTest.zip64LongCommentsAgreeWithJdkCentralDirectoryReader` |
+| A launcher or self-extracting prefix before the archive | Accepted | `ZipPrefixTest.classicLaunchersOpenThroughBothFacadeOverloadsAndDirectReader`, `ZipPrefixTest.zip64LaunchersResolveEndAndLocalHeaderOffsets` |
+| Members whose sizes follow their data (flag bit 3) | Accepted | `ZipCodecRegistryInteropTest.jdkInflaterReplacementReadsForeignZipIncludingDataDescriptors`, `ZipReadingOptionsTest.descriptorEntriesReadWithAndWithoutTheSignature` |
+| Refuse a local header that contradicts the central directory | Accepted | `ZipHeaderConsistencyTest.listingRejectsALocalMethodContradiction`, `ZipHeaderConsistencyTest.listingRejectsALocalNameContradiction` |
+| Refuse overlapping members | Accepted | `ZipOverlapInteropTest.jdkDecodesBothOverlappingMembersWithValidChecksumsButReaderRejectsTheirStructure`, `ZipOverlapTest.originalReportedStoreFixtureIsRejected`, `ZipOverlapTest.storedPayloadContainingAnotherCompleteMemberIsRejected` |
+| UTF-8 names (flag bit 11) and the Unicode path extra field | Accepted | `ZipNameEncodingTest.independentJavaUtf8NamesIncludeSupplementaryCharacters`, `ZipUnicodePathTest.independentJavaUnicodePathFixturePreservesStoredFallbackBytes` |
+| CP437 names | Accepted | `ZipNameEncodingTest.independentJavaCp437NamesAndAllHighBytesDecodeExactly`, `ZipNameEncodingTest.unflaggedUtf8LookingBytesAreCp437WithoutGuessing` |
+| ZipCrypto and WinZip AES members | Accepted | `EncryptionTest.winZipAesReadsWithThePasswordAndEitherProvider`, `EncryptionTest.zipCryptoIsReadAndMarkedInsecure`, `ZipHeaderConsistencyTest.realZipCryptoArchiveIsListedAsEncryptedWithoutDecodingCiphertext` |
+| PKWARE strong encryption | Refused | `ZipHeaderConsistencyTest.encryptedFlagsAreReportedAndRejectedBeforeCodecInvocation`, `ZipHeaderConsistencyTest.maskedHeaderEncryptionIsUnsupportedRatherThanANameMismatch` |
+| Split and spanned archives | Refused | `ZipEndMetadataTest.classicDiskNumbersAreUnsupported`, `ZipEndMetadataTest.zip64EndRecordDiskNumbersAreUnsupported` |
+| Write STORE and DEFLATE members | Accepted | `ZipInteropTest.ourZipReadByJdk`, `ZipStreamInteropTest.theJdkReadsADeflatedStreamedArchive` |
+| Write entry by entry to a ByteSink, with data descriptors | Accepted | `ZipStreamTest.entriesRoundTripThroughZipReader`, `ZipStreamTest.filesWithDataUseADataDescriptor` |
+| Write ZIP64 when sizes or counts need it | Accepted | `ZipInteropTest.zip64EntryCountRoundTrip`, `ZipStreamInteropTest.anEntryPastFourGibibytesUsesZip64AndReadsBack` |
+
+## tar
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Read v7 and ustar, with the pathname prefix | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `TarChecksumTest.validV7HeadersNeedNoUstarMagic`, `TarNameLayoutTest.independentUstarLongPathAndOldGnuTimeRecordsKeepTheirNames` |
+| GNU long names and long link names | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `TarNameLayoutTest.gnuLongNamesOverrideEveryFollowingHeaderLayout` |
+| pax x and g records | Accepted | `TarPaxSparseTest.globalRecordsApplyToEveryLaterMember`, `TarPaxSparseTest.paxPathAndMtimeOverrideTheUstarHeader` |
+| Sparse members: GNU S, pax 0.0, 0.1 and 1.0 | Accepted | `TarPaxSparseTest.sparseMembersExpandWithZeroFilledHoles` |
+| Check every header checksum, unsigned and signed | Accepted | `TarChecksumTest.independentUnsignedAndLegacySignedHeadersRemainReadable`, `TarChecksumTest.invalidChecksumFieldsCannotHideBehindAValidPrefix` |
+| Read and write as a stream | Accepted | `TarStreamTest.forwardReadsAgreeWithTheSeekableReader`, `TarStreamTest.theStreamWriterWritesWhatTarWriterWrites` |
+| Write ustar with GNU long names | Accepted | `TarWriterTest.unsplittableNamesUseGnuLongRecordsWithAFullTerminatedName`, `TarWriterTest.ustarHeaderContainsOctalMetadataMagicVersionAndUnsignedChecksum` |
+
+## 7z
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders | Accepted | `SevenZipTest.everySupportedCoderReads` |
+| Delta and the branch filters | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums` |
+| The BCJ2 filter | Untested |  |
+| Compressed headers | Accepted | `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce`, `SevenZipTest.treeMetadata` |
+| Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |
+| AES-256 encrypted folders and headers | Accepted | `EncryptionTest.sevenZipAesReadsDataAndEncryptedHeaders` |
+
+## ar
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| GNU long names through // | Accepted | `ArLongNameTest.realGnuArchiveKeepsItsNamesOffsetsAndObjectBytes`, `ArSymbolIndexTest.realLlvmGnu64ArchiveListsOnlyTheObjectAndReadsItsExactBytes` |
+| BSD #1/n names and the symbol index | Accepted | `ArBsdTest.realAppleArchiveSkipsTheSortedIndexAndReadsExactObjects`, `ArBsdTest.realLlvm64ArchiveSkipsTheWideIndexAndReadsExactObjects`, `ArBsdTest.realLlvmArchiveSkipsTheUnsortedIndexAndReadsExactObjects` |
+| COFF long names | Accepted | `ArLongNameTest.realCoffLibraryReturnsSeparateNamesAndExactObjectBytes` |
+| GNU thin archives through an ExternalMemberResolver | Accepted | `ArThinTest.listsWithoutTheMemberFiles`, `ArThinTest.readsThroughTheResolver` |
+| Write GNU ar | Accepted | `ArWriterTest.duplicateNamesKeepOrderAndReuseOnlyTheNameTable`, `ArWriterTest.longUnicodeAndSpaceNamesRoundTripWithoutNormalization`, `ArWriterTest.shortMembersUseFixedHeadersAndNewlinePadding` |
+
+## cpio
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Read newc, crc, odc and old binary | Accepted | `ArCpioTest.readsCpioNewc`, `ArCpioTest.readsCpioOdc`, `CpioIntegrityTest.oldBinaryCpioReadsInBothByteOrders` |
+| Hard links share the last nonempty body | Accepted | `CpioIntegrityTest.lastNonemptyPayloadWinsAndEmptyAliasesDoNotEraseIt`, `CpioIntegrityTest.readsBsdcpioNewcHardLinks`, `CpioIntegrityTest.readsBsdcpioOdcHardLinks` |
+| Check the crc format's byte sum | Accepted | `CpioIntegrityTest.rejectsBadCarrierChecksumForEveryAliasWithPhysicalContext`, `CpioWriterJvmTest.crcByteSumWrapsAtThirtyTwoBits`, `CpioWriterTest.crcChecksumsCoverUnsignedDataAndDetectCorruption` |
+| Write newc, crc and odc | Accepted | `CpioWriterTest.everyNameAndBodyRemainderUsesZeroPaddingAtFourByteBoundaries`, `CpioWriterTest.headersKeepAllThirteenFieldsInOrderWithoutSignedTruncation`, `CpioWriterTest.odcRoundTripsAndRefusesValuesItsFieldsCannotHold` |
+
+## iso9660
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Read ISO 9660 names and files | Accepted | `IsoReaderTest.jolietAndPlainNames` |
+| Joliet names | Accepted | `IsoReaderTest.jolietAndPlainNames` |
+| Rock Ridge names, modes, times and symbolic links | Accepted | `IsoReaderTest.rockRidgeNamesModesTimesLinksAndRelocatedDirectories` |
+| Files recorded in several extents | Untested |  |
+| Interleaved files | Untested |  |
+
+## cab
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Stored and MSZIP folders | Accepted | `CabReaderTest.foldersReservesHistoryAndNames`, `CabReaderTest.gcabStoredAndMszipFolders` |
+| LZX folders | Accepted | `CabReaderTest.lzxFolder` |
+| Quantum folders | Refused | `CabReaderTest.unsupportedMethods` |
+| Files that span cabinets | Refused | `CabReaderTest.cabinetSetMembers` |
+
+## wim
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Uncompressed, XPRESS and LZX resources | Accepted | `WimReaderTest.readsEachCompression` |
+| Deduplicated resources with SHA-1 checks | Accepted | `WimReaderTest.identicalFilesShareOneResource`, `WimReaderTest.refusalsDamageAndLimits` |
+| Several images as 1/, 2/ | Accepted | `WimReaderTest.imagesAreNumberedDirectories` |
+| LZMS resources and solid .esd images | Refused | `WimReaderTest.refusalsDamageAndLimits` |
+
+## squashfs
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| gzip, LZMA, LZO, xz, LZ4 and zstd | Accepted | `SquashfsReaderTest.everyCompressorReadsTheSameFiles` |
+| Fragments and sparse blocks | Accepted | `SquashfsReaderTest.aHandMadeImageReads`, `SquashfsReaderTest.everyCompressorReadsTheSameFiles` |
+| Symbolic links, devices and FIFOs | Accepted | `SquashfsReaderTest.everyCompressorReadsTheSameFiles`, `SquashfsReaderTest.fullTreeTypesAndBlocks` |
+
+## rar
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| RAR4 stored members | Accepted | `RarReaderTest.rar4StoredMembersLinksAndDirectories` |
+| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, `Rar29Test.theVirtualMachineRunsRarsOwnFilterBytecode`, `RarReaderTest.rar4UnicodeNamesCompressedMembersAndRefusals` |
+| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarReaderTest.rar5Refusals`, `RarReaderTest.rar5SolidStreamsAndFilters` |
+| Solid archives | Accepted | `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters` |
+| RAR 1.5 and 2.0 compression | Untested |  |
+| Encrypted members and headers | Refused | `RarReaderTest.rar4UnicodeNamesCompressedMembersAndRefusals`, `RarReaderTest.rar5Refusals` |
+| Multi-volume members | Refused | `RarReaderTest.rar5Refusals` |
+
+## sniff
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, `WimReaderTest.sniffsAndOpens` |
+| ISO 9660's signature at byte 32769 | Accepted | `IsoReaderTest.sniffsAtByte32769` |
+| Never name brotli, raw LZMA or raw Snappy | Accepted | `MagicTest.streamsWithoutASignatureAreNeverNamed` |

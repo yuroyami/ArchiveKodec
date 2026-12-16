@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.codec
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import io.github.yuroyami.archivekodec.Feature
 
 class Lz4CompressionSliceTest {
     @Test fun slicesKeepMatchesAndFinalLiteralsInsideTheirBounds() {
@@ -20,6 +21,7 @@ class Lz4CompressionSliceTest {
         }
     }
 
+    @Feature("lz4", "encode")
     @Test fun frameBlocksReadTheirOwnSliceIncludingTheShortTail() {
         val input = ByteArray(4 * 1024 * 1024 + 19) { ((it * 37) xor (it ushr 7)).toByte() }
         val encoded = Lz4.frameCompress(input)

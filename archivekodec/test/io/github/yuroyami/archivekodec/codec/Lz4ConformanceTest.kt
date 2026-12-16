@@ -11,6 +11,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class Lz4ConformanceTest {
     private val hello = "hello".encodeToByteArray()
@@ -151,6 +152,7 @@ class Lz4ConformanceTest {
         }
     }
 
+    @Feature("lz4", "block")
     @Test
     fun completeReferenceBlockHonorsItsSlice() {
         assertContentEquals(expanded, Lz4.blockDecompress(complete, 0, complete.size))

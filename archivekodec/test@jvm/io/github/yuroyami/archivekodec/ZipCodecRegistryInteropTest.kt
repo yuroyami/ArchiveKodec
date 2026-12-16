@@ -17,6 +17,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ZipCodecRegistryInteropTest {
+    @Feature("zip", "data-descriptor")
     @Test fun jdkInflaterReplacementReadsForeignZipIncludingDataDescriptors() {
         val payloads = listOf(byteArrayOf(), "foreign zip data".repeat(1000).encodeToByteArray(),
             ByteArray(65536) { ((it * 31) xor (it ushr 5)).toByte() })

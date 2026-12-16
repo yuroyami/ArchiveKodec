@@ -15,6 +15,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Formats
+import io.github.yuroyami.archivekodec.Feature
 
 /** GNU thin ar archives (#125): `ar rcT thin.a member.o sub/data.txt` from GNU binutils. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -26,6 +27,7 @@ class ArThinTest {
     private val requested = ArrayList<String>()
     private val resolver = ExternalMemberResolver { path -> requested.add(path); files[path] }
 
+    @Feature("ar", "thin")
     @Test
     fun listsWithoutTheMemberFiles() {
         assertEquals(ArchiveFormat.AR, ArchiveKodec.sniff(thin))
@@ -42,6 +44,7 @@ class ArThinTest {
         }
     }
 
+    @Feature("ar", "thin")
     @Test
     fun readsThroughTheResolver() {
         ArReader(ByteArrayRandomAccessSource(thin), ArchiveNameDecoder.UTF8, ArchiveLimits.DEFAULT, resolver).use { reader ->

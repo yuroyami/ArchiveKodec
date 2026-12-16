@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.hex
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Feature
 
 class SnappyTest {
 
@@ -27,6 +28,7 @@ class SnappyTest {
         }
     }
 
+    @Feature("snappy", "raw")
     @Test
     fun decodesLibsnappyStreamWithHighOffsetBits() {
         // libsnappy 1.2.2: four tag-10 copies, then tag-01 length 5 at offset 300.
@@ -53,6 +55,7 @@ class SnappyTest {
         assertContentEquals(expected, Snappy.decompress(vector))
     }
 
+    @Feature("snappy", "raw")
     @Test
     fun decodesForeignCopyAndOverlapVectors() {
         // Published raw streams, each independently decoded by libsnappy 1.2.2.

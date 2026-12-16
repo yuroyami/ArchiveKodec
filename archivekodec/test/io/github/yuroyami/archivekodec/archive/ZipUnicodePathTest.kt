@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.security.PathGuard
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.test.*
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -47,6 +48,7 @@ class ZipUnicodePathTest {
         }
     }
 
+    @Feature("zip", "unicode-names")
     @Test
     fun independentJavaUnicodePathFixturePreservesStoredFallbackBytes() {
         check(NameEncodingFixtures.unicodeZip, "雪/🚀.txt")

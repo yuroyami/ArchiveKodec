@@ -9,9 +9,11 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import io.github.yuroyami.archivekodec.Feature
 
 class HuffCdicTest {
 
+    @Feature("huffcdic", "decode")
     @Test
     fun eightBitCodesPickPhrasesAndAPhraseMadeOfPhrases() {
         // Every code is eight bits, and its byte is 255 minus the phrase number.
@@ -27,6 +29,7 @@ class HuffCdicTest {
         assertEquals("ok", decoder.decode(record, 1, 2).decodeToString())
     }
 
+    @Feature("huffcdic", "decode")
     @Test
     fun codesOfThreeNineAndTwelveBitsAcrossTwoCdicRecords() {
         // 4 codes of 3 bits, 128 of 9 bits and 1024 of 12 bits fill the code space exactly.

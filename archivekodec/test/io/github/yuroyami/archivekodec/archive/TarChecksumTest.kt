@@ -9,6 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import io.github.yuroyami.archivekodec.Feature
 
 class TarChecksumTest {
     // CPython 3.14.7 TarInfo("é.txt").tobuf(USTAR_FORMAT), size 3, mode 0644.
@@ -55,6 +56,7 @@ class TarChecksumTest {
         assertTrue(error.message!!.contains(message), error.toString())
     }
 
+    @Feature("tar", "checksum")
     @Test
     fun independentUnsignedAndLegacySignedHeadersRemainReadable() {
         assertEquals("007332\u0000 ", referenceHeader.decodeToString(148, 156))
@@ -79,6 +81,7 @@ class TarChecksumTest {
         }
     }
 
+    @Feature("tar", "checksum")
     @Test
     fun invalidChecksumFieldsCannotHideBehindAValidPrefix() {
         val h = header()
@@ -230,6 +233,7 @@ class TarChecksumTest {
         assertContentEquals("ABC".encodeToByteArray(), archive.read(entry))
     }
 
+    @Feature("tar", "ustar")
     @Test
     fun validV7HeadersNeedNoUstarMagic() {
         val h = header().also { it.fill(0, 257, 265); checksum(it) }

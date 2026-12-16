@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.wrapper
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.hex
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFailsWith
@@ -10,6 +11,8 @@ import kotlin.test.assertFailsWith
 class WrapperIntegrityTest {
     private val data = "hello".encodeToByteArray()
 
+    @Feature("gzip", "trailer-checks")
+    @Feature("zlib", "bad-checksum")
     @Test
     fun rejectsEveryCorruptedTrailerByte() {
         val gz = Gzip.compress(data)
@@ -33,6 +36,7 @@ class WrapperIntegrityTest {
         for (n in 1..4) assertFailsWith<ArchiveFormatException> { Zlib.decompress(zl.copyOf(zl.size - n)) }
     }
 
+    @Feature("gzip", "multi-member")
     @Test
     fun concatenatesAllMembersIncludingEmptyMembers() {
         val second = " world".encodeToByteArray()

@@ -12,6 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -53,12 +54,15 @@ class ArBsdTest {
         }
     }
 
+    @Feature("ar", "bsd")
     @Test fun realAppleArchiveSkipsTheSortedIndexAndReadsExactObjects() =
         realArchive(ArBsdFixtures.nativeArchive, listOf(232, 848))
 
+    @Feature("ar", "bsd")
     @Test fun realLlvmArchiveSkipsTheUnsortedIndexAndReadsExactObjects() =
         realArchive(ArBsdFixtures.llvmArchive, listOf(224, 832))
 
+    @Feature("ar", "bsd")
     @Test fun realLlvm64ArchiveSkipsTheWideIndexAndReadsExactObjects() =
         realArchive(ArBsdFixtures.llvm64Archive, listOf(248, 856))
 

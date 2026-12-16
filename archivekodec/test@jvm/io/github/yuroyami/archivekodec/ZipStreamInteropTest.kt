@@ -42,6 +42,7 @@ class ZipStreamInteropTest {
         return out.toByteArray()
     }
 
+    @Feature("zip", "write")
     @Test
     fun theJdkReadsADeflatedStreamedArchive() {
         val zip = streamed(ZipMethod.DEFLATED)
@@ -140,6 +141,7 @@ class ZipStreamInteropTest {
         }
     }
 
+    @Feature("zip", "write-zip64")
     @Test
     fun anEntryPastFourGibibytesUsesZip64AndReadsBack() {
         val big = (4L shl 30) + 12_345

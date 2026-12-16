@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -337,6 +338,9 @@ class XzStreamingTest {
         return result
     }
 
+    @Feature("xz", "decode")
+    @Feature("xz", "concatenated")
+    @Feature("xz", "delta-filter")
     @Test
     fun blocksStreamsPaddingDeltaAndBranchFiltersStream() {
         for ((bytes, size, crc) in listOf(Triple(multi, 351541, 0x57fc833dL), Triple(delta, 120000, 0x84840de6L), Triple(arm, 4096, 0x87b4f1a9L))) {

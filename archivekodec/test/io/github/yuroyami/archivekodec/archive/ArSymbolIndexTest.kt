@@ -11,6 +11,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -29,6 +30,7 @@ class ArSymbolIndexTest {
 
     private fun be64(value: Long) = ByteArray(8) { (value ushr (56 - it * 8)).toByte() }
 
+    @Feature("ar", "gnu")
     @Test
     fun realLlvmGnu64ArchiveListsOnlyTheObjectAndReadsItsExactBytes() {
         ArchiveKodec.open(ByteArrayRandomAccessSource(llvmArchive)).use { reader ->

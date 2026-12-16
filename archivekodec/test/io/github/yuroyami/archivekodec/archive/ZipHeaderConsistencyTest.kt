@@ -17,6 +17,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
 private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
@@ -58,6 +60,7 @@ class ZipHeaderConsistencyTest {
         }
     }
 
+    @Feature("zip", "header-consistency")
     @Test
     fun listingRejectsALocalMethodContradiction() {
         for ((local, directory) in listOf(8 to 0, 0 to 8, 9 to 0, 0 to 9)) {
@@ -68,6 +71,7 @@ class ZipHeaderConsistencyTest {
         }
     }
 
+    @Feature("zip", "header-consistency")
     @Test
     fun listingRejectsALocalNameContradiction() {
         val bytes = zip()
@@ -222,6 +226,7 @@ class ZipHeaderConsistencyTest {
         }
     }
 
+    @Feature("zip", "strong-encryption", Support.Refused)
     @Test
     fun encryptedFlagsAreReportedAndRejectedBeforeCodecInvocation() {
         for (flag in listOf(0x801, 0x840, 0x841)) {
@@ -270,6 +275,7 @@ class ZipHeaderConsistencyTest {
         assertEquals(0, source.payloadReads)
     }
 
+    @Feature("zip", "encryption")
     @Test
     fun realZipCryptoArchiveIsListedAsEncryptedWithoutDecodingCiphertext() {
         // Info-ZIP 3.0: zip -X -P secret -9 encrypted.zip a.txt. CPython verifies
@@ -317,6 +323,7 @@ class ZipHeaderConsistencyTest {
         }
     }
 
+    @Feature("zip", "strong-encryption", Support.Refused)
     @Test
     fun maskedHeaderEncryptionIsUnsupportedRatherThanANameMismatch() {
         for (mask in 1..3) {

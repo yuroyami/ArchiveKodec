@@ -14,6 +14,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Support
 
 /** Zstandard (#12, #13). Fixtures come from libzstd 1.5 through python-zstandard; encoder output was checked with it. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -400,6 +402,7 @@ class ZstdTest {
         return out.subList(0, size).toByteArray()
     }
 
+    @Feature("zstd", "decode")
     @Test
     fun decodesLibzstdFrames() {
         for (frame in listOf(checked, level19, unchecked)) assertContentEquals(hello, Codecs.ZSTD.decompress(frame))
@@ -414,6 +417,7 @@ class ZstdTest {
         assertSame(Codecs.ZSTD, Codecs.REGISTRY.byZipMethod(93))
     }
 
+    @Feature("zstd", "frames")
     @Test
     fun skippableAndConcatenatedFrames() {
         val skippable = byteArrayOf(0x5A, 0x2A, 0x4D, 0x18, 3, 0, 0, 0, 1, 2, 3)
@@ -423,6 +427,7 @@ class ZstdTest {
         assertEquals(0, Codecs.ZSTD.decompress(skippable).size)
     }
 
+    @Feature("zstd", "checksum")
     @Test
     fun corruptionIsDetected() {
         // Every single-bit change in the checked frames fails; none decodes to other bytes.
@@ -442,6 +447,7 @@ class ZstdTest {
         }
     }
 
+    @Feature("zstd", "dictionary", Support.Refused)
     @Test
     fun dictionaryFramesAreRefused() {
         // Frame header descriptor with a one-byte dictionary id of 7.
@@ -450,6 +456,7 @@ class ZstdTest {
         assertTrue(error.message!!.contains("dictionary"), error.message)
     }
 
+    @Feature("zstd", "encode")
     @Test
     fun encoderRoundTrips() {
         val random = ByteArray(200_000).also { var x = 3L; for (i in it.indices) { x = x * 6364136223846793005L + 1442695040888963407L; it[i] = (x ushr 56).toByte() } }

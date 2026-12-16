@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.hex
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import io.github.yuroyami.archivekodec.Feature
 
 class ArCpioTest {
 
@@ -23,6 +24,7 @@ class ArCpioTest {
         assertEquals(beta, r.read(byName.getValue("beta.txt")).decodeToString())
     }
 
+    @Feature("cpio", "read")
     @Test
     fun readsCpioNewc() {
         val r = CpioReader(ByteArrayRandomAccessSource(cpioNewc))
@@ -31,6 +33,7 @@ class ArCpioTest {
         assertEquals(beta, r.read(byName.getValue("beta.txt")).decodeToString())
     }
 
+    @Feature("cpio", "read")
     @Test
     fun readsCpioOdc() {
         val r = CpioReader(ByteArrayRandomAccessSource(cpioOdc))

@@ -12,6 +12,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 /** The streamed zstd decoder (#154, Stage 2) on zstd 1.5.5 output, read in small pieces. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -266,6 +267,8 @@ class ZstdStreamingTest {
         return out.takeByteArray().also { assertEquals(it.size.toLong(), count) }
     }
 
+    @Feature("zstd", "decode")
+    @Feature("zstd", "frames")
     @Test
     fun framesSkippableFramesAndChecksumsStream() {
         for (step in listOf(1, 999, 1 shl 16)) {
@@ -276,6 +279,7 @@ class ZstdStreamingTest {
         assertContentEquals(Codecs.ZSTD.decompress(multi, ArchiveLimits.UNBOUNDED), stream(multi, 4096))
     }
 
+    @Feature("zstd", "checksum")
     @Test
     fun damageAndLimitsFail() {
         // The first frame's content checksum, then a cut.

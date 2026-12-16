@@ -3,6 +3,9 @@ package io.github.yuroyami.archivekodec.archive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import io.github.yuroyami.archivekodec.Magic
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.codec.CodecId
 
 class MagicTest {
 
@@ -60,6 +63,17 @@ class MagicTest {
 
     @Test fun unknown() =
         assertFormat(ArchiveFormat.UNKNOWN, byteArrayOf(0x00, 0x01, 0x02, 0x03))
+
+    @Feature("sniff", "no-signature")
+    @Test
+    fun streamsWithoutASignatureAreNeverNamed() {
+        // Each codec's own output: raw brotli, .lzma and raw Snappy carry no reliable signature.
+        val text = "neither brotli nor lzma nor snappy has a signature\n".repeat(20).encodeToByteArray()
+        for (id in listOf("brotli", "lzma", "snappy")) {
+            val stream = Codecs.REGISTRY.encoder(CodecId(id))!!.compress(text)
+            assertFormat(ArchiveFormat.UNKNOWN, stream)
+        }
+    }
 
     private fun assertFormat(expected: ArchiveFormat, bytes: ByteArray) {
         assertEquals(expected, Magic.sniff(bytes))

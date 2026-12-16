@@ -2,6 +2,8 @@
 
 ## 0.2.1 - unreleased
 
+- Docs: [the compliance matrix](docs/compliance.md) lists 133 format features and, for each, the
+  tests that show it is read, written or refused; a test regenerates it and fails when it is stale.
 - Added (development tooling): size probes (`size-probes/README.md`), four small programs built
   for the JVM through R8, Kotlin/JS through esbuild, wasmJs through wasm-opt, and linuxX64, with a
   CI check that fails when one grows by more than 5%. A zlib-only consumer pays 23 KB of dex.

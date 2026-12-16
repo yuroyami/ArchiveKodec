@@ -23,6 +23,9 @@ import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 class WrapperDecodeInteropTest {
+    @Feature("deflate", "decode")
+    @Feature("zlib", "decode")
+    @Feature("gzip", "decode")
     @Test
     fun decodesIndependentJdkStreamsAtEveryLevelAndStrategy() {
         val samples = listOf(
@@ -72,6 +75,8 @@ class WrapperDecodeInteropTest {
         }
     }
 
+    @Feature("gzip", "multi-member")
+    @Feature("gzip", "trailer-checks")
     @Test
     fun decodesJdkConcatenatedGzipAndRejectsDamagedHeadersAndTrailers() {
         val first = "first".encodeToByteArray()

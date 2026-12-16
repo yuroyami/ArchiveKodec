@@ -29,6 +29,9 @@ import kotlin.test.assertTrue
 class ArchiveFacadeTest {
     private val foreign = ForeignFacadeFixtures
 
+    @Feature("zip", "zip64")
+    @Feature("tar", "ustar")
+    @Feature("tar", "gnu-long-names")
     @Test
     fun opensForeignContainersThroughBothOverloads() {
         val archives = listOf(

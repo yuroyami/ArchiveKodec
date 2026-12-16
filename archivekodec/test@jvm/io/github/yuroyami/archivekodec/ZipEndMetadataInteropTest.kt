@@ -38,6 +38,7 @@ class ZipEndMetadataInteropTest {
         }
     }
 
+    @Feature("zip", "zip64")
     @Test
     fun conditionalZip64EntryPayloadsAgreeWithJdk() {
         // The JDK accepts only 8/16/24/28-byte ZIP64 blocks; common tests cover

@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Encoder
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.Feature
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -394,6 +395,7 @@ class Bzip2Test {
         return out.subList(0, size).toByteArray()
     }
 
+    @Feature("bzip2", "decode")
     @Test
     fun decodesSystemBzip2Output() {
         assertEquals("hello world, hello world", Codecs.BZIP2.decompress(hello).decodeToString())
@@ -402,6 +404,7 @@ class Bzip2Test {
         assertSame(Codecs.BZIP2, ArchiveKodec.bzip2)
     }
 
+    @Feature("bzip2", "concatenated")
     @Test
     fun concatenatedStreamsDecodeAsOne() {
         assertContentEquals("hello world, hello world".encodeToByteArray() + generated(1_100_000),
@@ -439,6 +442,7 @@ class Bzip2Test {
         assertTrue(Codecs.BZIP2.compress(generated(1_100_000)).size < 40_000)
     }
 
+    @Feature("bzip2", "crc")
     @Test
     fun corruptionIsDetected() {
         for (position in listOf(20, multiBlock.size / 2, multiBlock.size - 3)) {
@@ -474,6 +478,7 @@ class Bzip2Test {
         assertContentEquals(text, ArchiveKodec.bzip2.decompress(level9))
     }
 
+    @Feature("bzip2", "encode-levels")
     @Test
     fun everyLevelWritesItsBlockSize() {
         var x = 5

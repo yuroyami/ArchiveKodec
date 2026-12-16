@@ -3,7 +3,10 @@ package io.github.yuroyami.archivekodec.codec
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateStrategy
+import io.github.yuroyami.archivekodec.codec.deflate.Inflate
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.wrapper.Zlib
+import io.github.yuroyami.archivekodec.Feature
 import java.util.Random
 import java.util.zip.Inflater
 import kotlin.test.Test
@@ -35,6 +38,9 @@ class EncoderOptionsJvmTest {
         return out
     }
 
+    @Feature("deflate", "encode-levels")
+    @Feature("deflate", "encode-strategies")
+    @Feature("deflate", "encode-window-bits")
     @Test
     fun everySettingDecodesWithTheJdk() {
         val random = ByteArray(100_000).also { Random(3).nextBytes(it) }
@@ -45,12 +51,33 @@ class EncoderOptionsJvmTest {
         }
     }
 
+    @Feature("deflate", "encode-dictionary")
+    @Feature("zlib", "fdict")
     @Test
     fun presetDictionaryDecodesWithTheJdk() {
         val dictionary = text(20_000, 4)
         val data = text(5_000, 4)
         val stream = Zlib.compress(data, DeflateOptions { this.dictionary = dictionary; level = 9 })
         assertContentEquals(data, inflate(stream, data.size, nowrap = false, dictionary = dictionary))
+    }
+
+    @Feature("deflate", "decode-dictionary")
+    @Test
+    fun jdkPresetDictionaryStreamsDecode() {
+        val dictionary = text(20_000, 5)
+        val data = text(5_000, 5)
+        for (nowrap in listOf(true, false)) {
+            val deflater = java.util.zip.Deflater(9, nowrap)
+            deflater.setDictionary(dictionary)
+            deflater.setInput(data)
+            deflater.finish()
+            val buffer = ByteArray(data.size * 2 + 64)
+            val stream = buffer.copyOf(deflater.deflate(buffer))
+            deflater.end()
+            val decoded = if (nowrap) Inflate.inflate(stream, ArchiveLimits.DEFAULT, dictionary)
+            else Zlib.decompress(stream, ArchiveLimits.DEFAULT, dictionary)
+            assertContentEquals(data, decoded)
+        }
     }
 
     @Test

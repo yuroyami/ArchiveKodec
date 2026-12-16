@@ -14,6 +14,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.Feature
 
 /**
  * Brotli (#14). Fixtures come from the reference brotli 1.2 library through its Python
@@ -185,6 +186,8 @@ class BrotliTest {
 
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 
+    @Feature("brotli", "decode")
+    @Feature("brotli", "static-dictionary")
     @Test
     fun decodesReferenceStreams() {
         assertContentEquals(hello, Codecs.BROTLI.decompress(helloQ11))
@@ -234,6 +237,7 @@ class BrotliTest {
         assertFailsWith<ArchiveFormatException> { Codecs.BROTLI.decompress(byteArrayOf(0x11, 0x03)) }
     }
 
+    @Feature("brotli", "encode")
     @Test
     fun encoderRoundTrips() {
         val random = ByteArray(200_000).also { var x = 3L; for (i in it.indices) { x = x * 6364136223846793005L + 1442695040888963407L; it[i] = (x ushr 56).toByte() } }
