@@ -22,6 +22,8 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.lzx.Lzx
 import io.github.yuroyami.archivekodec.codec.xpress.XpressHuffman
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
@@ -82,6 +84,20 @@ public class WimReader(
             limits.checkOutputSize(listed.size)
             val resource = item.resource ?: return@withEntryContext ByteArray(0)
             resourceBytes(resource, limits)
+        }
+    }
+
+    /** Stream a file's resource to [sink] a chunk at a time, so memory is a chunk, not the file. */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "WIM")
+        val item = directory.items[listed.slotIn(this)]
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            val resource = item.resource ?: return@withEntryContext 0L
+            resourceTo(resource, sink, limits)
         }
     }
 
@@ -172,46 +188,85 @@ public class WimReader(
 
     /** Expand a compressed resource: a chunk offset table, then chunks compressed alone. */
     private fun chunks(resource: Resource): ByteArray {
+        val out = ByteArray(resource.size.toInt())
+        var at = 0
+        chunkData(resource) { bytes, offset, length ->
+            bytes.copyInto(out, at, offset, offset + length)
+            at += length
+        }
+        return out
+    }
+
+    /** Pass a compressed resource's chunks to [emit] in order, reading and expanding one at a time. */
+    private fun chunkData(resource: Resource, emit: (ByteArray, Int, Int) -> Unit) {
         if (compression == NONE) fail("compressed resource in an uncompressed WIM", resource.offset)
         if (compression == LZMS) throw ArchiveUnsupportedException("WIM: LZMS compression is not supported", resource.offset)
-        val size = resource.size.toInt()
-        val count = ((resource.size + chunkSize - 1) / chunkSize).toInt()
-        val entryBytes = if (resource.size > 0xFFFFFFFFL) 8 else 4
+        val size = resource.size
+        val countLong = (size + chunkSize - 1) / chunkSize
+        if (countLong > Int.MAX_VALUE / 8) fail("resource of $size bytes has too many chunks", resource.offset)
+        val count = countLong.toInt()
+        val entryBytes = if (size > 0xFFFFFFFFL) 8 else 4
         val tableSize = (count - 1).coerceAtLeast(0).toLong() * entryBytes
         if (tableSize > resource.stored) fail("chunk table is larger than its resource", resource.offset)
-        if (resource.stored > Int.MAX_VALUE) fail("resource of ${resource.stored} stored bytes cannot fit in a ByteArray", resource.offset)
-        val data = source.readFullyChecked(resource.offset, resource.stored)
-        val dataStart = tableSize.toInt()
-        val dataSize = data.size - dataStart
+        val table = source.readFullyChecked(resource.offset, tableSize)
+        val dataStart = resource.offset + tableSize
+        val dataSize = resource.stored - tableSize
         fun chunkStart(i: Int): Long = when {
             i == 0 -> 0
-            i == count -> dataSize.toLong()
-            entryBytes == 4 -> readU32Le(data, 4 * (i - 1))
-            else -> readI64(data, 8 * (i - 1))
+            i == count -> dataSize
+            entryBytes == 4 -> readU32Le(table, 4 * (i - 1))
+            else -> readI64(table, 8 * (i - 1))
         }
-        val out = ByteArray(size)
+        // Every chunk must lie inside the resource before any output.
         for (i in 0 until count) {
             val start = chunkStart(i)
             val end = chunkStart(i + 1)
             if (start < 0 || end < start || end > dataSize) fail("chunk $i lies outside its resource", resource.offset)
-            val expanded = minOf(chunkSize, size - i * chunkSize)
-            val from = dataStart + start.toInt()
-            val to = dataStart + end.toInt()
-            when {
-                to - from == expanded -> data.copyInto(out, i * chunkSize, from, to)
-                to - from > expanded -> fail("chunk $i stores ${to - from} bytes for $expanded", resource.offset + from)
-                else -> {
-                    val chunk = try {
-                        if (compression == XPRESS) XpressHuffman.decode(data, from, to, expanded)
-                        else Lzx.decodeWimChunk(data, from, to, expanded, windowBits())
-                    } catch (error: ArchiveFormatException) {
-                        throw ArchiveFormatException("WIM: chunk $i: ${error.message}", resource.offset + from, cause = error)
-                    }
-                    chunk.copyInto(out, i * chunkSize)
-                }
-            }
+            if (end - start > chunkSize) fail("chunk $i stores ${end - start} bytes for at most $chunkSize", dataStart + start)
         }
-        return out
+        for (i in 0 until count) {
+            val start = chunkStart(i)
+            val stored = (chunkStart(i + 1) - start).toInt()
+            val expanded = minOf(chunkSize.toLong(), size - i.toLong() * chunkSize).toInt()
+            if (stored > expanded) fail("chunk $i stores $stored bytes for $expanded", dataStart + start)
+            val data = source.readFullyChecked(dataStart + start, stored.toLong())
+            if (stored == expanded) {
+                emit(data, 0, stored)
+                continue
+            }
+            val chunk = try {
+                if (compression == XPRESS) XpressHuffman.decode(data, 0, stored, expanded)
+                else Lzx.decodeWimChunk(data, 0, stored, expanded, windowBits())
+            } catch (error: ArchiveFormatException) {
+                throw ArchiveFormatException("WIM: chunk $i: ${error.message}", dataStart + start, cause = error)
+            }
+            emit(chunk, 0, expanded)
+        }
+    }
+
+    /**
+     * Stream a resource to [sink] a chunk at a time, or in pieces of a MiB when it is stored,
+     * hashing the output on the way. Its SHA-1 is checked at the end, after the data was written.
+     */
+    private fun resourceTo(resource: Resource, sink: ByteSink, limits: ArchiveLimits): Long {
+        if (resource.flags and FLAG_SOLID != 0) throw ArchiveUnsupportedException("WIM: solid resources are not supported", resource.offset)
+        if (resource.part != partNumber) throw ArchiveUnsupportedException("WIM: data is in part ${resource.part} of a split WIM", resource.offset)
+        limits.checkOutputSize(resource.size)
+        limits.checkRatio(resource.stored, resource.size)
+        if (resource.offset > source.size || resource.stored > source.size - resource.offset) fail("resource lies outside the file", resource.offset)
+        val hash = if (resource.hash.isNotEmpty()) Sha1() else null
+        val hashed = ByteSink { bytes, offset, length ->
+            hash?.update(bytes, offset, length)
+            sink.write(bytes, offset, length)
+        }
+        if (resource.flags and FLAG_COMPRESSED == 0) {
+            if (resource.stored != resource.size) fail("uncompressed resource stores ${resource.stored} bytes for ${resource.size}", resource.offset)
+            source.copyRangeTo(resource.offset, resource.size, hashed, null)
+        } else {
+            chunkData(resource) { bytes, offset, length -> hashed.write(bytes, offset, length) }
+        }
+        if (hash != null && !hash.digest().contentEquals(resource.hash)) fail("SHA-1 mismatch", resource.offset)
+        return resource.size
     }
 
     private fun windowBits(): Int = 31 - chunkSize.countLeadingZeroBits()

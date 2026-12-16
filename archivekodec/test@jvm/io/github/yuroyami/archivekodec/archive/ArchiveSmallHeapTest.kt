@@ -163,13 +163,7 @@ class ArchiveSmallHeapTest {
         val KNOWN: Map<String, String> = mapOf(
             "7z-copy" to "reads the folder whole",
             "7z-lzma2" to "decodes the folder whole",
-            "squashfs-gzip" to "decodes the file whole",
-            "squashfs-xz" to "decodes the file whole",
-            "squashfs-zstd" to "decodes the file whole",
-            "wim-xpress" to "decodes the resource whole",
-            "wim-lzx" to "decodes the resource whole",
             "wim-lzms" to "LZMS is not implemented, which is not Stage 2 work",
-            "cab-mszip" to "decodes the folder whole",
         )
     }
 }

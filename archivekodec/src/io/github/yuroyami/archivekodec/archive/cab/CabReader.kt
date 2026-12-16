@@ -21,9 +21,11 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.deflate.Mszip
+import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.codec.deflate.InflateException
 import io.github.yuroyami.archivekodec.codec.lzx.Lzx
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
@@ -120,6 +122,74 @@ public class CabReader(
             }
             bytes.copyOfRange(location.offset.toInt(), (location.offset + listed.size).toInt())
         }
+    }
+
+    /**
+     * Stream a file of a large stored or MSZIP folder to [sink]: the folder decodes from its
+     * start through a 32 KiB window, and only the file's range is written, so memory is a block
+     * and the window rather than the folder. Small folders, LZX folders and a folder already
+     * cached take the whole-folder route, which keeps the folder for the files after.
+     */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "CAB")
+        val location = directory.locations[listed.slotIn(this)]
+        val folder = directory.folders.getOrNull(location.folder)
+        if (listed.size == 0L || folder == null || folder.spans || (folder.method != METHOD_NONE && folder.method != METHOD_MSZIP) ||
+            folder.reach <= STREAM_FOLDER || cachedFolder == location.folder
+        ) return super.read(listed, sink, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            if (location.offset + listed.size > folder.unpacked) fail("file extends past the end of its folder's data")
+            folderRange(folder, location.offset, listed.size, sink, limits)
+        }
+    }
+
+    /** Decode [folder] up to the end of `[from, from + length)` and write that range to [sink]. */
+    private fun folderRange(folder: Folder, from: Long, length: Long, sink: ByteSink, limits: ArchiveLimits): Long {
+        val wanted = from + length
+        limits.checkRatio(maxOf(folder.packed, 1L), wanted)
+        var position = 0L
+        val range = ByteSink { bytes, offset, count ->
+            val start = maxOf(position, from)
+            val end = minOf(position + count, wanted)
+            if (start < end) sink.write(bytes, offset + (start - position).toInt(), (end - start).toInt())
+            position += count
+        }
+        folderDecodes++
+        var i = 0
+        if (folder.method == METHOD_NONE) {
+            while (position < wanted) {
+                val block = block(folder, i)
+                if (block.size != folder.unpackedSizes[i]) fail("stored data block $i holds ${block.size} bytes but expands to ${folder.unpackedSizes[i]}", folder.blockOffsets[i])
+                range.write(block, 0, block.size)
+                i++
+            }
+            return length
+        }
+        // The output counts the whole decoded prefix against the limits, as the folder route does.
+        val output = Inflate.Output(limits, folder.packed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), sink = range, reserveInputSize = false)
+        while (output.produced < wanted) {
+            val block = block(folder, i)
+            if (block.size < 2 || block[0] != 'C'.code.toByte() || block[1] != 'K'.code.toByte()) {
+                fail("MSZIP data block $i lacks its CK signature", folder.blockOffsets[i])
+            }
+            val before = output.produced
+            val end = try {
+                Inflate.inflateInto(block, 2, block.size, output, keepHistory = true)
+            } catch (error: InflateException) {
+                throw InflateException(error.error, folder.blockOffsets[i] + (error.offset ?: 0), null, error)
+            }
+            if (end != block.size) fail("MSZIP data block $i has ${block.size - end} bytes after its stream", folder.blockOffsets[i] + end)
+            if (output.produced - before != folder.unpackedSizes[i].toLong()) {
+                fail("MSZIP data block $i expands to ${output.produced - before} bytes, not ${folder.unpackedSizes[i]}", folder.blockOffsets[i])
+            }
+            i++
+        }
+        output.finish()
+        return length
     }
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("CAB: $message", offset)
@@ -342,6 +412,9 @@ public class CabReader(
         private const val FILE_HEADER = 16
         private const val MAX_NAME = 256
         private const val MAX_BLOCK = 32768
+
+        /** The folder size above which a read to a sink streams rather than decodes the folder whole. */
+        private const val STREAM_FOLDER = 8L shl 20
 
         private const val PREVIOUS_CABINET = 0x0001
         private const val NEXT_CABINET = 0x0002

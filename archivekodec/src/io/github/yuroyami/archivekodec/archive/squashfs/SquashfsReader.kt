@@ -30,6 +30,7 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
@@ -99,6 +100,25 @@ public class SquashfsReader(
                 listed.isDirectory || listed.size == 0L -> ByteArray(0)
                 else -> fileBytes(item, listed.size, limits)
             }
+        }
+    }
+
+    /** Stream a file to [sink] a block at a time, so memory is a block, not the file. */
+    @Throws(ArchiveException::class)
+    override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "SquashFS")
+        val item = directory.items[listed.slotIn(this)]
+        if (item.target != null || listed.isDirectory || listed.size == 0L) return super.read(listed, sink, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(listed.size)
+            var written = 0L
+            fileData(item, listed.size, limits) { bytes, offset, length ->
+                sink.write(bytes, offset, length)
+                written += length
+            }
+            written
         }
     }
 
@@ -398,11 +418,23 @@ public class SquashfsReader(
 
     private fun fileBytes(item: Item, size: Long, limits: ArchiveLimits): ByteArray {
         requireByteArraySize(size)
+        val out = ByteArray(size.toInt())
+        var at = 0
+        fileData(item, size, limits) { bytes, offset, length ->
+            bytes.copyInto(out, at, offset, offset + length)
+            at += length
+        }
+        return out
+    }
+
+    /** Pass a file's bytes to [emit] a block at a time: its blocks, holes as zeros, then its fragment tail. */
+    private fun fileData(item: Item, size: Long, limits: ArchiveLimits, emit: (ByteArray, Int, Int) -> Unit) {
         val hasFragment = item.fragment != NO_FRAGMENT
         val blocks = if (hasFragment) size / blockSize else (size + blockSize - 1) / blockSize
+        if (blocks * 4 > Int.MAX_VALUE) throw ArchiveUnsupportedException("SquashFS: a file of $blocks blocks is not supported")
         val sizes = MetadataStream(item.blockList, item.blockListOffset).bytes((blocks * 4).toInt())
-        // Every block must lie inside the image before the output is allocated: the lengths are
-        // only claims, and a few bytes of block list can otherwise reserve 2 GiB.
+        // Every block must lie inside the image before any output: the lengths are only claims,
+        // and a few bytes of block list can otherwise reserve 2 GiB.
         var stored = 0L
         var sparse = false
         var extent = item.blocksStart
@@ -416,28 +448,29 @@ public class SquashfsReader(
         // Holes cost no input, so a file with holes is measured against the whole image instead:
         // a small image cannot claim gigabytes of zeros under the ratio limit.
         limits.checkRatio(if (sparse) maxOf(stored, bytesUsed) else stored, size)
-        val out = ByteArray(size.toInt())
+        var zeros: ByteArray? = null
         var position = item.blocksStart
         for (i in 0 until blocks.toInt()) {
             val word = readU32Le(sizes, 4 * i)
             val length = (word and BLOCK_SIZE_MASK).toInt()
             val expected = minOf(blockSize.toLong(), size - i.toLong() * blockSize).toInt()
-            if (length != 0) { // zero: a sparse block of zeros
-                if (position < 0 || position + length > bytesUsed) fail("data block lies outside the image", position)
-                val raw = source.readFully(position, length)
-                val block = if (word and BLOCK_UNCOMPRESSED != 0L) raw else decompress(raw, blockSize, position)
-                if (block.size != expected) fail("data block at $position holds ${block.size} bytes, not $expected", position)
-                block.copyInto(out, i * blockSize)
-                position += length
+            if (length == 0) { // a sparse block of zeros
+                emit(zeros ?: ByteArray(blockSize).also { zeros = it }, 0, expected)
+                continue
             }
+            if (position < 0 || position + length > bytesUsed) fail("data block lies outside the image", position)
+            val raw = source.readFully(position, length)
+            val block = if (word and BLOCK_UNCOMPRESSED != 0L) raw else decompress(raw, blockSize, position)
+            if (block.size != expected) fail("data block at $position holds ${block.size} bytes, not $expected", position)
+            emit(block, 0, expected)
+            position += length
         }
         if (hasFragment) {
             val tail = (size - blocks * blockSize).toInt()
             val fragment = fragmentBytes(item.fragment)
             if (item.fragmentOffset < 0 || item.fragmentOffset + tail > fragment.size) fail("file tail lies outside its fragment")
-            fragment.copyInto(out, (blocks * blockSize).toInt(), item.fragmentOffset.toInt(), item.fragmentOffset.toInt() + tail)
+            if (tail > 0) emit(fragment, item.fragmentOffset.toInt(), tail)
         }
-        return out
     }
 
     private var cachedFragment = -1L

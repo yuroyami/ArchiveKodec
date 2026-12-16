@@ -5,7 +5,9 @@
 - Changed: reading an entry to a sink streams in more readers. TAR (sparse members included), ar,
   cpio and ISO 9660 copy stored data in pieces of at most a MiB; ZIP streams LZMA and PPMd members
   and decrypts ZipCrypto and WinZip AES on the way, checking a WinZip AES authentication code over
-  the whole ciphertext before it decrypts anything. A 128 MiB entry of each reads in a 40 MiB heap.
+  the whole ciphertext before it decrypts anything. SquashFS streams a file block by block, WIM
+  a resource chunk by chunk (its SHA-1 checked at the end), and CAB a file of a stored or MSZIP
+  folder above 8 MiB through a window. A 128 MiB entry of each reads in a 40 MiB heap.
 - Changed: Brotli streams both ways, so every built-in codec but raw Snappy now holds a window, a
   block or a model instead of the whole input. The Brotli session writes exactly what `compress`
   writes; the streaming decoder keeps the stream's window, at most 16 MiB, within `maxDecoderMemory`.

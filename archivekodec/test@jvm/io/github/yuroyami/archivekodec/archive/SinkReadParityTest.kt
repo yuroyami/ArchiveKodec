@@ -65,6 +65,27 @@ class SinkReadParityTest {
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
 
+    /** A CAB folder above 8 MiB streams to a sink; files that start inside it read their range only. */
+    @Test
+    fun aLargeCabinetFolderStreamsEachFile() {
+        if (!onPath("gcab")) return
+        val dir = Files.createTempDirectory("archivekodec-parity").toFile()
+        try {
+            val tree = File(dir, "d").apply { mkdirs() }
+            val random = Random(8)
+            for (name in listOf("one.bin", "two.bin", "three.bin")) {
+                File(tree, name).writeBytes(ByteArray(4 * (1 shl 20) + random.nextInt(50_000)) { i -> if (i % 5 == 0) random.nextInt().toByte() else (i / 300).toByte() })
+            }
+            File(tree, "tail.txt").writeText("tail\n".repeat(100))
+            for (compress in listOf(true, false)) {
+                val command = listOfNotNull("gcab", "-c", if (compress) "-z" else null, "--nopath", "a.cab", "d/one.bin", "d/two.bin", "d/three.bin", "d/tail.txt")
+                compare(run(dir, Row("cab", "a.cab", *command.toTypedArray())).readBytes())
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun aCpioSumMismatchFailsBeforeTheSinkSeesAByte() {
         if (!onPath("cpio")) return
