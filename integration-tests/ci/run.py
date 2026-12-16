@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the same verification commands locally and in the hosted platform lanes."""
 import argparse
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -11,8 +12,16 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-TESTED = ("archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix",
-          "archivekodec-io", "archivekodec-crypto")
+
+def _modules():
+    """scripts/modules.py, which reads the module manifest, modules.toml."""
+    spec = importlib.util.spec_from_file_location("modules", ROOT / "scripts/modules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+TESTED = tuple(_modules().published())
 KOTLIN = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
 
 
@@ -53,12 +62,7 @@ class CiFailureCanaryTest {
 """
 # Java 8, the floor of kotlin-stdlib and kotlinx-io. See Install in docs/index.md.
 MAX_CLASS_MAJOR = 52
-MODULE_NAMES = {"archivekodec": "io.github.yuroyami.archivekodec",
-                "archivekodec-base": "io.github.yuroyami.archivekodec.base",
-                "archivekodec-flate": "io.github.yuroyami.archivekodec.flate",
-                "archivekodec-archive-api": "io.github.yuroyami.archivekodec.archive.api",
-                "archivekodec-unix": "io.github.yuroyami.archivekodec.unix",
-                "archivekodec-io": "io.github.yuroyami.archivekodec.io"}
+MODULE_NAMES = {**_modules().jvm_names(), "archivekodec-io": "io.github.yuroyami.archivekodec.io"}
 
 
 def run(*args):
@@ -188,6 +192,7 @@ def portable():
     kotlin("test", *[arg for module in TESTED for arg in ("-m", module)], *platforms(*PORTABLE_TESTS))
     verify_reports(("jvm", "android"))
     script("integration-tests/web-tests/run.py")
+    script("scripts/modules.py", "--check")
     kotlin("check", "abi", "version")
     check_readme_version()
     verify_bytecode()

@@ -6,8 +6,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Checks the packages of the core and of the modules split from it against the module layout of design/stage-1-module-boundaries.md
- * (D5). Every package belongs to one future module; this fails when a package holds files of two
+ * Checks the packages of the core and of the modules split from it against modules.toml, the module
+ * manifest (design/stage-3-module-split.md, D1). Every package belongs to one future module; this fails when a package holds files of two
  * modules, when a file sits in the wrong artifact, or when a file names a declaration of a module its own module may not use. The check
  * reads imports and qualified names, which is how every cross-package reference is written here.
  */
@@ -15,10 +15,11 @@ class ModuleMapTest {
     @Test
     fun packagesFollowTheModuleMap() {
         val repository = repositoryRoot()
+        val manifest = Manifest.read(File(repository, "modules.toml"))
         // Each artifact directory, with the modules whose packages it may hold. The core holds the
         // modules not split out yet.
-        val artifacts = SPLIT.mapValues { (_, module) -> setOf(module) } +
-            ("archivekodec" to (DEPENDS.keys - SPLIT.values.toSet()))
+        val artifacts = manifest.split.mapValues { (_, module) -> setOf(module) } +
+            ("archivekodec" to (manifest.depends.keys - manifest.split.values.toSet()))
         val homeOf = HashMap<File, String>()
         val files = artifacts.keys.flatMap { artifact ->
             File(repository, artifact).listFiles { file -> file.isDirectory && file.name.startsWith("src") }.orEmpty()
@@ -33,7 +34,7 @@ class ModuleMapTest {
             val pkg = packageOf.getValue(file)
             for (match in DECLARATION.findAll(file.readText())) {
                 if ("private" in match.groupValues[1].split(' ')) continue
-                declared.putIfAbsent("$pkg.${match.groupValues[2]}", moduleOf(pkg))
+                declared.putIfAbsent("$pkg.${match.groupValues[2]}", manifest.moduleOf(pkg))
             }
         }
 
@@ -41,11 +42,11 @@ class ModuleMapTest {
         val modulesByPackage = HashMap<String, MutableSet<String>>()
         for (file in files) {
             val pkg = packageOf.getValue(file)
-            val module = moduleOf(pkg)
+            val module = manifest.moduleOf(pkg)
             val home = homeOf.getValue(file)
             if (module !in artifacts.getValue(home)) failures += "${file.relativeTo(repository)}: package $pkg belongs to $module, not $home"
             modulesByPackage.getOrPut(pkg) { HashSet() } += module
-            val allowed = closure(module)
+            val allowed = manifest.closure(module)
             val code = file.readText().replace(BLOCK_COMMENT, "").replace(LINE_COMMENT, "")
             for (reference in REFERENCE.findAll(code).map { it.value }.toSet()) {
                 val target = declared[reference] ?: continue
@@ -68,58 +69,7 @@ class ModuleMapTest {
     }
 
     private companion object {
-        const val ROOT = "io.github.yuroyami.archivekodec"
-
-        /** Artifact directories already split out, with the module each one holds. */
-        val SPLIT = mapOf(
-            "archivekodec-base" to "base",
-            "archivekodec-flate" to "flate",
-            "archivekodec-archive-api" to "archive-api",
-            "archivekodec-unix" to "unix",
-        )
-
-        /** Package, relative to [ROOT], to module. A package not listed belongs to its closest listed parent. */
-        val PACKAGES = mapOf(
-            "" to "umbrella",
-            "base" to "base", "codec" to "base", "codec.huffman" to "base", "checksum" to "base",
-            "security" to "base", "util" to "base", "crypto" to "base",
-            "crypto.builtin" to "crypto-builtin",
-            "codec.deflate" to "flate", "wrapper" to "flate",
-            "codec.lzw" to "document", "codec.packbits" to "document", "codec.palmdoc" to "document", "codec.huffcdic" to "document",
-            "codec.brotli" to "brotli", "codec.zstd" to "zstd", "codec.bzip2" to "bzip2", "codec.ppmd" to "ppmd", "codec.lzma" to "lzma",
-            "codec.lz4" to "fast", "codec.snappy" to "fast", "codec.lzo" to "fast",
-            "archive" to "archive-api",
-            "archive.tar" to "unix", "archive.cpio" to "unix", "archive.ar" to "unix",
-            "archive.zip" to "zip", "archive.sevenzip" to "sevenzip",
-            "archive.rar" to "rar", "codec.rar" to "rar",
-            "archive.iso" to "iso",
-            "archive.cab" to "cab-wim", "archive.wim" to "cab-wim", "codec.lzx" to "cab-wim", "codec.xpress" to "cab-wim",
-            "archive.squashfs" to "squashfs",
-        )
-
-        /** Module to the modules it may use, from the Stage 3 table. */
-        val DEPENDS: Map<String, Set<String>> = mapOf(
-            "base" to emptySet(),
-            "flate" to setOf("base"),
-            "document" to setOf("base"),
-            // Brotli's static dictionary ships DEFLATE-packed.
-            "brotli" to setOf("base", "flate"),
-            "zstd" to setOf("base"),
-            "bzip2" to setOf("base"),
-            "ppmd" to setOf("base"),
-            "lzma" to setOf("base"),
-            "fast" to setOf("base"),
-            "crypto-builtin" to setOf("base"),
-            "archive-api" to setOf("base"),
-            "unix" to setOf("archive-api"),
-            "zip" to setOf("archive-api", "flate", "crypto-builtin"),
-            "sevenzip" to setOf("archive-api", "lzma", "crypto-builtin"),
-            // RAR 2.9 blocks may be PPMd var.H.
-            "rar" to setOf("archive-api", "ppmd"),
-            "iso" to setOf("archive-api"),
-            "cab-wim" to setOf("archive-api", "flate"),
-            "squashfs" to setOf("archive-api", "flate", "lzma", "fast", "zstd"),
-        ).let { it + ("umbrella" to it.keys) }
+        const val ROOT = Manifest.ROOT
 
         val PACKAGE = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE)
         val DECLARATION = Regex(
@@ -129,18 +79,74 @@ class ModuleMapTest {
         val REFERENCE = Regex("""\b${Regex.escape(ROOT)}(?:\.[a-z]\w*)*\.[A-Za-z]\w*""")
         val BLOCK_COMMENT = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
         val LINE_COMMENT = Regex("""//[^\n]*""")
+    }
+}
 
-        fun moduleOf(pkg: String): String {
-            var relative = if (pkg == ROOT) "" else pkg.removePrefix("$ROOT.")
-            while (relative !in PACKAGES) relative = relative.substringBeforeLast('.', "")
-            return PACKAGES.getValue(relative)
-        }
+/**
+ * The module manifest, modules.toml: the packages of each module, the modules it may use and, for
+ * a split module, its directory. Reads the subset of TOML the manifest uses.
+ */
+internal class Manifest(private val tables: Map<String, Map<String, Any>>) {
+    /** Artifact directory to the module it holds, for the modules split out of the umbrella. */
+    val split: Map<String, String> = tables.mapNotNull { (name, keys) -> (keys["dir"] as String?)?.let { it to name } }.toMap()
 
-        fun closure(module: String): Set<String> {
-            val seen = hashSetOf(module)
-            val todo = ArrayDeque(listOf(module))
-            while (todo.isNotEmpty()) for (dependency in DEPENDS.getValue(todo.removeFirst())) if (seen.add(dependency)) todo += dependency
-            return seen
+    /** Module to the modules it may use. The umbrella may use every module. */
+    val depends: Map<String, Set<String>> = tables.mapValues { (_, keys) -> list(keys, "depends").toSet() }
+        .let { it + (UMBRELLA to (it.keys - UMBRELLA)) }
+
+    /** Package, relative to the root package, to module. */
+    val packages: Map<String, String> = buildMap {
+        for ((name, keys) in tables) for (pkg in list(keys, "packages")) check(put(pkg, name) == null) { "package $pkg listed twice" }
+    }
+
+    fun moduleOf(pkg: String): String {
+        var relative = if (pkg == ROOT) "" else pkg.removePrefix("$ROOT.")
+        while (relative !in packages) relative = relative.substringBeforeLast('.', "")
+        return packages.getValue(relative)
+    }
+
+    fun closure(module: String): Set<String> {
+        val seen = hashSetOf(module)
+        val todo = ArrayDeque(listOf(module))
+        while (todo.isNotEmpty()) for (dependency in depends.getValue(todo.removeFirst())) if (seen.add(dependency)) todo += dependency
+        return seen
+    }
+
+    private fun list(keys: Map<String, Any>, key: String): List<String> {
+        @Suppress("UNCHECKED_CAST")
+        return (keys[key] ?: emptyList<String>()) as List<String>
+    }
+
+    companion object {
+        const val ROOT = "io.github.yuroyami.archivekodec"
+        const val UMBRELLA = "umbrella"
+        private val TABLE = Regex("""^\[([\w-]+)]$""")
+        private val ENTRY = Regex("""^([\w-]+)\s*=\s*(.+)$""")
+        private val STRING = Regex(""""((?:[^"\\]|\\.)*)"""")
+
+        fun read(file: File): Manifest {
+            val tables = LinkedHashMap<String, MutableMap<String, Any>>()
+            var current: MutableMap<String, Any>? = null
+            for ((index, raw) in file.readLines().withIndex()) {
+                val line = raw.trim()
+                if (line.isEmpty() || line.startsWith("#")) continue
+                val table = TABLE.matchEntire(line)
+                val entry = ENTRY.matchEntire(line)
+                when {
+                    table != null -> current = tables.getOrPut(table.groupValues[1]) { LinkedHashMap() }
+                    entry != null -> {
+                        val value = entry.groupValues[2]
+                        val into = current ?: fail("modules.toml:${index + 1}: key outside a table")
+                        into[entry.groupValues[1]] = if (value.startsWith("[")) {
+                            STRING.findAll(value).map { it.groupValues[1] }.toList()
+                        } else {
+                            STRING.matchEntire(value)?.groupValues?.get(1) ?: fail("modules.toml:${index + 1}: not a string: $value")
+                        }
+                    }
+                    else -> fail("modules.toml:${index + 1}: cannot read $line")
+                }
+            }
+            return Manifest(tables)
         }
     }
 }

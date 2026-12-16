@@ -23,7 +23,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 WORK = ROOT / "build/android-device"
-MODULES = ("archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix")
+
+def _modules():
+    """scripts/modules.py, which reads the module manifest, modules.toml."""
+    spec = importlib.util.spec_from_file_location("modules", ROOT / "scripts/modules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+MODULES = tuple(_modules().core())
 TEST_CLASSES = ROOT / "build/artifacts/CompiledJvmArtifact/archivekodecjvmTest/kotlin-output"
 COMMON_TESTS = ROOT / "archivekodec/test"
 CACHE = Path.home() / ".cache/JetBrains/Kotlin/.m2.cache"

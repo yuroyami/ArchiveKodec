@@ -1,0 +1,102 @@
+# The library modules of ArchiveKodec, the packages each holds and the modules each may use.
+#
+# scripts/modules.py generates the module.yaml of every module with a `dir` from this file, and
+# rewrites the dependency list of the umbrella (archivekodec/module.yaml). ModuleMapTest reads the
+# packages and dependencies from here. A module without a `dir` still lives in the umbrella.
+#
+# Packages are relative to io.github.yuroyami.archivekodec; a package not listed belongs to its
+# closest listed parent. `depends` names the modules a module may use directly.
+
+[umbrella]
+packages = [""]
+
+[base]
+dir = "archivekodec-base"
+pom = "ArchiveKodec base"
+jvm = "io.github.yuroyami.archivekodec.base"
+description = "Shared core of ArchiveKodec: the Codec, Decoder and Encoder contracts, codec and method registries, byte sources and sinks, checksums (CRC-32, CRC-32C, CRC-64, Adler-32, xxHash, SHA-1, SHA-256), limits, path checks, the exceptions and the crypto provider API. kotlin-stdlib only."
+depends = []
+packages = ["base", "codec", "codec.huffman", "checksum", "security", "util", "crypto"]
+
+[flate]
+dir = "archivekodec-flate"
+pom = "ArchiveKodec DEFLATE"
+jvm = "io.github.yuroyami.archivekodec.flate"
+description = "DEFLATE, Deflate64, gzip and zlib for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
+depends = ["base"]
+packages = ["codec.deflate", "wrapper"]
+
+[archive-api]
+dir = "archivekodec-archive-api"
+pom = "ArchiveKodec archive API"
+jvm = "io.github.yuroyami.archivekodec.archive.api"
+namespace = "io.github.yuroyami.archivekodec.archiveapi"
+description = "The archive reader contract of ArchiveKodec: entries, sources, open options, format descriptors and registries, and the policies every reader applies. kotlin-stdlib only."
+depends = ["base"]
+packages = ["archive"]
+
+[unix]
+dir = "archivekodec-unix"
+pom = "ArchiveKodec TAR, ar and cpio"
+jvm = "io.github.yuroyami.archivekodec.unix"
+description = "TAR, ar and cpio for ArchiveKodec: readers, streaming readers and writers. kotlin-stdlib only."
+depends = ["archive-api"]
+packages = ["archive.tar", "archive.cpio", "archive.ar"]
+
+[document]
+depends = ["base"]
+packages = ["codec.lzw", "codec.packbits", "codec.palmdoc", "codec.huffcdic"]
+
+# Brotli's static dictionary ships DEFLATE-packed.
+[brotli]
+depends = ["base", "flate"]
+packages = ["codec.brotli"]
+
+[zstd]
+depends = ["base"]
+packages = ["codec.zstd"]
+
+[bzip2]
+depends = ["base"]
+packages = ["codec.bzip2"]
+
+[ppmd]
+depends = ["base"]
+packages = ["codec.ppmd"]
+
+[lzma]
+depends = ["base"]
+packages = ["codec.lzma"]
+
+[fast]
+depends = ["base"]
+packages = ["codec.lz4", "codec.snappy", "codec.lzo"]
+
+[crypto-builtin]
+depends = ["base"]
+packages = ["crypto.builtin"]
+
+[zip]
+depends = ["archive-api", "flate", "crypto-builtin"]
+packages = ["archive.zip"]
+
+[sevenzip]
+depends = ["archive-api", "lzma", "crypto-builtin"]
+packages = ["archive.sevenzip"]
+
+# RAR 2.9 blocks may be PPMd var.H.
+[rar]
+depends = ["archive-api", "ppmd"]
+packages = ["archive.rar", "codec.rar"]
+
+[iso]
+depends = ["archive-api"]
+packages = ["archive.iso"]
+
+[cab-wim]
+depends = ["archive-api", "flate"]
+packages = ["archive.cab", "archive.wim", "codec.lzx", "codec.xpress"]
+
+[squashfs]
+depends = ["archive-api", "flate", "lzma", "fast", "zstd"]
+packages = ["archive.squashfs"]

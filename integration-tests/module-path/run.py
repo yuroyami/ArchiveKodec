@@ -4,6 +4,7 @@
 Java refuses to start when two modules hold the same package. Run `./kotlin build -p jvm` first: this script reads
 the jars that it writes.
 """
+import importlib.util
 import glob
 from pathlib import Path
 import re
@@ -12,10 +13,19 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _modules():
+    """scripts/modules.py, which reads the module manifest, modules.toml."""
+    spec = importlib.util.spec_from_file_location("modules", ROOT / "scripts/modules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 HERE = Path(__file__).resolve().parent
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
-MODULES = ["archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix",
-           "archivekodec-crypto"]
+MODULES = _modules().core() + ["archivekodec-crypto"]
 JARS = [ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in MODULES]
 
 

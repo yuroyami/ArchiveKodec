@@ -11,6 +11,7 @@ output folder; keep each one as a test fixture once it is fixed.
   python3 scripts/fuzz.py codec --codec zstd --seconds 3600
   python3 scripts/fuzz.py list                       # every target, as a CI matrix in JSON
 """
+import importlib.util
 import json
 import argparse
 import hashlib
@@ -25,6 +26,16 @@ import time
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _modules():
+    """scripts/modules.py, which reads the module manifest, modules.toml."""
+    spec = importlib.util.spec_from_file_location("modules", ROOT / "scripts/modules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 JAZZER_VERSION = "0.24.0"
 JAZZER = {
     "jazzer": "5b04a75bfd3dedd1ef38366561d0182e6cfb9bf4aed2dd3dc811fa6922ddc8bb",
@@ -32,7 +43,7 @@ JAZZER = {
 }
 # Only the jars: a full build also resolves the test dependencies of every platform. The core
 # exports the modules split from it, so the harnesses need all of their jars.
-CORE_MODULES = ("archivekodec", "archivekodec-base", "archivekodec-flate", "archivekodec-archive-api", "archivekodec-unix")
+CORE_MODULES = tuple(_modules().core())
 CORE_TASKS = tuple(f":{module}:jarJvm" for module in CORE_MODULES)
 CORE_JARS = tuple(ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in CORE_MODULES)
 WORK = ROOT / "build/fuzz"

@@ -85,7 +85,7 @@ jobs:
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./kotlin publish mavenLocal --non-transitive -m archivekodec -m archivekodec-base -m archivekodec-flate -m archivekodec-archive-api -m archivekodec-unix -m archivekodec-io -m archivekodec-crypto
+        run: ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
 
       - name: List the signed artifacts
         run: find ~/.m2/repository/io/github/yuroyami -type f | sort
@@ -97,4 +97,4 @@ jobs:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./kotlin publish mavenCentral --non-transitive -m archivekodec -m archivekodec-base -m archivekodec-flate -m archivekodec-archive-api -m archivekodec-unix -m archivekodec-io -m archivekodec-crypto
+        run: ./kotlin publish mavenCentral --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')

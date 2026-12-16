@@ -111,5 +111,16 @@ module gets a `<Name>Codecs` object listing its decoders and encoders, for regis
 5. **Versions** (D5): BOM, catalog example, mixed-version check.
 6. **Proof** (D6): staged classpaths, size budgets, basic and full ZIP profiles.
 
+### Progress
+
+- **Step 1 is done.** `modules.toml` holds the package and dependency tables, and the directory,
+  POM name, JVM module name and description of each split module. `scripts/modules.py` writes
+  the four split modules' YAML byte-for-byte as it was, and the umbrella's dependency list and
+  `requires`; `--check` runs in the portable CI lane. `ModuleMapTest` reads the manifest (a
+  negative run, brotli without `flate`, fails as it should). The CI, Android-device,
+  module-path, fuzz and publish scripts take their module lists from the manifest too, so a new
+  module is one manifest table plus `project.yaml`. The step generates five files, not seven: the
+  umbrella's own settings, `io`, `crypto` and `js` stay hand-written, as D1 allows.
+
 Out of reach here: moving ImageKodec and KitePDF onto the new modules (other repositories), and
 running the size probes for Apple targets.

@@ -9,7 +9,12 @@ documentation is in [docs/](docs/index.md).
 The build uses the [Kotlin Toolchain](https://github.com/JetBrains/kotlin-toolchain).
 `./kotlin` (or `kotlin.bat` on Windows) downloads the toolchain, the JDKs, Kotlin/Native, Node
 and Chrome on first use. `project.yaml` lists the modules, each module has a `module.yaml`,
-and the three published modules share `library.module-template.yaml`.
+and the published modules share `library.module-template.yaml`.
+
+`modules.toml` is the module manifest: the packages of each library module and the modules it may
+use. `python3 scripts/modules.py` generates the `module.yaml` of each module split out of the
+umbrella, and the umbrella's dependency list, from it; edit the manifest, not those files, and
+run the script. CI runs it with `--check`, and `ModuleMapTest` checks the sources against it.
 
 You need the Android SDK. Set `ANDROID_HOME` to it, because the toolchain does not read
 `local.properties`.
