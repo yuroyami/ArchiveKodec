@@ -83,6 +83,7 @@ abstract interface io.github.yuroyami.archivekodec.codec/EncoderSession { // io.
     abstract fun finish() // io.github.yuroyami.archivekodec.codec/EncoderSession.finish|finish(){}[0]
     abstract fun flush() // io.github.yuroyami.archivekodec.codec/EncoderSession.flush|flush(){}[0]
     abstract fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec/EncoderSession.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    open fun fullFlush() // io.github.yuroyami.archivekodec.codec/EncoderSession.fullFlush|fullFlush(){}[0]
     open fun write(kotlin/ByteArray) // io.github.yuroyami.archivekodec.codec/EncoderSession.write|write(kotlin.ByteArray){}[0]
 }
 
@@ -226,6 +227,7 @@ final class io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession : io.git
 
     final fun finish() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.finish|finish(){}[0]
     final fun flush() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.flush|flush(){}[0]
+    final fun fullFlush() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.fullFlush|fullFlush(){}[0]
     final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 

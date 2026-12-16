@@ -37,9 +37,10 @@ import kotlin.jvm.JvmOverloads
  * [finish] writes the central directory; ZIP puts that directory at the end, so this memory
  * grows with the entry count, not with the data. Encryption is not offered; [ZipWriter]
  * writes encrypted archives in memory. A [ZipMethod.STORED] file with a descriptor reads
- * through the central directory, as [ZipReader], `unzip` and `java.util.zip.ZipFile` read,
- * but not with forward-only readers such as `java.util.zip.ZipInputStream`, which cannot find
- * where stored data ends; use [ZipMethod.DEFLATED] for those.
+ * through the central directory, as [ZipReader], `unzip` and `java.util.zip.ZipFile` read, and
+ * forward with [ZipStreamReader], which finds the end at the signed descriptor; other
+ * forward-only readers such as `java.util.zip.ZipInputStream` cannot find where stored data
+ * ends, so use [ZipMethod.DEFLATED] for those.
  *
  * Arguments are checked before anything is written, so a rejected put leaves the archive as
  * it was, and so does a source that fails on its first read. A failure after a call has

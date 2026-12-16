@@ -12,6 +12,7 @@ import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
+import io.github.yuroyami.archivekodec.archive.zip.ZipStreamReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -63,6 +64,11 @@ class LargeEntryTest {
                 assertEquals(sizes, reader.read(big, ZeroCheck(), limits))
                 assertEquals(listOf<Byte>(7), reader.read(after).toList())
             }
+            // Forward, the stored entry ends at its signed ZIP64 descriptor.
+            val stream = ZipStreamReader(archive.source().sequential(), limits)
+            assertEquals("big", stream.next()!!.name)
+            assertEquals(sizes, stream.read(ZeroCheck()))
+            assertEquals("after", stream.next()!!.name)
         }
     }
 

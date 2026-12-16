@@ -278,6 +278,7 @@ open class io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession :
     open fun consumed(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.consumed|consumed(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     open fun finish() // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.finish|finish(){}[0]
     open fun flush() // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.flush|flush(){}[0]
+    open fun fullFlush() // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.fullFlush|fullFlush(){}[0]
     open fun trailer() // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.trailer|trailer(){}[0]
     open fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoderSession.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 

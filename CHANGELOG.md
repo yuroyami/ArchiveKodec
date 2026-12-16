@@ -2,6 +2,14 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `ZipStreamReader` reads a ZIP forward from a non-seekable `ByteSource`, local header by
+  local header, in a documented sequential profile: entries whose local header gives the sizes
+  (ZIP64 included) with any method the registry binds, DEFLATE and Deflate64 entries sized by a
+  data descriptor, and stored entries whose signed descriptor matches the data before it (as
+  `ZipStreamWriter` and Info-ZIP `zip` writing to a pipe produce). Encrypted entries, other
+  descriptor-sized methods and stubs before the first header are refused; Unix modes, attributes
+  and comments, which only the central directory holds, are absent. A 128 MiB entry reads in a
+  40 MiB heap, and a 5 GiB ZIP64 entry forward.
 - Added: `EncoderSession.fullFlush()`, a flush after which nothing refers to the input before
   it: a DEFLATE full flush for DEFLATE, zlib, gzip and Deflate64, and a new independent frame or
   block for zstd, LZ4, xz, bzip2, lzop and framed Snappy. Other sessions throw

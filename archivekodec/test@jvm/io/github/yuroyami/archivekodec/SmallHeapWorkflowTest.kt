@@ -42,6 +42,13 @@ class SmallHeapWorkflowTest {
     @Test
     fun aZipLargerThanTheHeapIsWrittenAndReadInThirtyTwoMegabytes() = run("zipwrite", 2, 40L shl 20)
 
+    /** CpioStreamWriter and ArStreamWriter write entries larger than the heap; their stream readers read them back. */
+    @Test
+    fun aCpioLargerThanTheHeapIsWrittenAndReadInThirtyTwoMegabytes() = run("cpio", 2, 40L shl 20)
+
+    @Test
+    fun anArLargerThanTheHeapIsWrittenAndReadInThirtyTwoMegabytes() = run("ar", 2, 40L shl 20)
+
     private fun run(codec: String, entries: Int, entrySize: Long) {
         val dir = kotlin.io.path.createTempDirectory("archivekodec-small-heap").toFile()
         try {
@@ -84,6 +91,7 @@ object SmallHeapWorkflow {
     fun main(args: Array<String>) {
         if (args[1] == "zip") return zip(File(args[0], "big.zip"), args[3].toLong())
         if (args[1] == "zipwrite") return zipWrite(File(args[0], "big.zip"), args[2].toInt(), args[3].toLong())
+        if (args[1] == "cpio" || args[1] == "ar") return unix(File(args[0], "big.${args[1]}"), args[1], args[2].toInt(), args[3].toLong())
         val codec = Codecs.byName(args[1])!!
         val ENTRIES = args[2].toInt()
         val ENTRY_SIZE = args[3].toLong()
@@ -124,6 +132,46 @@ object SmallHeapWorkflow {
         check(sizes.all { it == ENTRY_SIZE }) { "sizes $sizes" }
         val heap = Runtime.getRuntime().maxMemory()
         println("OK ${args[1]}: ${ENTRIES * ENTRY_SIZE} bytes through a ${heap shr 20} MiB heap, archive ${file.length()} bytes")
+    }
+
+    /** Write [entries] entries with the cpio or ar stream writer, then read them back forward and by the random-access reader. */
+    private fun unix(file: File, kind: String, entries: Int, size: Long) {
+        val written = LongArray(entries)
+        FileOutputStream(file).buffered().use { out ->
+            val sink = ByteSink { b, o, n -> out.write(b, o, n) }
+            val cpio = if (kind == "cpio") io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter(sink) else null
+            val ar = if (kind == "ar") io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter(sink) else null
+            for (i in 0 until entries) {
+                val crc = Crc32()
+                val data = generator(i + 1, size, crc)
+                cpio?.putFile("entry-$i.bin", size, data)
+                ar?.putFile("entry-$i", size, data)
+                written[i] = crc.value()
+            }
+            cpio?.finish()
+            ar?.finish()
+        }
+        FileInputStream(file).buffered().use { input ->
+            val source = ByteSource { b, o, n -> input.read(b, o, n) }
+            val read = ArrayList<Long>()
+            if (kind == "cpio") {
+                val reader = io.github.yuroyami.archivekodec.archive.cpio.CpioStreamReader(source)
+                while (reader.next() != null) { val crc = Crc32(); reader.read(ByteSink { b, o, n -> crc.update(b, o, n) }); read += crc.value() }
+            } else {
+                val reader = io.github.yuroyami.archivekodec.archive.ar.ArStreamReader(source)
+                while (reader.next() != null) { val crc = Crc32(); reader.read(ByteSink { b, o, n -> crc.update(b, o, n) }); read += crc.value() }
+            }
+            check(read == written.toList()) { "forward CRC-32s differ: wrote ${written.toList()}, read $read" }
+        }
+        val reader = if (kind == "cpio") io.github.yuroyami.archivekodec.archive.cpio.CpioReader(fileSource(file))
+            else io.github.yuroyami.archivekodec.archive.ar.ArReader(fileSource(file))
+        try {
+            val read = reader.entries().filter { e -> !e.isDirectory }.map { e -> Crc32().also { crc -> reader.read(e, ByteSink { b, o, n -> crc.update(b, o, n) }) }.value() }
+            check(read == written.toList()) { "random-access CRC-32s differ: wrote ${written.toList()}, read $read" }
+        } finally {
+            reader.close()
+        }
+        println("OK $kind: ${entries * size} bytes through a ${Runtime.getRuntime().maxMemory() shr 20} MiB heap, archive ${file.length()} bytes")
     }
 
     /** Write one DEFLATE entry with java.util.zip, then read it through ZipReader from the file. */

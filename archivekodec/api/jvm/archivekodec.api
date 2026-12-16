@@ -303,6 +303,20 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamReader {
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
+	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun getCurrent ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
+	public final fun next ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
+	public final fun read (Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public final fun read (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipStreamReader;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)J
+}
+
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
 	public final fun finish ()V

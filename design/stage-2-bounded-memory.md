@@ -85,6 +85,19 @@ entry first. There is no `RandomAccessSink`.
     encoders in common code, instead of a committed fixture.
 
 - Step 10 is done; see "Step 10 in detail" for what the audit found and what stays open.
+- Step 11 is done: `ZipStreamReader` reads the sequential profile, with parity against
+  `ZipReader` for `ZipWriter`, `ZipStreamWriter`, `java.util.zip`, Info-ZIP `zip` (files and
+  pipes, deflated and stored) and 7-Zip (bzip2, LZMA, Deflate64), and the `zip-stream` small-heap
+  row. Decisions made in step 11:
+  - Stored entries sized by a signed descriptor are read, not refused: the data ends at the
+    first signature followed by the CRC-32 and sizes of the bytes before it, which no data
+    holds by chance. An unsigned descriptor after stored data is still refused.
+  - With bit 3, the local sizes count only when the compressed size is nonzero: Info-ZIP writing
+    to a pipe fills in the uncompressed size alone.
+  - 4- and 8-byte descriptor sizes are told apart by the values, since `ZipStreamWriter`, like
+    `java.util.zip`, puts no ZIP64 extra in the local header.
+  - `next()` skips an entry of known size without decoding it, so encrypted entries can be
+    stepped over; reading one is refused.
 
 ## Design
 

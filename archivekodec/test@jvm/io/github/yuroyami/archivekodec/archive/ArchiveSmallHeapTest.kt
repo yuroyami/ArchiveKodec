@@ -66,6 +66,8 @@ class ArchiveSmallHeapTest {
         writer("tar") { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("ar") { sink, data -> ArStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("cpio") { sink, data -> CpioStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        // The ZIP sequential profile (stage 2 step 11): a DEFLATE entry sized by its descriptor, read forward.
+        writer("zip-stream") { sink, data -> io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter(sink).apply { putFile(ENTRY, data); finish() } },
         // Through a compression layer: ArchiveKodec.open reads these forward (stage 2 step 9).
         layered("open-tar-gz", ArchiveKodec.gzip) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         layered("open-tar-xz", ArchiveKodec.xz) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
@@ -269,6 +271,7 @@ class ArchiveSmallHeapTest {
 object ArchiveSmallHeapMain {
     @JvmStatic
     fun main(args: Array<String>) {
+        if (File(args[0]).name.startsWith("zip-stream")) return forward(File(args[0]))
         val file = RandomAccessFile(args[0], "r")
         val source = object : RandomAccessSource {
             override val size: Long = file.length()
@@ -299,5 +302,19 @@ object ArchiveSmallHeapMain {
         check(seen == size && again.value == crc.value) { "readEach wrote $seen bytes, CRC ${again.value.toString(16)}" }
         reader.close()
         println(crc.value.toString(16))
+    }
+
+    /** The ZIP sequential profile: read the archive forward from a stream, as from a pipe. */
+    private fun forward(file: File) {
+        FileInputStream(file).use { stream ->
+            val reader = io.github.yuroyami.archivekodec.archive.zip.ZipStreamReader(ByteSource { b, o, n -> stream.read(b, o, n) })
+            val entry = reader.next() ?: error("no entry")
+            check(entry.name == ArchiveSmallHeapTest.ENTRY)
+            val crc = CRC32()
+            val count = reader.read(ByteSink { b, o, n -> crc.update(b, o, n) })
+            check(count == ArchiveSmallHeapTest.SIZE) { "read $count bytes" }
+            check(reader.next() == null)
+            println(crc.value.toString(16))
+        }
     }
 }
