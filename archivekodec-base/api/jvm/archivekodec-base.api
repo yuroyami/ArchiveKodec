@@ -237,6 +237,7 @@ public final class io/github/yuroyami/archivekodec/codec/ChunkedEncoderSession :
 	public fun <init> (ILkotlin/jvm/functions/Function1;Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
 	public fun finish ()V
 	public fun flush ()V
+	public fun fullFlush ()V
 	public fun write ([B)V
 	public fun write ([BII)V
 }
@@ -371,11 +372,13 @@ public final class io/github/yuroyami/archivekodec/codec/EncoderMatchTableKt {
 public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public abstract fun finish ()V
 	public abstract fun flush ()V
+	public fun fullFlush ()V
 	public fun write ([B)V
 	public abstract fun write ([BII)V
 }
 
 public final class io/github/yuroyami/archivekodec/codec/EncoderSession$DefaultImpls {
+	public static fun fullFlush (Lio/github/yuroyami/archivekodec/codec/EncoderSession;)V
 	public static fun write (Lio/github/yuroyami/archivekodec/codec/EncoderSession;[B)V
 }
 

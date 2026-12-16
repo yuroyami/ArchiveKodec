@@ -63,6 +63,7 @@ public class io/github/yuroyami/archivekodec/codec/deflate/DeflateEncoderSession
 	protected fun consumed ([BII)V
 	public fun finish ()V
 	public fun flush ()V
+	public fun fullFlush ()V
 	protected fun trailer ()V
 	public fun write ([B)V
 	public fun write ([BII)V

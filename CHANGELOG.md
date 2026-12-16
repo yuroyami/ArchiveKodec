@@ -2,6 +2,13 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `EncoderSession.fullFlush()`, a flush after which nothing refers to the input before
+  it: a DEFLATE full flush for DEFLATE, zlib, gzip and Deflate64, and a new independent frame or
+  block for zstd, LZ4, xz, bzip2, lzop and framed Snappy. Other sessions throw
+  `UnsupportedOperationException`.
+- Fixed: the brotli session's `flush()` ends the pending meta-block and pads with an empty
+  metadata meta-block, so everything written so far decodes, as the contract says; before, it
+  wrote only meta-blocks already full.
 - Fixed: `SevenZipReader` lists a folder whose files pass 2 GiB of output instead of refusing
   the archive, and streams such files to a sink; a folder above 2 GiB that does not stream
   (BCJ2) is refused when read whole.

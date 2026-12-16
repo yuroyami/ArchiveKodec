@@ -30,11 +30,13 @@ internal class Bzip2EncoderSession(private val level: Int, private val sink: Byt
         }
     }
 
-    /** bzip2 has no partial flush: everything up to the last full block is already out. */
+    /** Ends the pending block early; bzip2 blocks are independent. */
     override fun flush() {
         check(!finished) { "the session is finished" }
         if (size > 0) emit()
     }
+
+    override fun fullFlush(): Unit = flush()
 
     override fun finish() {
         if (finished) return

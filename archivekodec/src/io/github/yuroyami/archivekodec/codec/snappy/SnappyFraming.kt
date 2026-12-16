@@ -201,6 +201,9 @@ internal object SnappyFraming {
             emit()
         }
 
+        /** Blocks never refer to each other, so this is [flush]. */
+        override fun fullFlush(): Unit = flush()
+
         override fun finish() {
             if (finished) return
             finished = true

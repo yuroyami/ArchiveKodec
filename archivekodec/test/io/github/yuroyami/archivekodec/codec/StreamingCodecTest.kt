@@ -186,6 +186,51 @@ class StreamingCodecTest {
         }
     }
 
+    /**
+     * After [EncoderSession.flush], the output so far plus the format's shortest ending decodes to
+     * everything written; after [EncoderSession.fullFlush], raw DEFLATE, zstd and LZ4 output from
+     * that point on is a stream of its own.
+     */
+    @Test
+    fun aFlushMakesEverythingWrittenDecodable() {
+        val a = data(150_000, 21)
+        val b = data(90_000, 22)
+        // The bytes that end a stream at a flush point, where a format has a short ending.
+        val endings = mapOf(
+            Codecs.DEFLATE to byteArrayOf(3, 0), // a final, empty fixed-Huffman block
+            Codecs.DEFLATE64 to byteArrayOf(3, 0),
+            Codecs.ZSTD to byteArrayOf(), Codecs.LZ4 to byteArrayOf(), Codecs.SNAPPY_FRAMED to byteArrayOf(),
+            Codecs.LZOP to byteArrayOf(0, 0, 0, 0), // the end-of-stream block
+            Codecs.BROTLI to byteArrayOf(3), // ISLAST, ISLASTEMPTY
+            Codecs.LZMA2 to byteArrayOf(0), // the end marker
+        )
+        val fullFlushing = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.DEFLATE64, Codecs.ZSTD, Codecs.LZ4,
+            Codecs.XZ, Codecs.BZIP2, Codecs.LZOP, Codecs.SNAPPY_FRAMED)
+        for (codec in (endings.keys + fullFlushing).distinct()) for (full in listOf(false, true)) {
+            if (full && codec !in fullFlushing) continue
+            val name = "${codec.id} full=$full"
+            val sink = Collector()
+            val session = codec.encoder(sink)
+            session.write(a, 0, a.size)
+            if (full) session.fullFlush() else session.flush()
+            val prefix = sink.out.toByteArray()
+            endings[codec]?.let { ending ->
+                assertTrue(a.contentEquals(codec.decompress(prefix + ending, ArchiveLimits.UNBOUNDED)), "$name: the flushed prefix")
+            }
+            session.write(b, 0, b.size)
+            session.finish()
+            val stream = sink.out.takeByteArray()
+            assertTrue((a + b).contentEquals(decode(codec, stream, 1000, ArchiveLimits.UNBOUNDED)), name)
+            if (full && codec in listOf(Codecs.DEFLATE, Codecs.ZSTD, Codecs.LZ4)) {
+                val tail = stream.copyOfRange(prefix.size, stream.size)
+                assertTrue(b.contentEquals(codec.decompress(tail, ArchiveLimits.UNBOUNDED)), "$name: the tail stands alone")
+            }
+        }
+        for (codec in listOf(Codecs.BROTLI, Codecs.LZMA2, Codecs.LZMA, Codecs.PPMD)) {
+            assertFailsWith<UnsupportedOperationException>(codec.id.toString()) { codec.encoder(Collector()).fullFlush() }
+        }
+    }
+
     @Test
     fun sessionsWriteWhatTheOneShotEncodersWrite() {
         val input = data(700_000, 12)

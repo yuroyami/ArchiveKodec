@@ -320,6 +320,14 @@ the index is now built apart (a few bytes) and appended.
 folder of two 1.5 GiB files, then reads each into a sink by the random-access reader and, where
 one exists, the forward reader. The data is zeros, kept as holes, so it runs in memory.
 
+**Flush.** The issue asks for sync and full flush on DEFLATE and zlib, and frame or block
+flush on zstd, LZ4, xz and brotli. Every streaming session already had `flush()`, but brotli's
+wrote only full meta-blocks; it now ends the meta-block and pads to a byte with an empty metadata
+block. `EncoderSession.fullFlush()` is new: DEFLATE sessions drop their history after a sync
+flush, and the sessions whose frames or blocks are independent make it their `flush()`.
+`StreamingCodecTest` checks that each flushed prefix, plus the format's shortest ending, decodes
+to what was written, and that raw DEFLATE, zstd and LZ4 output after a full flush stands alone.
+
 **What stays open, documented.** The whole-array writers (`ZipWriter`, `TarWriter`,
 `CpioWriter`, `ArWriter`) take `ByteArray` entries and are bounded at 2 GiB by design; the
 streaming writers are the large-data route, and encrypted ZIP writing is whole-array only. Three
@@ -327,6 +335,53 @@ read paths decode an entry whole and are refused above an array: a ZIP member wh
 record carries no sizes (bit 3 with zeros, which only broken writers produce), a 7z folder that
 does not stream (BCJ2), and `open` through a layer whose inner format is not TAR or cpio (step
 9). `maxUncompressedBytes` defaults to 2 GiB, so a read above it is a limit to raise, not a cap.
+
+## Step 11 in detail: ZIP forward-only, the sequential profile
+
+**Where it is.** TAR, cpio and ar read forward from a `ByteSource`; ZIP needs a seekable
+source, since `ZipReader` starts from the central directory at the end. The issue asks for a
+documented sequential profile with its known limits, or bounded spooling. Spooling a ZIP
+bounded by memory is not possible in general (the directory is at the end), so this is the
+profile.
+
+**`ZipStreamReader(source, nameDecoder, limits, codecs)`** in the core's `zip` package, shaped
+like `TarStreamReader`: `next()` returns the entry of the next local header, or null at the
+central directory or end record; `read(sink, limits)` streams the current entry's data; `next()`
+skips what was not read; fail-stop as the other stream readers. The whole input goes through one
+`SourceBuffer`, so a decoder that stops at its stream's end leaves the buffer exactly after it.
+
+- **Sizes in the local header** (bit 3 clear, or ZIP64 extra 0x0001 for 0xFFFFFFFF fields): the
+  data is a bounded view of `compressedSize` bytes, decoded by any decoder the registry binds to
+  the method (stored, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz, ...); the CRC-32 and size are
+  checked at the end.
+- **Sizes in a data descriptor** (bit 3 set, as streaming writers produce): DEFLATE and Deflate64
+  find their own end, so the inflater runs on the shared buffer and the descriptor follows it,
+  with or without its signature, with 8-byte sizes when the local header carries a ZIP64 extra.
+  The descriptor's CRC-32 and both sizes must match what was read.
+- **Entry metadata** from the local header: the name (UTF-8 flag, Unicode Path extra 0x7075,
+  else the name decoder, CP437 by default), DOS and extended times, ids (0x7875), method, CRC-32
+  and sizes when known (`size` is -1 until a descriptor entry is read).
+
+**The profile's limits, refused with `ArchiveUnsupportedException` or documented:**
+
+- A stored entry, or one of another method that does not find its own end, sized only by a data
+  descriptor: there is no way to find where it ends without guessing at a signature.
+- Encrypted entries (ZipCrypto, WinZip AES, strong encryption): AES checks its authentication
+  code before decrypting, which needs the data twice.
+- Only the central directory holds Unix modes, Windows attributes and comments, so entries lack
+  them; and the directory decides what the archive holds, so a local record it omits (an
+  appended or replaced entry) is listed here and not by `ZipReader`.
+- A prefix before the first local header (self-extracting archives) and split archives are
+  refused as a damaged header.
+
+**Tests.** A parity test reads archives written by `ZipWriter`, `ZipStreamWriter` (descriptors),
+Java's `ZipOutputStream` (descriptors, and stored entries with sizes), and Info-ZIP `zip` and 7-Zip
+where present (bzip2, LZMA, ZIP64), through both readers, comparing names, sizes, times and data.
+Refusals and corruptions: stored with a descriptor, encrypted, an unknown method, a CRC-32 or
+size mismatch, a truncated entry. `LargeEntryTest` reads its 5 GiB ZIP64 entry forward, and
+`ArchiveSmallHeapTest` gains `zip-stream`, a 128 MiB DEFLATE entry read forward in 40 MiB.
+
+**Order.** Local header parsing and the known-size path; the descriptor path; tests; docs.
 
 ## Plan
 
@@ -342,4 +397,6 @@ does not stream (BCJ2), and `open` through a layer whose inner format is not TAR
    `RandomAccessSink`.
 9. **`open` removes every compression layer** with bounded memory; initramfs segments. See
    "Step 9 in detail".
-10. **Encoder memory** and **64-bit sizes** checks that the earlier steps leave open.
+10. **Encoder memory** and **64-bit sizes** checks that the earlier steps leave open. See
+    "Step 10 in detail".
+11. **ZIP forward-only**, the sequential profile. See "Step 11 in detail".

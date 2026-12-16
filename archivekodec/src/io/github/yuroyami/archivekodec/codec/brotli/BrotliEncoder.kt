@@ -102,9 +102,25 @@ internal object BrotliEncoder {
             }
         }
 
-        /** Writes the meta-blocks finished so far; a block ends only when full, as in [compress]. */
+        /**
+         * Ends the pending meta-block early and pads to a byte with an empty metadata meta-block,
+         * as brotli's own flush does, so everything written so far decodes from the output.
+         * Later meta-blocks still match into the window, and the output differs from [compress].
+         */
         override fun flush() {
             check(!finished) { "the session is finished" }
+            if (matcher.valid > start) {
+                metaBlock(w, matcher.data, start, matcher.valid, matcher)
+                start = matcher.valid
+                // ISLAST 0, MNIBBLES 0 (code 3), reserved 0, MSKIPBYTES 0, then zero padding.
+                w.write(0, 1); w.write(3, 2); w.write(0, 1); w.write(0, 2)
+                w.align()
+                // As after a full block: keep room for the next one.
+                if (start + BLOCK > matcher.data.size) {
+                    matcher.slide()
+                    start -= RING
+                }
+            }
             drain()
         }
 

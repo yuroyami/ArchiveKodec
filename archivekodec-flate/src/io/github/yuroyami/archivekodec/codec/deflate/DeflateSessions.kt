@@ -46,6 +46,12 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         if (size > 0) encode(final = false)
     }
 
+    /** A sync flush, after which matches no longer reach back before it: a DEFLATE full flush. */
+    override fun fullFlush() {
+        flush()
+        history = null
+    }
+
     override fun finish() {
         if (finished) return
         encode(final = true)

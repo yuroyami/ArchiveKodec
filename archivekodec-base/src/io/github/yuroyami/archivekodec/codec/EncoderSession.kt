@@ -30,6 +30,17 @@ public interface EncoderSession {
     public fun flush()
 
     /**
+     * [flush], and nothing written after it refers to input before it: a DEFLATE full flush, or a
+     * new independent frame or block. A stream can then be cut and resumed at this point, and an
+     * error in earlier output does not spread past it. DEFLATE, zlib, gzip, Deflate64, zstd,
+     * LZ4, xz, bzip2, lzop and framed Snappy sessions support it.
+     * @throws ArchiveException if the sink fails.
+     * @throws UnsupportedOperationException for a session that cannot drop its history mid-stream.
+     */
+    @Throws(ArchiveException::class)
+    public fun fullFlush(): Unit = throw UnsupportedOperationException("this encoder cannot drop its history mid-stream")
+
+    /**
      * End the stream: encode what is buffered and write the trailer. Later calls do nothing.
      * @throws ArchiveException if the sink fails.
      */
@@ -98,6 +109,9 @@ internal class BufferingEncoderSession(
         check(!finished) { "the session is finished" }
         if (size > 0) emit()
     }
+
+    /** Frames never refer to each other, so this is [flush]. */
+    override fun fullFlush(): Unit = flush()
 
     override fun finish() {
         if (finished) return

@@ -513,6 +513,9 @@ internal object Xz {
             if (size > 0) emit()
         }
 
+        /** Each block starts a fresh dictionary, so this is [flush]. */
+        override fun fullFlush(): Unit = flush()
+
         override fun finish() {
             if (finished) return
             finished = true
