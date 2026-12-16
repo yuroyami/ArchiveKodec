@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
@@ -73,7 +74,8 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
                 TarReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits)
             },
             FormatSpec.builtin(ArchiveFormat.ZIP) { source, options ->
-                ZipReader(source, options)
+                // The facade reads every method it has a codec for, not only ZIP's own.
+                ZipReader(source, if (options.codecs == null) options.copy { codecs = CodecRegistry.DEFAULT } else options)
             },
             FormatSpec.builtin(ArchiveFormat.AR) { source, options ->
                 ArReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits, options.externalMembers)

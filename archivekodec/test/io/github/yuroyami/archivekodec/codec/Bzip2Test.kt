@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -413,7 +414,7 @@ class Bzip2Test {
 
     @Test
     fun zipMethodTwelveEntriesRead() {
-        ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(zip), CodecRegistry.DEFAULT).use { reader ->
             val entry = reader.entries().single()
             assertEquals(12, entry.zipMethod)
             assertEquals(CodecId.BZIP2, entry.codec)

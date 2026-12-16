@@ -968,6 +968,8 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipMethod : java/
 }
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/zip/ZipReader$Companion;
+	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
@@ -992,6 +994,9 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader : io/gi
 	public final fun verify (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)Z
 	public final fun verify (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Z
 	public static synthetic fun verify$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipReader;Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)Z
+}
+
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader$Companion {
 }
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter {
@@ -1171,16 +1176,7 @@ public final class io/github/yuroyami/archivekodec/codec/ByteSource$Companion {
 	public static synthetic fun of$default (Lio/github/yuroyami/archivekodec/codec/ByteSource$Companion;[BIIILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
-public abstract interface class io/github/yuroyami/archivekodec/codec/Codec {
-	public abstract fun compress ([B)[B
-	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
-	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
-	public fun decompress ([B)[B
-	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
-	public abstract fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
-	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
-	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
-	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+public abstract interface class io/github/yuroyami/archivekodec/codec/Codec : io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 }
 
@@ -1189,7 +1185,6 @@ public final class io/github/yuroyami/archivekodec/codec/Codec$DefaultImpls {
 	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;[B)[B
 	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
-	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Codec;Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Codec;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 }
@@ -1234,14 +1229,23 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/CodecOptio
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public static final field Companion Lio/github/yuroyami/archivekodec/codec/CodecRegistry$Companion;
 	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public static final field EMPTY Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun byFormat (Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byId (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byName (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/Codec;
 	public final fun byZipMethod (I)Lio/github/yuroyami/archivekodec/codec/Codec;
+	public final fun decoder (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public final fun encoder (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public final fun getImplemented ()Ljava/util/List;
+	public final fun plus (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public fun toString ()Ljava/lang/String;
 	public final fun with (Lio/github/yuroyami/archivekodec/codec/Codec;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun with (Lio/github/yuroyami/archivekodec/codec/Codec;Ljava/lang/Integer;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public static synthetic fun with$default (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;Lio/github/yuroyami/archivekodec/codec/Codec;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun withDecoder (Lio/github/yuroyami/archivekodec/codec/Decoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun withDecoder (Lio/github/yuroyami/archivekodec/codec/Decoder;Ljava/lang/Integer;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public static synthetic fun withDecoder$default (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;Lio/github/yuroyami/archivekodec/codec/Decoder;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun withEncoder (Lio/github/yuroyami/archivekodec/codec/Encoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry$Companion {
@@ -1282,6 +1286,36 @@ public final class io/github/yuroyami/archivekodec/codec/DecodeResult {
 	public final fun getOutput ()[B
 	public final fun isComplete ()Z
 	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/codec/Decoder {
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public abstract fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/Decoder;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
+	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/Decoder$DefaultImpls {
+	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Decoder;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Decoder;[B)[B
+	public static fun decompress (Lio/github/yuroyami/archivekodec/codec/Decoder;[BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/Decoder;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/codec/Encoder {
+	public abstract fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/Encoder$DefaultImpls {
+	public static fun compress (Lio/github/yuroyami/archivekodec/codec/Encoder;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Encoder;Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public static fun encoder (Lio/github/yuroyami/archivekodec/codec/Encoder;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSession {

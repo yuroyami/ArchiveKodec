@@ -1,0 +1,59 @@
+package io.github.yuroyami.archivekodec.codec
+
+import io.github.yuroyami.archivekodec.ArchiveException
+import io.github.yuroyami.archivekodec.ExperimentalArchiveImplementation
+
+/**
+ * The encoding half of a [Codec]. A writer that only encodes holds an [Encoder]. Register one
+ * with [CodecRegistry.withEncoder].
+ *
+ * Calling an encoder is stable. Implementing one requires opting in to
+ * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ */
+@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+public interface Encoder {
+    /** Which codec this encodes. */
+    public val id: CodecId
+
+    /**
+     * Compress [data] fully in memory.
+     *
+     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class)
+    public fun compress(data: ByteArray): ByteArray
+
+    /**
+     * Compress [data] with encoder [options]. Built-in DEFLATE, zlib and gzip take
+     * [io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions] and LZ4 takes
+     * [io.github.yuroyami.archivekodec.codec.lz4.Lz4Options], bzip2 takes
+     * [io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options], LZW takes
+     * [io.github.yuroyami.archivekodec.codec.lzw.LzwOptions] and PackBits takes
+     * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions]. The default rejects all options.
+     *
+     * @throws IllegalArgumentException if this codec does not take [options]' class or a setting.
+     * @throws io.github.yuroyami.archivekodec.ArchiveSizeException if the result cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    public fun compress(data: ByteArray, options: CodecOptions): ByteArray =
+        throw IllegalArgumentException("$id takes no compression options, not ${options::class.simpleName}")
+
+    /**
+     * Open a streaming encoder that writes its compressed output to [sink]; see
+     * [EncoderSession]. DEFLATE, zlib, gzip, bzip2, xz, zstd, LZ4 and lzip encode in pieces as the input
+     * arrives, so the input may be larger than memory. Other codecs keep the input and
+     * compress it at [EncoderSession.finish], which is also this default.
+     */
+    public fun encoder(sink: ByteSink): EncoderSession = BufferingEncoderSession({ compress(it) }, sink)
+
+    /**
+     * Open a streaming encoder with encoder [options], as [compress] with options takes them.
+     * @throws IllegalArgumentException if this codec does not accept [options].
+     */
+    @Throws(IllegalArgumentException::class)
+    public fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
+        // Fail on unsuitable options now, not at finish.
+        compress(ByteArray(0), options)
+        return BufferingEncoderSession({ compress(it, options) }, sink)
+    }
+}

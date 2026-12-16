@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
@@ -516,7 +517,7 @@ class LzmaXzTest {
 
     @Test
     fun zipMethodFourteenEntriesRead() {
-        ZipReader(ByteArrayRandomAccessSource(zip14)).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(zip14), CodecRegistry.DEFAULT).use { reader ->
             val entry = reader.entries().single()
             assertEquals(14, entry.zipMethod)
             assertEquals(CodecId.LZMA, entry.codec)

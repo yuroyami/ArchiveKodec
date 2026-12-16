@@ -257,6 +257,6 @@ class FormatRegistryTest {
             ArchiveKodec.open(Source(content), FormatRegistry.DEFAULT, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
         }
         assertEquals(4, calls)
-        assertSame(CodecRegistry.DEFAULT, ArchiveOpenOptions.DEFAULT.codecs)
+        assertNull(ArchiveOpenOptions.DEFAULT.codecs)
     }
 }

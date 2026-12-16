@@ -23,8 +23,12 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
      * and WIM store UTF-16 names and ignore it.
      */
     public val nameDecoder: ArchiveNameDecoder? = builder.nameDecoder
-    /** Codec bindings used by built-in ZIP readers. */
-    public val codecs: CodecRegistry = builder.codecs
+    /**
+     * Codec bindings used by built-in ZIP readers, or null for each reader's own methods
+     * ([io.github.yuroyami.archivekodec.archive.zip.ZipReader.METHODS] for ZIP).
+     * [io.github.yuroyami.archivekodec.ArchiveKodec.open] replaces null with [CodecRegistry.DEFAULT].
+     */
+    public val codecs: CodecRegistry? = builder.codecs
     /** Supplies members stored outside the archive, such as GNU thin `ar` members; null refuses them. */
     public val externalMembers: ExternalMemberResolver? = builder.externalMembers
     /** Supplies passwords for encrypted ZIP and 7z members; null refuses encrypted data. */
@@ -43,7 +47,7 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
         /** Null preserves ZIP's CP437 and the other readers' UTF-8 defaults. 7z and WIM ignore it. */
         public var nameDecoder: ArchiveNameDecoder? = null
         /** Registered implementations for ZIP payload decoding. */
-        public var codecs: CodecRegistry = CodecRegistry.DEFAULT
+        public var codecs: CodecRegistry? = null
         /** Resolver for externally stored members, initially null. */
         public var externalMembers: ExternalMemberResolver? = null
         /** Password source for encrypted members, initially null. */

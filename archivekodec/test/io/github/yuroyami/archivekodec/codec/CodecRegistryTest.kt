@@ -131,4 +131,52 @@ class CodecRegistryTest {
         }
         for (method in listOf(0, 65535)) assertSame(engine, defaults.with(engine, method).byZipMethod(method))
     }
+
+    @Test fun emptyRegistryHoldsNothing() {
+        val empty = CodecRegistry.EMPTY
+        assertEquals(emptyList(), empty.implemented)
+        for (id in knownCodecIds) {
+            assertNull(empty.byId(id))
+            assertNull(empty.decoder(id))
+            assertNull(empty.encoder(id))
+        }
+        for (method in listOf(0, 8, 93)) assertNull(empty.byZipMethod(method))
+    }
+
+    @Test fun decodersAndEncodersRegisterSeparately() {
+        val decoder = object : Decoder {
+            override val id = CodecId("half")
+            override fun decompress(data: ByteArray, limits: ArchiveLimits) = data.copyOf()
+        }
+        val readOnly = CodecRegistry.EMPTY.withDecoder(decoder, zipMethod = 200)
+        assertSame(decoder, readOnly.decoder(CodecId("half")))
+        assertNull(readOnly.encoder(CodecId("half")))
+        assertNull(readOnly.byId(CodecId("half")))
+        assertNull(readOnly.byZipMethod(200), "only a whole codec is returned by byZipMethod")
+        assertSame(decoder, readOnly.decoderForZipMethod(200))
+        assertEquals(listOf(CodecId("half")), readOnly.implemented)
+
+        // Replacing one half of a built-in codec hides the whole codec but keeps the other half.
+        val split = defaults.withDecoder(object : Decoder {
+            override val id = CodecId.DEFLATE
+            override fun decompress(data: ByteArray, limits: ArchiveLimits) = data.copyOf()
+        })
+        assertNull(split.byId(CodecId.DEFLATE))
+        assertSame(DeflateEncoding, split.encoder(CodecId.DEFLATE))
+        assertSame(Codecs.DEFLATE, defaults.byId(CodecId.DEFLATE))
+        // Restoring the same codec in both halves makes it whole again.
+        assertSame(Codecs.DEFLATE, split.with(Codecs.DEFLATE).byId(CodecId.DEFLATE))
+    }
+
+    @Test fun plusMergesAndTheRightSideWins() {
+        val left = codec("left")
+        val replacement = codec("deflate")
+        val merged = CodecRegistry.EMPTY.with(left, 300) + defaults.with(replacement, 300)
+        assertSame(replacement, merged.byZipMethod(300))
+        assertSame(left, merged.byId(CodecId("left")))
+        assertSame(replacement, merged.byZipMethod(8))
+        assertSame(defaults, defaults + CodecRegistry.EMPTY)
+        assertSame(defaults, CodecRegistry.EMPTY + defaults)
+        assertEquals(defaults.implemented, (CodecRegistry.EMPTY + defaults).implemented)
+    }
 }

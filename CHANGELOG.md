@@ -2,6 +2,18 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: `Codec` is now the union of two new interfaces, `Decoder` and `Encoder`. Existing
+  codecs and callers compile unchanged. `CodecRegistry` registers the two halves separately:
+  `withDecoder`, `withEncoder`, `decoder(id)` and `encoder(id)`, plus `CodecRegistry.EMPTY` and
+  `plus` to compose registries. For a built-in codec, `decoder(id)` returns its decoding half, so
+  a reader that holds it no longer keeps the encoder.
+- Changed: a `ZipReader` made without a registry decodes only ZIP's own methods, STORE, DEFLATE
+  and Deflate64 (`ZipReader.METHODS`). A bzip2, LZMA, zstd, xz or PPMd member then throws
+  `ArchiveUnsupportedException` that names the method and says to pass `CodecRegistry.DEFAULT`.
+  `ArchiveKodec.open` still reads every method. The listing still names those methods.
+  `ArchiveOpenOptions.codecs` is now nullable and defaults to null, which means each reader's
+  own methods. A consumer that reads only ZIP no longer keeps every codec.
+- Deprecated: `CodecRegistry.byFormat`. Use `Codecs.byFormat`.
 - Build. ArchiveKodec now builds with Kotlin 2.5.0 (up from 2.4.21) and the Kotlin Toolchain 0.15.0.
   What changes for consumers:
   - The `watchosArm32` target is gone, because Kotlin 2.5.0 no longer builds it. The other watchOS

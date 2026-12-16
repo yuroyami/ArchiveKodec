@@ -30,6 +30,16 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import kotlin.jvm.JvmField
+import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.codec.Store
+import io.github.yuroyami.archivekodec.codec.DeflateDecoding
+import io.github.yuroyami.archivekodec.codec.Deflate64Decoding
+import io.github.yuroyami.archivekodec.codec.Bzip2Decoding
+import io.github.yuroyami.archivekodec.codec.ZstdDecoding
+import io.github.yuroyami.archivekodec.codec.XzDecoding
+import io.github.yuroyami.archivekodec.codec.LzmaDecoding
+import io.github.yuroyami.archivekodec.codec.PpmdDecoding
 import io.github.yuroyami.archivekodec.codec.Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.codec.deflate.InflateError
@@ -102,7 +112,7 @@ public class ZipReader(
     public val codecs: CodecRegistry,
 ) : ArchiveReader {
     public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) :
-        this(source, nameDecoder, limits, CodecRegistry.DEFAULT)
+        this(source, nameDecoder, limits, METHODS)
     public constructor(source: RandomAccessSource, codecs: CodecRegistry) :
         this(source, ArchiveNameDecoder.CP437, ArchiveLimits.DEFAULT, codecs)
     public constructor(source: RandomAccessSource, limits: ArchiveLimits, codecs: CodecRegistry) :
@@ -118,7 +128,7 @@ public class ZipReader(
      * [ArchiveOpenOptions.password] and [ArchiveOpenOptions.crypto] that encrypted members need.
      */
     public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
-        this(source, options.nameDecoder ?: ArchiveNameDecoder.CP437, options.limits, options.codecs) {
+        this(source, options.nameDecoder ?: ArchiveNameDecoder.CP437, options.limits, options.codecs ?: METHODS) {
         passwords = options.password
         crypto = options.crypto
         crcPolicy = options.crcPolicy
@@ -252,12 +262,12 @@ public class ZipReader(
         // The prefix reader below knows stored data and DEFLATE streams; other methods take the
         // general route, which decodes the entry and keeps the start.
         val builtIn = when (method) {
-            0 -> Codecs.STORE
-            8 -> Codecs.DEFLATE
-            9 -> Codecs.DEFLATE64
+            0 -> Store
+            8 -> DeflateDecoding
+            9 -> Deflate64Decoding
             else -> null
         }
-        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.byZipMethod(method) !== builtIn) {
+        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.decoderForZipMethod(method) !== builtIn) {
             return super.readPrefix(entry, maxBytes, limits)
         }
         // A prefix that covers the whole entry is the whole read, with all its checks.
@@ -334,15 +344,15 @@ public class ZipReader(
         // Only the built-in engines stream. A registry that replaces one decodes in memory, through it.
         // Each reads its input from the archive as it decodes.
         val builtIn = when (method) {
-            0 -> Codecs.STORE
-            8 -> Codecs.DEFLATE
-            9 -> Codecs.DEFLATE64
-            12 -> Codecs.BZIP2
-            93 -> Codecs.ZSTD
-            95 -> Codecs.XZ
+            0 -> Store
+            8 -> DeflateDecoding
+            9 -> Deflate64Decoding
+            12 -> Bzip2Decoding
+            93 -> ZstdDecoding
+            95 -> XzDecoding
             else -> null
         }
-        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.byZipMethod(method) !== builtIn ||
+        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.decoderForZipMethod(method) !== builtIn ||
             member.sizedByDescriptor
         ) {
             val bytes = readListed(member, limits, check)
@@ -380,7 +390,7 @@ public class ZipReader(
     }
 
     /** Stream a stored, DEFLATE, Deflate64, bzip2, zstd or xz member, checking its size and CRC-32 at the end. */
-    private fun stream(member: Member, codec: Codec, sink: ByteSink, limits: ArchiveLimits, check: CrcCheck): Long {
+    private fun stream(member: Member, codec: Decoder, sink: ByteSink, limits: ArchiveLimits, check: CrcCheck): Long {
         val entry = member.entry
         val source = ownedSource.source
         val dataStart = validateLocalHeader(member, source.readFully(entry.dataOffset, 30), source)
@@ -464,8 +474,8 @@ public class ZipReader(
 
         val method = if (member.aesStrength != 0) member.aesMethod else member.method
         val codecId = codecs.idForZipMethod(method)
-            ?: throw ArchiveUnsupportedException("ZIP method $method not supported", entry.dataOffset + 8, entry.name)
-        val codec = codecs.byZipMethod(method)
+            ?: throw ArchiveUnsupportedException(missingMethod(method), entry.dataOffset + 8, entry.name)
+        val codec = codecs.decoderForZipMethod(method)
             ?: throw ArchiveUnsupportedException("ZIP method $method ($codecId) not implemented yet", entry.dataOffset + 8, entry.name)
         if (!entry.isEncrypted && method == 0 && entry.compressedSize != entry.size) {
             throw ArchiveFormatException("ZIP: stored compressed size ${entry.compressedSize} differs from output size ${entry.size}", dataStart, entry.name)
@@ -572,12 +582,12 @@ public class ZipReader(
         }
         val method = member.method
         val builtIn = when (method) {
-            0 -> Codecs.STORE
-            8 -> Codecs.DEFLATE
-            9 -> Codecs.DEFLATE64
+            0 -> Store
+            8 -> DeflateDecoding
+            9 -> Deflate64Decoding
             else -> null
         }
-        if (builtIn == null || codecs.byZipMethod(method) !== builtIn) {
+        if (builtIn == null || codecs.decoderForZipMethod(method) !== builtIn) {
             throw ArchiveUnsupportedException("ZIP method $method cannot be read without its sizes", entry.dataOffset + 8, entry.name)
         }
         val available = directory().boundaryAfter(entry.dataOffset) - dataStart
@@ -627,17 +637,17 @@ public class ZipReader(
         }
     }
 
-    private fun decode(member: Member, codec: Codec, method: Int, comp: ByteArray, dataStart: Long, limits: ArchiveLimits, check: CrcCheck): ByteArray {
+    private fun decode(member: Member, codec: Decoder, method: Int, comp: ByteArray, dataStart: Long, limits: ArchiveLimits, check: CrcCheck): ByteArray {
         val entry = member.entry
         val out = try {
             when {
-                codec === Codecs.DEFLATE -> Inflate.inflateExact(comp, limits, entry.size)
-                codec === Codecs.DEFLATE64 -> Inflate.inflateExact(comp, limits, entry.size, deflate64 = true)
+                codec === DeflateDecoding -> Inflate.inflateExact(comp, limits, entry.size)
+                codec === Deflate64Decoding -> Inflate.inflateExact(comp, limits, entry.size, deflate64 = true)
                 // Method 14 has ZIP's own LZMA header rather than the .lzma one.
-                codec === Codecs.LZMA && method == 14 -> ZipLzma.decompress(comp, limits, entry.size)
-                codec === Codecs.PPMD && method == 98 -> PpmdZip.decompress(comp, limits, entry.size)
+                codec === LzmaDecoding && method == 14 -> ZipLzma.decompress(comp, limits, entry.size)
+                codec === PpmdDecoding && method == 98 -> PpmdZip.decompress(comp, limits, entry.size)
                 // readFullyChecked allocated this result; no source storage is shared.
-                codec === Codecs.STORE -> comp
+                codec === Store -> comp
                 else -> codec.decompress(comp, limits)
             }
         } catch (error: ArchiveException) {
@@ -911,7 +921,7 @@ public class ZipReader(
             val dataMethod = aes?.get(2) ?: method
             val provisional = ArchiveEntry(name, if (sizedByDescriptor) -1 else uncompSize, false) {
                 compressedSize = if (sizedByDescriptor) -1 else compSize
-                codec = codecs.idForZipMethod(dataMethod) ?: CodecId("zip-method-$dataMethod")
+                codec = codecs.idForZipMethod(dataMethod) ?: BOUND_ELSEWHERE[dataMethod] ?: CodecId("zip-method-$dataMethod")
                 isEncrypted = flags and 0x41 != 0 || method == 99
                 encryption = when {
                     method == 99 -> when (aes?.get(1)) {
@@ -971,9 +981,28 @@ public class ZipReader(
         return Directory(entries.issuedBy(this, limits), members, byName, offsets, cdOffset)
     }
 
-    private companion object {
+    /** ZIP's own methods. */
+    public companion object {
         /** The longest data descriptor: signature, CRC-32 and two 8-byte sizes. */
-        const val DESCRIPTOR_MAX = 24L
+        private const val DESCRIPTOR_MAX = 24L
+
+        /**
+         * The methods a ZIP reader decodes without being given a registry: STORE (0), DEFLATE (8)
+         * and Deflate64 (9). Pass [CodecRegistry.DEFAULT], or a registry built from
+         * [CodecRegistry.EMPTY], to read bzip2 (12), LZMA (14), zstd (93), xz (95) or PPMd (98)
+         * members. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
+         */
+        @JvmField
+        public val METHODS: CodecRegistry = CodecRegistry.EMPTY
+            .withDecoder(Store, 0).withDecoder(DeflateDecoding, 8).withDecoder(Deflate64Decoding, 9)
+
+        /** The names of the ZIP methods that the built-in registry binds and [METHODS] leaves out. */
+        private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
+
+        private fun missingMethod(method: Int): String = BOUND_ELSEWHERE[method]?.name?.let {
+            "ZIP method $method ($it) has no decoder in this reader's registry; pass CodecRegistry.DEFAULT, " +
+                "or a registry with a $it decoder bound to method $method"
+        } ?: "ZIP method $method not supported"
     }
 
     /**
