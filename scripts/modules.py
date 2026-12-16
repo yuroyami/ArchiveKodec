@@ -59,6 +59,19 @@ def published():
     return core() + list(OPTIONAL)
 
 
+def closure(directory):
+    """The directory of the split module in [directory] and of every module it uses, directly or not."""
+    modules = load()
+    by_dir = {m["dir"]: name for name, m in modules.items() if "dir" in m}
+    seen, pending = set(), [by_dir[directory]]
+    while pending:
+        name = pending.pop()
+        if name not in seen:
+            seen.add(name)
+            pending += modules[name].get("depends", [])
+    return sorted(modules[name]["dir"] for name in seen)
+
+
 def jvm_names():
     modules = load()
     names = {"archivekodec": UMBRELLA_JVM}

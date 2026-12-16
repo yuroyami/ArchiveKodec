@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.zip
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -66,22 +67,35 @@ class ZipAloneTest {
         }
     }
 
+    /**
+     * The basic ZIP profile (design/stage-3-module-split.md, D6): this module alone reads STORE and
+     * DEFLATE members, and each method of another module names the artifact and registration to add.
+     */
     @Test
-    fun aMethodOfAnotherModuleNamesThatModule() {
-        val stored = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", "abc".encodeToByteArray(), ZipMethod.STORED)))
-        // Mark the member zstd (93) in its local header and its central directory entry.
-        val zip = stored.copyOf()
-        fun method(at: Int) { zip[at] = 93; zip[at + 1] = 0 }
-        method(8)
-        method((0 until zip.size - 4).first { zip[it] == 0x50.toByte() && zip[it + 1] == 0x4b.toByte() && zip[it + 2] == 1.toByte() && zip[it + 3] == 2.toByte() } + 10)
-        val reader = ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS)
-        val error = try {
-            assertFailsWith<ArchiveUnsupportedException> { reader.read(reader.entries().single()) }
-        } finally {
-            reader.close()
+    fun eachMethodOfAnotherModuleNamesThatModule() {
+        val data = "abc".repeat(100).encodeToByteArray()
+        val stored = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, ZipMethod.STORED)))
+        val deflated = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, ZipMethod.DEFLATED)))
+        for (zip in listOf(stored, deflated)) {
+            ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS).use { assertContentEquals(data, it.read(it.entries().single())) }
         }
-        val message = error.message!!
-        assertTrue("io.github.yuroyami:archivekodec-zstd" in message && "ZstdCodecs.register" in message, message)
+        val missing = mapOf(
+            12 to ("archivekodec-bzip2" to "Bzip2Codecs"), 14 to ("archivekodec-lzma" to "LzmaCodecs"),
+            93 to ("archivekodec-zstd" to "ZstdCodecs"), 95 to ("archivekodec-lzma" to "LzmaCodecs"),
+            98 to ("archivekodec-ppmd" to "PpmdCodecs"),
+        )
+        for ((method, module) in missing) {
+            // Mark the stored member with [method] in its local header and its central directory entry.
+            val zip = stored.copyOf()
+            fun mark(at: Int) { zip[at] = method.toByte(); zip[at + 1] = 0 }
+            mark(8)
+            mark((0 until zip.size - 4).first { zip[it] == 0x50.toByte() && zip[it + 1] == 0x4b.toByte() && zip[it + 2] == 1.toByte() && zip[it + 3] == 2.toByte() } + 10)
+            val error = ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS).use { reader ->
+                assertFailsWith<ArchiveUnsupportedException>("method $method") { reader.read(reader.entries().single()) }
+            }
+            val message = error.message!!
+            assertTrue("io.github.yuroyami:${module.first}" in message && "${module.second}.register" in message, message)
+        }
     }
 
     @Test

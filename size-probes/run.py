@@ -11,7 +11,9 @@ linuxX64 release executable, stripped. Tool versions are pinned in versions.json
     python3 size-probes/run.py --platforms jvm,js
 
 It also runs the zlib probe on a plain JVM with -verbose:class and fails when a class it loads
-comes from an ArchiveKodec module other than archivekodec-base and archivekodec-flate.
+comes from an ArchiveKodec module other than archivekodec-base and archivekodec-flate, and the
+basic-zip probe, which depends on archivekodec-zip alone, when one comes from outside that
+module and the modules it uses.
 """
 
 import argparse
@@ -27,16 +29,24 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import modules  # noqa: E402
 HERE = ROOT / "size-probes"
 BUILD = HERE / "build"
 TOOLS = BUILD / "tools"
-PROBES = ("empty", "zlib", "zip", "full")
+PROBES = ("empty", "zlib", "zip", "basic-zip", "full")
 PLATFORMS = ("jvm", "js", "wasm", "native")
 # Growth over 5%, or over 4 KiB when that is larger, fails.
 MAX_GROWTH = 0.05
 MIN_GROWTH_BYTES = 4096
-# The modules the zlib probe may load classes from.
-ZLIB_MODULES = ("archivekodec-base", "archivekodec-flate")
+# The modules each probe may load classes from: the zlib probe's image-decoder path, and the
+# basic-zip probe's archivekodec-zip with the modules it uses.
+ALLOWED_MODULES = {
+    "zlib": ("archivekodec-base", "archivekodec-flate"),
+    "basic-zip": tuple(modules.closure("archivekodec-zip")),
+}
+# The module each of those probes must load classes from, or the check saw nothing.
+MAIN_MODULE = {"zlib": "archivekodec-flate", "basic-zip": "archivekodec-zip"}
 MAIN_CLASS = "io.github.yuroyami.archivekodec.sizeprobes.MainKt"
 
 
@@ -145,9 +155,10 @@ def measure_native(probe):
     return out.stat().st_size
 
 
-def check_zlib_classes():
-    """Run the zlib probe with -verbose:class; every ArchiveKodec class must come from base or flate."""
-    jars = jvm_libraries("zlib")
+def check_classes(probe):
+    """Run [probe] with -verbose:class; every ArchiveKodec class must come from its allowed modules."""
+    allowed = ALLOWED_MODULES[probe]
+    jars = jvm_libraries(probe)
     result = subprocess.run(["java", "-verbose:class", "-cp", os.pathsep.join(map(str, jars)), MAIN_CLASS],
                             check=True, capture_output=True, text=True)
     outside = set()
@@ -158,10 +169,12 @@ def check_zlib_classes():
         name = line.split("]", 2)[-1].split(" source: ")[0].strip()
         source = Path(line.split(" source: ")[1].strip()).name
         seen.add(source)
-        if source.startswith("archivekodec") and not source.startswith(ZLIB_MODULES):
+        # A jar is <module>-jvm.jar or <module>-jvm-<version>.jar; match the module exactly.
+        module = source.split("-jvm")[0]
+        if source.startswith("archivekodec") and module not in allowed:
             outside.add(f"{name} ({source})")
-    if not any(source.startswith("archivekodec-flate") for source in seen):
-        sys.exit("The zlib probe loaded no class from archivekodec-flate; -verbose:class output changed?")
+    if not any(source.split("-jvm")[0] == MAIN_MODULE[probe] for source in seen):
+        sys.exit(f"The {probe} probe loaded no class from {MAIN_MODULE[probe]}; -verbose:class output changed?")
     return sorted(outside)
 
 
@@ -189,8 +202,12 @@ def table(sizes, baseline):
                 cells.append("")
                 continue
             before = baseline.get(key)
-            change = f" ({sizes[key] - before:+})" if before is not None and sizes[key] != before else ""
-            cells.append(f"{sizes[key]:,}{change}")
+            if before is None:
+                cells.append(f"{sizes[key]:,} (new)")
+            elif sizes[key] == before:
+                cells.append(f"{sizes[key]:,}")
+            else:
+                cells.append(f"{before:,} → {sizes[key]:,} ({sizes[key] - before:+})")
         lines.append(f"| {probe} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -237,12 +254,12 @@ def main():
 
     failures = []
     if "jvm" in platforms:
-        outside = check_zlib_classes()
-        if outside:
-            failures.append("the zlib probe loads classes outside archivekodec-base and archivekodec-flate:\n  "
-                            + "\n  ".join(outside))
-        else:
-            print("The zlib probe loads ArchiveKodec classes from archivekodec-base and archivekodec-flate only.")
+        for probe, allowed in ALLOWED_MODULES.items():
+            outside = check_classes(probe)
+            if outside:
+                failures.append(f"the {probe} probe loads classes outside {', '.join(allowed)}:\n  " + "\n  ".join(outside))
+            else:
+                print(f"The {probe} probe loads ArchiveKodec classes from {', '.join(allowed)} only.")
     if args.update_baseline:
         baseline_path.write_text(json.dumps({"versions": pinned, "sizes": sizes}, indent=2, sort_keys=True) + "\n")
         print(f"Wrote {baseline_path.relative_to(ROOT)}")

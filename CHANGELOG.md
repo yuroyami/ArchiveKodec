@@ -18,6 +18,9 @@
   module alone: `ZstdCodecs.ZSTD`, `LzmaCodecs.XZ`, `FastCodecs.LZ4`, `DocumentCodecs.LZW`,
   `FlateCodecs.GZIP` and the rest, each with `ALL` for `CodecRegistry.EMPTY.with(codec)`. They
   are the same objects as the `Codecs` members of the same name.
+- Changed: the size probes gain basic-zip, a consumer of `archivekodec-zip` alone, checked to load
+  classes only from that module and the modules it uses. The module-path check covers every
+  published jar.
 - Added: `io.github.yuroyami:archivekodec-bom`, which pins every module and each of its platform
   artifacts to one version. `docs/index.md` shows it in a Gradle version catalog and in Maven,
   with the enforcer rule that rejects a module left at an older version. A CI job publishes every

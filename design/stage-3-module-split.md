@@ -196,3 +196,25 @@ running the size probes for Apple targets.
     has no accepted Android SDK license): 438 artifacts pinned, Gradle with and without the BOM
     upward, Maven with the BOM at one version across 19 modules, and the enforcer rejecting
     zstd 0.0.1 beside the umbrella; a POM edited to ask for an older sibling fails the check.
+
+
+- **Step 6 is done.** Every module from steps 2 and 3 has its proof test. `size-probes` has a
+  basic-zip probe, a consumer of `archivekodec-zip` alone; `baseline.json` holds the budget of
+  every probe on every platform, the growth check reads it, and the report prints the baseline's
+  size before the new one. The basic-zip probe also runs with `-verbose:class` and fails when a
+  class comes from outside `archivekodec-zip` and the modules it uses. `ZipAloneTest` is the basic
+  ZIP profile: STORE and DEFLATE read, and each of the five methods of other modules names its
+  artifact and registration; `ZipMethodModulesTest` and `ZipStreamedMethodsTest` are the full
+  profile. The module-path check now puts every published jar on the path (20 named modules and
+  the crypto jar, with kotlinx-io and coroutines for io) and checks each named module from the
+  manifest; it had still expected `BuiltInCryptoProvider` in the core.
+
+  Decisions:
+  - The first measurement showed the split costing the zip probe 9.8 KB of dex: `MethodModules`
+    built its table with `buildMap`, which brought Kotlin's map builder into every ZIP consumer.
+    A `when` replaced it; the cost is now 1.8 KB, the message strings. Measured against the
+    commit before the split (153dc8f), full is within 1% (547,940 then, 552,452 now); the rest
+    of its growth over the Stage 1 baseline is Stage 2's streaming. The baseline was recorded
+    again with that note in `size-probes/README.md`.
+
+Stage 3 is done.

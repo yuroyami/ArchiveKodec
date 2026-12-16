@@ -14,21 +14,31 @@ public object MethodModules {
 
     private class Module(val artifact: String, val registrar: String)
 
-    private val MODULES: Map<String, Module> = buildMap {
-        fun put(module: Module, vararg ids: CodecId) { for (id in ids) put(id.name, module) }
-        put(Module("archivekodec-flate", "FlateCodecs"), CodecId.DEFLATE, CodecId.DEFLATE64, CodecId.GZIP, CodecId.ZLIB)
-        put(Module("archivekodec-bzip2", "Bzip2Codecs"), CodecId.BZIP2)
-        put(Module("archivekodec-lzma", "LzmaCodecs"), CodecId.LZMA, CodecId.LZMA2, CodecId.XZ, CodecId.LZIP)
-        put(Module("archivekodec-zstd", "ZstdCodecs"), CodecId.ZSTD)
-        put(Module("archivekodec-ppmd", "PpmdCodecs"), CodecId.PPMD)
-        put(Module("archivekodec-brotli", "BrotliCodecs"), CodecId.BROTLI)
-        put(Module("archivekodec-fast", "FastCodecs"), CodecId.LZ4, CodecId.SNAPPY, CodecId.SNAPPY_FRAMED, CodecId.LZOP)
-        put(Module("archivekodec-document", "DocumentCodecs"), CodecId.LZW, CodecId.COMPRESS, CodecId.PACKBITS, CodecId.PALMDOC)
+    private val FLATE = Module("archivekodec-flate", "FlateCodecs")
+    private val BZIP2 = Module("archivekodec-bzip2", "Bzip2Codecs")
+    private val LZMA = Module("archivekodec-lzma", "LzmaCodecs")
+    private val ZSTD = Module("archivekodec-zstd", "ZstdCodecs")
+    private val PPMD = Module("archivekodec-ppmd", "PpmdCodecs")
+    private val BROTLI = Module("archivekodec-brotli", "BrotliCodecs")
+    private val FAST = Module("archivekodec-fast", "FastCodecs")
+    private val DOCUMENT = Module("archivekodec-document", "DocumentCodecs")
+
+    // A `when` rather than a map, so a reader that never misses a method pays for no map classes.
+    private fun module(id: CodecId): Module? = when (id) {
+        CodecId.DEFLATE, CodecId.DEFLATE64, CodecId.GZIP, CodecId.ZLIB -> FLATE
+        CodecId.BZIP2 -> BZIP2
+        CodecId.LZMA, CodecId.LZMA2, CodecId.XZ, CodecId.LZIP -> LZMA
+        CodecId.ZSTD -> ZSTD
+        CodecId.PPMD -> PPMD
+        CodecId.BROTLI -> BROTLI
+        CodecId.LZ4, CodecId.SNAPPY, CodecId.SNAPPY_FRAMED, CodecId.LZOP -> FAST
+        CodecId.LZW, CodecId.COMPRESS, CodecId.PACKBITS, CodecId.PALMDOC -> DOCUMENT
+        else -> null
     }
 
     /** The coordinates (`group:artifact`) of the module that implements [id], or null for none. */
     @JvmStatic
-    public fun artifact(id: CodecId): String? = MODULES[id.name]?.let { "$GROUP:${it.artifact}" }
+    public fun artifact(id: CodecId): String? = module(id)?.let { "$GROUP:${it.artifact}" }
 
     /**
      * The message for [what] (such as `ZIP method 93`), whose codec is [id], when the reader's
@@ -37,7 +47,7 @@ public object MethodModules {
      */
     @JvmStatic
     public fun missing(what: String, id: CodecId): String {
-        val module = MODULES[id.name] ?: return "$what (${id.name}) is not implemented"
+        val module = module(id) ?: return "$what (${id.name}) is not implemented"
         return "$what (${id.name}) has no decoder in this reader's registry. It is in $GROUP:${module.artifact}: " +
             "add that module and open with ArchiveOpenOptions { codecs = ${module.registrar}.register(<the reader's METHODS>) }, " +
             "or use $GROUP:archivekodec, whose Codecs.REGISTRY has every module"

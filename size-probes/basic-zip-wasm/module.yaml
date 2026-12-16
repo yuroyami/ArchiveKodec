@@ -1,0 +1,9 @@
+# The basic-zip size probe on wasm. Not published; size-probes/run.py builds it.
+product: wasm-js/app
+
+dependencies:
+  - ../probes-basic
+
+settings:
+  kotlin:
+    version: 2.5.0

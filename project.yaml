@@ -43,6 +43,11 @@ modules:
   - size-probes/full-js
   - size-probes/full-wasm
   - size-probes/full-native
+  - size-probes/probes-basic
+  - size-probes/basic-zip-jvm
+  - size-probes/basic-zip-js
+  - size-probes/basic-zip-wasm
+  - size-probes/basic-zip-native
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/jvm-module

@@ -1,17 +1,19 @@
 # Size probes
 
-What a consumer pays in binary size for using ArchiveKodec, measured on four small programs
-over the public API (design/stage-1-measurement.md, M4):
+What a consumer pays in binary size for using ArchiveKodec, measured on five small programs
+over the public API (design/stage-1-measurement.md, M4, and design/stage-3-module-split.md, D6):
 
 | Probe | Uses |
 |---|---|
 | empty | `ArchiveKodec.VERSION` only |
 | zlib | `Zlib.decompress` |
 | zip | `ZipReader` over a byte array, reading one stored and one DEFLATE entry |
+| basic-zip | The same, from a consumer of `archivekodec-zip` alone rather than the umbrella |
 | full | `ArchiveKodec.open` and one round trip through every codec of `Codecs.REGISTRY` |
 
-`probes/` holds the four functions; each `<probe>-<platform>/` module is an app whose `main`
-calls one, so each build keeps only what that probe reaches. Each probe is built four ways:
+`probes/` holds four of the functions and `probes-basic/`, which depends on `archivekodec-zip`
+alone, the basic-zip one; each `<probe>-<platform>/` module is an app whose `main` calls one, so
+each build keeps only what that probe reaches. Each probe is built four ways:
 
 - **JVM**: R8 (`--release`, keeping only `main`) shrinks the app and its jars to dex against the
   Android SDK's `android.jar`; the dex size is reported.
@@ -27,25 +29,33 @@ calls one, so each build keeps only what that probe reaches. Each probe is built
 python3 size-probes/run.py
 ```
 
-It prints a table, compares it with `baseline.json`, and fails when a size grows by more than
-5% or 4 KiB, whichever is larger. A change expected to grow a probe records the baseline again
+It prints a table, with the baseline's size before the new one where they differ, compares it
+with `baseline.json`, the budget of every probe on every platform, and fails when a size grows by
+more than 5% or 4 KiB, whichever is larger. A change expected to grow a probe records the baseline again
 in the same pull request:
 
 ```bash
 python3 size-probes/run.py --update-baseline
 ```
 
-It also runs the zlib probe on a plain JVM with `-verbose:class` and fails when a class it loads
-comes from an ArchiveKodec module other than `archivekodec-base` and `archivekodec-flate`: an
-image decoder that only inflates must not load the archive formats.
+It also runs two probes on a plain JVM with `-verbose:class`. The zlib probe fails when a class it
+loads comes from an ArchiveKodec module other than `archivekodec-base` and `archivekodec-flate`:
+an image decoder that only inflates must not load the archive formats. The basic-zip probe fails
+when one comes from outside `archivekodec-zip` and the modules it uses (`modules.toml`).
 
 ## Baseline
 
-Recorded on x86-64 Linux with Kotlin 2.5.0, R8 9.6.3, esbuild 0.28.2 and Binaryen 132, in bytes:
+Recorded on x86-64 Linux with Kotlin 2.5.0, R8 9.6.3, esbuild 0.28.2 and Binaryen 132, in bytes,
+after the module split (Stage 3). The full probe grew by about 12% over Stage 2, which made every
+codec and reader stream; the split itself costs the zip probe 1.8 KB on the JVM, the messages that
+name the module for a missing method. basic-zip and zip are the same size: R8 and the other
+shrinkers already kept only what the zip probe reaches, and the split makes that a dependency
+boundary a consumer can see.
 
 | Probe | JVM, R8 dex | JS, esbuild gzip | wasmJs, wasm-opt -Oz | linuxX64, stripped |
 |---|---:|---:|---:|---:|
-| empty | 844 | 2,062 | 15,012 | 381,800 |
+| empty | 844 | 2,081 | 15,013 | 384,936 |
 | zlib | 23,488 | 14,174 | 33,891 | 447,016 |
-| zip | 82,304 | 52,475 | 170,682 | 798,520 |
-| full | 491,592 | 260,739 | 649,197 | 2,291,344 |
+| zip | 84,136 | 52,976 | 172,293 | 804,200 |
+| basic-zip | 84,136 | 52,976 | 172,296 | 804,200 |
+| full | 552,452 | 283,950 | 732,102 | 2,547,952 |

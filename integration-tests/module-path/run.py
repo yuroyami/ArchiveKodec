@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Start Java with the core, the modules split from it, and the crypto jar on the module path, the way a Java module path consumer does.
+"""Start Java with every published jar on the module path, the way a Java module path consumer does.
 
-Java refuses to start when two modules hold the same package. Run `./kotlin build -p jvm` first: this script reads
-the jars that it writes.
+Every published module (`scripts/modules.py --published`: the core, the modules split from it, io and crypto) goes on
+the path, with the Kotlin standard library and the kotlinx-io and coroutines jars io requires. Java refuses to start
+when two modules hold the same package, and ModulePathCheck checks each named module from the manifest. Run
+`./kotlin build -p jvm` first: this script reads the jars that it writes.
 """
 import importlib.util
 import glob
@@ -25,7 +27,8 @@ def _modules():
 
 HERE = Path(__file__).resolve().parent
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
-MODULES = _modules().core() + ["archivekodec-crypto"]
+MANIFEST = _modules()
+MODULES = MANIFEST.published()
 JARS = [ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in MODULES]
 
 
@@ -46,15 +49,34 @@ def java():
     raise RuntimeError(f"No java executable in {CACHE} or on PATH")
 
 
+def library_jars():
+    """The Kotlin standard library and the kotlinx jars archivekodec-io requires, from the toolchain's cache."""
+    versions = (ROOT / "libs.versions.toml").read_text()
+    io = re.search(r'kotlinxIo = "([^"]+)"', versions).group(1)
+    coroutines = re.search(r'kotlinxCoroutines = "([^"]+)"', versions).group(1)
+    stdlib = kotlin_version()
+    m2 = CACHE / ".m2.cache"
+    return [
+        m2 / f"org/jetbrains/kotlin/kotlin-stdlib/{stdlib}/kotlin-stdlib-{stdlib}.jar",
+        m2 / f"org/jetbrains/kotlinx/kotlinx-io-core-jvm/{io}/kotlinx-io-core-jvm-{io}.jar",
+        m2 / f"org/jetbrains/kotlinx/kotlinx-io-bytestring-jvm/{io}/kotlinx-io-bytestring-jvm-{io}.jar",
+        m2 / f"org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/{coroutines}/kotlinx-coroutines-core-jvm-{coroutines}.jar",
+    ]
+
+
 def main():
-    version = kotlin_version()
-    stdlib = CACHE / f".m2.cache/org/jetbrains/kotlin/kotlin-stdlib/{version}/kotlin-stdlib-{version}.jar"
-    for jar in JARS + [stdlib]:
+    jars = JARS + library_jars()
+    for jar in jars:
         if not jar.is_file():
             raise RuntimeError(f"Missing {jar}. Run `./kotlin build -p jvm` first.")
-    module_path = ":".join(str(jar) for jar in JARS + [stdlib]) if sys.platform != "win32" else ";".join(str(jar) for jar in JARS + [stdlib])
-    command = [java(), "--module-path", module_path, "--add-modules", "ALL-MODULE-PATH", str(HERE / "ModulePathCheck.java")]
-    print("Running java --module-path ... ModulePathCheck.java", flush=True)
+    names = MANIFEST.jvm_names()
+    # The named modules the check expects: the core, each module split from it, and io. The crypto
+    # jar has no descriptor, so it is an automatic module.
+    expected = [names[module] for module in MANIFEST.core()] + ["io.github.yuroyami.archivekodec.io"]
+    separator = ";" if sys.platform == "win32" else ":"
+    command = [java(), "--module-path", separator.join(str(jar) for jar in jars), "--add-modules", "ALL-MODULE-PATH",
+               str(HERE / "ModulePathCheck.java"), *expected]
+    print(f"Running java --module-path <{len(jars)} jars> ModulePathCheck.java", flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
 
 

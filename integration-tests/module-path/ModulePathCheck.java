@@ -1,39 +1,55 @@
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider;
-import java.util.Arrays;
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider;
+import java.lang.module.ModuleDescriptor;
+import java.util.Arrays;
+import java.util.Optional;
 
 /**
- * Runs with the core, the modules split from it, and the crypto jar on the Java module path. Java
- * refuses to start when two modules hold the same package, so reaching main() shows that no two
- * jars share one.
+ * Runs with every published jar on the Java module path. Java refuses to start when two modules
+ * hold the same package, so reaching main() shows that no two jars share one. The arguments are
+ * the named modules to expect: the core first, then each module split from it, then io.
  */
 public class ModulePathCheck {
     public static void main(String[] args) throws Exception {
-        Module core = BuiltInCryptoProvider.class.getModule();
-        check(core.isNamed() && core.getName().equals("io.github.yuroyami.archivekodec"), "the core is not its named module: " + core);
-        String[][] split = {
-            {"io.github.yuroyami.archivekodec.base", "io.github.yuroyami.archivekodec.crypto.CryptoProvider"},
-            {"io.github.yuroyami.archivekodec.flate", "io.github.yuroyami.archivekodec.codec.deflate.Inflate"},
-            {"io.github.yuroyami.archivekodec.archive.api", "io.github.yuroyami.archivekodec.archive.ArchiveReader"},
-            {"io.github.yuroyami.archivekodec.unix", "io.github.yuroyami.archivekodec.archive.tar.TarReader"},
-        };
-        for (String[] pair : split) {
-            Module module = Class.forName(pair[1], false, ModulePathCheck.class.getClassLoader()).getModule();
-            check(module.isNamed() && module.getName().equals(pair[0]), pair[1] + " is not in " + pair[0] + ": " + module);
-            check(core.getDescriptor().requires().stream().anyMatch(r -> r.name().equals(pair[0])), "the core does not require " + pair[0]);
+        check(args.length > 2, "no module names given");
+        ModuleLayer layer = ModuleLayer.boot();
+        Module core = module(layer, args[0]);
+        for (String name : Arrays.copyOfRange(args, 1, args.length)) {
+            Module module = module(layer, name);
+            ModuleDescriptor descriptor = module.getDescriptor();
+            check(!descriptor.isAutomatic(), name + " is an automatic module, not one with a descriptor");
+            check(!descriptor.exports().isEmpty(), name + " exports nothing");
+            if (name.endsWith(".io")) {
+                check(requires(descriptor, core.getName()), "io does not require the core");
+            } else {
+                check(requires(core.getDescriptor(), name), "the core does not require " + name);
+            }
         }
+        // The built-in AES lives in its own module, which the core requires.
+        Module builtin = BuiltInCryptoProvider.class.getModule();
+        check(builtin.getName().equals("io.github.yuroyami.archivekodec.crypto.builtin"), "BuiltInCryptoProvider is in " + builtin);
         // Loaded without initialization, so the cryptography-kotlin jars need not be present.
         Class<?> platform = Class.forName(
             "io.github.yuroyami.archivekodec.crypto.platform.CryptographyKotlinProvider", false, ModulePathCheck.class.getClassLoader());
         Module crypto = platform.getModule();
-        check(crypto.isNamed() && crypto != core, "the crypto jar is not a module of its own: " + crypto);
+        check(crypto.isNamed() && crypto != core && crypto != builtin, "the crypto jar is not a module of its own: " + crypto);
         check(CryptoProvider.class.isAssignableFrom(platform), "CryptographyKotlinProvider does not implement CryptoProvider");
-        // FIPS 197 appendix C.1, through the built-in provider of the named core module.
+        // FIPS 197 appendix C.1, through the built-in provider.
         byte[] key = new byte[16];
         for (int i = 0; i < key.length; i++) key[i] = (byte) i;
         byte[] cipher = BuiltInCryptoProvider.INSTANCE.aesEcbEncrypt(key, hex("00112233445566778899aabbccddeeff"));
         check(Arrays.equals(cipher, hex("69c4e0d86a7b0430d8cdb78070b4c55a")), "the built-in AES gave the wrong block");
-        System.out.println("Module path: " + core.getName() + " and " + crypto.getName() + " load together");
+        System.out.println("Module path: " + args.length + " named modules and " + crypto.getName() + " load together");
+    }
+
+    private static Module module(ModuleLayer layer, String name) {
+        Optional<Module> module = layer.findModule(name);
+        check(module.isPresent(), name + " is not on the module path");
+        return module.get();
+    }
+
+    private static boolean requires(ModuleDescriptor descriptor, String name) {
+        return descriptor.requires().stream().anyMatch(r -> r.name().equals(name));
     }
 
     private static void check(boolean condition, String message) {

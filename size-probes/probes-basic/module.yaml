@@ -1,0 +1,16 @@
+# The basic-ZIP size probe's code: a consumer that depends on archivekodec-zip alone, not the
+# umbrella. Not published. size-probes/run.py builds the basic-zip apps beside it; see
+# size-probes/README.md.
+product:
+  type: kmp/lib
+  platforms: [ jvm, js, wasmJs, linuxX64 ]
+
+dependencies:
+  - //archivekodec-zip
+
+settings:
+  kotlin:
+    version: 2.5.0
+  jvm:
+    jdk:
+      version: 21
