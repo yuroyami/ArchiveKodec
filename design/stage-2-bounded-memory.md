@@ -196,6 +196,23 @@ whose sink is null.
 Order: `readEach` and the 7z chain first (the small-heap rows), then LZX, then RAR, then
 `RandomAccessSink`.
 
+- Step 9 is done: `open` reads a TAR or cpio archive inside a layer forward through a
+  `LayeredReader`, and `InitramfsReader` reads compressed segments with a `CodecRegistry`.
+  `ArchiveSmallHeapTest` gains `open-tar-gz`, `open-tar-xz`, `open-tar-zst` and `open-cpio-bz2`.
+  Decisions made in step 9:
+  - The detection pass collects at least 64 KiB even when the snapshot limit is lower, so the
+    inner format can always be sniffed.
+  - A listing failure is thrown by `open`, not by the first `entries()`, as with a snapshot.
+  - GNU `cpio -H crc` writes a sum of 0 for symlinks. The layered listing does not fail on a
+    sum mismatch; it refuses only reads of that hard-link group, as the random-access reader
+    does when reading.
+  - A cpio directory with a body is refused by the stream sink above 32 KiB, so the outcome does
+    not depend on how the pushed pieces fall.
+  - `MemberDecoder.decodeMember` takes a `ByteSource` and returns the bytes it consumed, since
+    the decoders already read through `ByteSource`; the reader positions the next segment by it.
+  - Mixed images are tested with the reference tools on the JVM and with the library's own
+    encoders in common code, instead of a committed fixture.
+
 ## Step 9 in detail: `open` through a compression layer, and initramfs segments
 
 **Where it is.** `open` already removes every layer the registry installs (gzip, bzip2, xz, lzip,

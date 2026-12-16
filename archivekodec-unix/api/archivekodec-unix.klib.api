@@ -6,6 +6,11 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-unix>
+abstract interface io.github.yuroyami.archivekodec.archive.cpio/CpioStreamVisitor { // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamVisitor|null[0]
+    abstract fun onData(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamVisitor.onData|onData(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    abstract fun onEntry(io.github.yuroyami.archivekodec.archive/ArchiveEntry) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamVisitor.onEntry|onEntry(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.archive.tar/TarStreamVisitor { // io.github.yuroyami.archivekodec.archive.tar/TarStreamVisitor|null[0]
     abstract fun onData(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.tar/TarStreamVisitor.onData|onData(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     abstract fun onEntry(io.github.yuroyami.archivekodec.archive/ArchiveEntry) // io.github.yuroyami.archivekodec.archive.tar/TarStreamVisitor.onEntry|onEntry(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
@@ -55,6 +60,38 @@ final class io.github.yuroyami.archivekodec.archive.ar/ArStreamWriter { // io.gi
     final fun putFile(kotlin/String, kotlin/Long, io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/Int = ..., kotlin/Long = ..., kotlin/Int = ..., kotlin/Int = ...) // io.github.yuroyami.archivekodec.archive.ar/ArStreamWriter.putFile|putFile(kotlin.String;kotlin.Long;io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.Int;kotlin.Long;kotlin.Int;kotlin.Int){}[0]
 }
 
+final class io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing { // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, kotlin/Boolean = ...) // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.<init>|<init>(io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;kotlin.Boolean){}[0]
+
+    final val sink // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.sink|{}sink[0]
+        final fun <get-sink>(): io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.sink.<get-sink>|<get-sink>(){}[0]
+
+    final var endedWithTrailer // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.endedWithTrailer|{}endedWithTrailer[0]
+        final fun <get-endedWithTrailer>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.endedWithTrailer.<get-endedWithTrailer>|<get-endedWithTrailer>(){}[0]
+
+    final fun finish(): io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.finish|finish(){}[0]
+
+    final class Result { // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result|null[0]
+        final val entries // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.entries|{}entries[0]
+            final fun <get-entries>(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.entries.<get-entries>|<get-entries>(){}[0]
+        final val payloads // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.payloads|{}payloads[0]
+            final fun <get-payloads>(): kotlin/IntArray // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.payloads.<get-payloads>|<get-payloads>(){}[0]
+        final val refusals // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.refusals|{}refusals[0]
+            final fun <get-refusals>(): kotlin/Array<io.github.yuroyami.archivekodec.base/ArchiveException?> // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardListing.Result.refusals.<get-refusals>|<get-refusals>(){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead { // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead|null[0]
+    constructor <init>(kotlin/Int, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, kotlin/Boolean = ...) // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.<init>|<init>(kotlin.Int;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;kotlin.Boolean){}[0]
+
+    final val sink // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.sink|{}sink[0]
+        final fun <get-sink>(): io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.sink.<get-sink>|<get-sink>(){}[0]
+    final val stop // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.stop|{}stop[0]
+        final fun <get-stop>(): io.github.yuroyami.archivekodec.archive.cpio/StopRead // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.stop.<get-stop>|<get-stop>(){}[0]
+
+    final fun stopped(kotlin/Throwable): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.cpio/CpioForwardRead.stopped|stopped(kotlin.Throwable){}[0]
+}
+
 final class io.github.yuroyami.archivekodec.archive.cpio/CpioReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.cpio/CpioReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder) // io.github.yuroyami.archivekodec.archive.cpio/CpioReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
@@ -81,12 +118,29 @@ final class io.github.yuroyami.archivekodec.archive.cpio/CpioReader : io.github.
 final class io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader { // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder = ...) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
 
+    final val currentLinkKey // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.currentLinkKey|{}currentLinkKey[0]
+        final fun <get-currentLinkKey>(): kotlin/String? // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.currentLinkKey.<get-currentLinkKey>|<get-currentLinkKey>(){}[0]
+
     final var current // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.current|{}current[0]
         final fun <get-current>(): io.github.yuroyami.archivekodec.archive/ArchiveEntry? // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.current.<get-current>|<get-current>(){}[0]
 
     final fun data(): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.data|data(){}[0]
     final fun next(): io.github.yuroyami.archivekodec.archive/ArchiveEntry? // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.next|next(){}[0]
     final fun read(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamReader.read|read(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink : io.github.yuroyami.archivekodec.codec/ByteSink { // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive.cpio/CpioStreamVisitor, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder = ...) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.<init>|<init>(io.github.yuroyami.archivekodec.archive.cpio.CpioStreamVisitor;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
+
+    final val currentLinkKey // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.currentLinkKey|{}currentLinkKey[0]
+        final fun <get-currentLinkKey>(): kotlin/String? // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.currentLinkKey.<get-currentLinkKey>|<get-currentLinkKey>(){}[0]
+
+    final var onChecksumMismatch // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.onChecksumMismatch|{}onChecksumMismatch[0]
+        final fun <get-onChecksumMismatch>(): kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.base/ArchiveFormatException, kotlin/Unit>? // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.onChecksumMismatch.<get-onChecksumMismatch>|<get-onChecksumMismatch>(){}[0]
+        final fun <set-onChecksumMismatch>(kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.base/ArchiveFormatException, kotlin/Unit>?) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.onChecksumMismatch.<set-onChecksumMismatch>|<set-onChecksumMismatch>(kotlin.Function2<io.github.yuroyami.archivekodec.archive.ArchiveEntry,io.github.yuroyami.archivekodec.base.ArchiveFormatException,kotlin.Unit>?){}[0]
+
+    final fun finish() // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.finish|finish(){}[0]
+    final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamSink.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.archive.cpio/CpioStreamWriter { // io.github.yuroyami.archivekodec.archive.cpio/CpioStreamWriter|null[0]
@@ -102,6 +156,7 @@ final class io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader : io.gi
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder) // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits, io.github.yuroyami.archivekodec.codec/CodecRegistry) // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader.format|{}format[0]
@@ -118,6 +173,8 @@ final class io.github.yuroyami.archivekodec.archive.cpio/InitramfsReader : io.gi
 }
 
 final class io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment { // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment|null[0]
+    final val codec // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.codec|{}codec[0]
+        final fun <get-codec>(): io.github.yuroyami.archivekodec.codec/CodecId? // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.codec.<get-codec>|<get-codec>(){}[0]
     final val endOffset // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.endOffset|{}endOffset[0]
         final fun <get-endOffset>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.endOffset.<get-endOffset>|<get-endOffset>(){}[0]
     final val entries // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.entries|{}entries[0]
@@ -128,6 +185,10 @@ final class io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment { // i
         final fun <get-startOffset>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.startOffset.<get-startOffset>|<get-startOffset>(){}[0]
 
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.cpio/InitramfsSegment.toString|toString(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.cpio/StopRead : io.github.yuroyami.archivekodec.base/ArchiveException { // io.github.yuroyami.archivekodec.archive.cpio/StopRead|null[0]
+    constructor <init>() // io.github.yuroyami.archivekodec.archive.cpio/StopRead.<init>|<init>(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.archive.tar/TarReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.tar/TarReader|null[0]
@@ -166,6 +227,9 @@ final class io.github.yuroyami.archivekodec.archive.tar/TarStreamReader { // io.
 
 final class io.github.yuroyami.archivekodec.archive.tar/TarStreamSink : io.github.yuroyami.archivekodec.codec/ByteSink { // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive.tar/TarStreamVisitor, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder = ...) // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink.<init>|<init>(io.github.yuroyami.archivekodec.archive.tar.TarStreamVisitor;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder){}[0]
+
+    final var currentLinkBytes // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink.currentLinkBytes|{}currentLinkBytes[0]
+        final fun <get-currentLinkBytes>(): kotlin/ByteArray? // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink.currentLinkBytes.<get-currentLinkBytes>|<get-currentLinkBytes>(){}[0]
 
     final fun finish() // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink.finish|finish(){}[0]
     final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.tar/TarStreamSink.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]

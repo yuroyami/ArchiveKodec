@@ -233,6 +233,21 @@ public object Gzip {
         return output.finish()
     }
 
+    /** Decode the one member at the start of [source] to [sink]; return the bytes of [source] it took. */
+    internal fun decodeMember(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
+        input.position = streamHeader(input)
+        output.startChecksum(Crc32())
+        Inflate.inflateFrom(input, output, origin = 0)
+        val trailer = ByteArray(8)
+        input.readFully(trailer, 0, 8, "gzip trailer")
+        if (readU32Le(trailer, 0) != output.checksumValue()) throw ArchiveFormatException("gzip: CRC-32 mismatch", input.streamPosition - 8)
+        if (readU32Le(trailer, 4) != output.produced and 0xFFFFFFFFL) throw ArchiveFormatException("gzip: ISIZE mismatch", input.streamPosition - 4)
+        output.finish()
+        return input.streamPosition
+    }
+
     /** Parse the member header at the window's position, growing the window until it fits; returns the index after it. */
     private fun streamHeader(input: io.github.yuroyami.archivekodec.codec.SourceBuffer): Int {
         var want = 64

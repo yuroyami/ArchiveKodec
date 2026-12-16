@@ -498,8 +498,22 @@ public object Lz4 {
      * is read whole, and linked blocks keep the last 64 KiB of output as history, so memory
      * stays near one block. The ratio is measured against the compressed bytes read so far.
      */
-    internal fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+    internal fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
+        frames(SourceBuffer(source), sink, limits, member = false)
+
+    /**
+     * Decode the one frame at the start of [source] to [sink] and return the bytes of [source] it
+     * took. A legacy frame has no end mark: it ends at the end of the input or before four bytes
+     * that are no block size, such as zero padding or another stream's magic, as the kernel reads
+     * an initramfs.
+     */
+    internal fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
+        frames(input, sink, limits, member = true)
+        return input.streamPosition
+    }
+
+    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean): Long {
         val begin = input.streamPosition
         limits.checkOutputSize(0)
         var total = 0L
@@ -512,7 +526,7 @@ public object Lz4 {
             total += length
         }
         var frames = 0
-        while (frames == 0 || !input.atEnd()) {
+        while (frames == 0 || (!member && !input.atEnd())) {
             val frameStart = input.streamPosition
             when (val magic = u32("frame")) {
                 in SKIPPABLE_FIRST..SKIPPABLE_LAST -> {
@@ -523,10 +537,13 @@ public object Lz4 {
                         input.position += n
                         skip -= n
                     }
+                    // A skippable frame carries no data; the member is the frame after it.
+                    if (member) continue
                 }
                 LEGACY_MAGIC -> while (input.ensure(4)) {
                     val size = readU32Le(input.buffer, input.position)
                     if (size == MAGIC || size == LEGACY_MAGIC || size in SKIPPABLE_FIRST..SKIPPABLE_LAST) break
+                    if (member && (size == 0L || size > LEGACY_BOUND)) break
                     input.position += 4
                     if (size == 0L || size > LEGACY_BOUND) throw ArchiveFormatException("lz4: invalid legacy block size $size", input.streamPosition - 4)
                     val block = ByteArray(size.toInt())

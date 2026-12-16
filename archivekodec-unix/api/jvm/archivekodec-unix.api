@@ -103,6 +103,28 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle
 	public static fun values ()[Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle;
 }
 
+public final class io/github/yuroyami/archivekodec/archive/cpio/CpioForwardListing {
+	public fun <init> (Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Z)V
+	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun finish ()Lio/github/yuroyami/archivekodec/archive/cpio/CpioForwardListing$Result;
+	public final fun getEndedWithTrailer ()Z
+	public final fun getSink ()Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamSink;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cpio/CpioForwardListing$Result {
+	public final fun getEntries ()Ljava/util/List;
+	public final fun getPayloads ()[I
+	public final fun getRefusals ()[Lio/github/yuroyami/archivekodec/base/ArchiveException;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cpio/CpioForwardRead {
+	public fun <init> (ILio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Z)V
+	public synthetic fun <init> (ILio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getSink ()Lio/github/yuroyami/archivekodec/archive/cpio/CpioStreamSink;
+	public final fun getStop ()Lio/github/yuroyami/archivekodec/archive/cpio/StopRead;
+	public final fun stopped (Ljava/lang/Throwable;)Z
+}
+
 public final class io/github/yuroyami/archivekodec/archive/cpio/CpioReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/cpio/CpioReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
@@ -260,6 +282,7 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/InitramfsReader 
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun close ()V
 	public fun entries ()Ljava/util/List;
@@ -278,11 +301,16 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/InitramfsReader 
 }
 
 public final class io/github/yuroyami/archivekodec/archive/cpio/InitramfsSegment {
+	public final fun getCodec ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public final fun getEndOffset ()J
 	public final fun getEntries ()Ljava/util/List;
 	public final fun getHasTrailer ()Z
 	public final fun getStartOffset ()J
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cpio/StopRead : io/github/yuroyami/archivekodec/base/ArchiveException {
+	public fun <init> ()V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/tar/TarReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {

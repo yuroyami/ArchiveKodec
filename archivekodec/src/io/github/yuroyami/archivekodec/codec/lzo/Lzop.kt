@@ -47,8 +47,15 @@ internal object Lzop {
         return decode(input, sink, limits) { input.streamPosition }
     }
 
+    /** Decode the one file at the start of [source] to [sink]; return the bytes of [source] it took. */
+    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = SourceBuffer(source)
+        decode(input, sink, limits, member = true) { input.streamPosition }
+        return input.streamPosition
+    }
+
     /** The decoder; [compressed] gives the compressed size the ratio limit is measured against. */
-    private fun decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, compressed: () -> Long): Long {
+    private fun decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean = false, compressed: () -> Long): Long {
         limits.checkOutputSize(0)
         val magic = ByteArray(MAGIC.size)
         if (!input.ensure(MAGIC.size)) throw ArchiveFormatException("lzop: missing magic", 0)
@@ -128,7 +135,7 @@ internal object Lzop {
             sink.write(block, 0, block.size)
             total += size
         }
-        if (!input.atEnd()) throw ArchiveFormatException("lzop: bytes follow the end", input.streamPosition)
+        if (!member && !input.atEnd()) throw ArchiveFormatException("lzop: bytes follow the end", input.streamPosition)
         return total
     }
 

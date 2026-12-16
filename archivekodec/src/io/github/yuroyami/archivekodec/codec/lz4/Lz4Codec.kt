@@ -17,8 +17,9 @@ import io.github.yuroyami.archivekodec.codec.EncoderSession
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.LZ4`. */
-internal object Lz4Decoding : Decoder {
+internal object Lz4Decoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.LZ4
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Lz4.frameDecompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.frameDecompress(source, sink, limits)

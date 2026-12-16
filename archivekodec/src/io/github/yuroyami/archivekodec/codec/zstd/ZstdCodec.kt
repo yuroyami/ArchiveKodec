@@ -16,8 +16,9 @@ import io.github.yuroyami.archivekodec.codec.EncoderSession
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.ZSTD`. */
-internal object ZstdDecoding : Decoder {
+internal object ZstdDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.ZSTD
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = ZstdDecoder.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = ZstdDecoder.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = ZstdDecoder.decompress(source, sink, limits)
 }

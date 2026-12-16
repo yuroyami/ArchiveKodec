@@ -64,6 +64,19 @@ internal object LzmaAlone {
      */
     fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val produced = decodeStream(input, sink, limits)
+        if (!input.atEnd()) throw ArchiveFormatException("LZMA: trailing bytes after stream", input.streamPosition)
+        return produced
+    }
+
+    /** Decode the one stream at the start of [source] to [sink]; return the bytes of [source] it took. */
+    fun decodeMember(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        decodeStream(input, sink, limits)
+        return input.streamPosition
+    }
+
+    private fun decodeStream(input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
         val header = ByteArray(13)
         input.readFully(header, 0, 13, "LZMA header")
         val properties = LzmaProperties.of(header[0].toInt() and 0xFF, 0)
@@ -82,7 +95,6 @@ internal object LzmaAlone {
         decodeLzma(rc, LzmaModel.checked(properties, limits), out, size, dictionary, markerAllowed = true)
         rc.release()
         out.flush()
-        if (!input.atEnd()) throw ArchiveFormatException("LZMA: trailing bytes after stream", input.streamPosition)
         return out.produced
     }
 

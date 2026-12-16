@@ -17,8 +17,9 @@ import io.github.yuroyami.archivekodec.codec.EncoderSession
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.LZMA`. */
-internal object LzmaDecoding : Decoder {
+internal object LzmaDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.LZMA
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = LzmaAlone.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = LzmaAlone.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzma.LzmaAlone.decompress(source, sink, limits)
 }
@@ -55,8 +56,9 @@ internal object Lzma2Codec : Codec, BuiltinCodec, Decoder by Lzma2Decoding, Enco
 }
 
 /** The implementation of `Codecs.XZ`. */
-internal object XzDecoding : Decoder {
+internal object XzDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.XZ
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Xz.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Xz.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Xz.decompress(source, sink, limits)
 }

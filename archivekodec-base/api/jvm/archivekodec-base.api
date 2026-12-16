@@ -379,6 +379,10 @@ public final class io/github/yuroyami/archivekodec/codec/EncoderSession$DefaultI
 	public static fun write (Lio/github/yuroyami/archivekodec/codec/EncoderSession;[B)V
 }
 
+public abstract interface class io/github/yuroyami/archivekodec/codec/MemberDecoder {
+	public abstract fun decodeMember (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+}
+
 public abstract interface class io/github/yuroyami/archivekodec/codec/MethodDecoder {
 	public abstract fun decode (Lio/github/yuroyami/archivekodec/codec/MethodInput;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
 	public fun decodeToArray (Lio/github/yuroyami/archivekodec/codec/MethodInput;)[B

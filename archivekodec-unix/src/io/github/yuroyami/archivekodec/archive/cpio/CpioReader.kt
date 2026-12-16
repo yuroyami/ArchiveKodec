@@ -27,6 +27,11 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.jvm.JvmSynthetic
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.MemberDecoder
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
  * cpio reader for the two portable ASCII dialects, `newc`/`crc` (magic 070701/070702,
@@ -50,6 +55,8 @@ public class CpioReader private constructor(
     private val nameDecoder: ArchiveNameDecoder,
     override val limits: ArchiveLimits,
     private val initramfs: Boolean,
+    /** For an initramfs, the decoders of its compressed segments; null refuses them. */
+    private val decoders: CodecRegistry? = null,
 ) : ArchiveReader {
     public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) :
         this(source, nameDecoder, limits, false)
@@ -72,9 +79,19 @@ public class CpioReader private constructor(
     }
     private data class Directory(
         val entries: List<ArchiveEntry>, val groups: List<Group>, val segments: List<InitramfsSegment>,
+        /** For an entry of a compressed initramfs segment, where to decode it from; null for a stored one. */
+        val compressed: List<Compressed?>,
     )
     private data class ParsedRecord(val endOffset: Long, val trailer: Boolean)
-    private data class SegmentBounds(val start: Long, val end: Long, val first: Int, val last: Int, val trailer: Boolean)
+    private data class SegmentBounds(
+        val start: Long, val end: Long, val first: Int, val last: Int, val trailer: Boolean, val codec: CodecId? = null,
+    )
+
+    /** A compressed initramfs segment: one stream of [codec] from [start] to [end]. */
+    private class CompressedSegment(val start: Long, val end: Long, val codec: CodecId, val decoder: MemberDecoder)
+
+    /** An entry of [segment]: it reads the data of the entry at [payload] there, unless [refusal] refuses it. */
+    private class Compressed(val segment: CompressedSegment, val payload: Int, val refusal: ArchiveException?)
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
@@ -100,7 +117,52 @@ public class CpioReader private constructor(
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "cpio")
+        directory.compressed[listed.slotIn(this)]?.let { compressed ->
+            return withEntryContext(listed.name, listed.dataOffset) {
+                requireByteArraySize(listed.size, listed.dataOffset)
+                val out = ByteArrayBuilder(minOf(listed.size, 1L shl 16).toInt().coerceAtLeast(16))
+                readCompressed(listed, compressed, { b, o, n -> out.append(b, o, n) }, limits)
+                out.takeByteArray()
+            }
+        }
         return readListed(listed, directory.groups[listed.slotIn(this)], limits)
+    }
+
+    /**
+     * Decode the entry's segment again, from its start up to the entry whose data it reads, and
+     * pass that data to [sink]: memory stays near the decoder's window and one header.
+     */
+    private fun readCompressed(listed: ArchiveEntry, compressed: Compressed, sink: ByteSink, limits: ArchiveLimits): Long {
+        compressed.refusal?.let { throw it }
+        limits.checkOutputSize(listed.size)
+        if (listed.isDirectory || listed.size == 0L) return 0L
+        var written = 0L
+        val out = ByteSink { bytes, offset, length ->
+            limits.checkOutputSize(written + length)
+            sink.write(bytes, offset, length)
+            written += length
+        }
+        val segment = compressed.segment
+        val pass = CpioForwardRead(compressed.payload, out, this.limits, nameDecoder, sequence = true)
+        try {
+            segment.decoder.decodeMember(range(segment.start, segment.end), pass.sink, this.limits)
+            pass.sink.finish()
+        } catch (error: ArchiveException) {
+            if (!pass.stopped(error)) throw error
+        }
+        return written
+    }
+
+    /** The source's bytes from [start] to [end], read forward. */
+    private fun range(start: Long, end: Long): ByteSource {
+        var position = start
+        return ByteSource { into, offset, length ->
+            if (position >= end) return@ByteSource -1
+            val n = source.read(position, into, offset, minOf(length.toLong(), end - position).toInt())
+            if (n <= 0) throw ArchiveFormatException("initramfs: source returned $n bytes", position)
+            position += n
+            n
+        }
     }
 
     /**
@@ -112,6 +174,9 @@ public class CpioReader private constructor(
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "cpio")
+        directory.compressed[listed.slotIn(this)]?.let { compressed ->
+            return withEntryContext(listed.name, listed.dataOffset) { readCompressed(listed, compressed, sink, limits) }
+        }
         val group = directory.groups[listed.slotIn(this)]
         return withEntryContext(listed.name, listed.dataOffset) {
             val source = ownedSource.source
@@ -157,6 +222,7 @@ public class CpioReader private constructor(
         val records = ArrayList<Pair<Record, Group>>()
         val links = HashMap<LinkKey, Group>()
         val bounds = ArrayList<SegmentBounds>()
+        val compressed = HashMap<Int, Compressed>()
         val paddingBuffer = if (initramfs) ByteArray(110) else null
         var pos = 0L
         var segmentStart: Long? = null
@@ -171,7 +237,37 @@ public class CpioReader private constructor(
                 if (pos == total) break
             }
             val prefix = source.readFully(pos, minOf(6L, total - pos).toInt())
-            if (initramfs) rejectCompression(prefix, pos)
+            val compression = if (initramfs) compression(prefix) else null
+            if (compression != null) {
+                // A plain segment without a trailer ends where the compressed one starts.
+                if (segmentStart != null) {
+                    bounds.add(SegmentBounds(segmentStart, recordEnd, segmentFirst, records.size, false))
+                    segmentStart = null
+                    links.clear()
+                }
+                if (bounds.size >= limits.maxSegments) {
+                    throw DecompressionBombException("initramfs: segment count exceeds limit ${limits.maxSegments}", pos, null, null)
+                }
+                val decoder = memberDecoder(pos, compression)
+                val listing = CpioForwardListing(limits, nameDecoder, sequence = true)
+                val end = pos + withEntryContext("${compression.second} segment", pos) {
+                    decoder.decodeMember(range(pos, total), listing.sink, limits)
+                }
+                val result = withEntryContext("${compression.second} segment", pos) { listing.finish() }
+                val first = records.size
+                limits.checkEntryCount(first + result.entries.size)
+                val stored = CompressedSegment(pos, end, compression.first, decoder)
+                for ((index, entry) in result.entries.withIndex()) {
+                    // Entries of a compressed segment are located at the segment's start.
+                    val record = Record(entry.locatedAt(pos), entry.size, (entry.unixMode ?: 0).toLong() and 0xF000L, pos, null, pos)
+                    records.add(record to Group(record))
+                    compressed[first + index] = Compressed(stored, result.payloads[index], result.refusals[index])
+                }
+                bounds.add(SegmentBounds(pos, end, first, records.size, listing.endedWithTrailer, compression.first))
+                pos = end
+                recordEnd = pos
+                continue
+            }
             if (isBinaryCpioMagic(prefix)) {
                 if (initramfs) throw ArchiveUnsupportedException("initramfs: old binary cpio is not supported; expected newc/crc", pos)
                 val parsed = parseBinary(pos, littleEndian = prefix[0] == 0xc7.toByte(), records, links)
@@ -219,9 +315,9 @@ public class CpioReader private constructor(
         }
         val issued = entries.issuedBy(this, limits)
         val segments = bounds.map { b ->
-            InitramfsSegment(b.start, b.end, b.trailer, ReadOnlyList(issued.subList(b.first, b.last)))
+            InitramfsSegment(b.start, b.end, b.trailer, ReadOnlyList(issued.subList(b.first, b.last)), b.codec)
         }
-        return Directory(issued, groups, ReadOnlyList(segments))
+        return Directory(issued, groups, ReadOnlyList(segments), List(issued.size) { compressed[it] })
     }
 
     private fun skipZeros(start: Long, total: Long, buffer: ByteArray): Long {
@@ -239,20 +335,29 @@ public class CpioReader private constructor(
         return pos
     }
 
-    private fun rejectCompression(prefix: ByteArray, offset: Long) {
+    /** The codec and name of a compressed segment that starts with [prefix], as the kernel recognizes them; null for none. */
+    private fun compression(prefix: ByteArray): Pair<CodecId, String>? {
         fun starts(vararg bytes: Int): Boolean = prefix.size >= bytes.size &&
             bytes.indices.all { prefix[it].toInt() and 255 == bytes[it] }
-        val name = when {
-            starts(0x1f, 0x8b) || starts(0x1f, 0x9e) -> "gzip"
-            starts(0x42, 0x5a, 0x68) -> "bzip2"
-            starts(0xfd, 0x37, 0x7a, 0x58, 0x5a, 0) -> "xz"
-            starts(0x5d, 0) -> "LZMA"
-            starts(0x89, 0x4c, 0x5a, 0x4f) -> "LZO"
-            starts(0x02, 0x21, 0x4c, 0x18) || starts(0x04, 0x22, 0x4d, 0x18) -> "LZ4"
-            starts(0x28, 0xb5, 0x2f, 0xfd) -> "Zstandard"
-            else -> return
+        return when {
+            starts(0x1f, 0x8b) || starts(0x1f, 0x9e) -> CodecId.GZIP to "gzip"
+            starts(0x42, 0x5a, 0x68) -> CodecId.BZIP2 to "bzip2"
+            starts(0xfd, 0x37, 0x7a, 0x58, 0x5a, 0) -> CodecId.XZ to "xz"
+            starts(0x5d, 0) -> CodecId.LZMA to "LZMA"
+            starts(0x89, 0x4c, 0x5a, 0x4f) -> CodecId.LZOP to "LZO"
+            starts(0x02, 0x21, 0x4c, 0x18) || starts(0x04, 0x22, 0x4d, 0x18) -> CodecId.LZ4 to "LZ4"
+            starts(0x28, 0xb5, 0x2f, 0xfd) -> CodecId.ZSTD to "Zstandard"
+            else -> null
         }
-        throw ArchiveUnsupportedException("initramfs: $name compressed segments are not supported", offset)
+    }
+
+    /** The decoder for a compressed segment at [offset], or a refusal naming what is missing. */
+    private fun memberDecoder(offset: Long, compression: Pair<CodecId, String>): MemberDecoder {
+        val (codec, name) = compression
+        val registry = decoders ?: throw ArchiveUnsupportedException(
+            "initramfs: $name compressed segments need decoders; open with a CodecRegistry such as Codecs.REGISTRY", offset)
+        return registry.decoder(codec) as? MemberDecoder
+            ?: throw ArchiveUnsupportedException("initramfs: no $name decoder that can read one segment is registered", offset)
     }
 
     /** newc/crc: 6-byte magic + 13 × 8 hex fields = 110-byte header; 4-byte padding. */
@@ -448,8 +553,9 @@ public class CpioReader private constructor(
         private val TRAILER_BYTES = "TRAILER!!!".encodeToByteArray()
 
         @JvmSynthetic
-        internal fun initramfs(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits): CpioReader =
-            CpioReader(source, nameDecoder, limits, true)
+        internal fun initramfs(
+            source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits, decoders: CodecRegistry?,
+        ): CpioReader = CpioReader(source, nameDecoder, limits, true, decoders)
     }
 }
 

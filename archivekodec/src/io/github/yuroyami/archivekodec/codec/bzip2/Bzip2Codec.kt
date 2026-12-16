@@ -16,8 +16,9 @@ import io.github.yuroyami.archivekodec.codec.EncoderSession
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.BZIP2`. */
-internal object Bzip2Decoding : Decoder {
+internal object Bzip2Decoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.BZIP2
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Bzip2Decoder.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Bzip2Decoder.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Bzip2Decoder.decompress(source, sink, limits)
 }

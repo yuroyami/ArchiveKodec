@@ -20,8 +20,9 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.GZIP`. */
-internal object GzipDecoding : Decoder {
+internal object GzipDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id: CodecId = CodecId.GZIP
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Gzip.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Gzip.decompress(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Gzip.decompressTo(data, limits, sink)

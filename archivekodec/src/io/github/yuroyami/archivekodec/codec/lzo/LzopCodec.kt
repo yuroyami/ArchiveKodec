@@ -12,8 +12,9 @@ import io.github.yuroyami.archivekodec.codec.Encoder
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The implementation of `Codecs.LZOP`. */
-internal object LzopDecoding : Decoder {
+internal object LzopDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
     override val id = CodecId.LZOP
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decompress(source, sink, limits)
 }

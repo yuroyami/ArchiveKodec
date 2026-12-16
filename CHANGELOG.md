@@ -2,6 +2,19 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: `ArchiveKodec.open` reads a TAR or cpio archive inside a compression layer forward when
+  the layer decodes to more than 8 MiB: it lists in one decoding pass and reads an entry, or a
+  `readEach` run, in another, holding the decoder's window and one header instead of the decoded
+  archive. `open(source)` no longer reads a compressed source into memory first. Other inner
+  formats, and TAR sparse members, are still decoded whole under `maxUncompressedBytes`. A
+  128 MiB member of a `.tar.gz`, `.tar.xz`, `.tar.zst` or `.cpio.bz2` reads in a 40 MiB heap.
+- Added: `CpioStreamSink` and `CpioStreamVisitor`, the push-side cpio parser, as `TarStreamSink`
+  is for TAR.
+- Added: `InitramfsReader(source, nameDecoder, limits, decoders)` reads compressed segments
+  (gzip, bzip2, LZMA, xz, lzop, LZ4 legacy or frame, zstd) with the decoders of a `CodecRegistry`,
+  as the kernel unpacks them; `InitramfsSegment.codec` names a segment's compression. Reading an
+  entry decodes its segment again up to the entry. Without decoders, a compressed segment is
+  refused as before.
 - Added: `RandomAccessSink` in `archivekodec-archive-api`, a destination that takes writes at any
   offset for writers that fill in a header after its data, with `ByteArrayRandomAccessSink`,
   `sinkAt(offset)` for a sequential `ByteSink` into it, and `FileRandomAccessSink` in

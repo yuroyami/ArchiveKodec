@@ -86,6 +86,10 @@ abstract interface io.github.yuroyami.archivekodec.codec/EncoderSession { // io.
     open fun write(kotlin/ByteArray) // io.github.yuroyami.archivekodec.codec/EncoderSession.write|write(kotlin.ByteArray){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.codec/MemberDecoder { // io.github.yuroyami.archivekodec.codec/MemberDecoder|null[0]
+    abstract fun decodeMember(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/MemberDecoder.decodeMember|decodeMember(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.codec/MethodDecoder { // io.github.yuroyami.archivekodec.codec/MethodDecoder|null[0]
     abstract val id // io.github.yuroyami.archivekodec.codec/MethodDecoder.id|{}id[0]
         abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/MethodDecoder.id.<get-id>|<get-id>(){}[0]

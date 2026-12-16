@@ -133,6 +133,16 @@ internal object Xz {
         return written
     }
 
+    /** Decode the one stream at the start of [source] to [sink]; return the bytes of [source] it took. */
+    fun decodeMember(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        var blockSink: io.github.yuroyami.archivekodec.codec.ByteSink = sink
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = { b, o, n -> blockSink.write(b, o, n) })
+        out.compressedProgress = { input.streamPosition }
+        decodeStream(input, out, sink, limits) { blockSink = it }
+        return input.streamPosition
+    }
+
     /** One stream from [input]; [route] points the output at each block's filters and check. */
     private fun decodeStream(
         input: io.github.yuroyami.archivekodec.codec.SourceBuffer, out: LzOutput,

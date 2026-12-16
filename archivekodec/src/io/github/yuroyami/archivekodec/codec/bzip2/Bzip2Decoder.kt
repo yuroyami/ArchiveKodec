@@ -44,6 +44,16 @@ internal object Bzip2Decoder {
         return out.finish()
     }
 
+    /** Decode the one stream at the start of [source] to [sink]; return the bytes of [source] it took. */
+    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        limits.checkOutputSize(0)
+        val bits = BitReader(SourceBuffer(source))
+        val out = Output(limits, Int.MAX_VALUE, sink) { bits.bytePosition }
+        decodeStream(bits, out)
+        out.finish()
+        return bits.bytePosition
+    }
+
     private fun decodeAll(bits: BitReader, out: Output) {
         var streams = 0
         while (streams == 0 || !bits.atEnd()) {

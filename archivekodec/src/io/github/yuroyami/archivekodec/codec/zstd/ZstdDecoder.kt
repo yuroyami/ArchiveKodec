@@ -69,8 +69,16 @@ internal object ZstdDecoder {
      * at most 128 KiB, is read as it is needed, and output leaves through a window of the
      * frame's window size, which [ArchiveLimits.maxDecoderMemory] bounds.
      */
-    fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+    fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = frames(SourceBuffer(source), sink, limits, member = false)
+
+    /** Decode the one frame at the start of [source] to [sink], after any skippable frames; return the bytes of [source] it took. */
+    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
+        frames(input, sink, limits, member = true)
+        return input.streamPosition
+    }
+
+    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean): Long {
         val begin = input.streamPosition
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink)
         out.compressedProgress = { input.streamPosition - begin }
@@ -92,6 +100,7 @@ internal object ZstdDecoder {
             } else {
                 if (value != ZSTD_MAGIC) throw ArchiveFormatException("zstd: invalid frame magic", at)
                 Frame(ByteArray(0), 0, out, limits, input).decode()
+                if (member) { frames++; break }
             }
             frames++
         }

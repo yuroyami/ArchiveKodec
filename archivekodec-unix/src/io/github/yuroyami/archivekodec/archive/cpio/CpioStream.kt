@@ -499,6 +499,10 @@ public class CpioStreamSink @JvmOverloads public constructor(
     /** Called after each trailer when [sequence] is on. */
     internal var onTrailer: (() -> Unit)? = null
 
+    /** True once the sink ended at a trailer, not at the end of the input. */
+    internal var endedAtTrailer: Boolean = false
+        private set
+
     /**
      * For a reader that refuses a damaged entry only when it is read, as [CpioReader] does: when
      * set, a crc record with a body that does not match its sum is reported here, after its data
@@ -581,6 +585,7 @@ public class CpioStreamSink @JvmOverloads public constructor(
                     resuming = true
                     continue
                 }
+                endedAtTrailer = !reader.atInputEnd
                 ended = true
                 return
             }
