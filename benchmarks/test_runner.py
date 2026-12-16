@@ -35,8 +35,8 @@ def fixture():
     runtimes = [dict(platform=target, codecs=codecs) for target in ("jvm", "js")]
     calibration = [dict(platform=target, position=position, cpu_ns_per_call=[1000.0] * 3)
                    for target in ("jvm", "js") for position in ("first", "last")]
-    return dict(schema=2, corpus_version=1, profile="smoke", max_slowdown=dict(jvm=1.0, js=1.5),
-                max_mean_slowdown=dict(jvm=0.10, js=0.10),
+    return dict(schema=2, corpus_version=1, profile="smoke", max_slowdown=dict(jvm=1.5, js=1.5),
+                max_mean_slowdown=dict(jvm=0.15, js=0.15), per_operation_min_bytes=dict(jvm=0, js=65536),
                 runtimes=runtimes, results=rows, calibration=calibration)
 
 
@@ -49,9 +49,9 @@ class SmokeGateTest(unittest.TestCase):
     def test_fails_one_operation_over_its_platform_limit(self):
         baseline = fixture()
         current = copy.deepcopy(baseline)
-        slow_down(current["results"][0], 1.9)
+        slow_down(current["results"][0], 2.4)
         compare(current, baseline)
-        slow_down(current["results"][0], 2.1 / 1.9)
+        slow_down(current["results"][0], 2.6 / 2.4)
         with self.assertRaisesRegex(ValueError, "regression"):
             compare(current, baseline)
 
@@ -60,8 +60,19 @@ class SmokeGateTest(unittest.TestCase):
         current = copy.deepcopy(baseline)
         for row in current["results"]:
             if row["platform"] == "js":
-                slow_down(row, 1.12)
+                slow_down(row, 1.17)
         with self.assertRaisesRegex(ValueError, "js geometric mean"):
+            compare(current, baseline)
+
+    def test_small_node_inputs_count_only_in_the_mean(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        small = next(row for row in current["results"] if row["platform"] == "js" and row["bytes"] == 1024)
+        slow_down(small, 5.0)
+        compare(current, baseline)
+        large = next(row for row in current["results"] if row["platform"] == "js" and row["bytes"] == 65536)
+        slow_down(large, 5.0)
+        with self.assertRaisesRegex(ValueError, "js/.*/65536"):
             compare(current, baseline)
 
     def test_calibration_cancels_a_slower_machine(self):
@@ -137,6 +148,19 @@ class SmokeGateTest(unittest.TestCase):
         report["results"] = [row for row in report["results"] if row["operation"] != "zstd.decode.reference"]
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             validate(report)
+
+    def test_a_run_of_some_platforms_compares_with_those_of_the_baseline(self):
+        baseline = fixture()
+        report = copy.deepcopy(baseline)
+        for field in ("results", "calibration", "runtimes"):
+            report[field] = [row for row in report[field] if row["platform"] == "jvm"]
+        self.assertEqual(["jvm"], list(compare(report, baseline)))
+        node_only = copy.deepcopy(baseline)
+        for field in ("results", "calibration", "runtimes"):
+            node_only[field] = [row for row in node_only[field] if row["platform"] == "js"]
+        self.assertEqual(["js"], list(compare(node_only, baseline)))
+        with self.assertRaisesRegex(ValueError, "baseline only"):
+            compare(baseline, report)
 
     def test_committed_reference_inputs_match_the_manifest(self):
         check_references()

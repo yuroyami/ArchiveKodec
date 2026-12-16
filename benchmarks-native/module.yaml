@@ -1,0 +1,11 @@
+# Runs the benchmarks of the benchmarks module on linux. Not published. benchmarks/run.py starts it.
+product:
+  type: linux/app
+  platforms: [ linuxX64 ]
+
+dependencies:
+  - //benchmarks
+
+settings:
+  kotlin:
+    version: 2.5.0

@@ -26,6 +26,16 @@ JDK_OPERATIONS = {"jdk.deflate.decode", "jdk.crc32", "jdk.crc32c", "jdk.adler32"
 REQUIRED_CODECS = {"deflate", "deflate64", "bzip2", "lzma", "lzma2", "xz", "lzip", "zstd", "brotli", "ppmd",
                    "gzip", "zlib", "lz4", "snappy", "snappy-framed", "lzw", "packbits", "palmdoc", "compress", "lzop"}
 SCHEMA = 2
+# The codec suite runs on all four; the crypto suite on the JVM and Node.
+PLATFORMS = ("jvm", "js", "wasmJs", "linuxX64")
+CRYPTO_PLATFORMS = ("jvm", "js")
+# Limits measured on a shared cloud worker over two pairs of identical runs. After one re-run, single operations
+# still varied up to 1.9x on the JVM, 1.6x native and 2.2x on Kotlin/Wasm. Kotlin/JS inputs of 1 KiB and less
+# were bimodal, 0.2x to 5x, as V8 tiers code differently from one process to the next, so those count only in the
+# mean; its 64 KiB cases varied up to 2x. Each platform's geometric mean stayed within 9%.
+MAX_SLOWDOWN = {target: 1.5 for target in PLATFORMS}
+MAX_MEAN_SLOWDOWN = {target: 0.15 for target in PLATFORMS}
+PER_OPERATION_MIN_BYTES = {"jvm": 0, "js": 65536, "wasmJs": 0, "linuxX64": 0}
 # The crypto suite has no committed baseline. Throughput cases report MB/s, key derivations ms per call.
 CRYPTO_THROUGHPUT = {"aes128.ecb", "aes256.ecb", "aes256.cbc.decrypt", "hmac.sha1",
                      "winzip.aes256.write", "winzip.aes256.read"}
@@ -49,6 +59,10 @@ def operations(codecs, rows, target):
     return expected
 
 
+def platforms(report):
+    return tuple(target for target in PLATFORMS if any(meta["platform"] == target for meta in report["runtimes"]))
+
+
 def validate(report):
     """Reject partial runs, duplicate measurements, invalid timers or corpus drift."""
     profile = report["profile"]
@@ -58,14 +72,17 @@ def validate(report):
         raise ValueError("Unknown report or corpus version")
     codec_lists = {tuple(meta["codecs"]) for meta in report["runtimes"]}
     if len(codec_lists) != 1:
-        raise ValueError(f"JVM and Node registries differ: {sorted(codec_lists)}")
+        raise ValueError(f"The platforms' registries differ: {sorted(codec_lists)}")
     codecs = set(next(iter(codec_lists)))
     if not REQUIRED_CODECS <= codecs:
         raise ValueError(f"Codecs missing from the registry: {sorted(REQUIRED_CODECS - codecs)}")
     sizes = (100, 1024, 65536) if profile == "smoke" else (100, 1024, 65536, 4194304)
     rows = report["results"]
     expected = set()
-    for target in ("jvm", "js"):
+    targets = platforms(report)
+    if not targets or len(targets) != len(report["runtimes"]):
+        raise ValueError("Unknown, duplicate or no platforms")
+    for target in targets:
         names = operations(codecs, rows, target)
         for size in sizes:
             for corpus in ("text", "random", "runs"):
@@ -76,13 +93,14 @@ def validate(report):
     manifest = json.loads((REFERENCE / "manifest.json").read_text())
     for entry in manifest["files"]:
         if entry["codec"] in codecs and entry["bytes"] in sizes:
-            for target in ("jvm", "js"):
+            for target in targets:
                 expected.add((target, entry["codec"] + ".decode.reference", entry["corpus"], entry["bytes"]))
     if not codecs <= {entry["codec"] for entry in manifest["files"]} | set(manifest["without_reference"]):
         raise ValueError("Every codec needs a reference input or a reason in benchmarks/reference/manifest.json")
-    if ({name for _, name, _, _ in expected if not name.startswith("jdk.")}
-            != {name for platform, name, _, _ in expected if platform == "js"}):
-        raise ValueError("JVM and Node measured different operations")
+    common = {name for _, name, _, _ in expected if not name.startswith("jdk.")}
+    if any(common != {name for platform, name, _, _ in expected if platform == target and not name.startswith("jdk.")}
+           for target in targets):
+        raise ValueError("The platforms measured different operations")
     actual = {key(row) for row in rows}
     if len(actual) != len(rows) or actual != expected:
         raise ValueError(f"Incomplete or duplicate results: {len(rows)} rows, expected {len(expected)}; "
@@ -103,7 +121,7 @@ def validate(report):
                 or len(times) != (3 if profile == "smoke" else 5)
                 or any(not math.isfinite(value) or value <= 0 for value in times)
                 or not math.isclose(speed, row["bytes"] * 1000 / min(times), rel_tol=1e-9)
-                or (allocated is None) != (row["platform"] == "js") or (allocated is not None and allocated < 0)
+                or (allocated is None) != (row["platform"] != "jvm") or (allocated is not None and allocated < 0)
                 or (output is None) != (row["operation"].split(".")[0] in CHECKSUMS or row["operation"] in
                                         {"jdk.crc32", "jdk.crc32c", "jdk.adler32"})
                 or (row["operation"].endswith(".decode") and output != row["bytes"])):
@@ -111,7 +129,7 @@ def validate(report):
         corpus_key = row["corpus"], row["bytes"]
         previous = digests.setdefault(corpus_key, row["crc32"])
         if previous != row["crc32"]:
-            raise ValueError(f"JVM/Node corpora differ: {corpus_key}")
+            raise ValueError(f"The platforms' corpora differ: {corpus_key}")
     return {key(row): row for row in rows}
 
 
@@ -125,6 +143,14 @@ def calibration(report, target):
 
 def slowdowns(report, baseline):
     """Per operation, how much slower it is than the baseline, after dividing both by their calibration."""
+    if not set(platforms(report)) <= set(platforms(baseline)):
+        raise ValueError(f"The report covers {platforms(report)}, the baseline only {platforms(baseline)}")
+    if platforms(report) != platforms(baseline):
+        # A run of some platforms (--platforms) is compared with those platforms of the baseline.
+        kept = set(platforms(report))
+        baseline = dict(baseline, runtimes=[meta for meta in baseline["runtimes"] if meta["platform"] in kept],
+                        results=[row for row in baseline["results"] if row["platform"] in kept],
+                        calibration=[row for row in baseline["calibration"] if row["platform"] in kept])
     current = validate(report)
     previous = validate(baseline)
     if report["profile"] != baseline["profile"]:
@@ -132,7 +158,7 @@ def slowdowns(report, baseline):
     if current.keys() != previous.keys():
         raise ValueError(f"The operations differ from the baseline; record a new one. Missing "
                          f"{sorted(previous.keys() - current.keys())}, new {sorted(current.keys() - previous.keys())}")
-    scale = {target: calibration(report, target) / calibration(baseline, target) for target in ("jvm", "js")}
+    scale = {target: calibration(report, target) / calibration(baseline, target) for target in platforms(report)}
     result = {}
     for identity, row in current.items():
         old = previous[identity]
@@ -145,12 +171,15 @@ def slowdowns(report, baseline):
 def failures(ratios, baseline):
     """Operations over their platform's limit, and the platforms whose geometric mean is over its limit."""
     limits, mean_limits = baseline["max_slowdown"], baseline["max_mean_slowdown"]
-    for target in ("jvm", "js"):
+    targets = sorted({identity[0] for identity in ratios})
+    for target in targets:
         if not 0 < mean_limits[target] <= limits[target]:
             raise ValueError("Baseline limits must satisfy 0 < max_mean_slowdown <= max_slowdown for each platform")
-    slow = sorted(identity for identity, ratio in ratios.items() if ratio > 1 + limits[identity[0]])
+    minimum = baseline.get("per_operation_min_bytes", {})
+    slow = sorted(identity for identity, ratio in ratios.items()
+                  if ratio > 1 + limits[identity[0]] and identity[3] >= minimum.get(identity[0], 0))
     means = {}
-    for target in ("jvm", "js"):
+    for target in targets:
         values = [ratio for identity, ratio in ratios.items() if identity[0] == target]
         means[target] = math.exp(sum(math.log(ratio) for ratio in values) / len(values))
     return slow, means, sorted(target for target, mean in means.items() if mean > 1 + mean_limits[target])
@@ -174,7 +203,7 @@ def validate_crypto(report):
     """Reject a crypto run with missing operations or invalid timings."""
     sizes = (65536,) if report["profile"] == "smoke" else (65536, 4194304)
     expected = set()
-    for target in ("jvm", "js"):
+    for target in CRYPTO_PLATFORMS:
         throughput = CRYPTO_THROUGHPUT | (CRYPTO_JDK if target == "jvm" else set())
         expected.update((target, operation, size) for operation in throughput for size in sizes)
         expected.update((target, operation, 0) for operation in CRYPTO_PER_CALL)
@@ -225,14 +254,30 @@ def check_references():
             raise ValueError(f"benchmarks/reference/{entry['file']} differs from manifest.json; run make.py")
 
 
-def run_harness(kotlin, environment):
-    """Run the JVM and then the Node harness; return their results, metadata and calibration lines."""
-    runs = {
-        "JVM": [kotlin, "run", "-m", "benchmarks-jvm", "--jvm-args=-Xmx2g"],
-        "Node": [node(), str(ROOT / "build/artifacts/CompiledWebArtifact/benchmarks-jsjsrelease/kotlin-output/benchmarks-js.mjs")],
+BUILDS = {
+    "jvm": ["build", "-m", "benchmarks-jvm"],
+    "js": ["task", ":benchmarks-js:linkJs"],
+    "wasmJs": ["task", ":benchmarks-wasm:buildWasmJsAppWasmJsRelease"],
+    "linuxX64": ["task", ":benchmarks-native:linkLinuxX64Release"],
+}
+
+
+def build(kotlin, environment, targets):
+    for target in targets:
+        subprocess.run([kotlin, *BUILDS[target]], cwd=ROOT, env=environment, check=True)
+
+
+def run_harness(kotlin, environment, targets):
+    """Run each platform's harness in turn; return their results, metadata and calibration lines."""
+    commands = {
+        "jvm": [kotlin, "run", "-m", "benchmarks-jvm", "--jvm-args=-Xmx2g"],
+        "js": [node(), str(ROOT / "build/artifacts/CompiledWebArtifact/benchmarks-jsjsrelease/kotlin-output/benchmarks-js.mjs")],
+        "wasmJs": [node(), str(ROOT / "build/artifacts/CompiledWebArtifact/benchmarks-wasmwasmJsrelease/kotlin-output/benchmarks-wasm.mjs")],
+        "linuxX64": [str(ROOT / "build/tasks/_benchmarks-native_linkLinuxX64Release/benchmarks-native.kexe")],
     }
     results, metadata, calibrations = [], [], []
-    for name, command in runs.items():
+    for name in targets:
+        command = commands[name]
         with subprocess.Popen(command, cwd=ROOT, env=environment, stdout=subprocess.PIPE,
                               stderr=subprocess.STDOUT, text=True, bufsize=1) as process:
             for line in process.stdout:
@@ -252,7 +297,7 @@ def merge_rerun(report, rerun_results, rerun_calibration):
     """Replace each re-run operation with its second run when that one is faster after calibration."""
     merged = json.loads(json.dumps(report))
     scale = {}
-    for target in ("jvm", "js"):
+    for target in platforms(report):
         runs = [min(row["cpu_ns_per_call"]) for row in rerun_calibration if row["platform"] == target]
         if runs:
             scale[target] = (sum(runs) / len(runs)) / calibration(report, target)
@@ -272,7 +317,8 @@ def merge_rerun(report, rerun_results, rerun_calibration):
 
 def rerun_slow(kotlin, environment, slow, report, baseline):
     only = ",".join(f"{operation}|{corpus}|{size}" for _, operation, corpus, size in slow)
-    results, _, calibrations = run_harness(kotlin, dict(environment, BENCHMARK_ONLY=only))
+    targets = [target for target in PLATFORMS if any(identity[0] == target for identity in slow)]
+    results, _, calibrations = run_harness(kotlin, dict(environment, BENCHMARK_ONLY=only), targets)
     wanted = set(slow)
     return merge_rerun(report, [row for row in results if key(row) in wanted], calibrations)
 
@@ -284,6 +330,9 @@ def main():
                         help="codecs (the default, with the committed baseline) or crypto (encryption costs, no baseline)")
     parser.add_argument("--check", action="store_true", help="Compare smoke results with the committed baseline")
     parser.add_argument("--record-baseline", action="store_true", help="Deliberately replace the smoke baseline")
+    parser.add_argument("--platforms", default=",".join(PLATFORMS),
+                        help=f"Comma-separated platforms for the codecs suite (default: {','.join(PLATFORMS)}); "
+                             "the crypto suite runs on the JVM and Node")
     parser.add_argument("--output", type=Path, help="Where to save the report (default: benchmarks/build/<suite>.json, "
                                                      "or results.json for the codecs suite)")
     args = parser.parse_args()
@@ -295,18 +344,23 @@ def main():
         parser.error("Baseline checks and updates require the smoke profile")
     if args.check and args.record_baseline:
         parser.error("Checking and replacing the baseline are separate operations")
+    targets = CRYPTO_PLATFORMS if args.suite == "crypto" else tuple(args.platforms.split(","))
+    if not targets or not set(targets) <= set(PLATFORMS):
+        parser.error(f"--platforms takes any of {', '.join(PLATFORMS)}")
+    if args.record_baseline and set(targets) != set(PLATFORMS):
+        parser.error("A baseline covers every platform")
+    targets = tuple(target for target in PLATFORMS if target in targets)
     check_references()
     kotlin = str(ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin"))
     environment = dict(os.environ, BENCHMARK_PROFILE=args.profile, BENCHMARK_SUITE=args.suite,
                        BENCHMARK_REFERENCE_DIR=str(REFERENCE), KOTLIN_CLI_NO_WELCOME_BANNER="1")
-    # Finish both builds before timing, then run each runtime on its own,
-    # so neither measures CPU contention from the compiler or the other runtime.
-    subprocess.run([kotlin, "build", "-m", "benchmarks-jvm"], cwd=ROOT, env=environment, check=True)
-    subprocess.run([kotlin, "task", ":benchmarks-js:linkJs"], cwd=ROOT, env=environment, check=True)
-    results, metadata, calibrations = run_harness(kotlin, environment)
-    if ({row["platform"] for row in metadata} != {"jvm", "js"} or len(metadata) != 2
+    # Finish every build before timing, then run each runtime on its own,
+    # so none measures CPU contention from the compiler or another runtime.
+    build(kotlin, environment, targets)
+    results, metadata, calibrations = run_harness(kotlin, environment, targets)
+    if (tuple(row["platform"] for row in metadata) != targets
             or any(row["profile"] != args.profile or row["corpus_version"] != 1 for row in metadata)):
-        raise ValueError("Missing or inconsistent JVM/Node run metadata")
+        raise ValueError("Missing or inconsistent run metadata")
     report = {
         "schema": SCHEMA, "corpus_version": 1, "profile": args.profile,
         "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -343,8 +397,9 @@ def main():
     if args.record_baseline:
         # Measured on shared cloud runners: after one re-run, single operations still vary up to 1.8x on the
         # JVM and 2.2x on Node between identical runs, while each platform's geometric mean stays within 8%.
-        report["max_slowdown"] = {"jvm": 1.0, "js": 1.5}
-        report["max_mean_slowdown"] = {"jvm": 0.10, "js": 0.10}
+        report["max_slowdown"] = {target: MAX_SLOWDOWN[target] for target in platforms(report)}
+        report["max_mean_slowdown"] = {target: MAX_MEAN_SLOWDOWN[target] for target in platforms(report)}
+        report["per_operation_min_bytes"] = {target: PER_OPERATION_MIN_BYTES[target] for target in platforms(report)}
         BASELINE.write_text(json.dumps(report, indent=2) + "\n")
         print(f"Replaced {BASELINE}; review and document these measurements before committing")
 

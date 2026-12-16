@@ -110,9 +110,14 @@ jobs:
         run: python integration-tests/ci/run.py windows
 
   benchmarks:
-    name: JVM and Node benchmark smoke check
+    name: Benchmark smoke check (${{ matrix.platform }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # One job per platform, each compared with its part of the baseline.
+        platform: [ jvm, js, wasmJs, linuxX64 ]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -127,13 +132,13 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Verify the comparison gate
         run: python3 -B -m unittest discover -s benchmarks -p 'test_*.py'
-      - name: Run both runtimes and compare the baseline
-        run: python3 benchmarks/run.py --check
+      - name: Run the benchmarks and compare the baseline
+        run: python3 benchmarks/run.py --check --platforms "${{ matrix.platform }}"
       - name: Retain benchmark samples
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: benchmark-results
+          name: benchmark-results-${{ matrix.platform }}
           path: benchmarks/build/results.json
           retention-days: 14
 

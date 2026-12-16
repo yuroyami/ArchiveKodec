@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "note": "The standard Canterbury set is the copy the tests already commit (archivekodec/testResources@jvm/canterbury, with its README and SHA256SUMS). The large set is downloaded by benchmarks/run.py --suite corpora --profile full into benchmarks/build/corpora, checked against its SHA-256, and not committed.",
+  "archives": [
+    {
+      "name": "canterbury",
+      "files": [
+        "alice29.txt",
+        "asyoulik.txt",
+        "cp.html",
+        "fields.c",
+        "grammar.lsp",
+        "kennedy.xls",
+        "lcet10.txt",
+        "plrabn12.txt",
+        "ptt5",
+        "sum",
+        "xargs.1"
+      ],
+      "path": "archivekodec/testResources@jvm/canterbury"
+    },
+    {
+      "name": "canterbury-large",
+      "url": "https://corpus.canterbury.ac.nz/resources/large.tar.gz",
+      "sha256": "7df00ff4cb8c9ce4187d9fa4100aa88208a72d9a227e3cd8bab23b71971eaf41",
+      "files": [
+        "E.coli",
+        "bible.txt",
+        "world192.txt"
+      ],
+      "profile": "full"
+    }
+  ]
+}

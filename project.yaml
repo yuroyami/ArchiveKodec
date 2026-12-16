@@ -10,6 +10,8 @@ modules:
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm
+  - benchmarks-wasm
+  - benchmarks-native
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/jvm-module

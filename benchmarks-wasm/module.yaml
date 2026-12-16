@@ -1,0 +1,9 @@
+# Runs the benchmarks of the benchmarks module on wasmJs. Not published. benchmarks/run.py starts it.
+product: wasm-js/app
+
+dependencies:
+  - //benchmarks
+
+settings:
+  kotlin:
+    version: 2.5.0

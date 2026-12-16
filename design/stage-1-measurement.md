@@ -203,12 +203,17 @@ Each step is a commit with the suites green.
   running. The core's own output is regenerated each run rather than pinned: a change to an
   encoder then moves its decode time too, which the gate reports.
 - **Gate limits.** 10% per operation and 5% on the mean did not hold. Two identical runs on a
-  shared four-CPU cloud worker had 391 of 1,047 operations more than 10% apart; after one
-  re-run, single operations still varied up to 1.8x on the JVM and 2.2x on Node, while each
-  platform's geometric mean stayed within 8%. The limits are therefore per platform: an
-  operation fails beyond 2x (JVM) or 2.5x (Node), and a platform beyond a 10% slower
-  geometric mean. That is five to ten times tighter than the 10x gate it replaces; the
-  per-operation 10% needs the stable runner of the first risk below.
+  shared four-CPU cloud worker had 391 of 1,047 operations more than 10% apart. Over two pairs of
+  runs, after one re-run, single operations still varied up to 1.9x on the JVM, 1.6x native and
+  2.2x on Kotlin/Wasm; Kotlin/JS inputs of 1 KiB and less were bimodal, 0.2x to 5x, as V8 tiers
+  code differently per process; each platform's geometric mean stayed within 9%. The limits are
+  therefore 2.5x per operation (Kotlin/JS from 64 KiB only) and 15% on each platform's mean:
+  four times tighter than the 10x gate it replaces. The per-operation 10% needs the stable runner
+  of the first risk below.
+- **Platforms (step 4).** `benchmarks-wasm` (`wasm-js/app`, run in Node) and `benchmarks-native`
+  (`linux/app`, linuxX64 only) read the clock through `process.cpuUsage` and
+  `clock_gettime(CLOCK_THREAD_CPUTIME_ID)`. CI runs one job per platform, about 12 minutes each,
+  and compares it with that platform's part of the baseline (`--platforms`).
 - **Baseline machine.** The baseline was recorded on the development worker, not on
   `ubuntu-24.04`. Calibration removes overall speed; if CI fails without a code change, its
   `benchmark-results` artifact becomes the baseline.

@@ -2,7 +2,7 @@
 # The benchmarks-jvm and benchmarks-js apps run them, and benchmarks/run.py drives both. See docs/benchmarks.md.
 product:
   type: kmp/lib
-  platforms: [ jvm, js ]
+  platforms: [ jvm, js, wasmJs, linuxX64 ]
 
 dependencies:
   - //archivekodec
