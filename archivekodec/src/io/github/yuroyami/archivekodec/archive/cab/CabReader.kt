@@ -11,6 +11,9 @@ import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.RangeSplitter
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
@@ -125,10 +128,10 @@ public class CabReader(
     }
 
     /**
-     * Stream a file of a large stored or MSZIP folder to [sink]: the folder decodes from its
-     * start through a 32 KiB window, and only the file's range is written, so memory is a block
-     * and the window rather than the folder. Small folders, LZX folders and a folder already
-     * cached take the whole-folder route, which keeps the folder for the files after.
+     * Stream a file of a large folder to [sink]: the folder decodes from its start through its
+     * window (32 KiB for MSZIP, up to 2 MiB for LZX), and only the file's range is written, so
+     * memory is a block and the window rather than the folder. Small folders and a folder
+     * already cached take the whole-folder route, which keeps the folder for the files after.
      */
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
@@ -137,13 +140,57 @@ public class CabReader(
         val listed = directory.entries.resolveIssued(this, entry, "CAB")
         val location = directory.locations[listed.slotIn(this)]
         val folder = directory.folders.getOrNull(location.folder)
-        if (listed.size == 0L || folder == null || folder.spans || (folder.method != METHOD_NONE && folder.method != METHOD_MSZIP) ||
-            folder.reach <= STREAM_FOLDER || cachedFolder == location.folder
-        ) return super.read(listed, sink, limits)
+        if (listed.size == 0L || folder == null || !streams(folder) || folder.reach <= STREAM_FOLDER || cachedFolder == location.folder) {
+            return super.read(listed, sink, limits)
+        }
         return withEntryContext(listed.name, listed.dataOffset) {
             limits.checkOutputSize(listed.size)
             if (location.offset + listed.size > folder.unpacked) fail("file extends past the end of its folder's data")
             folderRange(folder, location.offset, listed.size, sink, limits)
+        }
+    }
+
+    private fun streams(folder: Folder): Boolean = !folder.spans && folder.method != METHOD_QUANTUM
+
+    /**
+     * Read [entries] in archive order. The files of a folder above 8 MiB that streams are written
+     * from one decode of the folder; other files go through [read], whose folder cache already
+     * decodes a smaller folder once.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
+        val directory = directory()
+        val ordered = directory.entries.inArchiveOrder(entries.map { directory.entries.resolveIssued(this, it, "CAB") })
+        var i = 0
+        while (i < ordered.size) {
+            val entry = ordered[i]
+            val location = directory.locations[entry.slotIn(this)]
+            val folder = directory.folders.getOrNull(location.folder)
+            var j = i + 1
+            while (j < ordered.size && directory.locations[ordered[j].slotIn(this)].folder == location.folder) j++
+            val group = ordered.subList(i, j).sortedBy { directory.locations[it.slotIn(this)].offset }
+            val apart = group.zipWithNext().all { (a, b) ->
+                directory.locations[a.slotIn(this)].offset + a.size <= directory.locations[b.slotIn(this)].offset
+            }
+            if (folder == null || !streams(folder) || folder.reach <= STREAM_FOLDER || cachedFolder == location.folder ||
+                group.size < 2 || !apart
+            ) {
+                for (k in i until j) ordered[k].let { e -> sinks.open(e)?.let { sinks.done(e, read(e, it, limits)) } }
+                i = j
+                continue
+            }
+            val offsets = LongArray(group.size) { directory.locations[group[it].slotIn(this)].offset }
+            val sizes = LongArray(group.size) { group[it].size }
+            withEntryContext(group[0].name, group[0].dataOffset) {
+                for (k in group.indices) {
+                    limits.checkOutputSize(sizes[k])
+                    if (offsets[k] + sizes[k] > folder.unpacked) fail("file extends past the end of its folder's data")
+                }
+                val splitter = RangeSplitter(offsets, sizes, { k -> sinks.open(group[k]) }) { k, _ -> sinks.done(group[k], sizes[k]) }
+                val end = offsets.last() + sizes.last()
+                folderRange(folder, 0, end, splitter, limits)
+            }
+            i = j
         }
     }
 
@@ -159,6 +206,10 @@ public class CabReader(
             position += count
         }
         folderDecodes++
+        if (folder.method == METHOD_LZX) {
+            lzx(folder, wanted, range)
+            return length
+        }
         var i = 0
         if (folder.method == METHOD_NONE) {
             while (position < wanted) {
@@ -366,26 +417,40 @@ public class CabReader(
                 output.take()
             }
             METHOD_LZX -> {
-                // One LZX stream runs through the folder; its blocks are 32 KiB frames.
-                val frames = minOf(folder.unpacked, (wanted + MAX_BLOCK - 1) / MAX_BLOCK * MAX_BLOCK)
-                val parts = ArrayList<ByteArray>()
-                var covered = 0L
-                var i = 0
-                while (covered < frames) {
-                    parts.add(block(folder, i))
-                    covered += folder.unpackedSizes[i]
-                    i++
-                }
-                val input = ByteArray(parts.sumOf { it.size })
+                val out = ByteArray(wanted.toInt())
                 var at = 0
-                for (part in parts) { part.copyInto(input, at); at += part.size }
-                try {
-                    Lzx.decodeCabinet(input, folder.windowBits, folder.unpacked, wanted)
-                } catch (error: ArchiveFormatException) {
-                    throw ArchiveFormatException("CAB: ${error.message}", folder.start, cause = error)
+                lzx(folder, wanted) { bytes, offset, length ->
+                    val n = minOf(length, out.size - at)
+                    bytes.copyInto(out, at, offset, offset + n)
+                    at += n
                 }
+                out
             }
             else -> throw ArchiveUnsupportedException("CAB: Quantum compression is not supported", folder.start)
+        }
+    }
+
+    /**
+     * Decode [folder]'s LZX stream to [sink] through the frame that reaches [wanted] bytes. One
+     * stream runs through the folder, its 32 KiB frames read a data block at a time.
+     */
+    private fun lzx(folder: Folder, wanted: Long, sink: ByteSink) {
+        var i = 0
+        var blockError: ArchiveException? = null
+        val blocks = {
+            if (i >= folder.blockOffsets.size) null
+            else try {
+                block(folder, i++)
+            } catch (error: ArchiveException) {
+                blockError = error
+                throw error
+            }
+        }
+        try {
+            Lzx.decodeCabinet(folder.windowBits, folder.unpacked, wanted, blocks, sink)
+        } catch (error: ArchiveFormatException) {
+            if (error === blockError || error.message?.startsWith("LZX") != true) throw error
+            throw ArchiveFormatException("CAB: ${error.message}", folder.start, cause = error)
         }
     }
 

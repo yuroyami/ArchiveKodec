@@ -6,11 +6,13 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -136,68 +138,134 @@ public suspend fun ArchiveReader.extract(
     val ordered = selected.filter { !it.isSymbolicLink }
     val total = if (ordered.any { it.size < 0 }) -1L else ordered.sumOf { it.size }
     if (total > maxTotalBytes) throw DecompressionBombException("extract: the entries list $total bytes, more than the total budget of $maxTotalBytes")
-    var done = 0L
     val context = currentCoroutineContext()
-    for (entry in selected) {
+    val run = EntryRun(this, limits, progress, maxTotalBytes, total, onFailure, into, context)
+    var i = 0
+    while (i < selected.size) {
+        val entry = selected[i]
+        context.ensureActive()
         if (entry.isSymbolicLink) {
             if (onLink != null) {
-                context.ensureActive()
                 val target = entry.linkTarget ?: read(entry, limits).decodeToString()
                 onLink(entry, target)
             }
+            i++
             continue
         }
-        context.ensureActive()
-        if (entry.isEncrypted && passwords != null) passwords.ask(entry.name)
-        val sink = try {
-            into(entry)
-        } catch (error: Throwable) {
-            // Opening the sink failed, for example for a missing directory: nothing was written.
-            passwords?.forget()
-            val reported = if (error is IOException) ArchiveIOException("opening the sink for '${entry.name}' failed: ${error.message}", error) else error
-            onFailure?.invoke(entry, reported)
-            throw reported
+        if (entry.isEncrypted && passwords != null) {
+            // The prompt suspends, so a prompted entry is read alone, its answer forgotten after.
+            passwords.ask(entry.name)
+            try {
+                run.read(listOf(entry))
+            } finally {
+                passwords.forget()
+            }
+            i++
+            continue
         }
-        val buffer = Buffer()
-        var completed = false
-        var failure: Throwable? = null
+        // A run of entries without prompts goes through readEach, which decodes a solid folder once.
+        var j = i + 1
+        while (j < selected.size && !selected[j].isSymbolicLink && !(selected[j].isEncrypted && passwords != null)) j++
+        run.read(selected.subList(i, j))
+        i = j
+    }
+}
+
+/**
+ * The entries [extract] writes through one [ArchiveReader.readEach]: it opens each sink when the
+ * reader reaches the entry, counts the bytes against the total budget, and closes the sink when
+ * the entry is done or fails.
+ */
+private class EntryRun(
+    private val reader: ArchiveReader,
+    private val limits: ArchiveLimits,
+    private val progress: ProgressSink?,
+    private val maxTotalBytes: Long,
+    private val total: Long,
+    private val onFailure: ((entry: ArchiveEntry, error: Throwable) -> Unit)?,
+    private val into: (ArchiveEntry) -> RawSink,
+    private val context: CoroutineContext,
+) {
+    private var done = 0L
+    private val buffer = Buffer()
+    private var entry: ArchiveEntry? = null
+    private var sink: RawSink? = null
+    private var reported = false
+
+    fun read(entries: List<ArchiveEntry>) {
+        var next = 0
+        reported = false
         try {
-            read(entry, ByteSink { bytes, offset, length ->
-                context.ensureActive()
-                if (length > maxTotalBytes - done) {
-                    throw DecompressionBombException("extract: '${entry.name}' takes the output past the total budget of $maxTotalBytes bytes", null, entry.name, null)
+            reader.readEach(entries, limits, object : EntrySinks {
+                override fun open(entry: ArchiveEntry): ByteSink {
+                    context.ensureActive()
+                    next = entries.indexOf(entry) + 1
+                    val opened = try {
+                        into(entry)
+                    } catch (error: Throwable) {
+                        // Opening the sink failed, for example for a missing directory: nothing was written.
+                        val failure = if (error is IOException) ArchiveIOException("opening the sink for '${entry.name}' failed: ${error.message}", error) else error
+                        reported = true
+                        onFailure?.invoke(entry, failure)
+                        throw failure
+                    }
+                    this@EntryRun.entry = entry
+                    sink = opened
+                    return ByteSink { bytes, offset, length -> write(entry, opened, bytes, offset, length) }
                 }
-                buffer.write(bytes, offset, offset + length)
-                try {
-                    sink.write(buffer, buffer.size)
-                } catch (error: IOException) {
-                    throw ArchiveIOException("writing '${entry.name}' failed: ${error.message}", error)
-                }
-                done += length
-                progress?.progress(done, total)
-            }, limits)
-            try {
-                sink.flush()
-            } catch (error: IOException) {
-                throw ArchiveIOException("writing '${entry.name}' failed: ${error.message}", error)
-            }
-            completed = true
+
+                override fun done(entry: ArchiveEntry, written: Long) = finish()
+            })
         } catch (error: Throwable) {
-            failure = error
-            throw error
-        } finally {
-            passwords?.forget()
-            try {
-                sink.close()
-            } catch (error: IOException) {
-                // After a failure, that failure propagates; after a success, the close failure does.
-                if (completed) {
-                    val closing = ArchiveIOException("closing the sink for '${entry.name}' failed: ${error.message}", error)
-                    onFailure?.invoke(entry, closing)
-                    throw closing
+            val failed = entry
+            val open = sink
+            entry = null
+            sink = null
+            if (open != null) {
+                try {
+                    open.close()
+                } catch (_: IOException) {
+                    // The first failure is the one that propagates.
                 }
             }
-            failure?.let { onFailure?.invoke(entry, it) }
+            if (!reported) (failed ?: entries.getOrNull(next))?.let { onFailure?.invoke(it, error) }
+            throw error
+        }
+    }
+
+    private fun write(entry: ArchiveEntry, sink: RawSink, bytes: ByteArray, offset: Int, length: Int) {
+        context.ensureActive()
+        if (length > maxTotalBytes - done) {
+            throw DecompressionBombException("extract: '${entry.name}' takes the output past the total budget of $maxTotalBytes bytes", null, entry.name, null)
+        }
+        buffer.write(bytes, offset, offset + length)
+        try {
+            sink.write(buffer, buffer.size)
+        } catch (error: IOException) {
+            throw ArchiveIOException("writing '${entry.name}' failed: ${error.message}", error)
+        }
+        done += length
+        progress?.progress(done, total)
+    }
+
+    /** Flush and close the current entry's sink; a failure to flush fails the entry, one to close is reported after. */
+    private fun finish() {
+        val entry = entry ?: return
+        val sink = sink ?: return
+        try {
+            sink.flush()
+        } catch (error: IOException) {
+            throw ArchiveIOException("writing '${entry.name}' failed: ${error.message}", error)
+        }
+        this.entry = null
+        this.sink = null
+        try {
+            sink.close()
+        } catch (error: IOException) {
+            val closing = ArchiveIOException("closing the sink for '${entry.name}' failed: ${error.message}", error)
+            reported = true
+            onFailure?.invoke(entry, closing)
+            throw closing
         }
     }
 }

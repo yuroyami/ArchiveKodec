@@ -8,9 +8,9 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
  * already loaded. A few zero words stand in past the end, because decoders peek ahead.
  */
 internal open class Msb16Reader(
-    protected val input: ByteArray,
+    protected var input: ByteArray,
     var position: Int,
-    protected val end: Int,
+    protected var end: Int,
     private val format: String,
 ) {
     private var buffer = 0
@@ -22,6 +22,7 @@ internal open class Msb16Reader(
 
     fun ensure(count: Int) {
         while (bitsLeft < count) {
+            if (position + 1 >= end) refill()
             val word = when {
                 position + 1 < end -> (input[position].toInt() and 0xFF) or ((input[position + 1].toInt() and 0xFF) shl 8)
                 position < end -> input[position].toInt() and 0xFF
@@ -55,8 +56,15 @@ internal open class Msb16Reader(
         buffer = 0
     }
 
+    /**
+     * Bring in more input when the reader nears [end]; true if bytes were added. A streaming
+     * subclass moves the unread bytes (and a few before [position]) to the front of [input]
+     * and appends the next piece. The default has all its input already.
+     */
+    protected open fun refill(): Boolean = false
+
     fun rawByte(): Int {
-        if (position >= end) fail("data ends early")
+        if (position >= end && !refill()) fail("data ends early")
         return input[position++].toInt() and 0xFF
     }
 

@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
  * LZX decoder, as used by Microsoft cabinets and WIM images. An LZX stream is a series of
@@ -12,6 +13,9 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
  * into 32 KiB frames at which the input realigns to 16 bits and which no match may cross.
  * WIM compresses each chunk separately, with E8 translation always on and a shorter block
  * size field.
+ *
+ * A cabinet folder streams: the input comes a data block at a time and the output is a
+ * window plus a frame, so memory does not grow with the folder.
  */
 internal class Lzx private constructor(
     input: ByteArray,
@@ -36,6 +40,30 @@ internal class Lzx private constructor(
     private var blockType = 0
     private var blockLength = 0
     private var blockRemaining = 0
+
+    /** The stream position of index 0 of the output array, once the window has slid. */
+    private var base = 0L
+
+    /** The next piece of input, while there is more; null once the input is whole. */
+    private var next: (() -> ByteArray?)? = null
+
+    override fun refill(): Boolean {
+        val pieces = next ?: return false
+        while (true) {
+            val piece = pieces() ?: run { next = null; return false }
+            if (piece.isEmpty()) continue
+            // Keep a few bytes before the position, which an uncompressed block's alignment steps back over.
+            val keep = maxOf(0, minOf(position, end) - 4)
+            val kept = end - keep
+            val buffer = if (input.size >= kept + piece.size) input else ByteArray(maxOf(kept + piece.size, 2 * input.size))
+            input.copyInto(buffer, 0, keep, end)
+            piece.copyInto(buffer, kept)
+            input = buffer
+            position -= keep
+            end = kept + piece.size
+            return true
+        }
+    }
 
     /** Drop the rest of the current 16-bit word, as at the end of a cabinet frame. */
     private fun realign() {
@@ -117,10 +145,13 @@ internal class Lzx private constructor(
     private fun decodeRun(out: ByteArray, start: Int, stop: Int): Int {
         var at = start
         if (blockType == UNCOMPRESSED) {
-            val n = stop - start
-            if (n > end - position) fail("uncompressed block ends early")
-            input.copyInto(out, at, position, position + n)
-            position += n
+            while (at < stop) {
+                if (position >= end && !refill()) fail("uncompressed block ends early")
+                val n = minOf(stop - at, end - position)
+                input.copyInto(out, at, position, position + n)
+                position += n
+                at += n
+            }
             return stop
         }
         while (at < stop) {
@@ -151,7 +182,7 @@ internal class Lzx private constructor(
                     r2 = r1; r1 = r0; r0 = offset
                 }
             }
-            if (offset > at || offset > windowSize) fail("match offset $offset reaches before the stream")
+            if (offset > base + at || offset > windowSize) fail("match offset $offset reaches before the stream")
             if (matchLength > out.size - at) fail("match runs past the end of the output")
             var from = at - offset
             repeat(matchLength) { out[at++] = out[from++] }
@@ -184,6 +215,7 @@ internal class Lzx private constructor(
         private const val ALIGNED_SYMBOLS = 8
         private const val LENGTH_SLACK = 64
         private const val WIM_E8_SIZE = 12_000_000
+        private const val MATCH_SLACK = 512
 
         private val EXTRA_BITS = IntArray(52).also {
             var j = 0
@@ -204,30 +236,45 @@ internal class Lzx private constructor(
         }
 
         /**
-         * Decode a cabinet folder's stream of [total] bytes, stopping after the frame that
-         * reaches [wanted] bytes; the result holds the decoded frames.
+         * Decode a cabinet folder's stream of [total] bytes to [sink], a frame at a time, stopping
+         * after the frame that reaches [wanted] bytes. [next] gives the folder's data blocks in
+         * order, then null. Memory is the 2^[windowBits] window, a frame and a block or two.
          */
-        fun decodeCabinet(input: ByteArray, windowBits: Int, total: Long, wanted: Long): ByteArray {
-            val lzx = Lzx(input, 0, input.size, windowBits, wim = false)
+        fun decodeCabinet(windowBits: Int, total: Long, wanted: Long, next: () -> ByteArray?, sink: ByteSink) {
+            val lzx = Lzx(ByteArray(0), 0, 0, windowBits, wim = false)
+            lzx.next = next
             val e8Size = if (lzx.bits(1) == 1) (lzx.bits(16) shl 16) or lzx.bits(16) else 0
-            val length = minOf(total, (wanted + FRAME - 1) / FRAME * FRAME).toInt()
-            val out = ByteArray(length)
+            val length = minOf(total, (wanted + FRAME - 1) / FRAME * FRAME)
+            val window = 1 shl windowBits
+            // A folder that fits beside its window is decoded in place; a longer one slides,
+            // keeping the window behind the frame being decoded. The slack lets an overlong
+            // match fail as crossing its frame, as it does in place.
+            val sliding = length > window + FRAME
+            val capacity = if (sliding) window + FRAME else length.toInt()
+            val out = ByteArray(if (sliding) capacity + MATCH_SLACK else capacity)
+            val translated = if (e8Size != 0) ByteArray(FRAME) else null
             var at = 0
-            while (at < length) {
-                val frameEnd = minOf(length, at + FRAME)
-                lzx.decodeFrame(out, at, frameEnd)
-                lzx.realign()
-                at = frameEnd
-            }
-            if (e8Size != 0) {
-                var frame = 0
-                while (frame < length && frame / FRAME < 32768) {
-                    val frameEnd = minOf(length, frame + FRAME)
-                    undoE8(out, frame, frameEnd, e8Size)
-                    frame = frameEnd
+            var produced = 0L
+            while (produced < length) {
+                val frame = minOf(FRAME.toLong(), length - produced).toInt()
+                if (at + frame > capacity) {
+                    out.copyInto(out, 0, at - window, at)
+                    lzx.base += at - window
+                    at = window
                 }
+                lzx.decodeFrame(out, at, at + frame)
+                lzx.realign()
+                // E8 translation applies to the first 32768 frames, on a copy: matches read the window untranslated.
+                if (translated != null && produced / FRAME < 32768) {
+                    out.copyInto(translated, 0, at, at + frame)
+                    undoE8(translated, 0, frame, e8Size, produced.toInt())
+                    sink.write(translated, 0, frame)
+                } else {
+                    sink.write(out, at, frame)
+                }
+                at += frame
+                produced += frame
             }
-            return out
         }
 
         /** Decode one WIM chunk of [size] bytes, compressed alone in a 2^[windowBits] window. */
@@ -235,18 +282,18 @@ internal class Lzx private constructor(
             val lzx = Lzx(input, from, to, windowBits, wim = true)
             val out = ByteArray(size)
             lzx.decodeFrame(out, 0, size)
-            undoE8(out, 0, size, WIM_E8_SIZE)
+            undoE8(out, 0, size, WIM_E8_SIZE, 0)
             return out
         }
 
-        /** Turn absolute `E8` call targets in [start, end) back into relative ones. */
-        private fun undoE8(data: ByteArray, start: Int, end: Int, fileSize: Int) {
+        /** Turn absolute `E8` call targets in [start, end) back into relative ones; [data] starts at stream position [base]. */
+        private fun undoE8(data: ByteArray, start: Int, end: Int, fileSize: Int, base: Int) {
             if (end - start <= 10) return
             var i = start
             val tail = end - 10
             while (i < tail) {
                 if (data[i] != 0xE8.toByte()) { i++; continue }
-                val current = i
+                val current = base + i
                 val absolute = (data[i + 1].toInt() and 0xFF) or ((data[i + 2].toInt() and 0xFF) shl 8) or
                     ((data[i + 3].toInt() and 0xFF) shl 16) or (data[i + 4].toInt() shl 24)
                 if (absolute >= -current && absolute < fileSize) {

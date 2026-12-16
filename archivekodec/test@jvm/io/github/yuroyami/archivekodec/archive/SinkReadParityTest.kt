@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
@@ -88,6 +89,46 @@ class SinkReadParityTest {
                 val command = listOfNotNull("gcab", "-c", if (compress) "-z" else null, "--nopath", "a.cab", "d/one.bin", "d/two.bin", "d/three.bin", "d/tail.txt")
                 compare(run(dir, Row("cab", "a.cab", *command.toTypedArray())).readBytes())
             }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * A CAB LZX folder above 8 MiB streams: a file read alone writes what the whole route gives,
+     * readEach decodes the folder once, and cabextract, when installed, agrees on every byte.
+     */
+    @Test
+    fun aLargeLzxFolderStreams() {
+        val files = listOf("one.txt" to LzxCabinet.sample(3_000_000, 7), "two.txt" to LzxCabinet.sample(6_500_003, 8), "three.txt" to LzxCabinet.sample(40_000, 9))
+        val bytes = LzxCabinet.build(files, windowBits = 17)
+        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes)) as io.github.yuroyami.archivekodec.archive.cab.CabReader
+        reader.use { cab ->
+            val entries = cab.entries()
+            for ((k, file) in files.withIndex()) {
+                val out = ByteArrayOutputStream()
+                assertEquals(file.second.size.toLong(), cab.read(entries[k], ByteSink { b, o, n -> out.write(b, o, n) }))
+                assertContentEquals(file.second, out.toByteArray(), file.first)
+            }
+            assertEquals(3, cab.folderDecodes)
+            val got = HashMap<String, ByteArrayOutputStream>()
+            val order = ArrayList<String>()
+            cab.readEach(entries.reversed(), ArchiveLimits.DEFAULT, object : EntrySinks {
+                override fun open(entry: ArchiveEntry) = ByteArrayOutputStream().also { got[entry.name] = it }.let { out -> ByteSink { b, o, n -> out.write(b, o, n) } }
+                override fun done(entry: ArchiveEntry, written: Long) { order += entry.name }
+            })
+            assertEquals(4, cab.folderDecodes)
+            assertEquals(files.map { it.first }, order)
+            for ((name, data) in files) assertContentEquals(data, got.getValue(name).toByteArray(), name)
+        }
+        if (!onPath("cabextract")) return println("Skipped the cabextract check: not installed")
+        val dir = Files.createTempDirectory("archivekodec-lzx").toFile()
+        try {
+            File(dir, "a.cab").writeBytes(bytes)
+            val process = ProcessBuilder("cabextract", "-q", "-d", "out", "a.cab").directory(dir).redirectErrorStream(true).start()
+            val log = process.inputStream.bufferedReader().readText()
+            assertEquals(0, process.waitFor(), log)
+            for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "cabextract: $name")
         } finally {
             dir.deleteRecursively()
         }

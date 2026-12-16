@@ -179,6 +179,44 @@ class ExtractionTest {
         }
     }
 
+    /** A reader that writes its entries in one readEach pass, or fails before the first. */
+    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    private class OnePass(private val failFirst: Boolean) : io.github.yuroyami.archivekodec.archive.ArchiveReader {
+        private val listing = listOf("a", "b", "c").map { io.github.yuroyami.archivekodec.archive.ArchiveEntry(it, 2, false) }
+        var passes = 0
+        override val format = io.github.yuroyami.archivekodec.archive.ArchiveFormat.TAR
+        override fun entries() = listing
+        override fun read(entry: io.github.yuroyami.archivekodec.archive.ArchiveEntry, limits: ArchiveLimits) = entry.name.repeat(2).encodeToByteArray()
+        override fun readEach(entries: Collection<io.github.yuroyami.archivekodec.archive.ArchiveEntry>, limits: ArchiveLimits, sinks: io.github.yuroyami.archivekodec.archive.EntrySinks) {
+            passes++
+            if (failFirst) throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("broken folder")
+            for (entry in listing.filter { it in entries }) {
+                val sink = sinks.open(entry) ?: continue
+                val bytes = read(entry, limits)
+                sink.write(bytes, 0, bytes.size)
+                sinks.done(entry, bytes.size.toLong())
+            }
+        }
+    }
+
+    @Test
+    fun extractGoesThroughReadEachAndReportsAFailureBeforeAnySink() = runTest {
+        val reader = OnePass(failFirst = false)
+        val sinks = LinkedHashMap<String, Sink>()
+        reader.extract(reader.entries().reversed()) { entry -> Sink().also { sinks[entry.name] = it } }
+        assertEquals(1, reader.passes)
+        assertEquals(listOf("a", "b", "c"), sinks.keys.toList())
+        assertTrue(sinks.values.all { it.closed })
+        assertEquals("bb", sinks.getValue("b").buffer.readByteArray().decodeToString())
+
+        val failing = OnePass(failFirst = true)
+        val failed = ArrayList<String>()
+        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveFormatException> {
+            failing.extract(failing.entries(), onFailure = { entry, _ -> failed += entry.name }) { Sink() }
+        }
+        assertEquals(listOf("a"), failed)
+    }
+
     @Test
     fun aSolidFolderIsDecodedOnce() = runTest {
         val cab = Gzip.decompress(mszipGz, ArchiveLimits.UNBOUNDED)

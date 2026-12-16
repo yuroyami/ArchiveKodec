@@ -6,7 +6,12 @@
   order, each to the sink `EntrySinks.open` gives (or skipped on null). A reader of solid data
   decodes each solid run once for the whole selection: 7z streams a solid folder, and a folder
   with BCJ (x86, ARM, ARM64, ARMT, PPC, SPARC, IA-64) or Delta filters, once, checking every
-  file's CRC as it ends. The default goes entry by entry through `read(entry, sink, limits)`.
+  file's CRC as it ends; CAB does the same for a folder above 8 MiB. The default goes entry by
+  entry through `read(entry, sink, limits)`. `extract` in `archivekodec-io` runs on it, so
+  extracting a solid archive decodes each folder once with memory bounded by the window; an
+  entry that prompts for a password is still read alone, after its prompt.
+- Changed: CAB LZX folders stream: the decoder reads a data block at a time and keeps the window
+  (at most 2 MiB) and a frame, for whole reads too, which no longer hold the folder's packed data.
 - Changed: reading an entry to a sink streams in more readers. TAR (sparse members included), ar,
   cpio and ISO 9660 copy stored data in pieces of at most a MiB; ZIP streams LZMA and PPMd members
   and decrypts ZipCrypto and WinZip AES on the way, checking a WinZip AES authentication code over

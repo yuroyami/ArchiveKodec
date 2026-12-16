@@ -79,6 +79,15 @@ class ArchiveSmallHeapTest {
         tool("wim-lzms", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzms"),
         Row("rar5-stored", null) { input, dir -> rar5Stored(input, File(dir, "a.rar")) },
         tool("cab-mszip", "a.cab", "gcab", "-c", "-z", "--nopath", "a.cab", "d/$ENTRY"),
+        Row("cab-lzx", null) { input, dir ->
+            File(dir, "a.cab").also { out ->
+                input.inputStream().use { data ->
+                    out.outputStream().buffered().use { cab ->
+                        LzxCabinet.write(listOf(ENTRY to input.length()), 21, LzxCabinet.E8_SIZE, { into, n -> data.readNBytes(into, 0, n) }) { cab.write(it) }
+                    }
+                }
+            }
+        },
     )
 
     @Test

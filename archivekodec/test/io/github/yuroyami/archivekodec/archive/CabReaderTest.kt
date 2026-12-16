@@ -401,6 +401,27 @@ class CabReaderTest {
         reader(cab(lzxGz)).use { assertEquals(0xf4ce29b6L, Crc32.of(it.read(it.entries()[0]))) }
     }
 
+    @Feature("cab", "lzx")
+    @Test
+    fun lzxFolderLongerThanItsWindowSlides() {
+        // Frames match back across frame edges up to the window, and E8 operands sit throughout.
+        for (bits in listOf(15, 16)) {
+            val files = listOf("a" to LzxCabinet.sample(70_000, 1), "empty" to ByteArray(0), "b" to LzxCabinet.sample(250_001, 2))
+            val bytes = LzxCabinet.build(files, windowBits = bits)
+            reader(bytes).use { cab ->
+                val entries = cab.entries()
+                for ((k, file) in files.withIndex()) assertContentEquals(file.second, cab.read(entries[k]), "${file.first} in 2^$bits")
+            }
+            reader(bytes).use { cab ->
+                // The last file alone decodes the folder through its frames, the first frames kept for nothing.
+                assertContentEquals(files[2].second, cab.read(cab.entries()[2]))
+                val got = HashMap<String, Long>()
+                cab.readEach(cab.entries()) { e -> io.github.yuroyami.archivekodec.codec.ByteSink { _, _, n -> got[e.name] = (got[e.name] ?: 0) + n } }
+                assertEquals(mapOf("a" to 70_000L, "b" to 250_001L), got)
+            }
+        }
+    }
+
     @Test
     fun damagedLzxDataFailsCleanly() {
         val original = cab(lzxGz)
