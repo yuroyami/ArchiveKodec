@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: Deflate64 and raw LZMA2 stream both ways, so `Decoder.decompress(ByteSource, ByteSink, ...)`
+  and `Encoder.encoder(sink)` hold a window or a 2 MiB block instead of the whole input. Raw
+  LZMA2 names no dictionary, so its streaming decoder keeps `maxDecoderMemory` of history (at most
+  1 GiB) and refuses a match that reaches further back. A new CI check moves 128 MiB through every
+  codec in a 40 MiB heap, with the codecs that still buffer listed as known gaps
+  (`design/stage-2-bounded-memory.md`).
 - Changed (development tooling): fuzzing covers every decoder and format of the registries (43
   targets, from 12), nightly and for 5 minutes each on pull requests that change library code;
   fixed findings run on every platform from `testResources@jvm/fuzz-regressions`. The core's

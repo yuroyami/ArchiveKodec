@@ -16,7 +16,7 @@ import io.github.yuroyami.archivekodec.Codecs
 
 /** Streaming DEFLATE, zlib and gzip (#154, Stage 2): sessions out, sources in, any chunking. */
 class StreamingCodecTest {
-    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP)
+    private val codecs = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.LZIP, Codecs.LZMA2, Codecs.DEFLATE64)
 
     private class Collector : ByteSink {
         val out = ByteArrayBuilder(1024)
@@ -153,6 +153,35 @@ class StreamingCodecTest {
         val ratio = 2 * zeros.size / twice.size
         assertContentEquals(zeros + zeros, decode(Codecs.GZIP, twice, 4096, ArchiveLimits { maxCompressionRatio = ratio + ratio / 10 }))
         assertFailsWith<DecompressionBombException> { decode(Codecs.GZIP, twice, 4096, ArchiveLimits { maxCompressionRatio = ratio / 2 }) }
+    }
+
+    @Test
+    fun rawLzma2DecodesWithinTheDecoderMemoryLimit() {
+        // Raw LZMA2 names no dictionary: the decoder keeps maxDecoderMemory of history, and a
+        // match that reaches further fails instead of reading outside it.
+        var x = 7
+        val noise = ByteArray(100_000) { x = x * 1103515245 + 12345; (x ushr 16).toByte() }
+        val stream = Codecs.LZMA2.compress(noise + noise)
+        assertContentEquals(noise + noise, decode(Codecs.LZMA2, stream, 4096, ArchiveLimits { maxDecoderMemory = 1L shl 20 }))
+        assertFailsWith<ArchiveFormatException> { decode(Codecs.LZMA2, stream, 4096, ArchiveLimits { maxDecoderMemory = 65_536 }) }
+    }
+
+    @Test
+    fun flushedSessionsStayOneStream() {
+        val a = data(300_000, 10)
+        val b = data(200_000, 11)
+        for (codec in listOf(Codecs.LZMA2, Codecs.DEFLATE64)) {
+            val sink = Collector()
+            val session = codec.encoder(sink)
+            session.write(a, 0, a.size)
+            session.flush()
+            session.flush()
+            session.write(b, 0, b.size)
+            session.finish()
+            val stream = sink.out.takeByteArray()
+            assertContentEquals(a + b, codec.decompress(stream, ArchiveLimits.UNBOUNDED), codec.id.toString())
+            assertContentEquals(a + b, decode(codec, stream, 1000, ArchiveLimits.UNBOUNDED), codec.id.toString())
+        }
     }
 
     @Test

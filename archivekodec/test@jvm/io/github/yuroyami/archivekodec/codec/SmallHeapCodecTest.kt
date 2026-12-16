@@ -71,11 +71,7 @@ class SmallHeapCodecTest {
             "brotli.decode" to "buffers the whole input",
             "brotli.encode" to "buffers the whole input",
             "compress.encode" to "buffers the whole input",
-            "deflate64.decode" to "buffers the whole input",
-            "deflate64.encode" to "buffers the whole input",
             "lzma.encode" to "buffers the whole input",
-            "lzma2.decode" to "buffers the whole input",
-            "lzma2.encode" to "buffers the whole input",
             "lzop.encode" to "buffers the whole input",
             "lzw.decode" to "buffers the whole input",
             "lzw.encode" to "buffers the whole input",
@@ -113,7 +109,7 @@ object SmallHeapCodecMain {
             }
         } else {
             val decoder = checkNotNull(Codecs.REGISTRY.decoder(CodecId(id)))
-            val limits = ArchiveLimits { maxCompressionRatio = Int.MAX_VALUE }
+            val limits = ArchiveLimits { maxCompressionRatio = Int.MAX_VALUE; maxDecoderMemory = 16L shl 20 }
             FileInputStream(path).buffered(1 shl 16).use { input ->
                 val source = ByteSource { into, offset, length -> input.read(into, offset, length) }
                 decoder.decompress(source, ByteSink { bytes, offset, length -> crc.update(bytes, offset, length) }, limits)

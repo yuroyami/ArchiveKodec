@@ -57,11 +57,19 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     override val id: CodecId = CodecId.DEFLATE64
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Inflate.inflate64(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Inflate.inflateTo(data, limits, sink, deflate64 = true)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = SourceBuffer(source)
+        val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
+        Inflate.inflateFrom(input, output, deflate64 = true)
+        if (!input.atEnd()) throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("deflate64: trailing bytes after stream", input.streamPosition)
+        return output.finish()
+    }
 }
 
 internal object Deflate64Encoding : Encoder {
     override val id: CodecId = CodecId.DEFLATE64
     override fun compress(data: ByteArray): ByteArray = Deflate.encode64(data)
+    override fun encoder(sink: ByteSink): EncoderSession = Deflate64EncoderSession(sink)
 }
 
 @InternalArchiveKodecApi public object Deflate64Codec : Codec, BuiltinCodec, Decoder by Deflate64Decoding, Encoder by Deflate64Encoding {

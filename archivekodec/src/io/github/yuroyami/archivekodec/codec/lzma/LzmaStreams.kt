@@ -229,7 +229,7 @@ internal object Lzma2 {
      * Encode [data] as LZMA2 chunks, keeping the dictionary across chunks. Each LZMA chunk
      * resets the state, so a chunk that does not shrink can be stored uncompressed instead.
      */
-    fun encode(data: ByteArray, dictionarySize: Int, out: ByteArrayBuilder) {
+    fun encode(data: ByteArray, dictionarySize: Int, out: ByteArrayBuilder, terminate: Boolean = true) {
         val encoder = LzmaEncoder(data, DEFAULT_PROPERTIES, dictionarySize)
         var pos = 0
         var propertiesSent = false
@@ -263,13 +263,83 @@ internal object Lzma2 {
             first = false
             pos = end
         }
-        out.append(0)
+        if (terminate) out.append(0)
     }
 
     fun compress(data: ByteArray): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         encode(data, writerDictionarySize(data.size), out)
         return out.takeByteArray()
+    }
+
+    /**
+     * Decode a raw stream read from [source] to [sink]. Raw LZMA2 declares no dictionary, so
+     * output leaves through a window of [ArchiveLimits.maxDecoderMemory] (at most 1 GiB), and a
+     * match that reaches further back fails; the 256 MiB default covers every dictionary that
+     * `xz -9` and 7-Zip's presets use.
+     */
+    fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        val window = minOf(limits.maxDecoderMemory, MAX_STREAM_WINDOW.toLong()).toInt().coerceAtLeast(4096)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window)
+        out.compressedProgress = { input.streamPosition }
+        decode(input, out, window.toLong())
+        out.flush()
+        if (!input.atEnd()) throw ArchiveFormatException("LZMA2: trailing bytes after stream", input.streamPosition)
+        return out.produced
+    }
+
+    private const val MAX_STREAM_WINDOW = 1 shl 30
+
+    /**
+     * Streaming raw LZMA2: input is cut into blocks of [BLOCK] bytes, each encoded as soon as it
+     * is full and starting with a dictionary reset, and the end marker follows at [finish].
+     * Memory stays near one block, as xz's session does.
+     */
+    class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val block = ByteArray(BLOCK)
+        private var size = 0
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, block.size - size)
+                bytes.copyInto(block, size, at, at + n)
+                size += n
+                at += n
+                if (size == block.size) emit()
+            }
+        }
+
+        /** Ends the pending chunks early, so everything written so far is decodable once the end marker follows. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+            if (size > 0) emit()
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            if (size > 0) emit()
+            sink.write(byteArrayOf(0), 0, 1)
+        }
+
+        private fun emit() {
+            val data = block.copyOf(size)
+            val out = ByteArrayBuilder(maxOf(64, data.size / 3))
+            encode(data, writerDictionarySize(data.size), out, terminate = false)
+            val bytes = out.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+            size = 0
+        }
+
+        private companion object {
+            const val BLOCK = 2 shl 20
+        }
     }
 }
 

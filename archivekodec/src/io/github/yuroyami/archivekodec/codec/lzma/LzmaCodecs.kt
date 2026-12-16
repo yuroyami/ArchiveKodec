@@ -38,11 +38,13 @@ internal object LzmaCodec : Codec, BuiltinCodec, Decoder by LzmaDecoding, Encode
 internal object Lzma2Decoding : Decoder {
     override val id = CodecId.LZMA2
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Lzma2.decompress(data, limits)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lzma2.decompress(source, sink, limits)
 }
 
 internal object Lzma2Encoding : Encoder {
     override val id = CodecId.LZMA2
     override fun compress(data: ByteArray): ByteArray = Lzma2.compress(data)
+    override fun encoder(sink: ByteSink): EncoderSession = Lzma2.EncoderSession(sink)
 }
 
 internal object Lzma2Codec : Codec, BuiltinCodec, Decoder by Lzma2Decoding, Encoder by Lzma2Encoding {

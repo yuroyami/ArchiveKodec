@@ -76,8 +76,10 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
             discarded += drop
             return
         }
-        // Grow up to the window plus a chunk; a single huge match can need more for a moment.
-        val wanted = maxOf(keep.toLong() + extra, minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L), bytes.size * 2L)
+        // Double, up to the window plus a chunk, so a large window costs memory only once the
+        // output fills it; a single huge match can need more for a moment.
+        val cap = minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L)
+        val wanted = maxOf(keep.toLong() + extra, minOf(cap, maxOf(bytes.size * 2L, SLIDE_CHUNK.toLong())))
         val grown = ByteArray(minOf(wanted, Int.MAX_VALUE - 8L).toInt())
         bytes.copyInto(grown, 0, drop, size)
         bytes = grown

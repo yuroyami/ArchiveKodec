@@ -103,8 +103,8 @@ public object Deflate {
  * instead of a final block, so the next chunk's output continues the same stream at a byte
  * boundary; prime that chunk with this one's last 32 KiB as its dictionary.
  */
-internal fun deflateChunk(input: ByteArray, options: DeflateOptions, final: Boolean): ByteArray =
-    Deflater(input, options, final = final).encode()
+internal fun deflateChunk(input: ByteArray, options: DeflateOptions, final: Boolean, deflate64: Boolean = false): ByteArray =
+    Deflater(input, options, deflate64 = deflate64, final = final).encode()
 
 private class Deflater(
     input: ByteArray, private val options: DeflateOptions = DeflateOptions.DEFAULT, private val deflate64: Boolean = false,

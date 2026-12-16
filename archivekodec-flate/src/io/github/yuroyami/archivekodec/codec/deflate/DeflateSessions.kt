@@ -18,7 +18,9 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     private val options: DeflateOptions,
     private val sink: ByteSink,
 ) : EncoderSession {
-    private val window = 1 shl options.windowBits
+    /** Deflate64 instead: a 64 KiB window and its own length codes. */
+    internal open val deflate64: Boolean get() = false
+    private val window = if (deflate64) 1 shl 16 else 1 shl options.windowBits
     private var chunk = ByteArray(CHUNK)
     private var size = 0
     private var history: ByteArray? = options.dictionaryBytes
@@ -60,7 +62,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     private fun encode(final: Boolean) {
         val input = chunk.copyOf(size)
         val chunkOptions = history?.let { previous -> options.copy { dictionary = previous } } ?: options
-        val out = deflateChunk(input, chunkOptions, final)
+        val out = deflateChunk(input, chunkOptions, final, deflate64)
         sink.write(out, 0, out.size)
         // The next chunk may match into the last window of this one, and of the history before it.
         val joined = (history ?: ByteArray(0)) + input
@@ -71,6 +73,11 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     public companion object {
         public const val CHUNK: Int = 1 shl 20
     }
+}
+
+/** Streaming Deflate64, a chunk at a time with the last 64 KiB as the next chunk's history. */
+internal class Deflate64EncoderSession(sink: ByteSink) : DeflateEncoderSession(DeflateOptions.DEFAULT, sink) {
+    override val deflate64: Boolean get() = true
 }
 
 /** Streaming zlib: the two-byte header, DEFLATE chunks and the Adler-32 trailer. */
