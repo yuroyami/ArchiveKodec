@@ -1,5 +1,13 @@
 package io.github.yuroyami.archivekodec.archive.squashfs
 
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.MethodInput
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
+import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdMethods
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -21,15 +29,9 @@ import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.lz4.Lz4
-import io.github.yuroyami.archivekodec.codec.lzma.LzmaAlone
-import io.github.yuroyami.archivekodec.codec.lzma.Xz
-import io.github.yuroyami.archivekodec.codec.lzo.Lzo1x
-import io.github.yuroyami.archivekodec.codec.zstd.ZstdDecoder
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
-import io.github.yuroyami.archivekodec.wrapper.Zlib
 
 /**
  * SquashFS 4.0 reader, the read-only filesystem of Linux live media, snaps and Android and
@@ -163,14 +165,9 @@ public class SquashfsReader(
     private fun decompress(data: ByteArray, maximum: Int, offset: Long): ByteArray {
         val limits = if (maximum == METADATA_BLOCK) metadataLimits else blockLimits
         val out = try {
-            when (compression) {
-                GZIP -> Zlib.decompress(data, limits)
-                LZMA -> LzmaAlone.decompress(data, limits)
-                LZO -> Lzo1x.decode(data, 0, data.size, maximum)
-                XZ -> Xz.decompress(data, limits)
-                LZ4 -> Lz4.blockDecompress(data, 0, data.size, maximum, maximum)
-                else -> ZstdDecoder.decompress(data, limits)
-            }
+            val method = METHODS.method("squashfs", compression.toString())
+                ?: throw ArchiveUnsupportedException("SquashFS: no decoder for compression id $compression", 20)
+            method.decodeToArray(MethodInput("squashfs", compression.toString(), ByteArray(0), -1, limits, ByteSource.of(data)))
         } catch (error: ArchiveUnsupportedException) {
             throw ArchiveUnsupportedException("SquashFS: block at $offset: ${error.message}", offset, cause = error)
         } catch (error: ArchiveException) {
@@ -476,6 +473,15 @@ public class SquashfsReader(
     }
 
     public companion object {
+        /** The six SquashFS compressors: gzip (1), LZMA (2), LZO (3), xz (4), LZ4 (5) and zstd (6). */
+        private val METHODS: CodecRegistry = CodecRegistry.EMPTY
+            .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
+            .withMethod("squashfs", "2", LzmaMethods.SQUASHFS_LZMA)
+            .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
+            .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ)
+            .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
+            .withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
+
         /** SquashFS's descriptor: the little-endian 4.0 superblock magic, `hsqs`. */
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.SQUASHFS, { header, _ ->

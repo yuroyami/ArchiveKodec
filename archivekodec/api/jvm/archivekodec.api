@@ -814,6 +814,7 @@ public final class io/github/yuroyami/archivekodec/archive/rar/RarReader$Compani
 public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
+	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
@@ -1287,6 +1288,7 @@ public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public final fun decoder (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public final fun encoder (Lio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public final fun getImplemented ()Ljava/util/List;
+	public final fun method (Ljava/lang/String;Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun plus (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun toString ()Ljava/lang/String;
 	public final fun with (Lio/github/yuroyami/archivekodec/codec/Codec;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
@@ -1296,6 +1298,7 @@ public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public final fun withDecoder (Lio/github/yuroyami/archivekodec/codec/Decoder;Ljava/lang/Integer;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public static synthetic fun withDecoder$default (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;Lio/github/yuroyami/archivekodec/codec/Decoder;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun withEncoder (Lio/github/yuroyami/archivekodec/codec/Encoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun withMethod (Ljava/lang/String;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/MethodDecoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry$Companion {
@@ -1377,6 +1380,29 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSes
 
 public final class io/github/yuroyami/archivekodec/codec/EncoderSession$DefaultImpls {
 	public static fun write (Lio/github/yuroyami/archivekodec/codec/EncoderSession;[B)V
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/codec/MethodDecoder {
+	public abstract fun decode (Lio/github/yuroyami/archivekodec/codec/MethodInput;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public fun decodeToArray (Lio/github/yuroyami/archivekodec/codec/MethodInput;)[B
+	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/MethodDecoder$DefaultImpls {
+	public static fun decodeToArray (Lio/github/yuroyami/archivekodec/codec/MethodDecoder;Lio/github/yuroyami/archivekodec/codec/MethodInput;)[B
+}
+
+public final class io/github/yuroyami/archivekodec/codec/MethodInput {
+	public final field blocks [I
+	public final field expectedSize J
+	public final field format Ljava/lang/String;
+	public final field limits Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public final field method Ljava/lang/String;
+	public final field properties [B
+	public final field source Lio/github/yuroyami/archivekodec/codec/ByteSource;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/codec/ByteSource;[I)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/codec/ByteSource;[IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/Store : io/github/yuroyami/archivekodec/codec/Codec {

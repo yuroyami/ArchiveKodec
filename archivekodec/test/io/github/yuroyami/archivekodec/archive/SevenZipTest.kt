@@ -277,7 +277,21 @@ class SevenZipTest {
         "SCu2pU1v2liGrVuKkYmjMfikAzxAG8nGG8u8eXPp1IdVtud3ZbNNhEVwmFjitM+PQLx+G2ca7EjdvT5xvAsQmqcoNGtAZCU66rx8" +
         "mQY3q1nu3AUispzgAAAAABcGwE1GAQmAiQAHCwEAASEhARgMgKEAAA==")
 
-    private fun open(bytes: ByteArray) = SevenZipReader(ByteArrayRandomAccessSource(bytes))
+    private fun open(bytes: ByteArray) =
+        SevenZipReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { codecs = io.github.yuroyami.archivekodec.codec.CodecRegistry.DEFAULT })
+
+    @Test
+    fun aReaderWithoutARegistryDecodesOnlySevenZipsOwnCoders() {
+        val own = setOf(CodecId.LZMA, CodecId.LZMA2, CodecId.STORE)
+        for ((codec, bytes) in coders) SevenZipReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
+            val entry = reader.entries().first()
+            if (codec in own) assertEquals("aaa", reader.read(entry).decodeToString(), codec.toString())
+            else {
+                val error = assertFailsWith<ArchiveUnsupportedException>(codec.toString()) { reader.read(entry) }
+                assertTrue("CodecRegistry.DEFAULT" in error.message!!, error.message)
+            }
+        }
+    }
 
     @Test
     fun solidFolderListsBothFilesAndDecodesOnce() {

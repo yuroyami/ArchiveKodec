@@ -25,20 +25,12 @@ import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Crc32
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Decoder
-import io.github.yuroyami.archivekodec.codec.deflate.Inflate
-import io.github.yuroyami.archivekodec.codec.lzma.Bcj
-import io.github.yuroyami.archivekodec.codec.lzma.Lzma2
-import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7z
-import io.github.yuroyami.archivekodec.codec.lzma.LzOutput
-import io.github.yuroyami.archivekodec.codec.lzma.LzmaModel
-import io.github.yuroyami.archivekodec.codec.lzma.LzmaProperties
-import io.github.yuroyami.archivekodec.codec.lzma.RangeDecoder
-import io.github.yuroyami.archivekodec.codec.lzma.decodeLzma
-import io.github.yuroyami.archivekodec.codec.lzma.lzma2DictionarySize
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.MethodInput
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readI64Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.jvm.JvmSynthetic
@@ -75,7 +67,11 @@ public class SevenZipReader(
     public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options.limits) {
         passwords = options.password
         crypto = options.crypto
+        codecs = options.codecs ?: METHODS
     }
+
+    /** The coders this reader decodes: [METHODS] unless the options give a registry. */
+    private var codecs: CodecRegistry = METHODS
 
     private var passwords: ArchivePasswordProvider? = null
     private var crypto: CryptoProvider = CryptoProvider.DEFAULT
@@ -279,13 +275,12 @@ public class SevenZipReader(
         limits.checkOutputSize(size)
         limits.checkRatio(packedTotal, size)
         // A coder that runs past its declared size fails with a DecompressionBombException naming that size.
-        val capped = if (size < limits.maxUncompressedBytes) limits.copy { maxUncompressedBytes = size } else limits
-        val out = decodeCoder(coder, input, size, limits, capped, password)
+        val out = decodeCoder(coder, input, size, limits, password)
         if (out.size.toLong() != size) throw ArchiveFormatException("7z: coder produced ${out.size} bytes, expected $size")
         return out
     }
 
-    private fun decodeCoder(coder: Coder, input: ByteArray, size: Long, limits: ArchiveLimits, capped: ArchiveLimits, password: CharArray?): ByteArray =
+    private fun decodeCoder(coder: Coder, input: ByteArray, size: Long, limits: ArchiveLimits, password: CharArray?): ByteArray =
         when (coder.method) {
             COPY -> input
             AES -> {
@@ -294,59 +289,21 @@ public class SevenZipReader(
                 if (plain.size < size) throw ArchiveFormatException("7z: AES output is shorter than its declared size")
                 plain.copyOf(size.toInt())
             }
-            LZMA -> {
-                if (coder.properties.size < 5) throw ArchiveFormatException("7z: LZMA properties are too short")
-                val properties = LzmaProperties.of(coder.properties[0].toInt() and 0xFF, 0)
-                val dictionary = maxOf(4096L, readI32Le(coder.properties, 1).toLong() and 0xFFFFFFFFL)
-                val output = LzOutput(capped, input.size)
-                decodeLzma(RangeDecoder(input, 0, input.size), LzmaModel.checked(properties, limits), output, size, dictionary, markerAllowed = true)
-                output.take()
+            else -> {
+                val method = codecs.method("7z", coder.method) ?: throw unsupported(coder.method)
+                method.decodeToArray(MethodInput("7z", coder.method, coder.properties, size, limits, ByteSource.of(input)))
             }
-            LZMA2 -> {
-                if (coder.properties.isEmpty() || coder.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
-                val output = LzOutput(capped, input.size)
-                Lzma2.decode(input, 0, input.size, output, lzma2DictionarySize(coder.properties[0].toInt()))
-                output.take()
-            }
-            DEFLATE -> Inflate.inflateExact(input, limits, size)
-            DEFLATE64 -> Inflate.inflateExact(input, limits, size, deflate64 = true)
-            BZIP2 -> Bzip2Decoder.decompress(input, capped)
-            PPMD -> Ppmd7z.decompress(input, coder.properties, size, limits)
-            BCJ_X86 -> input.copyOf().also { Bcj.x86Decode(it, branchStart(coder)) }
-            in BRANCH_FILTERS -> input.copyOf().also { block ->
-                val start = branchStart(coder)
-                when (BRANCH_FILTERS.getValue(coder.method)) {
-                    "ppc" -> Bcj.powerPcDecode(block, start)
-                    "ia64" -> Bcj.ia64Decode(block, start)
-                    "arm" -> Bcj.armDecode(block, start)
-                    "armt" -> Bcj.armThumbDecode(block, start)
-                    "sparc" -> Bcj.sparcDecode(block, start)
-                    else -> Bcj.arm64Decode(block, start)
-                }
-            }
-            DELTA -> {
-                val distance = (coder.properties.firstOrNull()?.toInt()?.and(0xFF) ?: 0) + 1
-                val out = input.copyOf()
-                for (i in distance until out.size) out[i] = (out[i] + out[i - distance]).toByte()
-                out
-            }
-            else -> throw unsupported(coder.method)
         }
-
-    /** A branch filter's optional start offset: four little-endian bytes of properties. */
-    private fun branchStart(coder: Coder): Int = when (coder.properties.size) {
-        0 -> 0
-        4 -> readI32Le(coder.properties, 0).also {
-            if (it < 0) throw ArchiveUnsupportedException("7z: a branch filter start offset above 2 GiB is not supported")
-        }
-        else -> throw ArchiveFormatException("7z: branch filter properties must be empty or four bytes")
-    }
 
     private fun unsupported(method: String): ArchiveUnsupportedException {
         val name = when (method) {
             "0303011b" -> "BCJ2 filter"
             "0b" -> "RISC-V branch filter"
             else -> "method $method"
+        }
+        BOUND_ELSEWHERE[method]?.let {
+            return ArchiveUnsupportedException("7z: $name ($it) has no decoder in this reader's registry; pass CodecRegistry.DEFAULT, " +
+                "or a registry with a $it method bound to 7z coder $method")
         }
         return ArchiveUnsupportedException("7z: $name is not supported")
     }
@@ -741,6 +698,21 @@ public class SevenZipReader(
         private const val PPMD = "030401"
         private const val AES = "06f10701"
         private const val BCJ_X86 = "03030103"
+
+        /**
+         * The coders a 7z reader decodes without being given a registry: Copy, LZMA, LZMA2, the
+         * branch filters, Delta and AES. Pass [CodecRegistry.DEFAULT] to read DEFLATE, Deflate64,
+         * bzip2 and PPMd coders too. [io.github.yuroyami.archivekodec.ArchiveKodec.open] does that already.
+         */
+        /** The coders that the built-in registry binds and [METHODS] leaves out. */
+        private val BOUND_ELSEWHERE = mapOf(DEFLATE to "deflate", DEFLATE64 to "deflate64", BZIP2 to "bzip2", PPMD to "ppmd")
+
+        @JvmField
+        public val METHODS: CodecRegistry = LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(
+            CodecRegistry.EMPTY.withMethod("7z", LZMA, LzmaMethods.SEVEN_ZIP_LZMA)
+                .withMethod("7z", LZMA2, LzmaMethods.SEVEN_ZIP_LZMA2)
+                .withMethod("7z", DELTA, LzmaMethods.SEVEN_ZIP_DELTA),
+        ) { registry, (id, filter) -> registry.withMethod("7z", id, filter) }
     }
 }
 

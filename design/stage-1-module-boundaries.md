@@ -161,6 +161,11 @@ public class MethodInput(
   `ArchiveException`s, and the reader wraps them with format context as it does today.
 - Formats whose engine is in the same future module call it directly: CAB and WIM call LZX and
   XPRESS. RAR calls its own unpackers.
+- CAB's MSZIP does not use the contract. CAB reads a folder's data blocks one at a time and
+  stops at the last file it needs, and each block's stream continues the previous block's
+  history. A binding would have to take every block first. `flate` gives CAB a small `Mszip`
+  class instead, which inflates one block at a time, and CAB keeps its own checks.
+- SquashFS takes no registry: its own methods are all six compressors.
 
 ### D4. Format-owned dispatch
 

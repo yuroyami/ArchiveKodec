@@ -105,14 +105,10 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
             IsoReader.FORMAT,
             TarReader.FORMAT,
             Layers.GZIP,
-            ZipReader.FORMAT.let { zip ->
-                // The facade reads every method it has a codec for, not only ZIP's own.
-                FormatSpec.byHeader(ArchiveFormat.ZIP, ZipReader.HEADER) { source, options ->
-                    ZipReader(source, if (options.codecs == null) options.copy { codecs = CodecRegistry.DEFAULT } else options)
-                }.withFallback(zip.fallback!!)
-            },
+            // The facade reads every method it has a codec for, not only each format's own.
+            ZipReader.FORMAT.withDefaultCodecs(CodecRegistry.DEFAULT),
             Layers.XZ, Layers.ZSTD, Layers.LZIP, Layers.COMPRESS, Layers.LZOP, Layers.LZ4, Layers.SNAPPY, Layers.BZIP2,
-            SevenZipReader.FORMAT,
+            SevenZipReader.FORMAT.withDefaultCodecs(CodecRegistry.DEFAULT),
             ArReader.FORMAT,
             CpioReader.FORMAT,
             RarReader.FORMAT,

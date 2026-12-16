@@ -20,7 +20,7 @@ import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.deflate.Inflate
+import io.github.yuroyami.archivekodec.codec.deflate.Mszip
 import io.github.yuroyami.archivekodec.codec.deflate.InflateException
 import io.github.yuroyami.archivekodec.codec.lzx.Lzx
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -274,7 +274,7 @@ public class CabReader(
                 out
             }
             METHOD_MSZIP -> {
-                val output = Inflate.Output(limits, folder.packed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), sizeHint = wanted)
+                val output = Mszip(limits, folder.packed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), wanted)
                 var i = 0
                 while (output.size < wanted) {
                     val block = block(folder, i)
@@ -283,7 +283,7 @@ public class CabReader(
                     }
                     val before = output.size
                     val end = try {
-                        Inflate.inflateInto(block, 2, block.size, output, keepHistory = true)
+                        output.block(block, 2)
                     } catch (error: InflateException) {
                         throw InflateException(error.error, folder.blockOffsets[i] + (error.offset ?: 0), null, error)
                     }
@@ -293,7 +293,7 @@ public class CabReader(
                     }
                     i++
                 }
-                output.takeByteArray()
+                output.take()
             }
             METHOD_LZX -> {
                 // One LZX stream runs through the folder; its blocks are 32 KiB frames.

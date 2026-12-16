@@ -1,0 +1,72 @@
+package io.github.yuroyami.archivekodec.codec.lzma
+
+import io.github.yuroyami.archivekodec.ArchiveFormatException
+import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.codec.ArrayMethod
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.MethodDecoder
+import io.github.yuroyami.archivekodec.codec.MethodInput
+import io.github.yuroyami.archivekodec.util.readI32Le
+
+/** The archive wire methods that LZMA, LZMA2 and the 7z filters decode. */
+internal object LzmaMethods {
+    /** ZIP method 14: ZIP's own LZMA header, then one LZMA stream of the entry's size. */
+    val ZIP_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes -> ZipLzma.decompress(bytes, input.limits, input.expectedSize) }
+
+    /** 7z's LZMA coder (`030101`): five property bytes, then a raw LZMA stream. */
+    val SEVEN_ZIP_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes ->
+        val properties = input.properties
+        if (properties.size < 5) throw ArchiveFormatException("7z: LZMA properties are too short")
+        val lc = LzmaProperties.of(properties[0].toInt() and 0xFF, 0)
+        val dictionary = maxOf(4096L, readI32Le(properties, 1).toLong() and 0xFFFFFFFFL)
+        val output = LzOutput(input.capped(), bytes.size)
+        decodeLzma(RangeDecoder(bytes, 0, bytes.size), LzmaModel.checked(lc, input.limits), output, input.expectedSize, dictionary, markerAllowed = true)
+        output.take()
+    }
+
+    /** 7z's LZMA2 coder (`21`): one dictionary-size byte, then LZMA2 chunks. */
+    val SEVEN_ZIP_LZMA2: MethodDecoder = ArrayMethod(CodecId.LZMA2) { input, bytes ->
+        if (input.properties.isEmpty() || input.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
+        val output = LzOutput(input.capped(), bytes.size)
+        Lzma2.decode(bytes, 0, bytes.size, output, lzma2DictionarySize(input.properties[0].toInt()))
+        output.take()
+    }
+
+    /** 7z's delta filter (`03`): one byte of distance minus one. */
+    val SEVEN_ZIP_DELTA: MethodDecoder = ArrayMethod(CodecId.STORE) { input, bytes ->
+        val distance = (input.properties.firstOrNull()?.toInt()?.and(0xFF) ?: 0) + 1
+        val out = bytes.copyOf()
+        for (i in distance until out.size) out[i] = (out[i] + out[i - distance]).toByte()
+        out
+    }
+
+    /** 7z's branch filters, by coder id, in the old 03 03 xx xx form and the new one-byte form. */
+    val SEVEN_ZIP_BRANCH: Map<String, MethodDecoder> = mapOf(
+        "03030103" to branch(Bcj::x86Decode),
+        "03030205" to branch(Bcj::powerPcDecode), "05" to branch(Bcj::powerPcDecode),
+        "03030401" to branch(Bcj::ia64Decode), "06" to branch(Bcj::ia64Decode),
+        "03030501" to branch(Bcj::armDecode), "07" to branch(Bcj::armDecode),
+        "03030701" to branch(Bcj::armThumbDecode), "08" to branch(Bcj::armThumbDecode),
+        "03030805" to branch(Bcj::sparcDecode), "09" to branch(Bcj::sparcDecode),
+        "0a" to branch(Bcj::arm64Decode),
+    )
+
+    private fun branch(filter: (ByteArray, Int) -> Unit): MethodDecoder = ArrayMethod(CodecId.STORE) { input, bytes ->
+        bytes.copyOf().also { filter(it, branchStart(input.properties)) }
+    }
+
+    /** A branch filter's optional start offset: four little-endian bytes of properties. */
+    private fun branchStart(properties: ByteArray): Int = when (properties.size) {
+        0 -> 0
+        4 -> readI32Le(properties, 0).also {
+            if (it < 0) throw ArchiveUnsupportedException("7z: a branch filter start offset above 2 GiB is not supported")
+        }
+        else -> throw ArchiveFormatException("7z: branch filter properties must be empty or four bytes")
+    }
+
+    /** SquashFS compressor 2: one `.lzma` stream per block. */
+    val SQUASHFS_LZMA: MethodDecoder = ArrayMethod(CodecId.LZMA) { input, bytes -> LzmaAlone.decompress(bytes, input.limits) }
+
+    /** SquashFS compressor 4: one `.xz` stream per block. */
+    val SQUASHFS_XZ: MethodDecoder = ArrayMethod(CodecId.XZ) { input, bytes -> Xz.decompress(bytes, input.limits) }
+}

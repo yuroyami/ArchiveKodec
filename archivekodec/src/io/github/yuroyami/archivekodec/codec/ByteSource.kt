@@ -29,18 +29,25 @@ public fun interface ByteSource {
             require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) {
                 "invalid source slice: offset $offset, length $length, size ${bytes.size}"
             }
-            var position = offset
-            val end = offset + length
-            return ByteSource { into, at, count ->
-                if (position == end) -1 else {
-                    val n = minOf(count, end - position)
-                    bytes.copyInto(into, at, position, position + n)
-                    position += n
-                    n
-                }
-            }
+            return ArraySource(bytes, offset, offset + length)
         }
     }
+}
+
+/** The source [ByteSource.of] returns. */
+internal class ArraySource(private val bytes: ByteArray, private var position: Int, private val end: Int) : ByteSource {
+    private val start = position
+
+    override fun read(into: ByteArray, offset: Int, length: Int): Int =
+        if (position == end) -1 else {
+            val n = minOf(length, end - position)
+            bytes.copyInto(into, offset, position, position + n)
+            position += n
+            n
+        }
+
+    /** The whole backing array, when this source covers all of it and nothing has been read yet. */
+    fun whole(): ByteArray? = if (start == 0 && position == 0 && end == bytes.size) bytes else null
 }
 
 /**

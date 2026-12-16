@@ -11,6 +11,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 internal val knownCodecIds = listOf(CodecId.STORE, CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP,
     CodecId.LZ4, CodecId.SNAPPY, CodecId.SNAPPY_FRAMED, CodecId.BZIP2, CodecId.LZMA,
@@ -178,5 +179,33 @@ class CodecRegistryTest {
         assertSame(defaults, defaults + CodecRegistry.EMPTY)
         assertSame(defaults, CodecRegistry.EMPTY + defaults)
         assertEquals(defaults.implemented, (CodecRegistry.EMPTY + defaults).implemented)
+    }
+
+    @Test fun methodBindingsResolveByFormatAndWireId() {
+        val binding = object : MethodDecoder {
+            override val id = CodecId("custom-lzma")
+            override fun decode(input: MethodInput, sink: ByteSink): Long = 0
+        }
+        val bound = CodecRegistry.EMPTY.withMethod("7z", "030101", binding)
+        assertSame(binding, bound.method("7z", "030101"))
+        assertNull(bound.method("zip", "030101"))
+        assertNull(bound.method("7z", "21"))
+        // The defaults bind ZIP's LZMA and PPMd framing and every 7z and SquashFS method.
+        for ((format, method) in listOf("zip" to "14", "zip" to "98", "7z" to "030101", "7z" to "21", "7z" to "040108",
+            "7z" to "040202", "7z" to "030401", "7z" to "03030103", "7z" to "0a", "squashfs" to "1", "squashfs" to "6")) {
+            assertTrue(defaults.method(format, method) != null, "$format:$method")
+        }
+        assertSame(binding, (defaults + bound).method("7z", "030101"))
+    }
+
+    @Test fun aCodecThatReplacesABuiltInTakesOverItsZipMethodBindings() {
+        val lzma = codec("lzma")
+        val replaced = defaults.with(lzma)
+        assertNull(replaced.method("zip", "14"), "ZIP's LZMA framing gives way to the replacement")
+        assertSame(lzma, replaced.byZipMethod(14))
+        assertTrue(replaced.method("7z", "030101") != null, "7z's raw LZMA coder is not a ZIP method")
+        // An explicit method number takes over that number's binding.
+        assertNull(defaults.with(codec("other"), 98).method("zip", "98"))
+        assertTrue(defaults.with(codec("other"), 97).method("zip", "98") != null)
     }
 }

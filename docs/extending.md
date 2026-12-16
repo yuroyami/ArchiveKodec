@@ -36,6 +36,19 @@ Deflate64, which are `ZipReader.METHODS`. Pass `CodecRegistry.DEFAULT` to read b
 xz and PPMd members too. `ArchiveKodec.open` does that when `ArchiveOpenOptions.codecs` is null.
 A consumer that reads only ZIP through `ZipReader` then keeps no other codec.
 
+Some methods carry the format's own framing: ZIP's LZMA (14) has its own header, and a 7z coder
+comes with properties and a size. A `MethodDecoder` decodes one wire method of one format, and
+`withMethod` binds it. The readers resolve ZIP methods by number, 7z coders by their id in
+lowercase hex and SquashFS compressors by number:
+
+```kotlin
+val codecs = CodecRegistry.DEFAULT.withMethod("7z", "030101", myLzmaCoder)
+val reader = SevenZipReader(source, ArchiveOpenOptions { this.codecs = codecs })
+```
+
+A `SevenZipReader` made without a registry decodes 7z's own coders only: Copy, LZMA, LZMA2, the
+branch filters, Delta and AES (`SevenZipReader.METHODS`).
+
 A custom codec must follow the payload framing of its ZIP method, keep its id stable and
 apply the limits that it is given. The reader decrypts and authenticates an encrypted entry
 before the codec sees it, and checks the output size and CRC-32 afterwards. A registry does

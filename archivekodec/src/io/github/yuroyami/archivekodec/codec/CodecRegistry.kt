@@ -1,6 +1,13 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
+import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Methods
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
+import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
+import io.github.yuroyami.archivekodec.codec.ppmd.PpmdMethods
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdMethods
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmSynthetic
@@ -28,6 +35,7 @@ public class CodecRegistry private constructor(
     private val decoders: Map<String, Decoder>,
     private val encoders: Map<String, Encoder>,
     private val zipMethods: Map<Int, CodecId>,
+    private val methods: Map<String, MethodDecoder> = emptyMap(),
 ) {
     /** Independent snapshot of the identifiers with a decoder or an encoder, in insertion order. */
     public val implemented: List<CodecId> get() = (decoders.keys + encoders.keys).map { CodecId(it) }
@@ -76,7 +84,7 @@ public class CodecRegistry private constructor(
         require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
         val id = codec.id.name
         return CodecRegistry(codecs + (id to codec), decoders + (id to codec.decodingHalf()), encoders + (id to codec.encodingHalf()),
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to codec.id))
+            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to codec.id), zipTakeover(codec.id, zipMethod))
     }
 
     /**
@@ -92,7 +100,7 @@ public class CodecRegistry private constructor(
         require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
         val id = decoder.id.name
         return CodecRegistry(whole(id, decoder, encoders[id]), decoders + (id to decoder), encoders,
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to decoder.id))
+            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to decoder.id), zipTakeover(decoder.id, zipMethod))
     }
 
     /**
@@ -101,7 +109,7 @@ public class CodecRegistry private constructor(
      */
     public fun withEncoder(encoder: Encoder): CodecRegistry {
         val id = encoder.id.name
-        return CodecRegistry(whole(id, decoders[id], encoder), decoders, encoders + (id to encoder), zipMethods)
+        return CodecRegistry(whole(id, decoders[id], encoder), decoders, encoders + (id to encoder), zipMethods, methods)
     }
 
     /**
@@ -117,10 +125,33 @@ public class CodecRegistry private constructor(
         for ((id, codec) in codecs + other.codecs) {
             if (decoding[id] === codec.decodingHalf() && encoding[id] === codec.encodingHalf()) whole[id] = codec
         }
-        return CodecRegistry(whole, decoding, encoding, zipMethods + other.zipMethods)
+        return CodecRegistry(whole, decoding, encoding, zipMethods + other.zipMethods, methods + other.methods)
     }
 
-    private fun isEmpty(): Boolean = decoders.isEmpty() && encoders.isEmpty() && zipMethods.isEmpty()
+    /**
+     * Return a new registry in which [format]'s wire [method] decodes with [decoder]. The
+     * built-in readers resolve their methods here first: ZIP by its method number, `14`; 7z by
+     * its coder id in lowercase hex, `030101`; SquashFS by its compressor number, `4`; CAB by
+     * `mszip`. A ZIP method bound here is read with this decoder, not the codec bound to the
+     * method number.
+     */
+    public fun withMethod(format: String, method: String, decoder: MethodDecoder): CodecRegistry =
+        CodecRegistry(codecs, decoders, encoders, zipMethods, methods + (key(format, method) to decoder))
+
+    /** The decoder bound to [format]'s wire [method], or null. Format ids and methods are compared as given. */
+    public fun method(format: String, method: String): MethodDecoder? = methods[key(format, method)]
+
+    private fun isEmpty(): Boolean = decoders.isEmpty() && encoders.isEmpty() && zipMethods.isEmpty() && methods.isEmpty()
+
+    /**
+     * [methods] without the ZIP bindings that a registration of [id] takes over: those that
+     * decode with [id], and the one for [zipMethod].
+     */
+    private fun zipTakeover(id: CodecId, zipMethod: Int?): Map<String, MethodDecoder> = methods.filter { (key, decoder) ->
+        !(key.startsWith("zip\u0000") && (decoder.id == id || (zipMethod != null && key == key("zip", zipMethod.toString()))))
+    }
+
+    private fun key(format: String, method: String): String = "$format\u0000$method"
 
     /** [codecs] with the entry for [id] kept only when both halves are the same codec. */
     private fun whole(id: String, decoder: Decoder?, encoder: Encoder?): Map<String, Codec> {
@@ -137,7 +168,7 @@ public class CodecRegistry private constructor(
     internal fun decoderForZipMethod(method: Int): Decoder? = zipMethods[method]?.let { decoder(it) }
 
     override fun toString(): String =
-        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods)"
+        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods, methods=${methods.keys.map { it.replace('\u0000', ':') }})"
 
     /** Built-in defaults; deriving a registry never mutates these bindings. */
     public companion object {
@@ -147,7 +178,8 @@ public class CodecRegistry private constructor(
 
         /**
          * Built-in engines and known ZIP wire mappings. STORE (0), DEFLATE (8),
-         * DEFLATE64 (9), BZIP2 (12), LZMA (14), ZSTD (93), XZ (95) and PPMD (98) are all available.
+         * DEFLATE64 (9), BZIP2 (12), LZMA (14), ZSTD (93), XZ (95) and PPMD (98) are all available,
+         * and so is every 7z coder and SquashFS compressor the built-in readers know.
          */
         @JvmField
         public val DEFAULT: CodecRegistry = listOf(
@@ -158,7 +190,22 @@ public class CodecRegistry private constructor(
             mapOf(0 to Codecs.STORE, 8 to Codecs.DEFLATE, 9 to Codecs.DEFLATE64, 12 to Codecs.BZIP2,
                 14 to Codecs.LZMA, 93 to Codecs.ZSTD, 95 to Codecs.XZ, 98 to Codecs.PPMD)
                 .entries.fold(it) { registry, (method, codec) -> registry.with(codec, method) }
-        }
+        }.withMethod("zip", "14", LzmaMethods.ZIP_LZMA)
+            .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
+            .withMethod("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA)
+            .withMethod("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2)
+            .withMethod("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA)
+            .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
+            .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
+            .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
+            .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
+            .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
+            .withMethod("squashfs", "2", LzmaMethods.SQUASHFS_LZMA)
+            .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
+            .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ)
+            .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
+            .withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
+            .let { registry -> LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(registry) { r, (id, filter) -> r.withMethod("7z", id, filter) } }
 
         /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */
         @JvmSynthetic

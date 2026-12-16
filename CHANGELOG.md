@@ -23,6 +23,16 @@
   layers and reader-less streams. `Magic` runs the default registry's header probes and returns
   the same answers as before. `FormatRegistry.DEFAULT.formats` now lists descriptors in
   detection order, ISO 9660 and TAR first.
+- Added: `MethodDecoder` and `MethodInput`, a contract for one wire method of one format, such
+  as ZIP's method 14 or 7z's coder `030101`. It carries the format's own framing, the coder
+  properties and the expected size. `CodecRegistry.withMethod` binds one and `method` resolves
+  it. The ZIP, 7z and SquashFS readers resolve their methods there, so they no longer call
+  codec internals.
+- Changed: a `SevenZipReader` made without a registry decodes only 7z's own coders: Copy, LZMA,
+  LZMA2, the branch filters, Delta and AES (`SevenZipReader.METHODS`). A DEFLATE, Deflate64,
+  bzip2 or PPMd coder then throws `ArchiveUnsupportedException` that says to pass
+  `CodecRegistry.DEFAULT` in `ArchiveOpenOptions.codecs`. `ArchiveKodec.open` still reads every
+  coder.
 - Fixed: `ArchiveKodec.open` decodes a compression layer with the decoder in
   `ArchiveOpenOptions.codecs` when that registry has one. It used the built-in decoder always.
 - Build. ArchiveKodec now builds with Kotlin 2.5.0 (up from 2.4.21) and the Kotlin Toolchain 0.15.0.

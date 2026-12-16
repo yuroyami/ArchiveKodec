@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmSynthetic
 
@@ -93,6 +94,15 @@ public class FormatSpec private constructor(
     /** A copy of this descriptor with [fallback] as its fallback probe. */
     public fun withFallback(fallback: FormatMatcher): FormatSpec =
         FormatSpec(id, matcher, header, factory, layer, fallback)
+
+    /**
+     * This descriptor with a factory that gives the reader [codecs] when the options give none,
+     * so the facade reads every method it has a codec for, not only the format's own.
+     */
+    @JvmSynthetic
+    internal fun withDefaultCodecs(codecs: CodecRegistry): FormatSpec = FormatSpec(id, matcher, header,
+        factory?.let { open -> FormatReaderFactory { source, options -> open.open(source, if (options.codecs == null) options.copy { this.codecs = codecs } else options) } },
+        layer, fallback)
 
     @JvmSynthetic
     internal fun matches(header: () -> ByteArray, source: RandomAccessSource): Boolean = when {
