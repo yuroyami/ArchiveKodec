@@ -2,6 +2,9 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: `IsoReader` reads an empty file whose recorded location lies past the image's end, as
+  bsdtar writes them, instead of refusing it as out of range. Found by the new differential lane,
+  which runs 20 reference tools against ArchiveKodec both ways in CI.
 - Fixed: a ZIP entry with no data whose MS-DOS directory attribute or Unix mode marks a directory is
   a directory, though its name does not end in "/", as Info-ZIP and libarchive read it. Found by the
   new conformance corpora (`conformance/README.md`): 505 files from xz, zstd, brotli, libarchive, Go

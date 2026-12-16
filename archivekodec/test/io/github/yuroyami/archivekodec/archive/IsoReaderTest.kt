@@ -572,6 +572,25 @@ class IsoReaderTest {
     }
 
     @Test
+    fun anEmptyFileMayClaimAnyLocation() {
+        // bsdtar gives empty files a location past the image's end; an empty extent holds no bytes.
+        val iso = claiming(0)
+        val name = "BIG.BIN".encodeToByteArray()
+        for (at in 33 until iso.size - name.size) {
+            if (iso[at - 1].toInt() != name.size + 2 || !name.indices.all { iso[at + it] == name[it] }) continue
+            for (i in 0 until 4) {
+                iso[at - 33 + 2 + i] = (0xFFFFFFF0L ushr (8 * i)).toByte()
+                iso[at - 33 + 9 - i] = (0xFFFFFFF0L ushr (8 * i)).toByte()
+            }
+        }
+        IsoReader(ByteArrayRandomAccessSource(iso)).use { reader ->
+            val entry = reader.entries().single { it.name == "BIG.BIN" }
+            assertEquals(0L, entry.size)
+            assertContentEquals(ByteArray(0), reader.read(entry))
+        }
+    }
+
+    @Test
     fun aFileOfTwoGibibytesIsASizeError() {
         // 2^31 bytes pass the default 2 GiB output limit, but no ByteArray holds them.
         IsoReader(ByteArrayRandomAccessSource(claiming(1L shl 31))).use { reader ->

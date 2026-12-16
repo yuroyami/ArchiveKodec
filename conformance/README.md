@@ -81,3 +81,16 @@ entry its reason. `ARCHIVEKODEC_CONFORMANCE_VERBOSE=1` prints what differs. CI r
 | 1 | invalid traditional end record before a ZIP64 one: rejected |
 | 1 | ARM64 filter with a start offset: not supported |
 | 1 | lzip member followed by trailing data: rejected |
+
+## The differential lane
+
+Its sibling, `archivekodec/test@jvm/.../DifferentialTest.kt`, runs the reference tools live
+instead of reading committed files: each compressor and archiver writes over a table of its
+options, and ArchiveKodec must read the same bytes back; each ArchiveKodec encoder and writer
+writes, and the tools must read it back. CI's `differential` job installs the tools. Locally:
+
+```bash
+ARCHIVEKODEC_DIFFERENTIAL=1 ./kotlin test -m archivekodec -p jvm --include-classes 'io.github.yuroyami.archivekodec.DifferentialTest'
+```
+
+A row marked `known` must keep failing; remove the mark with the fix.

@@ -232,6 +232,18 @@ Each step is a commit with the suites green.
   that differ with a reason each; the first run found one bug (ZIP directories marked only by
   attribute), fixed with it. The rest are features (LHA, RPM, mtree, 7z BCJ2 and zstd, multi-volume
   RAR, zisofs), Stage 2's layer removal, name-charset choices, and eight cases to investigate.
+- **Differential lane (step 7, S1).** `DifferentialTest` (JVM, opt-in by
+  `ARCHIVEKODEC_DIFFERENTIAL=1`) holds one table row per tool invocation: ten stream tools
+  (gzip, bzip2, xz, `.lzma`, lzip, zstd, brotli, lz4, lzop, compress) over five inputs, both ways,
+  and 7-Zip, Info-ZIP, bsdtar's formats, GNU tar and cpio, mksquashfs per compressor, wimlib,
+  xorriso and gcab writing a tree that ArchiveKodec lists and reads; GNU tar, cpio, unzip, 7-Zip, ar
+  and bsdtar extract what the tar, cpio, ZIP and ar writers write. gcab stands in for cabextract,
+  which only reads. A row may carry a known gap; like the conformance ratchet it must keep failing,
+  so a fix forces the mark off. The first run found one bug, an empty ISO 9660 file whose extent
+  lies past the image (as bsdtar writes it) refused as out of range, fixed with it. The known gaps
+  are LZMS (two WIM rows) and nine-bit `compress` streams, which the decoder refuses on purpose:
+  ncompress's width change at a full nine-bit table matches neither reading tried, so it waits for
+  a pinned reference.
 - **Findings.** On Node, zstd decodes 40 times and PPMd 9 times slower than on the JVM; on
   the JVM bzip2 allocates 3.8 MB to decode 64 KiB. These are Stage 4 leads.
 

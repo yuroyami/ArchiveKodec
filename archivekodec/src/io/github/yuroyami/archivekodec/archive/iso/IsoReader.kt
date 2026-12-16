@@ -91,10 +91,15 @@ public class IsoReader(
                 else -> {
                     requireByteArraySize(listed.size, listed.dataOffset)
                     // Every extent must lie inside the image before the output is allocated.
-                    for (i in item.extents.indices step 2) source.requireRange(item.extents[i], item.extents[i + 1])
+                    // An empty extent holds no bytes, so where it claims to start does not matter:
+                    // mkisofs and libarchive give empty files an arbitrary or zero location.
+                    for (i in item.extents.indices step 2) {
+                        if (item.extents[i + 1] > 0) source.requireRange(item.extents[i], item.extents[i + 1])
+                    }
                     val out = ByteArray(listed.size.toInt())
                     var at = 0
                     for (i in item.extents.indices step 2) {
+                        if (item.extents[i + 1] == 0L) continue
                         val part = source.readFullyChecked(item.extents[i], item.extents[i + 1])
                         part.copyInto(out, at)
                         at += part.size
