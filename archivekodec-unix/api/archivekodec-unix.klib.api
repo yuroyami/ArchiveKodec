@@ -237,8 +237,10 @@ final class io.github.yuroyami.archivekodec.archive.tar/TarStreamSink : io.githu
 
 final class io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter { // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions) // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
 
     final fun finish() // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.finish|finish(){}[0]
+    final fun put(io.github.yuroyami.archivekodec.archive/EntrySpec) // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.put|put(io.github.yuroyami.archivekodec.archive.EntrySpec){}[0]
     final fun putDirectory(kotlin/String, kotlin/Int = ..., kotlin/Long = ...) // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.putDirectory|putDirectory(kotlin.String;kotlin.Int;kotlin.Long){}[0]
     final fun putFile(kotlin/String, kotlin/Long, io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/Int = ..., kotlin/Long = ...) // io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter.putFile|putFile(kotlin.String;kotlin.Long;io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.Int;kotlin.Long){}[0]
 }
@@ -246,6 +248,8 @@ final class io.github.yuroyami.archivekodec.archive.tar/TarStreamWriter { // io.
 final object io.github.yuroyami.archivekodec.archive.ar/ArWriter { // io.github.yuroyami.archivekodec.archive.ar/ArWriter|null[0]
     final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec>): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.ar.ArWriter.FileSpec>){}[0]
     final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec>, io.github.yuroyami.archivekodec.archive.ar/ArWriter.NameStyle): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.ar.ArWriter.FileSpec>;io.github.yuroyami.archivekodec.archive.ar.ArWriter.NameStyle){}[0]
+    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.ar/ArWriter.NameStyle = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.ar.ArWriter.NameStyle;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+    final fun writeThin(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec>): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArWriter.writeThin|writeThin(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.ar.ArWriter.FileSpec>){}[0]
 
     final enum class NameStyle : kotlin/Enum<io.github.yuroyami.archivekodec.archive.ar/ArWriter.NameStyle> { // io.github.yuroyami.archivekodec.archive.ar/ArWriter.NameStyle|null[0]
         enum entry BSD // io.github.yuroyami.archivekodec.archive.ar/ArWriter.NameStyle.BSD|null[0]
@@ -273,6 +277,8 @@ final object io.github.yuroyami.archivekodec.archive.ar/ArWriter { // io.github.
             final fun <get-name>(): kotlin/String // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.name.<get-name>|<get-name>(){}[0]
         final val payload // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.payload|{}payload[0]
             final fun <get-payload>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.payload.<get-payload>|<get-payload>(){}[0]
+        final val symbols // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.symbols|{}symbols[0]
+            final fun <get-symbols>(): kotlin.collections/List<kotlin/String> // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.symbols.<get-symbols>|<get-symbols>(){}[0]
         final val uid // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.uid|{}uid[0]
             final fun <get-uid>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.uid.<get-uid>|<get-uid>(){}[0]
 
@@ -299,6 +305,9 @@ final object io.github.yuroyami.archivekodec.archive.ar/ArWriter { // io.github.
             final var name // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.name|{}name[0]
                 final fun <get-name>(): kotlin/String // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.name.<get-name>|<get-name>(){}[0]
                 final fun <set-name>(kotlin/String) // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.name.<set-name>|<set-name>(kotlin.String){}[0]
+            final var symbols // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.symbols|{}symbols[0]
+                final fun <get-symbols>(): kotlin.collections/List<kotlin/String> // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.symbols.<get-symbols>|<get-symbols>(){}[0]
+                final fun <set-symbols>(kotlin.collections/List<kotlin/String>) // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.symbols.<set-symbols>|<set-symbols>(kotlin.collections.List<kotlin.String>){}[0]
             final var uid // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.uid|{}uid[0]
                 final fun <get-uid>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.uid.<get-uid>|<get-uid>(){}[0]
                 final fun <set-uid>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.ar/ArWriter.FileSpec.Builder.uid.<set-uid>|<set-uid>(kotlin.Int){}[0]
@@ -315,6 +324,7 @@ final object io.github.yuroyami.archivekodec.archive.ar/ArWriter { // io.github.
 final object io.github.yuroyami.archivekodec.archive.cpio/CpioWriter { // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter|null[0]
     final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.FileSpec>): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.FileSpec>){}[0]
     final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.FileSpec>, io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.FileSpec>;io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.Dialect){}[0]
+    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.Dialect;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
 
     final enum class Dialect : kotlin/Enum<io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect> { // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect|null[0]
         enum entry CRC // io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect.CRC|null[0]
@@ -415,6 +425,7 @@ final object io.github.yuroyami.archivekodec.archive.cpio/CpioWriter { // io.git
 final object io.github.yuroyami.archivekodec.archive.tar/TarWriter { // io.github.yuroyami.archivekodec.archive.tar/TarWriter|null[0]
     final fun headerRecords(kotlin/String, kotlin/Boolean, kotlin/Long, kotlin/Int, kotlin/Int, kotlin/Int, kotlin/Long): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.tar/TarWriter.headerRecords|headerRecords(kotlin.String;kotlin.Boolean;kotlin.Long;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Long){}[0]
     final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.tar/TarWriter.FileSpec>): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.tar/TarWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.tar.TarWriter.FileSpec>){}[0]
+    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.tar/TarWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
 
     final class FileSpec { // io.github.yuroyami.archivekodec.archive.tar/TarWriter.FileSpec|null[0]
         constructor <init>(kotlin/String, kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive.tar/TarWriter.FileSpec.<init>|<init>(kotlin.String;kotlin.ByteArray){}[0]

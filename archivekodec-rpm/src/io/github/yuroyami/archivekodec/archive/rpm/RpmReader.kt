@@ -138,7 +138,7 @@ public class RpmReader(
         }
     }
 
-    @Throws(ArchiveException::class)
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
     override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
         val listing = listing()
         val wanted = listing.entries.inArchiveOrder(entries)

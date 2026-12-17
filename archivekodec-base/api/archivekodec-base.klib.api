@@ -101,6 +101,21 @@ abstract interface io.github.yuroyami.archivekodec.codec/MethodDecoder { // io.g
     open fun decodeToArray(io.github.yuroyami.archivekodec.codec/MethodInput): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodDecoder.decodeToArray|decodeToArray(io.github.yuroyami.archivekodec.codec.MethodInput){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.codec/MethodEncoder { // io.github.yuroyami.archivekodec.codec/MethodEncoder|null[0]
+    abstract val id // io.github.yuroyami.archivekodec.codec/MethodEncoder.id|{}id[0]
+        abstract fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/MethodEncoder.id.<get-id>|<get-id>(){}[0]
+
+    abstract fun check(io.github.yuroyami.archivekodec.codec/CodecOptions?) // io.github.yuroyami.archivekodec.codec/MethodEncoder.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    abstract fun encode(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions?, io.github.yuroyami.archivekodec.codec/ByteSink): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodEncoder.encode|encode(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions?;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    abstract fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions?): io.github.yuroyami.archivekodec.codec/MethodEncoderSession // io.github.yuroyami.archivekodec.codec/MethodEncoder.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    open fun encodeToArray(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions?): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodEncoder.encodeToArray|encodeToArray(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+}
+
+abstract interface io.github.yuroyami.archivekodec.codec/MethodEncoderSession : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec/MethodEncoderSession|null[0]
+    abstract val properties // io.github.yuroyami.archivekodec.codec/MethodEncoderSession.properties|{}properties[0]
+        abstract fun <get-properties>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodEncoderSession.properties.<get-properties>|<get-properties>(){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.crypto/CryptoProvider { // io.github.yuroyami.archivekodec.crypto/CryptoProvider|null[0]
     abstract fun aesCbcDecrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.aesCbcDecrypt|aesCbcDecrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
     abstract fun aesEcbEncrypt(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto/CryptoProvider.aesEcbEncrypt|aesEcbEncrypt(kotlin.ByteArray;kotlin.ByteArray){}[0]
@@ -303,12 +318,14 @@ final class io.github.yuroyami.archivekodec.codec/CodecRegistry { // io.github.y
     final fun encoder(io.github.yuroyami.archivekodec.codec/CodecId): io.github.yuroyami.archivekodec.codec/Encoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.encoder|encoder(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
     final fun idForZipMethod(kotlin/Int): io.github.yuroyami.archivekodec.codec/CodecId? // io.github.yuroyami.archivekodec.codec/CodecRegistry.idForZipMethod|idForZipMethod(kotlin.Int){}[0]
     final fun method(kotlin/String, kotlin/String): io.github.yuroyami.archivekodec.codec/MethodDecoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.method|method(kotlin.String;kotlin.String){}[0]
+    final fun methodEncoder(kotlin/String, kotlin/String): io.github.yuroyami.archivekodec.codec/MethodEncoder? // io.github.yuroyami.archivekodec.codec/CodecRegistry.methodEncoder|methodEncoder(kotlin.String;kotlin.String){}[0]
     final fun plus(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.plus|plus(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/CodecRegistry.toString|toString(){}[0]
     final fun with(io.github.yuroyami.archivekodec.codec/Codec, kotlin/Int? = ...): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.with|with(io.github.yuroyami.archivekodec.codec.Codec;kotlin.Int?){}[0]
     final fun withDecoder(io.github.yuroyami.archivekodec.codec/Decoder, kotlin/Int? = ...): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withDecoder|withDecoder(io.github.yuroyami.archivekodec.codec.Decoder;kotlin.Int?){}[0]
     final fun withEncoder(io.github.yuroyami.archivekodec.codec/Encoder): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withEncoder|withEncoder(io.github.yuroyami.archivekodec.codec.Encoder){}[0]
     final fun withMethod(kotlin/String, kotlin/String, io.github.yuroyami.archivekodec.codec/MethodDecoder): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withMethod|withMethod(kotlin.String;kotlin.String;io.github.yuroyami.archivekodec.codec.MethodDecoder){}[0]
+    final fun withMethodEncoder(kotlin/String, kotlin/String, io.github.yuroyami.archivekodec.codec/MethodEncoder): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec/CodecRegistry.withMethodEncoder|withMethodEncoder(kotlin.String;kotlin.String;io.github.yuroyami.archivekodec.codec.MethodEncoder){}[0]
 
     final object Companion { // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion|null[0]
         final val EMPTY // io.github.yuroyami.archivekodec.codec/CodecRegistry.Companion.EMPTY|{}EMPTY[0]
@@ -336,6 +353,19 @@ final class io.github.yuroyami.archivekodec.codec/EncoderMatchTable { // io.gith
 
     final fun get(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec/EncoderMatchTable.get|get(kotlin.Int){}[0]
     final fun put(kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec/EncoderMatchTable.put|put(kotlin.Int;kotlin.Int){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec/EncoderMethod : io.github.yuroyami.archivekodec.codec/MethodEncoder { // io.github.yuroyami.archivekodec.codec/EncoderMethod|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.codec/Encoder) // io.github.yuroyami.archivekodec.codec/EncoderMethod.<init>|<init>(io.github.yuroyami.archivekodec.codec.Encoder){}[0]
+
+    final val id // io.github.yuroyami.archivekodec.codec/EncoderMethod.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec/EncoderMethod.id.<get-id>|<get-id>(){}[0]
+
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions?) // io.github.yuroyami.archivekodec.codec/EncoderMethod.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    final fun encode(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions?, io.github.yuroyami.archivekodec.codec/ByteSink): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/EncoderMethod.encode|encode(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions?;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encodeToArray(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions?): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/EncoderMethod.encodeToArray|encodeToArray(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions?): io.github.yuroyami.archivekodec.codec/MethodEncoderSession // io.github.yuroyami.archivekodec.codec/EncoderMethod.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/EncoderMethod.toString|toString(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.codec/LevelOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec/LevelOptions|null[0]
@@ -604,6 +634,7 @@ final object io.github.yuroyami.archivekodec.codec/MethodModules { // io.github.
 
     final fun artifact(io.github.yuroyami.archivekodec.codec/CodecId): kotlin/String? // io.github.yuroyami.archivekodec.codec/MethodModules.artifact|artifact(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
     final fun missing(kotlin/String, io.github.yuroyami.archivekodec.codec/CodecId): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodModules.missing|missing(kotlin.String;io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+    final fun missingEncoder(kotlin/String, io.github.yuroyami.archivekodec.codec/CodecId): kotlin/String // io.github.yuroyami.archivekodec.codec/MethodModules.missingEncoder|missingEncoder(kotlin.String;io.github.yuroyami.archivekodec.codec.CodecId){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec/Store : io.github.yuroyami.archivekodec.codec/Codec { // io.github.yuroyami.archivekodec.codec/Store|null[0]

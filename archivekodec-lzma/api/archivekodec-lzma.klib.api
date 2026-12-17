@@ -221,6 +221,8 @@ final object io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods { // io.gith
         final fun <get-SQUASHFS_XZ>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_XZ.<get-SQUASHFS_XZ>|<get-SQUASHFS_XZ>(){}[0]
     final val ZIP_LZMA // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA|{}ZIP_LZMA[0]
         final fun <get-ZIP_LZMA>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA.<get-ZIP_LZMA>|<get-ZIP_LZMA>(){}[0]
+    final val ZIP_LZMA_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA_ENCODER|{}ZIP_LZMA_ENCODER[0]
+        final fun <get-ZIP_LZMA_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA_ENCODER.<get-ZIP_LZMA_ENCODER>|<get-ZIP_LZMA_ENCODER>(){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.lzma/XzCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.lzma/XzCodec|null[0]

@@ -378,6 +378,8 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods { // i
         final fun <get-SEVEN_ZIP_DEFLATE64>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE64.<get-SEVEN_ZIP_DEFLATE64>|<get-SEVEN_ZIP_DEFLATE64>(){}[0]
     final val SQUASHFS_ZLIB // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB|{}SQUASHFS_ZLIB[0]
         final fun <get-SQUASHFS_ZLIB>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB.<get-SQUASHFS_ZLIB>|<get-SQUASHFS_ZLIB>(){}[0]
+    final val ZIP_DEFLATE64_ENCODER // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.ZIP_DEFLATE64_ENCODER|{}ZIP_DEFLATE64_ENCODER[0]
+        final fun <get-ZIP_DEFLATE64_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.ZIP_DEFLATE64_ENCODER.<get-ZIP_DEFLATE64_ENCODER>|<get-ZIP_DEFLATE64_ENCODER>(){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs { // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs|null[0]
