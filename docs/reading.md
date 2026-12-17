@@ -19,7 +19,7 @@ name to an output folder, read [Entry names and Zip-Slip](entry-names.md).
 
 ## What `open` accepts
 
-`open` returns a reader for ZIP, TAR, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM and SquashFS.
+`open` returns a reader for ZIP, TAR, ar, cpio, 7z, RAR, ISO 9660 and UDF, CAB, WIM and SquashFS.
 [Format support](formats.md#archives) lists what each reader handles. To skip the sniffer,
 name the format:
 
@@ -162,7 +162,7 @@ does not make its reader thread-safe.
 | `unixMode` | The Unix `st_mode` with the file-type bits, such as `0o100755`, or `null` |
 | `windowsAttributes` | Windows `FILE_ATTRIBUTE_*` bits, for archives made on Windows |
 | `xattrs` | Extended attributes by name, with POSIX ACLs as their `system.posix_acl_*` attributes |
-| `isSymbolicLink`, `isHardLink`, `linkTarget` | Links in TAR, ZIP, cpio, 7z, RAR, ISO 9660 and SquashFS |
+| `isSymbolicLink`, `isHardLink`, `linkTarget` | Links in TAR, ZIP, cpio, 7z, RAR, ISO 9660, UDF and SquashFS |
 | `isEncrypted`, `encryption` | Whether the entry is encrypted, and the scheme |
 | `crc32` | The stored CRC-32, when the format has one |
 | `comment` | The ZIP entry comment |
@@ -181,6 +181,7 @@ What each format stores:
 | CAB | Modified | | Read-only, hidden, system and archive |
 | SquashFS | Modified | uid and gid | Device numbers |
 | ISO 9660 | Rock Ridge: created, modified, accessed and changed | Rock Ridge uid and gid | Rock Ridge device numbers |
+| UDF | Modified, accessed, attribute changed; created in extended file entries | uid and gid (unset owners read as null) | |
 
 Fields a format stores beyond the name, size, mode and modification time are informational: a
 malformed one reads as `null` instead of failing the listing. `extract` applies none of them,

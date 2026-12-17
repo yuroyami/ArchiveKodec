@@ -24,13 +24,14 @@ product:
     - androidNativeX64
 
 description: >-
-  The ISO 9660 reader for ArchiveKodec, with Joliet and Rock Ridge names. kotlin-stdlib only.
+  The ISO 9660 and UDF reader for ArchiveKodec, with Joliet and Rock Ridge names and zisofs files. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml
 
 dependencies:
   - ../archivekodec-archive-api: exported
+  - ../archivekodec-flate: exported
 
 settings:
   kotlin:
@@ -204,7 +205,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec.iso
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.archive.api ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.flate ]
   abi-check:
     enabled: true
     klibPlatforms: [ androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]

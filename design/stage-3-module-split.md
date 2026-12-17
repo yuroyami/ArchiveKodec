@@ -53,7 +53,7 @@ not model, but their dependency lists come from the manifest too.
 | `archivekodec-zip` | `archive.zip` | archive-api, flate, crypto-builtin |
 | `archivekodec-sevenzip` | `archive.sevenzip` | archive-api, lzma, crypto-builtin |
 | `archivekodec-rar` | `archive.rar`, `codec.rar` | archive-api, ppmd |
-| `archivekodec-iso` | `archive.iso` | archive-api |
+| `archivekodec-iso` | `archive.iso` | archive-api, flate |
 | `archivekodec-cab-wim` | `archive.cab`, `archive.wim`, `codec.lzms`, `codec.lzx`, `codec.quantum`, `codec.xpress` | archive-api, flate |
 | `archivekodec-squashfs` | `archive.squashfs` | archive-api, flate, lzma, fast, zstd |
 | `archivekodec` (umbrella) | root package: `ArchiveKodec`, `Codecs`, `Formats`, `Magic`, layers | all of the above, exported |

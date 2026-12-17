@@ -168,3 +168,9 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   `archivekodec-io`. 7z `.7z.001` sets and ZIP split (`zip -s`, ZIP64 included) and byte-split
   (`.zip.001`) archives match `7z x` and `unzip` file for file; about 9,000 damaged or
   incomplete sets raised nothing but `ArchiveException`. `ZipStreamReader` is not split-aware.
+- Step 8 is done: zisofs v1 and v2 (zlib) match `xorriso -osirrox on -extract`, and UDF 1.02 to
+  2.60 (FE and EFE, all allocation descriptor kinds, physical, sparable, VAT and metadata
+  partitions) matches `7z x` on every image 7-Zip reads; VAT, sparable and metadata images with
+  files come from a generator written to ECMA-167, since no installed tool populates them. About
+  82,000 damaged images raised nothing but `ArchiveException`. Interleaved ISO files and UDF named
+  streams remain.

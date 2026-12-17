@@ -42,7 +42,7 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once; multi-volume archives (`.7z.001`, ...) through `ArchiveOpenOptions.volumes` | No |
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc |
-| ISO 9660 (Joliet, Rock Ridge) | Multi-extent files, Rock Ridge symbolic links read as their target | No |
+| ISO 9660 (Joliet, Rock Ridge, zisofs) and UDF 1.02 to 2.60 | Multi-extent files; zisofs versions 1 and 2 decompressed; UDF file entries and extended file entries, short, long and extended allocation descriptors, embedded data, physical, sparable, VAT and metadata partitions; bridge images list Rock Ridge, else UDF, else Joliet (`IsoReader(..., udf = false)` lists ISO 9660); symbolic links read as their target | No |
 | CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once | No |
 | WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries | No |
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
@@ -54,6 +54,9 @@ Refused on read:
   (bit 13).
 - CAB: files that span cabinets. They are listed, but a read fails.
 - WIM: data in other parts of a split WIM. Reparse data (a symbolic link's target) is not exposed.
+- ISO 9660: interleaved files, and zisofs2 files compressed with anything but zlib. They are
+  listed, but a read fails.
+- UDF: named streams and extended attributes are not read (device numbers included).
 - RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.
 
 ArchiveKodec reads RAR from RARLAB's published format description and will never create RAR
@@ -74,7 +77,8 @@ Snappy and brotli have no signature and an LZMA header is not reliable.
 - A match is evidence of the format, not a full check. The reader or codec checks the rest.
 - ISO 9660 keeps its `CD001` signature at byte 32769. A source sniff reads those five bytes
   only when the first 512 bytes are all zero or end in an MBR boot signature, as ISO images
-  do.
+  do. UDF-only images are named ISO9660 by their `BEA01` volume recognition sequence at the
+  same offset.
 - A complete TAR header with a valid checksum wins over short signatures, also when a member
   name looks like another format. A complete zero record is an empty TAR.
 - ZIP needs a complete four-byte signature. bzip2 needs a level digit and a complete first

@@ -23,25 +23,42 @@ import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
 /**
- * ISO 9660 (ECMA-119) reader, as used by `.iso` images. The volume descriptors start at
- * byte 32768. Names come from the best tree the image has:
+ * ISO 9660 (ECMA-119) and UDF (ECMA-167, OSTA UDF 1.02 to 2.60) reader, as used by `.iso`
+ * images, DVDs and Blu-ray discs. The volume descriptors start at byte 32768.
+ *
+ * Trees are chosen in this order: Rock Ridge, UDF, Joliet, plain ISO 9660. An image with a
+ * UDF volume and no Rock Ridge is listed from its UDF tree, as 7-Zip and Windows list it:
+ * Windows, DVD-Video and Blu-ray images keep their full Unicode names and large files there,
+ * while their ISO 9660 tree may be a stub. Rock Ridge wins on a bridge image that has it,
+ * because only POSIX tools write it, and their UDF trees lose what it keeps (genisoimage
+ * mangles non-ASCII UDF names and leaves symbolic links out). Pass `udf = false` to ignore
+ * UDF. UDF reads file entries and extended file entries; short, long and extended
+ * allocation descriptors, with continuation extents; data embedded in the entry; unrecorded
+ * extents as zeros; physical, sparable, virtual (VAT) and metadata (UDF 2.50 and later)
+ * partitions; symbolic links, permissions, owners and times. Named streams are not listed.
+ *
+ * The ISO 9660 trees:
  *
  * - **Rock Ridge** (SUSP entries in the primary tree): POSIX names, modes (as
  *   [ArchiveEntry.unixMode]), modification times and symbolic links, with continuation
- *   areas and relocated deep directories followed.
+ *   areas and relocated deep directories followed. Files compressed with zisofs (a `ZF`
+ *   or `Z2` entry, zisofs version 1 or 2 with zlib) are listed with their uncompressed size
+ *   and read decompressed, as the Linux kernel and xorriso read them.
  * - **Joliet** (a supplementary descriptor): UTF-16 names.
  * - Otherwise the plain ISO 9660 identifiers, without their `;1` version suffix.
  *
  * Directories are listed with a trailing slash before their contents. A symbolic link is
  * listed with its link mode and reads as its target text. Files recorded in several extents
  * are joined; interleaved files are listed but refused on read. Names are decoded with
- * [nameDecoder] (UTF-8 by default), except Joliet's, which are always UTF-16. Hidden files
- * are listed; associated files are not. [limits] caps the listing count and supplies the
- * default policy for each read.
+ * [nameDecoder] (UTF-8 by default), except Joliet's, which are always UTF-16, and UDF's,
+ * which are always OSTA CS0. Hidden files are listed; associated files are not. [limits] caps
+ * the listing count and the memory a zisofs block or a UDF directory may take, and supplies
+ * the default policy for each read.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -50,12 +67,12 @@ public class IsoReader(
     source: RandomAccessSource,
     private val nameDecoder: ArchiveNameDecoder,
     override val limits: ArchiveLimits,
+    /** List the UDF tree of an image that has one and no Rock Ridge; false lists the ISO 9660 tree of a bridge image. */
+    private val udf: Boolean,
 ) : ArchiveReader {
+    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) : this(source, nameDecoder, limits, true)
     public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
-
-    /** Where a listed member's bytes are: extents as (offset, length) pairs, or a link target. */
-    private class Item(val extents: LongArray, val target: ByteArray?, val interleaved: Boolean)
 
     private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
 
@@ -84,56 +101,87 @@ public class IsoReader(
         val listed = directory.entries.resolveIssued(this, entry, "ISO 9660")
         val item = directory.items[listed.slotIn(this)]
         return withEntryContext(listed.name, listed.dataOffset) {
-            limits.checkOutputSize(listed.size)
-            limits.checkRatio(listed.size, listed.size)
             when {
                 listed.isDirectory -> ByteArray(0)
                 item.target != null -> item.target.copyOf()
-                item.interleaved -> throw ArchiveUnsupportedException("ISO 9660: interleaved files are not supported", listed.dataOffset, listed.name)
                 else -> {
-                    requireByteArraySize(listed.size, listed.dataOffset)
-                    // Every extent must lie inside the image before the output is allocated.
-                    // An empty extent holds no bytes, so where it claims to start does not matter:
-                    // mkisofs and libarchive give empty files an arbitrary or zero location.
-                    for (i in item.extents.indices step 2) {
-                        if (item.extents[i + 1] > 0) source.requireRange(item.extents[i], item.extents[i + 1])
-                    }
+                    check(listed, item, limits, array = true)
                     val out = ByteArray(listed.size.toInt())
                     var at = 0
-                    for (i in item.extents.indices step 2) {
-                        if (item.extents[i + 1] == 0L) continue
-                        val part = source.readFullyChecked(item.extents[i], item.extents[i + 1])
-                        part.copyInto(out, at)
-                        at += part.size
+                    emit(listed, item, limits) { bytes, offset, length ->
+                        if (length > out.size - at) throw ArchiveFormatException("ISO 9660: data runs past the listed size ${listed.size}", listed.dataOffset)
+                        bytes.copyInto(out, at, offset, offset + length)
+                        at += length
                     }
+                    if (at != out.size) throw ArchiveFormatException("ISO 9660: data ends after $at of ${listed.size} bytes", listed.dataOffset)
                     out
                 }
             }
         }
     }
 
-    /** Stream the file's extents to [sink] in pieces of at most a MiB. */
+    /** Stream the file's data to [sink] in pieces of at most a MiB, or a zisofs block. */
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long {
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "ISO 9660")
         val item = directory.items[listed.slotIn(this)]
-        if (listed.isDirectory || item.target != null || item.interleaved) return super.read(listed, sink, limits)
+        if (listed.isDirectory || item.target != null) return super.read(listed, sink, limits)
         return withEntryContext(listed.name, listed.dataOffset) {
-            limits.checkOutputSize(listed.size)
-            limits.checkRatio(listed.size, listed.size)
-            for (i in item.extents.indices step 2) {
-                if (item.extents[i + 1] > 0) source.requireRange(item.extents[i], item.extents[i + 1])
+            check(listed, item, limits, array = false)
+            var total = 0L
+            emit(listed, item, limits) { bytes, offset, length ->
+                total += length
+                if (total > listed.size) throw ArchiveFormatException("ISO 9660: data runs past the listed size ${listed.size}", listed.dataOffset)
+                sink.write(bytes, offset, length)
             }
-            var buffer: ByteArray? = null
-            for (i in item.extents.indices step 2) {
-                val length = item.extents[i + 1]
-                if (length == 0L) continue
-                val piece = buffer ?: ByteArray(minOf(listed.size, 1L shl 20).toInt()).also { buffer = it }
-                source.copyRangeTo(item.extents[i], length, sink, piece)
+            if (total != listed.size) throw ArchiveFormatException("ISO 9660: data ends after $total of ${listed.size} bytes", listed.dataOffset)
+            total
+        }
+    }
+
+    /** The checks every read makes before any output: limits, support and the stored ranges. */
+    private fun check(listed: ArchiveEntry, item: Item, limits: ArchiveLimits, array: Boolean) {
+        limits.checkOutputSize(listed.size)
+        limits.checkRatio(listed.compressedSize, listed.size)
+        item.unsupported?.let { throw ArchiveUnsupportedException(it, listed.dataOffset, listed.name) }
+        if (item.interleaved) throw ArchiveUnsupportedException("ISO 9660: interleaved files are not supported", listed.dataOffset, listed.name)
+        if (array) requireByteArraySize(listed.size, listed.dataOffset)
+        // Every extent must lie inside the image before any output is allocated. An empty
+        // extent holds no bytes, so where it claims to start does not matter: mkisofs and
+        // libarchive give empty files an arbitrary or zero location.
+        val extents = item.extents
+        for (i in extents.indices step 2) {
+            if (extents[i] >= 0 && extents[i + 1] > 0) source.requireRange(extents[i], extents[i + 1])
+        }
+    }
+
+    /** Pass the file's bytes to [out] in order: stored, embedded, zero runs or zisofs blocks. */
+    private fun emit(listed: ArchiveEntry, item: Item, limits: ArchiveLimits, out: ByteSink) {
+        val zisofs = item.zisofs
+        if (zisofs != null) {
+            Zisofs.decode(zisofs, Stored(source, item.extents), listed.size, limits, out)
+            return
+        }
+        item.embedded?.let { if (it.isNotEmpty()) out.write(it, 0, it.size); return }
+        var buffer: ByteArray? = null
+        val extents = item.extents
+        for (i in extents.indices step 2) {
+            val length = extents[i + 1]
+            if (length == 0L) continue
+            val piece = buffer ?: ByteArray(minOf(listed.size, 1L shl 20).coerceAtLeast(1).toInt()).also { buffer = it }
+            if (extents[i] < 0) {
+                piece.fill(0)
+                var left = length
+                while (left > 0) {
+                    val n = minOf(left, piece.size.toLong()).toInt()
+                    out.write(piece, 0, n)
+                    left -= n
+                }
+            } else {
+                source.copyRangeTo(extents[i], length, out, piece)
             }
-            listed.size
         }
     }
 
@@ -154,6 +202,11 @@ public class IsoReader(
         visited.clear()
         val size = source.size
         if (size < SYSTEM_AREA + SECTOR) fail("image is smaller than its system area and first descriptor", 0)
+        // A UDF-only image has no CD001 descriptor at sector 16.
+        if (!hasStandardId(source.readFully(SYSTEM_AREA.toLong(), 6), 1)) {
+            if (udf) Udf.open(source, limits)?.let { return udfDirectory(it) }
+            fail("volume descriptor 16 lacks CD001", SYSTEM_AREA + 1L)
+        }
         var primary: ByteArray? = null
         var joliet: ByteArray? = null
         var sector = 16L
@@ -174,8 +227,12 @@ public class IsoReader(
         if (blockSize !in listOf(512, 1024, 2048)) throw ArchiveUnsupportedException("ISO 9660: logical block size $blockSize is not supported", SYSTEM_AREA + 128L)
 
         val (rootExtent, rootLength) = rootOf(pvd)
+        val rockRidge = hasRockRidge(rootExtent, rootLength)
+        // A bridge image lists its UDF tree, unless it has Rock Ridge: only POSIX tools write
+        // Rock Ridge, and their UDF trees lose names and links that Rock Ridge keeps.
+        if (udf && !rockRidge) Udf.open(source, limits)?.let { return udfDirectory(it) }
         names = when {
-            hasRockRidge(rootExtent, rootLength) -> Names.ROCK_RIDGE
+            rockRidge -> Names.ROCK_RIDGE
             joliet != null -> Names.JOLIET
             else -> Names.PLAIN
         }
@@ -186,6 +243,11 @@ public class IsoReader(
         items.clear()
         visited.clear()
         return directory
+    }
+
+    private fun udfDirectory(volume: Udf): Directory {
+        val (listed, data) = volume.list()
+        return Directory(listed.issuedBy(this, limits), data)
     }
 
     private fun rootOf(descriptor: ByteArray): Pair<Long, Long> =
@@ -271,9 +333,13 @@ public class IsoReader(
             limits.checkEntryCount(entries.size + 1)
             val total = (0 until extents.size step 2).sumOf { extents[it + 1] }
             val target = rock?.symlinkTarget?.encodeToByteArray()
-            val entry = ArchiveEntry(if (isDirectory) "$path/" else path, if (isDirectory) 0 else target?.size?.toLong() ?: total, isDirectory) {
+            // A zisofs file is listed with the size it decompresses to; ZF and Z2 only mark files.
+            val zisofs = rock?.zisofs?.takeIf { !isDirectory && target == null }
+            val size = zisofs?.size ?: total
+            val entry = ArchiveEntry(if (isDirectory) "$path/" else path, if (isDirectory) 0 else target?.size?.toLong() ?: size, isDirectory) {
                 lastModifiedEpochSeconds = rock?.modified ?: record.modified
                 compressedSize = if (isDirectory) 0 else target?.size?.toLong() ?: total
+                if (zisofs != null) codec = CodecId.ZLIB
                 unixMode = rock?.mode
                 rock?.created?.let { created = ArchiveTime(it) }
                 rock?.accessed?.let { lastAccessed = ArchiveTime(it) }
@@ -291,7 +357,7 @@ public class IsoReader(
                 }
             }.locatedAt(record.extent)
             entries.add(entry)
-            items.add(Item(extents.toLongArray(), target, record.interleaved))
+            items.add(Item(extents.toLongArray(), target, record.interleaved, zisofs = zisofs, unsupported = zisofs?.unsupported))
             if (isDirectory && target == null) {
                 if (childLink != null) {
                     val relocated = childLink * blockSize
@@ -331,16 +397,22 @@ public class IsoReader(
 
     public companion object {
         /**
-         * ISO 9660's descriptor: `CD001` in the first volume descriptor, at byte 32769. It is read
-         * only when the first 512 bytes are zeros or end in a boot signature, as a system area
-         * does, unless the header given already reaches it.
+         * ISO 9660's descriptor: `CD001` in the first volume descriptor, at byte 32769, or the
+         * `BEA01` a UDF-only image has there. It is read only when the first 512 bytes are zeros
+         * or end in a boot signature, as a system area does, unless the header given already
+         * reaches it.
          */
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.ISO9660, { header, source ->
-            header.size >= SIGNATURE + 5 && hasStandardId(header, SIGNATURE) || header.size == 512 &&
+            header.size >= SIGNATURE + 5 && hasVolumeId(header, SIGNATURE) || header.size == 512 &&
                 (header.all { it.toInt() == 0 } || (header[510] == 0x55.toByte() && header[511] == 0xAA.toByte())) &&
-                source.size >= SIGNATURE + 5 && hasStandardId(source.readFully(SIGNATURE.toLong(), 5), 0)
+                source.size >= SIGNATURE + 5 && hasVolumeId(source.readFully(SIGNATURE.toLong(), 5), 0)
         }) { source, options -> IsoReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+
+        /** "CD001", or the "BEA01" that opens the volume recognition sequence of a UDF-only image. */
+        private fun hasVolumeId(bytes: ByteArray, at: Int): Boolean = hasStandardId(bytes, at) ||
+            bytes[at] == 'B'.code.toByte() && bytes[at + 1] == 'E'.code.toByte() && bytes[at + 2] == 'A'.code.toByte() &&
+            bytes[at + 3] == '0'.code.toByte() && bytes[at + 4] == '1'.code.toByte()
 
         /** The first volume descriptor's "CD001", 32769 bytes in. */
         private const val SIGNATURE = 32769
@@ -391,6 +463,7 @@ internal class RockRidge private constructor() {
     var symlinkTarget: String? = null
     var childLink: Long? = null
     var relocated = false
+    var zisofs: ZisofsInfo? = null
 
     companion object {
         private const val MAX_CONTINUATIONS = 32
@@ -478,6 +551,18 @@ internal class RockRidge private constructor() {
                                 at += width
                             }
                         }
+                        // zisofs: algorithm, header size in words, log2 of the block size, then the
+                        // uncompressed size, both-endian in version 1 and 64-bit little-endian in version 2.
+                        // xorriso writes "Z2" for version 2 when old kernels must not see it.
+                        "ZF", "Z2" -> if (length >= 16) {
+                            val version = data[p + 3].toInt() and 0xFF
+                            val algorithm = "${(data[p + 4].toInt() and 0xFF).toChar()}${(data[p + 5].toInt() and 0xFF).toChar()}"
+                            val headerWords = data[p + 6].toInt() and 0xFF
+                            val log2 = data[p + 7].toInt() and 0xFF
+                            val size = if (version == 1) readU32Le(data, p + 8) else readU32Le(data, p + 8) or (readU32Le(data, p + 12) shl 32)
+                            if (size < 0) throw ArchiveFormatException("ISO 9660: zisofs size $size is negative")
+                            if (version == 1 || version == 2) result.zisofs = ZisofsInfo(version, algorithm, headerWords, log2, size)
+                        }
                         "CL" -> if (length >= 12) result.childLink = readU32Le(data, p + 4)
                         "RE" -> result.relocated = true
                         "CE" -> if (length >= 28 && hops++ < MAX_CONTINUATIONS) {
@@ -506,3 +591,17 @@ internal class RockRidge private constructor() {
         }
     }
 }
+
+/**
+ * Where a listed member's bytes are: [extents] as (offset, length) pairs, an offset of -1 being
+ * a run of zeros; or [embedded] bytes; or a link [target]. A [zisofs] file's extents hold its
+ * compressed form. [unsupported] names why a read is refused.
+ */
+internal class Item(
+    val extents: LongArray,
+    val target: ByteArray?,
+    val interleaved: Boolean,
+    val embedded: ByteArray? = null,
+    val zisofs: ZisofsInfo? = null,
+    val unsupported: String? = null,
+)

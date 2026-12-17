@@ -32,7 +32,6 @@ class IsoAloneTest {
             "io.github.yuroyami.archivekodec.archive.zip.ZipReader",
             "io.github.yuroyami.archivekodec.codec.brotli.BrotliDecoder",
             "io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Decoder",
-            "io.github.yuroyami.archivekodec.codec.deflate.Inflate",
             "io.github.yuroyami.archivekodec.codec.lz4.Lz4",
             "io.github.yuroyami.archivekodec.codec.lzma.Xz",
             "io.github.yuroyami.archivekodec.codec.lzw.Lzw",
@@ -74,5 +73,7 @@ class IsoAloneTest {
             ?: fail("no module-info.class for io.github.yuroyami.archivekodec.iso")
         assertEquals(setOf("io.github.yuroyami.archivekodec.archive.iso"), descriptor.exports().map { it.source() }.toSet())
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.archive.api" })
+        // zisofs files are zlib streams.
+        assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.flate" })
     }
 }

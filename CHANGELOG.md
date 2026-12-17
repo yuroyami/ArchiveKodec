@@ -2,6 +2,13 @@
 
 ## 0.2.1 - unreleased
 
+- Added: the ISO reader decompresses zisofs files (versions 1 and 2, zlib, as xorriso writes
+  them) and reads UDF 1.02 to 2.60 images: file entries and extended file entries, all
+  allocation descriptor kinds, embedded data, sparable, VAT and metadata partitions, symbolic
+  links. Bridge images list Rock Ridge, else UDF, else Joliet; the new
+  `IsoReader(source, nameDecoder, limits, udf = false)` lists the ISO 9660 tree. A zisofs block's
+  memory counts against `ArchiveLimits.maxDecoderMemory`. archivekodec-iso now depends on
+  archivekodec-flate.
 - Added: multi-volume reading. `ArchiveOpenOptions.volumes` takes a `VolumeResolver` that
   supplies the other volumes, and `ConcatenatedSource` joins them into one source;
   `archivekodec-io`'s `SiblingVolumes` finds them next to the first file. The 7z reader reads

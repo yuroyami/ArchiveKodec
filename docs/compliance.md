@@ -32,12 +32,13 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [7z](#7z) | 7 | 0 | 0 |
 | [ar](#ar) | 5 | 0 | 0 |
 | [cpio](#cpio) | 4 | 0 | 0 |
-| [iso9660](#iso9660) | 3 | 0 | 2 |
+| [iso9660](#iso9660) | 5 | 0 | 2 |
+| [udf](#udf) | 7 | 0 | 0 |
 | [cab](#cab) | 3 | 1 | 0 |
 | [wim](#wim) | 6 | 0 | 0 |
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [rar](#rar) | 4 | 2 | 1 |
-| [sniff](#sniff) | 3 | 0 | 0 |
+| [sniff](#sniff) | 4 | 0 | 0 |
 
 ## deflate
 
@@ -287,6 +288,20 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Rock Ridge names, modes, times and symbolic links | Accepted | `IsoReaderTest.rockRidgeNamesModesTimesLinksAndRelocatedDirectories` |
 | Files recorded in several extents | Untested |  |
 | Interleaved files | Untested |  |
+| zisofs version 1 files (RRIP ZF), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.corruptZisofsFailsWithArchiveExceptions`, `IsoUdfZisofsTest.zisofsVersion1IsDecompressed` |
+| zisofs version 2 files (ZF version 2 or Z2, zlib), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.zisofsVersion2IsDecompressed` |
+
+## udf
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| UDF 1.02 to 2.60 file entries and extended file entries, names, modes, owners and times | Accepted | `IsoUdfZisofsInteropTest.genisoimageUdfBridgeImagesMatch7z`, `IsoUdfZisofsTest.corruptUdfFailsWithArchiveExceptions`, `IsoUdfZisofsTest.udfAllocationDescriptorsSparseExtentsLinksAndTimes`, and 1 more |
+| Short, long and extended allocation descriptors, continuations, embedded data and unrecorded extents | Accepted | `IsoUdfZisofsTest.udfAllocationDescriptorsSparseExtentsLinksAndTimes` |
+| UDF symbolic links (path components) read as their target | Accepted | `IsoUdfZisofsTest.udfAllocationDescriptorsSparseExtentsLinksAndTimes` |
+| The UDF 2.50 and 2.60 metadata partition, with its mirror | Accepted | `IsoUdfZisofsTest.udfMetadataPartition` |
+| The virtual allocation table of write-once media, UDF 1.50 and 2.00 layouts | Accepted | `IsoUdfZisofsTest.udfVirtualAllocationTable` |
+| Sparable partitions remapped through their sparing table | Accepted | `IsoUdfZisofsTest.udfSparablePartition` |
+| Bridge images list the UDF tree unless they carry Rock Ridge | Accepted | `IsoUdfZisofsInteropTest.genisoimageUdfBridgeImagesMatch7z`, `IsoUdfZisofsTest.bridgeImagesListTheirUdfTreeUnlessAskedForIso9660` |
 
 ## cab
 
@@ -335,3 +350,4 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, `WimLzmsTest.sniffsAndOpens`, and 1 more |
 | ISO 9660's signature at byte 32769 | Accepted | `IsoReaderTest.sniffsAtByte32769` |
 | Never name brotli, raw LZMA or raw Snappy | Accepted | `MagicTest.streamsWithoutASignatureAreNeverNamed` |
+| UDF's BEA01 volume recognition sequence at byte 32769 | Accepted | `IsoUdfZisofsTest.udfOnlyImagesAreListedFromTheirFileEntries` |

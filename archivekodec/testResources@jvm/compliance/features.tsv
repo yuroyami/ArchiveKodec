@@ -122,6 +122,15 @@ iso9660	joliet	Joliet names
 iso9660	rock-ridge	Rock Ridge names, modes, times and symbolic links
 iso9660	multi-extent	Files recorded in several extents
 iso9660	interleaved	Interleaved files
+iso9660	zisofs	zisofs version 1 files (RRIP ZF), decompressed
+iso9660	zisofs2	zisofs version 2 files (ZF version 2 or Z2, zlib), decompressed
+udf	file-entries	UDF 1.02 to 2.60 file entries and extended file entries, names, modes, owners and times
+udf	allocation-descriptors	Short, long and extended allocation descriptors, continuations, embedded data and unrecorded extents
+udf	symbolic-links	UDF symbolic links (path components) read as their target
+udf	metadata-partition	The UDF 2.50 and 2.60 metadata partition, with its mirror
+udf	vat	The virtual allocation table of write-once media, UDF 1.50 and 2.00 layouts
+udf	sparable	Sparable partitions remapped through their sparing table
+udf	bridge	Bridge images list the UDF tree unless they carry Rock Ridge
 cab	stored-mszip	Stored and MSZIP folders
 cab	lzx	LZX folders
 cab	quantum	Quantum folders, windows of 2^10 to 2^21 bytes
@@ -145,3 +154,4 @@ rar	multi-volume	Multi-volume members
 sniff	signatures	Name every signed format from its header
 sniff	iso-offset	ISO 9660's signature at byte 32769
 sniff	no-signature	Never name brotli, raw LZMA or raw Snappy
+sniff	udf	UDF's BEA01 volume recognition sequence at byte 32769

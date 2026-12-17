@@ -146,8 +146,8 @@ packages = ["archive.rar", "codec.rar"]
 dir = "archivekodec-iso"
 pom = "ArchiveKodec ISO 9660"
 jvm = "io.github.yuroyami.archivekodec.iso"
-description = "The ISO 9660 reader for ArchiveKodec, with Joliet and Rock Ridge names. kotlin-stdlib only."
-depends = ["archive-api"]
+description = "The ISO 9660 and UDF reader for ArchiveKodec, with Joliet and Rock Ridge names and zisofs files. kotlin-stdlib only."
+depends = ["archive-api", "flate"]
 packages = ["archive.iso"]
 
 [cab-wim]
