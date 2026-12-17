@@ -41,8 +41,9 @@ internal object ZstdEncoder {
         }
 
         val parser = parser(data, params)
-        val writer = BlockWriter(compressLiterals = !(params.strategy == Strategy.FAST && params.targetLength > 0))
-        val store = SequenceStore()
+        val capacity = maxOf(1, minOf(data.size, MAX_BLOCK_SIZE))
+        val writer = BlockWriter(!(params.strategy == Strategy.FAST && params.targetLength > 0), params.strategy, capacity)
+        val store = SequenceStore(capacity)
         val entropy = EntropyState()
         val next = EntropyState()
         val savedReps = IntArray(3)
@@ -63,7 +64,7 @@ internal object ZstdEncoder {
             store.reps.copyInto(savedReps)
             parser.parse(store, pos, end)
             val block = writer.write(store, entropy, next)
-            if (block.size < length) {
+            if (block.size < length - writer.minGain(length)) {
                 le(((block.size shl 3) or (2 shl 1) or last).toLong(), 3)
                 out.append(block)
                 entropy.copyFrom(next)

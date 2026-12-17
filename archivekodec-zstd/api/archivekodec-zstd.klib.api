@@ -6,6 +6,35 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-zstd>
+final class io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions|null[0]
+    final val level // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.level.<get-level>|<get-level>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.<init>|<init>(){}[0]
+
+        final var level // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val LEVELS // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion.LEVELS|{}LEVELS[0]
+            final fun <get-LEVELS>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion.LEVELS.<get-LEVELS>|<get-LEVELS>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec|null[0]
     final val decoding // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decoding|{}decoding[0]
         final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decoding.<get-decoding>|<get-decoding>(){}[0]

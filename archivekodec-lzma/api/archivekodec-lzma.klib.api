@@ -23,6 +23,40 @@ abstract class io.github.yuroyami.archivekodec.codec.lzma/FilterSink : io.github
     }
 }
 
+final class io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions|null[0]
+    final val extreme // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.extreme|{}extreme[0]
+        final fun <get-extreme>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.extreme.<get-extreme>|<get-extreme>(){}[0]
+    final val level // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.level.<get-level>|<get-level>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.<init>|<init>(){}[0]
+
+        final var extreme // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.extreme|{}extreme[0]
+            final fun <get-extreme>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.extreme.<get-extreme>|<get-extreme>(){}[0]
+            final fun <set-extreme>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.extreme.<set-extreme>|<set-extreme>(kotlin.Boolean){}[0]
+        final var level // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val LEVELS // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion.LEVELS|{}LEVELS[0]
+            final fun <get-LEVELS>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion.LEVELS.<get-LEVELS>|<get-LEVELS>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions // io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.codec.lzma/Bcj { // io.github.yuroyami.archivekodec.codec.lzma/Bcj|null[0]
     final fun arm64Decode(kotlin/ByteArray, kotlin/Int = ...): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/Bcj.arm64Decode|arm64Decode(kotlin.ByteArray;kotlin.Int){}[0]
     final fun armDecode(kotlin/ByteArray, kotlin/Int = ...): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/Bcj.armDecode|armDecode(kotlin.ByteArray;kotlin.Int){}[0]

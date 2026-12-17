@@ -16,13 +16,13 @@ internal fun mlCode(length: Int): Int = (length - 3).let { if (it < 128) ML_CODE
  * values (1 to 3 for the repeat offsets, an offset plus 3 otherwise), with the literals in
  * order. [reps] are the decoder's repeat offsets after the sequences stored so far.
  */
-internal class SequenceStore {
-    val literals = ByteArray(MAX_BLOCK_SIZE)
+internal class SequenceStore(blockCapacity: Int = MAX_BLOCK_SIZE) {
+    val literals = ByteArray(blockCapacity)
     var literalCount = 0
     var count = 0
-    var literalLengths = IntArray(1024)
-    var matchLengths = IntArray(1024)
-    var offsetValues = IntArray(1024)
+    var literalLengths = IntArray(minOf(1024, blockCapacity / 3 + 1))
+    var matchLengths = IntArray(literalLengths.size)
+    var offsetValues = IntArray(literalLengths.size)
     val reps = intArrayOf(1, 4, 8)
 
     fun reset() { literalCount = 0; count = 0 }
@@ -102,7 +102,7 @@ private val OF_PREDEFINED = FseChoice(OF_DEFAULT, 5, FseEncoder(OF_DEFAULT, 5))
  * table or the last one, whichever costs the fewest bits. [compressLiterals] false keeps the
  * literals raw, as zstd's negative levels do.
  */
-internal class BlockWriter(private val compressLiterals: Boolean) {
+internal class BlockWriter(private val compressLiterals: Boolean, private val strategy: Int, blockCapacity: Int = MAX_BLOCK_SIZE) {
     private val counts = IntArray(256)
 
     /** The block body, updating [next] (a copy of [previous]) with the tables it defines. */
@@ -126,6 +126,9 @@ internal class BlockWriter(private val compressLiterals: Boolean) {
         if (type == 0) out.append(literals, 0, n) else out.append(literals[0])
     }
 
+    /** ZSTD_minGain: how much smaller than raw a coded section or block must be. */
+    fun minGain(n: Int): Int = (n ushr (if (strategy >= Strategy.BTULTRA) strategy - 1 else 6)) + 2
+
     private fun rawLiteralsSize(n: Int) = n + when { n < 32 -> 1; n < 4096 -> 2; else -> 3 }
 
     private fun writeLiterals(out: ByteArrayBuilder, literals: ByteArray, n: Int, previous: EntropyState, next: EntropyState) {
@@ -138,9 +141,10 @@ internal class BlockWriter(private val compressLiterals: Boolean) {
             if (n < 4) rawLiterals(out, literals, n, 0) else rawLiterals(out, literals, n, 1)
             return
         }
-        if (n < 16) { rawLiterals(out, literals, n, 0); return }
+        // zstd's thresholds: too few literals to be worth a table, and a minimum gain.
+        if (n < (if (previous.huffman != null) 6 else 8 shl minOf(9 - strategy, 3))) { rawLiterals(out, literals, n, 0); return }
         var best: ByteArray? = null
-        var bestSize = rawLiteralsSize(n)
+        var bestSize = rawLiteralsSize(n) - minGain(n)
         val fresh = HuffmanCode.build(counts)
         val description = fresh.description()
         val old = previous.huffman
@@ -194,9 +198,9 @@ internal class BlockWriter(private val compressLiterals: Boolean) {
         return out.takeByteArray()
     }
 
-    private val llCodes = IntArray(MAX_BLOCK_SIZE)
-    private val mlCodes = IntArray(MAX_BLOCK_SIZE)
-    private val ofCodes = IntArray(MAX_BLOCK_SIZE)
+    private var llCodes = IntArray(minOf(1024, blockCapacity / 3 + 1))
+    private var mlCodes = IntArray(llCodes.size)
+    private var ofCodes = IntArray(llCodes.size)
     private val llCounts = IntArray(36)
     private val mlCounts = IntArray(53)
     private val ofCounts = IntArray(32)
@@ -209,6 +213,7 @@ internal class BlockWriter(private val compressLiterals: Boolean) {
             else -> { out.append(255.toByte()); out.append((count - 0x7F00).toByte()); out.append(((count - 0x7F00) ushr 8).toByte()) }
         }
         if (count == 0) return
+        if (count > llCodes.size) { llCodes = IntArray(count); mlCodes = IntArray(count); ofCodes = IntArray(count) }
         llCounts.fill(0); mlCounts.fill(0); ofCounts.fill(0)
         for (i in 0 until count) {
             val ll = llCode(store.literalLengths[i]); llCodes[i] = ll; llCounts[ll]++
@@ -268,6 +273,12 @@ internal class BlockWriter(private val compressLiterals: Boolean) {
             if (basicCost >= 0 && basicCost <= 8 * 256) return 0 to predefined
             tables.append(codes[0].toByte())
             return 1 to null
+        }
+        if (strategy < Strategy.LAZY && basicCost >= 0) {
+            // zstd's heuristic for its fast strategies: the last table for short blocks, the
+            // predefined one when there are too few sequences or no dominant code.
+            if (last != null && count < 1000 && crossEntropy(last.norm, last.log, counts, maxSymbol) >= 0) return 3 to last
+            if (count < ((1 shl predefined.log) * (10 - strategy)) shr 3 || mostFrequent < count shr (predefined.log - 1)) return 0 to predefined
         }
         val repeatCost = if (last != null) crossEntropy(last.norm, last.log, counts, maxSymbol) else -1
         // A new table: the last code's count drops by one, since the initial state carries it.

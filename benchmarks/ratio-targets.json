@@ -163,31 +163,63 @@
     },
     "lzip default / lzip -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.142
+      "allowed": 1.115
     },
-    "lzip default / lzip -9": {
+    "lzip level=0 / lzip -0": {
       "goal": 1.01,
-      "allowed": 1.15
+      "allowed": 1.01
+    },
+    "lzip level=1 / lzip -1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=2 / lzip -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=3 / lzip -3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=4 / lzip -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=5 / lzip -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=7 / lzip -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=8 / lzip -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "lzip level=9 / lzip -9": {
+      "goal": 1.01,
+      "allowed": 1.01
     },
     "lzip session / lzip -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.142
+      "allowed": 1.115
     },
     "lzma default / xz --format=lzma -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.149
+      "allowed": 1.123
     },
     "lzma default / xz --format=lzma -9": {
       "goal": 1.01,
-      "allowed": 1.149
+      "allowed": 1.123
     },
     "lzma2 default / xz --format=raw --lzma2=preset=6": {
       "goal": 1.01,
-      "allowed": 1.152
+      "allowed": 1.123
     },
     "lzma2 default / xz --format=raw --lzma2=preset=9": {
       "goal": 1.01,
-      "allowed": 1.152
+      "allowed": 1.123
     },
     "lzop default / lzop -1": {
       "goal": 1.01,
@@ -211,35 +243,171 @@
     },
     "xz default / xz -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.152
+      "allowed": 1.123
     },
-    "xz default / xz -9": {
+    "xz level=0 / xz -0": {
       "goal": 1.01,
-      "allowed": 1.152
+      "allowed": 1.01
+    },
+    "xz level=1 / xz -1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=2 / xz -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=3 / xz -3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=4 / xz -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=5 / xz -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=7 / xz -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=8 / xz -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "xz level=9 / xz -9": {
+      "goal": 1.01,
+      "allowed": 1.01
     },
     "xz session / xz -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.152
+      "allowed": 1.123
     },
     "zlib default / zlib library, level 6": {
       "goal": 1.01,
       "allowed": 1.01
     },
-    "zstd default / zstd -1": {
-      "goal": 1.01,
-      "allowed": 1.456
-    },
-    "zstd default / zstd -19": {
-      "goal": 1.01,
-      "allowed": 1.919
-    },
     "zstd default / zstd -3 (default)": {
       "goal": 1.01,
-      "allowed": 1.575
+      "allowed": 1.01
+    },
+    "zstd level=-1 / zstd --fast=1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-2 / zstd --fast=2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-3 / zstd --fast=3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-4 / zstd --fast=4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-5 / zstd --fast=5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-6 / zstd --fast=6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=-7 / zstd --fast=7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=1 / zstd -1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=10 / zstd -10": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=11 / zstd -11": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=12 / zstd -12": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=13 / zstd -13": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=14 / zstd -14": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=15 / zstd -15": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=16 / zstd -16": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=17 / zstd -17": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=18 / zstd -18": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=19 / zstd -19": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=2 / zstd -2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=20 / zstd -20": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=21 / zstd -21": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=22 / zstd -22": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=4 / zstd -4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=5 / zstd -5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=6 / zstd -6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=7 / zstd -7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=8 / zstd -8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "zstd level=9 / zstd -9": {
+      "goal": 1.01,
+      "allowed": 1.01
     },
     "zstd session / zstd -3 (default)": {
       "goal": 1.01,
-      "allowed": 1.575
+      "allowed": 1.01
     }
   }
 }

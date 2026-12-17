@@ -117,7 +117,7 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     override fun parse(store: SequenceStore, start: Int, end: Int) {
         if (ultra2 && !started && start == 0 && end - start > 8) {
             // Learn the first block's statistics, then forget its matches and parse it again.
-            val scratch = SequenceStore()
+            val scratch = SequenceStore(end - start)
             store.reps.copyInto(scratch.reps)
             parseBlock(scratch, start, end)
             tree = BinaryTree(data, params)
