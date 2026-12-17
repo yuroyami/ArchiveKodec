@@ -83,6 +83,15 @@ public class SevenZipCoder private constructor(
         @JvmOverloads
         public fun deflate(options: CodecOptions? = null): SevenZipCoder = SevenZipCoder("040108", CodecId.DEFLATE, options, Kind.COMPRESSOR)
 
+        /**
+         * 7-Zip-zstd's zstd (`04F71101`) with [options] (`ZstdOptions` without a dictionary, or
+         * `LevelOptions`; level 3 by default); needs the zstd module's registration. 7-Zip-zstd,
+         * NanaZip and libarchive read it; stock 7-Zip does not.
+         */
+        @JvmStatic
+        @JvmOverloads
+        public fun zstd(options: CodecOptions? = null): SevenZipCoder = SevenZipCoder("04f71101", CodecId.ZSTD, options, Kind.COMPRESSOR)
+
         /** Deflate64 (`040109`); needs the flate module's registration. */
         @JvmStatic
         public fun deflate64(): SevenZipCoder = SevenZipCoder("040109", CodecId.DEFLATE64, null, Kind.COMPRESSOR)

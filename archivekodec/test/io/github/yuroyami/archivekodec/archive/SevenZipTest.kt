@@ -488,4 +488,38 @@ class SevenZipTest {
             assertFalse(reader.entries().first().isEncrypted)
         }
     }
+
+    @Feature("7z", "zstd")
+    @Test
+    fun sevenZipZstdFoldersDecode() {
+        // libarchive's test_read_format_7zip_zstd.7z and _solid_zstd.7z (BSD-2-Clause), written
+        // by 7-Zip-zstd: coder 04F71101, a frame per file or one solid folder.
+        val plain = Base64.decode(
+            "N3q8ryccAASxww/jMAEAAAAAAAAjAAAAAAAAAALoBlcotS/9AEgBAABQKk0YBAAAABEAAAAotS/9IA1FAAAQYQoBAAYQAii1L/0ASAEAAFAqTRgEAAAAFAAAACi1" +
+                "L/0gGl0AACBhCmIKAgDAoAHYKLUv/QBIAQAAUCpNGAQAAAAWAAAAKLUv/SAnbQAAMGEKYgpjCgMUAAgY2Si1L/0ASAEAAFAqTRgEAAAAGQAAACi1L/0gNIUAAEBh" +
+                "CmIKYwpkCgQUAAgYIxsAAIEzB65twNMJF7r5Qu1zBlxZc0chuayCX6+Ar6SUm2UsqfChJ8t4GBCEdTRBmW183PkBgKnHNd6gDCGDeYyDKs91bqdKgrAxW9+RmUt6" +
+                "mTT0lSsqrY4gFVt5FwODRKltZYd/MZCfrHEK/hQ52jJ9RtsdrNVNM4YSibP/sApGmxBVowDoAAAAFwaAqAEJgIgABwsBAAEjAwEBBV0AEAAADID6CgF8EAMUAAA=",
+        )
+        val solid = Base64.decode(
+            "N3q8ryccAARGImzJvgAAAAAAAAAiAAAAAAAAAE2LkKMotS/9AEgBAABQKk0YBAAAACEAAAAotS/9IILFAAAwYQpiY2QKB4CwPq6hUqUb0zO4MZjHADUAAIEzB64P" +
+                "0VujJKCQoHfbnd4vN5cNALCmKrYXtAvv6RLRDTRDtPAS5uMm5aIRJOpJIiILbZE3UfQKYdT2Vubiz6JIQ1nkPHsvzuCQGDku4BhSKV8DGYpwERndXN9gw8llE96b" +
+                "PFWu1+8/M4atkfVXwDzeOLipuofjoy4Maa7xVwKB48koAAAAFwY2AQmAiAAHCwEAASMDAQEFXQAQAAAMgNoKAZPj6wAAAA==",
+        )
+        val expected = mapOf("dir1/file1" to 0x8b473190L, "file2" to 0x35b13e21L, "file3" to 0x8f695e33L, "file4" to 0x4edbdc84L)
+        for (bytes in listOf(plain, solid)) {
+            ArchiveKodec.open(bytes).use { reader ->
+                val files = reader.entries().filter { !it.isDirectory }
+                assertEquals(expected.keys, files.map { it.name }.toSet())
+                for (entry in files) {
+                    assertEquals(CodecId.ZSTD, entry.codec, entry.name)
+                    assertEquals(expected.getValue(entry.name), Crc32.of(reader.read(entry)), entry.name)
+                }
+            }
+            // Without the zstd module's binding, the coder is refused, naming the module.
+            SevenZipReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
+                val error = assertFailsWith<ArchiveUnsupportedException> { reader.read(reader.entries().first { !it.isDirectory }) }
+                assertTrue("ZstdCodecs" in error.message!!, error.message)
+            }
+        }
+    }
 }

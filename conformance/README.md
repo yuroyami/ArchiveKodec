@@ -33,54 +33,51 @@ entry its reason. `ARCHIVEKODEC_CONFORMANCE_VERBOSE=1` prints what differs. CI r
 
 ## Status
 
-505 files are judged; 411 match.
+505 files are judged; 436 match.
 
 | Set | Files | Match |
 |---|---:|---:|
 | xz | 95 | 93 |
 | zstd | 6 | 6 |
 | brotli | 21 | 21 |
-| libarchive | 343 | 260 |
+| libarchive | 343 | 285 |
 | go | 32 | 26 |
 | cpython | 8 | 5 |
 
 | Files | Reason they differ |
 |---:|---|
 | 15 | a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer) |
-| 12 | LHA is not implemented |
-| 9 | 7z BCJ2 filter is not implemented |
 | 8 | multi-volume RAR: one volume alone cannot be read |
-| 5 | 7z zstd coder (04F71101) is not bound |
-| 4 | libarchive refuses it and ArchiveKodec reads it: to investigate |
+| 5 | name charset: bsdtar keeps the bytes, ArchiveKodec decodes them |
 | 4 | a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder |
-| 4 | name charset: bsdtar keeps the bytes, ArchiveKodec decodes them |
+| 4 | libarchive refuses it and ArchiveKodec reads it: to investigate |
 | 3 | mtree is not implemented |
 | 2 | backslash separators: bsdtar turns them into '/', ArchiveKodec keeps the name as written |
-| 2 | to investigate |
-| 2 | self-extracting archive: no search past the executable |
 | 2 | padding between entries: rejected |
-| 1 | the entry is named '-'; bsdtar does not write it |
-| 1 | name charset: bsdtar keeps the CP437 bytes, ArchiveKodec decodes CP437 |
-| 1 | truncated comment: Go rejects it too; bsdtar reads the local headers |
-| 1 | a file and a directory share a name; bsdtar keeps the directory |
-| 1 | truncated central directory: bsdtar reads the local headers; ArchiveKodec needs the central directory |
-| 1 | data before the ZIP (offsets not adjusted): rejected |
-| 1 | data after the end-of-central-directory record: rejected |
-| 1 | name charset: the reference keeps the bytes, ArchiveKodec decodes them |
-| 1 | a signature header that declares 2^31 tags: rpm refuses it too |
-| 1 | modified PAX 1.0 sparse header: to investigate |
-| 1 | two entries ArchiveKodec lists that bsdtar does not write: to investigate |
-| 1 | zisofs (compressed ISO files) is not decoded |
-| 1 | a file-version record (name ending ';1') is not listed |
-| 1 | hard-link entries carry no data in ArchiveKodec; bsdtar writes the linked file |
-| 1 | an entry with an empty name: libarchive refuses, ArchiveKodec reads it |
-| 1 | a very large PAX attribute: libarchive refuses, ArchiveKodec reads it |
-| 1 | WARC is not implemented |
-| 1 | XAR is not implemented |
-| 1 | padding in the extra field: rejected; to investigate |
-| 1 | invalid traditional end record before a ZIP64 one: rejected |
+| 2 | self-extracting archive: no search past the executable |
+| 2 | to investigate |
 | 1 | ARM64 filter with a start offset: not supported |
+| 1 | WARC is not implemented |
+| 1 | a file and a directory share a name; bsdtar keeps the directory |
+| 1 | a file-version record (name ending ';1') is not listed |
+| 1 | a signature header that declares 2^31 tags: rpm refuses it too |
+| 1 | a very large PAX attribute: libarchive refuses, ArchiveKodec reads it |
+| 1 | an entry with an empty name: libarchive refuses, ArchiveKodec reads it |
+| 1 | data after the end-of-central-directory record: rejected |
+| 1 | data before the ZIP (offsets not adjusted): rejected |
+| 1 | hard-link entries carry no data in ArchiveKodec; bsdtar writes the linked file |
+| 1 | invalid traditional end record before a ZIP64 one: rejected |
 | 1 | lzip member followed by trailing data: rejected |
+| 1 | modified PAX 1.0 sparse header: to investigate |
+| 1 | name charset: a CP932 file name beside a UTF-16 directory name; bsdtar reads it as CP932, ArchiveKodec as CP437 unless given an ArchiveNameDecoder |
+| 1 | name charset: bsdtar keeps the CP437 bytes, ArchiveKodec decodes CP437 |
+| 1 | name charset: bsdtar reads LHA names as CP932, ArchiveKodec as UTF-8 or CP437 unless given an ArchiveNameDecoder |
+| 1 | name charset: the reference keeps the bytes, ArchiveKodec decodes them |
+| 1 | padding in the extra field: rejected; to investigate |
+| 1 | the entry is named '-'; bsdtar does not write it |
+| 1 | truncated central directory: bsdtar reads the local headers; ArchiveKodec needs the central directory |
+| 1 | truncated comment: Go rejects it too; bsdtar reads the local headers |
+| 1 | two entries ArchiveKodec lists that bsdtar does not write: to investigate |
 
 ## The differential lane
 

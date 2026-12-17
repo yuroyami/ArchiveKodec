@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Added: 7z folders of 7-Zip-zstd's (and NanaZip's) zstd coder, `04F71101`, read and written
+  through `ZstdCodecs`' registration (`SevenZipCoder.zstd`, level 3 by default; libarchive and
+  bsdtar read them, stock 7-Zip does not). Five archives of libarchive's test suite that were
+  refused now match bsdtar.
+- Added: LHA's UTF-16 file and directory names (UNLHA32's extended headers 0x44 and 0x45) are
+  read, and take the place of the code-page names.
 - Added: WIM symbolic links and junctions are listed as symbolic links, with
   `ArchiveEntry.linkTarget` from their reparse data as `wimlib-imagex apply` gives it: '\'
   becomes '/', and an absolute target loses its `\??\` prefix and drive letter. A link to a

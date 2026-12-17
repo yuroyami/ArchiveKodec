@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
+import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder
@@ -224,6 +225,35 @@ class SevenZipWriterInteropTest {
             val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(corpus(), write, SevenZipWriteOptions { compressHeaders = false; solid = false })) }
             val files = run(tool.path, "l", "-slt", archive.path).substringAfter("----------\n")
             assertEquals(8, Regex("""Method = LZMA2:""").findAll(files).count())
+        } finally {
+            scratch.deleteTreeNoFollow()
+        }
+    }
+
+    @Test
+    @Feature("7z", "write-zstd")
+    fun bsdtarExtractsZstdFolders() {
+        // Stock 7-Zip has no zstd coder; libarchive 3.6 and later read 7-Zip-zstd's.
+        val bsdtar = listOf("/usr/bin/bsdtar", "/usr/local/bin/bsdtar").map(::File).firstOrNull { it.canExecute() }
+            ?: return println("Skipped the 7z zstd check: bsdtar not installed")
+        val scratch = Files.createTempDirectory("7zzstd").toFile()
+        try {
+            for ((name, options) in listOf(
+                "solid" to SevenZipWriteOptions { methods = listOf(SevenZipCoder.zstd()) },
+                "per file, level 19" to SevenZipWriteOptions { methods = listOf(SevenZipCoder.zstd(LevelOptions(19))); solid = false },
+                "x86, big" to SevenZipWriteOptions { methods = listOf(SevenZipCoder.branch(BranchArchitecture.X86), SevenZipCoder.zstd()) },
+            )) {
+                val entries = corpus(withBig = name.endsWith("big"))
+                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(entries, write, options)) }
+                val out = File(scratch, "out").apply { deleteTreeNoFollow(); mkdirs() }
+                run(bsdtar.path, "-xf", archive.path, "-C", out.path)
+                assertEquals(emptyList(), differences(out, entries), name)
+                // And it reads back here.
+                ArchiveKodec.open(archive.readBytes()).use { reader ->
+                    for (entry in reader.entries()) if (!entry.isDirectory && !entry.isSymbolicLink) reader.read(entry)
+                    assertTrue(reader.entries().any { it.codec == CodecId.ZSTD }, name)
+                }
+            }
         } finally {
             scratch.deleteTreeNoFollow()
         }

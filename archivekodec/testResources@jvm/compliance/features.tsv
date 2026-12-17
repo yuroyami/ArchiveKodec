@@ -129,6 +129,7 @@ tar	write-sparse	Write sparse files as pax GNU sparse 1.0
 7z	coders	Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders
 7z	filters	Delta and the branch filters
 7z	bcj2	The BCJ2 filter
+7z	zstd	7-Zip-zstd's zstd coder (04F71101)
 7z	encoded-header	Compressed headers
 7z	solid	Solid folders, decoded once
 7z	encryption	AES-256 encrypted folders and headers
@@ -140,6 +141,7 @@ tar	write-sparse	Write sparse files as pax GNU sparse 1.0
 7z	write-coders	Write PPMd, bzip2, Deflate and Deflate64 folders through a codec registry
 7z	write-filters	Write Delta and the branch filters, up to three before the compressor
 7z	write-bcj2	Write BCJ2 folders as 7-Zip lays them out
+7z	write-zstd	Write 7-Zip-zstd's zstd coder (04F71101)
 7z	write-aes	Write AES-256 encrypted folders
 7z	write-header-encryption	Write AES-256 encrypted headers
 ar	gnu	GNU long names through //

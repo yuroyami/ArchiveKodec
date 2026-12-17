@@ -7,14 +7,34 @@ import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
 import io.github.yuroyami.archivekodec.codec.MethodEncoderSession
+import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /** The archive wire methods that zstd decodes and encodes. */
 @InternalArchiveKodecApi public object ZstdMethods {
+    /**
+     * The zstd coder of 7-Zip-zstd and NanaZip (`04F71101`): zstd frames, skippable frames
+     * between them, held to the folder's declared size. Its properties (the zstd version and
+     * level that wrote it) are not needed to decode.
+     */
+    public val SEVEN_ZIP_ZSTD: MethodDecoder = object : MethodDecoder {
+        override val id: CodecId get() = CodecId.ZSTD
+        override fun decode(input: MethodInput, sink: ByteSink): Long = ZstdDecoder.decompress(input.source, sink, input.capped())
+    }
+
+    /**
+     * 7-Zip-zstd's zstd coder (`04F71101`) for writing: a zstd frame per MiB of the folder
+     * (a frame per 128 MiB with long-distance matching), level 3 by default as 7-Zip-zstd writes.
+     * Takes [ZstdOptions] without a dictionary, or [LevelOptions]. Its properties are the five
+     * bytes 7-Zip-zstd writes: the zstd version (1.5) and the level, then two zero bytes.
+     */
+    public val SEVEN_ZIP_ZSTD_ENCODER: MethodEncoder = SevenZipZstdEncoder
+
     /** SquashFS compressor 6: one zstd frame per block. */
     public val SQUASHFS_ZSTD: MethodDecoder = ArrayMethod(CodecId.ZSTD) { input, bytes -> ZstdDecoder.decompress(bytes, input.limits) }
 
@@ -86,3 +106,43 @@ private object SquashfsZstdEncoder : MethodEncoder {
         }
     }
 }
+
+/** 7-Zip-zstd's zstd coder: [ZstdCodec]'s frames, and the version and level as properties. */
+@OptIn(ExperimentalArchiveImplementation::class)
+private object SevenZipZstdEncoder : MethodEncoder {
+    override val id: CodecId get() = CodecId.ZSTD
+
+    private fun options(options: CodecOptions?): CodecOptions {
+        if (options is ZstdOptions) require(options.dictionary == null) { "7z zstd folders take no dictionary" }
+        val checked = options ?: LevelOptions(ZstdOptions.DEFAULT_LEVEL)
+        require(checked is ZstdOptions || checked is LevelOptions) { "7z zstd takes ZstdOptions or LevelOptions, not ${checked::class.simpleName}" }
+        return checked
+    }
+
+    private fun properties(options: CodecOptions): ByteArray {
+        val level = (options as? ZstdOptions)?.level ?: (options as LevelOptions).level
+        return byteArrayOf(1, 5, level.toByte(), 0, 0)
+    }
+
+    override fun check(options: CodecOptions?) {
+        val checked = options(options)
+        ZstdCodec.encoder(ByteSink { _, _, _ -> }, checked)
+    }
+
+    override fun encode(data: ByteArray, options: CodecOptions?, sink: ByteSink): ByteArray {
+        val checked = options(options)
+        val session = ZstdCodec.encoder(sink, checked)
+        session.write(data, 0, data.size)
+        session.finish()
+        return properties(checked)
+    }
+
+    override fun encoder(sink: ByteSink, options: CodecOptions?): MethodEncoderSession {
+        val checked = options(options)
+        val session = ZstdCodec.encoder(sink, checked)
+        return object : MethodEncoderSession, EncoderSession by session {
+            override val properties: ByteArray get() = properties(checked)
+        }
+    }
+}
+

@@ -47,7 +47,8 @@ import kotlin.jvm.JvmField
  * Names come from the header, its extended filename and path headers, with `\` and 0xFF
  * read as `/` and a leading `/` dropped; they are decoded with [nameDecoder] (valid UTF-8,
  * else CP437, by default; Japanese archives often hold Shift_JIS names, which need a decoder
- * of your own). Text after a NUL in a level 0 or 1 name (Amiga LHA) is the [ArchiveEntry.comment].
+ * of your own). UNLHA32's UTF-16 file and directory names (extended headers 0x44 and 0x45)
+ * take the place of the others when present. Text after a NUL in a level 0 or 1 name (Amiga LHA) is the [ArchiveEntry.comment].
  * Directories are listed with a trailing slash. A Unix
  * symbolic link (`-lhd-` with a link mode, named `link|target`) is listed with its
  * [ArchiveEntry.linkTarget] and reads as its target text. Times are the DOS time of level 0 and
@@ -225,6 +226,9 @@ public class LhaReader(
         var accessed: Long? = null
         var filename: ByteArray? = null
         var path: ByteArray? = null
+        /** UNLHA32's UTF-16 file and directory names (extended headers 0x44 and 0x45). */
+        var unicodeFilename: String? = null
+        var unicodePath: String? = null
         var unixMode: Int? = null
         var uid: Long? = null
         var gid: Long? = null
@@ -368,6 +372,8 @@ public class LhaReader(
                 0x00 -> if (length >= 2) { commonCrc = u16(raw, at); commonCrcAt = at }
                 0x01 -> filename = raw.copyOfRange(at, at + length).also { for (i in it.indices) if (it[i] == '/'.code.toByte()) it[i] = '_'.code.toByte() }
                 0x02 -> path = raw.copyOfRange(at, at + length).also { for (i in it.indices) if (it[i] == 0xFF.toByte()) it[i] = '/'.code.toByte() }
+                0x44 -> unicodeFilename = utf16(at, length).replace('/', '_')
+                0x45 -> unicodePath = utf16(at, length).replace('\uFFFF', '/').replace('\\', '/')
                 0x41 -> if (length >= 24) {
                     created = windowsTime(u64(raw, at))
                     mtime = windowsTime(u64(raw, at + 8)) ?: mtime
@@ -384,6 +390,21 @@ public class LhaReader(
                 0x53 -> user = raw.copyOfRange(at, at + length).decodeToString()
                 0x54 -> if (length >= 4) mtime = u32(raw, at)
             }
+        }
+
+        /** UTF-16LE text of [length] bytes at [at], up to a NUL. */
+        private fun utf16(at: Int, length: Int): String {
+            if (length and 1 != 0) fail("UTF-16 name of $length bytes has an odd length", start + at)
+            val text = CharArray(length / 2) { u16(raw, at + 2 * it).toChar() }.concatToString()
+            return text.substringBefore('\u0000')
+        }
+
+        /** The name from the UTF-16 headers, the other part decoded with [nameDecoder]; null without them. */
+        private fun unicodeName(): String? {
+            if (unicodeFilename == null && unicodePath == null) return null
+            val p = unicodePath ?: path?.let { nameDecoder.decodeStoredName(it, start) } ?: ""
+            val f = unicodeFilename ?: filename?.let { nameDecoder.decodeStoredName(it, start) } ?: ""
+            return if (p.isNotEmpty() && !p.endsWith('/') && f.isNotEmpty()) "$p/$f" else p + f
         }
 
         fun item(): Item {
@@ -404,7 +425,7 @@ public class LhaReader(
             var bytes = fullName()
             val isDirectory = method == "-lhd-" && item.target == null
             if (item.target != null) bytes = bytes.copyOfRange(0, bytes.indexOf('|'.code.toByte()))
-            var name = nameDecoder.decodeStoredName(bytes, start)
+            var name = (if (item.target == null) unicodeName() else null) ?: nameDecoder.decodeStoredName(bytes, start)
             // LHA paths are relative to the archive: MacLHA and LHMelt write a leading separator.
             name = name.trimStart('/')
             while (name.endsWith('/')) name = name.dropLast(1)

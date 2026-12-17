@@ -19,21 +19,6 @@ libarchive/test/test_compat_lzma_2.tlz	rejects-valid:ArchiveFormatException	a co
 libarchive/test/test_compat_lzma_3.tlz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
 libarchive/test/test_compat_tar_hardlink_1.tar	rejects-valid:ArchiveFormatException	to investigate
 libarchive/test/test_compat_zip_8.zip	differs	backslash separators: bsdtar turns them into '/', ArchiveKodec keeps the name as written
-libarchive/test/test_fuzz.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_7zip_bcj2_bzip2.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_copy_1.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_copy_2.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_copy_lzma.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_deflate.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_lzma1_1.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_lzma1_2.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_lzma2_1.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_bcj2_lzma2_2.7z	rejects-valid:ArchiveUnsupportedException	7z BCJ2 filter is not implemented
-libarchive/test/test_read_format_7zip_solid_zstd.7z	rejects-valid:ArchiveUnsupportedException	7z zstd coder (04F71101) is not bound
-libarchive/test/test_read_format_7zip_zstd.7z	rejects-valid:ArchiveUnsupportedException	7z zstd coder (04F71101) is not bound
-libarchive/test/test_read_format_7zip_zstd_arm.7z	rejects-valid:ArchiveUnsupportedException	7z zstd coder (04F71101) is not bound
-libarchive/test/test_read_format_7zip_zstd_bcj.7z	rejects-valid:ArchiveUnsupportedException	7z zstd coder (04F71101) is not bound
-libarchive/test/test_read_format_7zip_zstd_nobcj.7z	rejects-valid:ArchiveUnsupportedException	7z zstd coder (04F71101) is not bound
 libarchive/test/test_read_format_ar.ar	accepts-invalid	libarchive refuses it and ArchiveKodec reads it: to investigate
 libarchive/test/test_read_format_cab_filename_cp932.cab	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
 libarchive/test/test_read_format_cpio_filename_cp866.cpio	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
@@ -45,18 +30,8 @@ libarchive/test/test_read_format_gtar_filename_koi8r.tar.Z	rejects-valid:Archive
 libarchive/test/test_read_format_gtar_sparse_1_17_posix10_modified.tar	rejects-valid:ArchiveFormatException	modified PAX 1.0 sparse header: to investigate
 libarchive/test/test_read_format_huge_rpm.rpm	rejects-valid:ArchiveFormatException	a signature header that declares 2^31 tags: rpm refuses it too
 libarchive/test/test_read_format_iso_3.iso.Z	differs	two entries ArchiveKodec lists that bsdtar does not write: to investigate
-libarchive/test/test_read_format_iso_zisofs.iso.Z	differs	zisofs (compressed ISO files) is not decoded
-libarchive/test/test_read_format_lha_bugfix_0.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_filename_cp932.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_filename_utf16.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_header0.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_header1.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_header2.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_header3.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_lh0.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_lh6.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_lh7.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
-libarchive/test/test_read_format_lha_withjunk.lzh	rejects-valid:ArchiveFormatException	LHA is not implemented
+libarchive/test/test_read_format_lha_filename_cp932.lzh	differs	name charset: bsdtar reads LHA names as CP932, ArchiveKodec as UTF-8 or CP437 unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_lha_filename_utf16.lzh	differs	name charset: a CP932 file name beside a UTF-16 directory name; bsdtar reads it as CP932, ArchiveKodec as CP437 unless given an ArchiveNameDecoder
 libarchive/test/test_read_format_mtree_nomagic.mtree	rejects-valid:ArchiveFormatException	mtree is not implemented
 libarchive/test/test_read_format_mtree_nomagic2.mtree	rejects-valid:ArchiveFormatException	mtree is not implemented
 libarchive/test/test_read_format_mtree_nomagic3.mtree	rejects-valid:ArchiveFormatException	mtree is not implemented
@@ -81,7 +56,7 @@ libarchive/test/test_read_format_ustar_filename_cp866.tar.Z	rejects-valid:Archiv
 libarchive/test/test_read_format_ustar_filename_eucjp.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
 libarchive/test/test_read_format_ustar_filename_koi8r.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
 libarchive/test/test_read_format_warc.warc	rejects-valid:ArchiveFormatException	WARC is not implemented
-libarchive/test/test_read_format_xar_duplicate_filename_node.xar	rejects-valid:ArchiveFormatException	XAR is not implemented
+libarchive/test/test_read_format_xar_duplicate_filename_node.xar	differs	name charset: bsdtar keeps the bytes, ArchiveKodec decodes them
 libarchive/test/test_read_format_zip_7075_utf8_paths.zip	rejects-valid:ArchiveFormatException	to investigate
 libarchive/test/test_read_format_zip_extra_padding.zip	rejects-valid:ArchiveFormatException	padding in the extra field: rejected; to investigate
 libarchive/test/test_read_format_zip_filename_cp866.zip	differs	name charset: bsdtar keeps the bytes, ArchiveKodec decodes them

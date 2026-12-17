@@ -478,4 +478,23 @@ class LhaReaderTest {
             assertFailsWith<DecompressionBombException> { lha.read(lha.entries().single()) }
         }
     }
+
+    @Feature("lha", "headers")
+    @Test
+    fun utf16NamesTakeThePlaceOfTheOthers() {
+        // A level 2 header as UNLHA32 writes it: 0x01 and 0x02 hold names with '_' for what the
+        // code page lacks, 0x44 and 0x45 the UTF-16 names (0xFFFF between directories).
+        fun u16(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte())
+        fun u32(v: Int) = u16(v) + u16(v ushr 16)
+        fun utf16(text: String) = text.flatMap { u16(it.code).toList() }.toByteArray()
+        fun ext(type: Int, data: ByteArray) = u16(3 + data.size) + byteArrayOf(type.toByte()) + data
+        val extended = ext(0x01, "___.txt".encodeToByteArray()) + ext(0x02, byteArrayOf('d'.code.toByte(), 0xFF.toByte(), '_'.code.toByte(), 0xFF.toByte())) +
+            ext(0x44, utf16("\u30C6\u30B9\u30C8.txt")) + ext(0x45, utf16("d\uFFFF\u00E9\uFFFF"))
+        val header = "-lh0-".encodeToByteArray() + u32(0) + u32(0) + u32(1_700_000_000) + byteArrayOf(0x20, 2) + u16(0) + byteArrayOf('U'.code.toByte())
+        val length = 2 + header.size + extended.size + 2
+        val archive = u16(length) + header + extended + u16(0) + byteArrayOf(0)
+        val (entry, data) = single(archive)
+        assertEquals("d/\u00E9/\u30C6\u30B9\u30C8.txt", entry.name)
+        assertEquals(0, data.size)
+    }
 }

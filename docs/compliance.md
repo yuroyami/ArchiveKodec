@@ -34,7 +34,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzfse](#lzfse) | 3 | 0 | 0 |
 | [zip](#zip) | 20 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
-| [7z](#7z) | 16 | 0 | 0 |
+| [7z](#7z) | 18 | 0 | 0 |
 | [ar](#ar) | 7 | 0 | 0 |
 | [cpio](#cpio) | 5 | 0 | 0 |
 | [iso9660](#iso9660) | 11 | 0 | 2 |
@@ -315,6 +315,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders | Accepted | `SevenZipTest.everySupportedCoderReads` |
 | Delta and the branch filters | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums` |
 | The BCJ2 filter | Accepted | `SevenZipBcj2InteropTest.readsWhat7ZipWritesWithBcj2` |
+| 7-Zip-zstd's zstd coder (04F71101) | Accepted | `SevenZipTest.sevenZipZstdFoldersDecode` |
 | Compressed headers | Accepted | `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce`, `SevenZipTest.treeMetadata` |
 | Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |
 | AES-256 encrypted folders and headers | Accepted | `EncryptionTest.sevenZipAesReadsDataAndEncryptedHeaders` |
@@ -326,6 +327,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Write PPMd, bzip2, Deflate and Deflate64 folders through a codec registry | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack`, `SevenZipWriterTest.largeInputsCrossTheCodersBuffers` |
 | Write Delta and the branch filters, up to three before the compressor | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack` |
 | Write BCJ2 folders as 7-Zip lays them out | Accepted | `SevenZipWriterInteropTest.sevenZipListsTheCodersAsItWritesThem`, `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack` |
+| Write 7-Zip-zstd's zstd coder (04F71101) | Accepted | `SevenZipWriterInteropTest.bsdtarExtractsZstdFolders` |
 | Write AES-256 encrypted folders | Accepted | `SevenZipWriterInteropTest.sevenZipListsTheCodersAsItWritesThem`, `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.encryptedArchivesNeedThePassword`, and 1 more |
 | Write AES-256 encrypted headers | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.encryptedArchivesNeedThePassword` |
 
@@ -438,7 +440,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Header levels 0 to 3, extended headers, CRC-16 checks | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.levelThreeHeadersDirectoriesAndLinks`, `LhaReaderTest.lh5AndLh7MembersDecode` |
+| Header levels 0 to 3, extended headers, CRC-16 checks | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.levelThreeHeadersDirectoriesAndLinks`, `LhaReaderTest.lh5AndLh7MembersDecode`, and 1 more |
 | -lh4- to -lh7- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lh5AndLh7MembersDecode` |
 | -lh1- members (adaptive Huffman) | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lh1MembersDecode` |
 | LArc's -lzs-, -lz4- and -lz5- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lz5MembersDecodeFromTheInitialRingBuffer` |

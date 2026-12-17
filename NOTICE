@@ -44,7 +44,8 @@ holders. RAR5 encryption is written from RARLAB's technote. ACE / StuffIt are ex
 no clean open reference exists for them.
 
 Some test fixtures are third-party data, used unmodified: RAR test
-archives and the ISO image test_read_format_iso_zisofs.iso from libarchive's test suite (BSD-2-Clause, Copyright (c) 2003-2018 Tim
+archives, the 7z archives test_read_format_7zip_zstd.7z and test_read_format_7zip_solid_zstd.7z,
+and the ISO image test_read_format_iso_zisofs.iso from libarchive's test suite (BSD-2-Clause, Copyright (c) 2003-2018 Tim
 Kientzle and the libarchive contributors); RAR test archives from SharpCompress's test
 resources (MIT, Copyright (c) 2014 Adam Hathcock) and from the Python rarfile module's tests
 (ISC, Copyright (c) 2005-2026 Marko Kreen); ZIP Shrink and Implode archives from Apache

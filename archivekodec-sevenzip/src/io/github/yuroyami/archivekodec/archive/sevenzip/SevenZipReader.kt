@@ -906,6 +906,7 @@ public class SevenZipReader(
             DEFLATE64 in methods -> CodecId.DEFLATE64
             DEFLATE in methods -> CodecId.DEFLATE
             PPMD in methods -> CodecId.PPMD
+            ZSTD in methods -> CodecId.ZSTD
             methods.all { it == COPY || it == AES || it == DELTA || it == BCJ_X86 || it in BRANCH_FILTERS } -> CodecId.STORE
             else -> CodecId("7z-${methods.first()}")
         }
@@ -961,6 +962,8 @@ public class SevenZipReader(
         private const val DEFLATE = "040108"
         private const val DEFLATE64 = "040109"
         private const val BZIP2 = "040202"
+        /** 7-Zip-zstd's zstd coder. */
+        private const val ZSTD = "04f71101"
         private const val PPMD = "030401"
         private const val AES = "06f10701"
         private const val BCJ_X86 = "03030103"
@@ -970,13 +973,14 @@ public class SevenZipReader(
 
         private val BOUND_ELSEWHERE = mapOf(
             DEFLATE to CodecId.DEFLATE, DEFLATE64 to CodecId.DEFLATE64, BZIP2 to CodecId.BZIP2, PPMD to CodecId.PPMD,
+            ZSTD to CodecId.ZSTD,
         )
 
         /**
          * The coders a 7z reader decodes without being given a registry: Copy, LZMA, LZMA2, the
          * branch filters, Delta and AES. To read DEFLATE and Deflate64 coders too, pass
-         * `FlateCodecs.register(METHODS)`; bzip2 and PPMd come the same way from `Bzip2Codecs` and
-         * `PpmdCodecs`. `Codecs.REGISTRY` of the umbrella artifact has them all, and
+         * `FlateCodecs.register(METHODS)`; bzip2, PPMd and 7-Zip-zstd's zstd come the same way from
+         * `Bzip2Codecs`, `PpmdCodecs` and `ZstdCodecs`. `Codecs.REGISTRY` of the umbrella artifact has them all, and
          * [io.github.yuroyami.archivekodec.ArchiveKodec.open] passes it already.
          */
         @JvmField
