@@ -18,5 +18,5 @@ internal actual fun preadAt(fd: Int, buffer: CPointer<ByteVar>, length: Int, off
 internal actual fun pwriteAt(fd: Int, buffer: CPointer<ByteVar>, length: Int, offset: Long): Long =
     pwrite(fd, buffer, length.convert(), offset.convert()).convert()
 
-@OptIn(UnsafeNumber::class)
+@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
 internal actual fun truncateAt(fd: Int, size: Long): Int = ftruncate(fd, size.convert())
