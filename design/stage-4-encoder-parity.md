@@ -136,6 +136,31 @@ state at every chunk. The gap to `xz -6` is 15% on Canterbury.
    (levels 0 to 3 are recorded with their gap if xz's fast mode is not reached), the golden table
    and ratio targets are updated, and the small-heap job still streams 128 MiB in 40 MiB.
 
+### Step 4 in detail: zstd
+
+Today's encoder writes raw literals and LZ77 sequences with the predefined FSE tables, no
+repeat offsets, from a hash chain of depth 32 with one step of lazy matching: 1.575 of
+`zstd -3` on Canterbury. Each sub-step keeps every frame standard and the gate green.
+
+1. **Entropy stage.** Literals: Huffman code lengths of at most 11 bits from the block's
+   histogram, the weights written directly or FSE-compressed (whichever is smaller), one stream
+   below 256 bytes and four above, raw or RLE literals when those are smaller, and the previous
+   block's tree reused (treeless) when that costs less. Sequences: for each of the literal-
+   length, match-length and offset codes, the cheapest of predefined, RLE, an FSE table
+   normalized from the block's histogram, or the previous block's table (repeat mode), by the
+   bits each would cost.
+2. **Repeat offsets**, with the shift when the literal length is 0, in the parser and the coder.
+3. **Parsers and `ZstdOptions`.** `level` -7 to 22 (and `LevelOptions`). A hash-table parser
+   for the negative and low levels (zstd's fast and dfast), a hash chain with lazy matching of
+   1 or 2 steps for the middle ones (greedy, lazy, lazy2), and an optimal parser over the
+   entropy stage's prices for the high ones (btopt, btultra), as zstd's level table lays out;
+   each level's depth, window and target length are tuned until its row meets its target.
+   Windows stay within 8 MiB, the most RFC 8878 asks a decoder to support, so levels above 19
+   differ from zstd only in inputs larger than that.
+4. **Done when** every level from -7 to 22 is within 1% of `zstd -N` on Canterbury (a level that
+   cannot be is recorded with its gap), the default stays level 3 output once level 3 meets its
+   target, and the speed gate holds for the default.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
@@ -150,3 +175,10 @@ state at every chunk. The gap to `xz -6` is 15% on Canterbury.
   4 to 256 candidates and LZ4HC's look-ahead for wider matches, 10 to 12 with a windowed optimal
   parser over byte prices (96, 512 and 16384 candidates; 64, 128 and 4096 bytes taken at once).
   Canterbury, ArchiveKodec / `lz4 -N`: levels 3 to 9 1.000, 10 1.006, 11 1.002, 12 1.000.
+- Step 3 (LZMA and xz) is done. LZMA2 keeps the state across chunks; `hc4` and `bt4` finders;
+  the optimal parser of the LZMA SDK's design over prices refreshed as the model adapts; xz's
+  fast parser for levels 0 to 3; `LzmaOptions` (`level`, `extreme`) for LZMA, LZMA2, xz and lzip,
+  lzip with lzip's own presets. Canterbury, ArchiveKodec / reference: xz 0.946 to 1.006 at every
+  level (levels 1 to 3 1.000, 6 1.006), lzip 0.991 to 1.002. The default without options is
+  preset 3 until step 8, since preset 6 encodes about 7 times slower than the old encoder and
+  the speed gate holds the default; the small-heap job still streams 128 MiB in 40 MiB.

@@ -29,6 +29,14 @@
 - Added: `LevelOptions(level)`, which every encoder with levels takes by its reference tool's
   numbering, and `Encoder.levels`, the range it takes (null for an encoder without levels, which
   rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to 9 and LZ4 1 to 12.
+- Added: `LzmaOptions` (`level` 0 to 9 and `extreme`, xz's presets) for the LZMA, LZMA2, xz and
+  lzip encoders, and `LevelOptions` for them. Levels 4 to 9 use a binary-tree match finder and an
+  optimal parser over the model's prices, levels 0 to 3 a hash chain and xz's fast parser; on the
+  Canterbury Corpus each is within 1% of `xz -N` (and the lzip encoder, with lzip's presets, of
+  `lzip -N`). Without options the encoders use level 3, so their speed holds; their output is
+  smaller than before (xz 1.151 of `xz -6` before, 1.122 now; `LzmaOptions()` gives 1.006).
+- Changed: LZMA2 keeps the state across chunks, as liblzma does, and resets it only after a
+  chunk stored uncompressed.
 - Added: LZ4 levels 3 to 12 (`Lz4Options { level = N }`), LZ4HC's hash-chain parser (3 to 9)
   and optimal parser (10 to 12), each within 1% of `lz4 -N` on the Canterbury Corpus. Level 1,
   the default, is unchanged.

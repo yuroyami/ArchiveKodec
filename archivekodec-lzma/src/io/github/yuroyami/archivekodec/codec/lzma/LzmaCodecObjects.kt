@@ -14,8 +14,21 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.checkedLevel
 
 // One object per codec: referencing one does not initialize, or keep, the others.
+
+/** The preset of [options]: [LzmaOptions], or [LevelOptions], by xz's levels or else [lzip]'s. */
+internal fun Encoder.lzmaPreset(options: CodecOptions, lzip: Boolean = false): LzmaPreset {
+    val level = when (options) {
+        is LzmaOptions -> if (options.extreme) return LzmaPreset.of(options.level, extreme = true) else options.level
+        is LevelOptions -> checkedLevel(options)
+        else -> throw IllegalArgumentException("$id takes LzmaOptions or LevelOptions, not ${options::class.simpleName}")
+    }
+    return if (lzip) LzmaPreset.lzip(level) else LzmaPreset.of(level)
+}
 
 /** The implementation of `Codecs.LZMA`. */
 internal object LzmaDecoding : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
@@ -27,8 +40,11 @@ internal object LzmaDecoding : Decoder, io.github.yuroyami.archivekodec.codec.Me
 
 internal object LzmaEncoding : Encoder {
     override val id: CodecId = CodecId.LZMA
+    override val levels: IntRange get() = LzmaOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = LzmaAlone.compress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = LzmaAlone.compress(data, lzmaPreset(options))
     override fun encoder(sink: ByteSink): EncoderSession = LzmaAlone.EncoderSession(sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = LzmaAlone.EncoderSession(sink, lzmaPreset(options))
 }
 
 @InternalArchiveKodecApi public object LzmaCodec : Codec, BuiltinCodec, Decoder by LzmaDecoding, Encoder by LzmaEncoding {
@@ -46,8 +62,11 @@ internal object Lzma2Decoding : Decoder {
 
 internal object Lzma2Encoding : Encoder {
     override val id: CodecId = CodecId.LZMA2
+    override val levels: IntRange get() = LzmaOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = Lzma2.compress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzma2.compress(data, lzmaPreset(options))
     override fun encoder(sink: ByteSink): EncoderSession = Lzma2.EncoderSession(sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Lzma2.EncoderSession(sink, lzmaPreset(options))
 }
 
 @InternalArchiveKodecApi public object Lzma2Codec : Codec, BuiltinCodec, Decoder by Lzma2Decoding, Encoder by Lzma2Encoding {
@@ -66,8 +85,11 @@ internal object XzDecoding : Decoder, io.github.yuroyami.archivekodec.codec.Memb
 
 internal object XzEncoding : Encoder {
     override val id: CodecId = CodecId.XZ
+    override val levels: IntRange get() = LzmaOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = Xz.compress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Xz.compress(data, lzmaPreset(options))
     override fun encoder(sink: ByteSink): EncoderSession = Xz.EncoderSession(sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Xz.EncoderSession(sink, lzmaPreset(options))
 }
 
 @InternalArchiveKodecApi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding {
@@ -85,8 +107,15 @@ internal object LzipDecoding : Decoder {
 
 internal object LzipEncoding : Encoder {
     override val id: CodecId = CodecId.LZIP
+    override val levels: IntRange get() = LzmaOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray =
+        io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(data, lzmaPreset(options, lzip = true))
     override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(2 shl 20, { compress(it) }, sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
+        val preset = lzmaPreset(options, lzip = true)
+        return ChunkedEncoderSession(2 shl 20, { io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(it, preset) }, sink)
+    }
 }
 
 @InternalArchiveKodecApi public object LzipCodec : Codec, BuiltinCodec, Decoder by LzipDecoding, Encoder by LzipEncoding {

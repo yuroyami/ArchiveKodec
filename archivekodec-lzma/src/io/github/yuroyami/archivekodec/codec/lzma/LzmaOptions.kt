@@ -1,0 +1,84 @@
+package io.github.yuroyami.archivekodec.codec.lzma
+
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import kotlin.jvm.JvmField
+import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
+
+/**
+ * Settings of the LZMA, LZMA2, xz and lzip encoders: xz's presets. Create one with
+ * `LzmaOptions { level = 9 }`.
+ *
+ * - [level] 6: `xz -6`, an 8 MiB dictionary, a binary-tree match finder and the optimal parser.
+ *   Levels 0 to 3 use a hash chain and the fast parser (dictionaries 256 KiB to 4 MiB), 4 to 9
+ *   the binary tree and the optimal parser (4 MiB to 64 MiB). The lzip encoder follows lzip's
+ *   levels instead: from 1 up the optimal parser, with dictionaries of 1 MiB to 32 MiB.
+ * - [extreme] false: `xz -e` searches longer for each level, for a little smaller output.
+ *
+ * Without options, the encoders use preset 3 for now, which keeps their earlier speed; pass
+ * `LzmaOptions()` for `xz -6`.
+ *
+ * The dictionary is never larger than the input rounded up to a size the format can declare,
+ * so a small input needs little memory to decode at any level. Encoding holds the input and,
+ * for levels 4 to 9, 8 bytes per byte of the dictionary; a streaming session made with these
+ * options holds its dictionary three times over as well.
+ *
+ * Instances are immutable.
+ */
+public class LzmaOptions private constructor(builder: Builder) : CodecOptions {
+    /** The preset, 0 to 9, numbered as xz's. */
+    public val level: Int = builder.level
+
+    /** Whether to search as `xz --extreme` does. */
+    public val extreme: Boolean = builder.extreme
+
+    init {
+        require(level in LEVELS) { "LZMA level $level is outside $LEVELS" }
+    }
+
+    internal val preset: LzmaPreset get() = LzmaPreset.of(level, extreme)
+
+    /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
+    public class Builder public constructor() {
+        /** See [LzmaOptions.level]; initially 6. */
+        public var level: Int = 6
+
+        /** See [LzmaOptions.extreme]; initially false. */
+        public var extreme: Boolean = false
+
+        internal constructor(source: LzmaOptions) : this() {
+            level = source.level
+            extreme = source.extreme
+        }
+
+        /** Snapshot the settings. */
+        public fun build(): LzmaOptions = LzmaOptions(this)
+    }
+
+    /** Copy these settings and apply [configure]. */
+    @JvmOverloads
+    public fun copy(configure: Builder.() -> Unit = {}): LzmaOptions = Builder(this).apply(configure).build()
+
+    /** Compare every setting. */
+    override fun equals(other: Any?): Boolean = other is LzmaOptions && level == other.level && extreme == other.extreme
+
+    /** Hash every setting. */
+    override fun hashCode(): Int = level * 2 + if (extreme) 1 else 0
+
+    /** Describe every setting. */
+    override fun toString(): String = "LzmaOptions(level=$level, extreme=$extreme)"
+
+    /** Defaults and builder-based construction. */
+    public companion object {
+        /** The levels [level] takes. */
+        @JvmField public val LEVELS: IntRange = 0..9
+
+        /** Level 6, not extreme. */
+        @JvmField public val DEFAULT: LzmaOptions = Builder().build()
+
+        /** Build options, for example `LzmaOptions { level = 9; extreme = true }`. */
+        @JvmStatic
+        @JvmOverloads
+        public operator fun invoke(configure: Builder.() -> Unit = {}): LzmaOptions = Builder().apply(configure).build()
+    }
+}

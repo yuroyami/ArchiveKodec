@@ -98,6 +98,37 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaMethods {
 	public final fun getZIP_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 }
 
+public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public static final field LEVELS Lkotlin/ranges/IntRange;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExtreme ()Z
+	public final fun getLevel ()I
+	public fun hashCode ()I
+	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public final fun getExtreme ()Z
+	public final fun getLevel ()I
+	public final fun setExtreme (Z)V
+	public final fun setLevel (I)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions$Companion {
+	public final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaStreamsKt {
 	public static final field WRITER_MAX_DICTIONARY I
 	public static final fun lzma2DictionarySize (I)J

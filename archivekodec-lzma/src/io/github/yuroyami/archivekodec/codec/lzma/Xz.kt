@@ -437,7 +437,7 @@ internal object Xz {
     private val BCJ_NAMES = listOf("x86", "PowerPC", "IA-64", "ARM", "ARM-Thumb", "SPARC", "ARM64", "RISC-V")
 
     /** One stream, one block with an LZMA2 filter and a CRC-64 check, as `xz` writes by default. */
-    fun compress(data: ByteArray): ByteArray {
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         fun u32(v: Long) { for (i in 0 until 4) out.append((v ushr (8 * i)).toByte()) }
         val flags = byteArrayOf(0, CHECK_CRC64.toByte())
@@ -446,11 +446,11 @@ internal object Xz {
         // Empty input gets no block at all, as xz writes it.
         var compressed = -1
         if (data.isNotEmpty()) {
-            val dictionary = writerDictionarySize(data.size)
+            val dictionary = writerDictionarySize(data.size, preset)
             val header = byteArrayOf(2, 0, FILTER_LZMA2.toByte(), 1, lzma2DictionaryBits(dictionary).toByte(), 0, 0, 0)
             out.append(header); u32(Crc32.of(header))
             val dataStart = out.size
-            Lzma2.encode(data, dictionary, out)
+            Lzma2.encode(data, dictionary, out, preset = preset)
             compressed = out.size - dataStart
             while ((out.size - dataStart) % 4 != 0) out.append(0)
             val check = Crc64.of(data)
@@ -481,7 +481,10 @@ internal object Xz {
      * Memory stays near one block. Each block starts a fresh dictionary, which costs a little
      * compression against one block of everything, as `xz -T` does too.
      */
-    internal class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+    internal class EncoderSession(
+        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        private val preset: LzmaPreset = LzmaPreset.DEFAULT,
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         private val block = ByteArray(BLOCK)
         private var size = 0
         private val records = ArrayList<LongArray>()
@@ -536,12 +539,12 @@ internal object Xz {
 
         private fun emit() {
             val data = block.copyOf(size)
-            val dictionary = writerDictionarySize(data.size)
+            val dictionary = writerDictionarySize(data.size, preset)
             val header = byteArrayOf(2, 0, FILTER_LZMA2.toByte(), 1, lzma2DictionaryBits(dictionary).toByte(), 0, 0, 0)
             val out = ByteArrayBuilder(maxOf(64, data.size / 3))
             out.append(header); out.append(le32(Crc32.of(header)))
             val dataStart = out.size
-            Lzma2.encode(data, dictionary, out)
+            Lzma2.encode(data, dictionary, out, preset = preset)
             val compressed = out.size - dataStart
             while ((out.size - dataStart) % 4 != 0) out.append(0)
             val check = Crc64.of(data)

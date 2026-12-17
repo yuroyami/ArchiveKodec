@@ -18,7 +18,7 @@ public interface Encoder {
     /**
      * The compression levels this encoder takes as [LevelOptions], numbered as its reference
      * tool numbers them, or null if it has none. DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to
-     * 9 and LZ4 1 to 12.
+     * 9, LZ4 1 to 12, and LZMA, LZMA2, xz and lzip 0 to 9.
      */
     public val levels: IntRange? get() = null
 

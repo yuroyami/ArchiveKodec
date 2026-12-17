@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.checksum.Crc64
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -40,13 +41,17 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.last + 1)) }
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
-        assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4), levelled)
+        assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4, CodecId.LZMA, CodecId.LZMA2,
+            CodecId.XZ, CodecId.LZIP), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
         }
         for (level in 1..12) {
             assertContentEquals(Codecs.LZ4.compress(data, Lz4Options { this.level = level }), Codecs.LZ4.compress(data, LevelOptions(level)))
+        }
+        for (level in 0..9) {
+            assertContentEquals(Codecs.XZ.compress(data, LzmaOptions { this.level = level }), Codecs.XZ.compress(data, LevelOptions(level)))
         }
         for (level in 1..9) {
             assertContentEquals(Codecs.BZIP2.compress(data, Bzip2Options { this.level = level }), Codecs.BZIP2.compress(data, LevelOptions(level)))
@@ -147,10 +152,50 @@ class EncoderLevelsTest {
             "bzip2 7" to "1174ab1f974d6f30",
             "bzip2 8" to "a7b29207ad715397",
             "bzip2 9" to "4fb14972dcea68ec",
-            "lzma default" to "3829b12333a20339",
-            "lzma2 default" to "9fa27f92e62acc50",
-            "xz default" to "5796ef70dc01a8a0",
-            "lzip default" to "4f281422d13cfb9a",
+            "lzma default" to "8ced4ddfe057b0e5",
+            "lzma 0" to "a57ecc1ace504c50",
+            "lzma 1" to "ad333d176048cca1",
+            "lzma 2" to "5614f00fdb576cc3",
+            "lzma 3" to "8ced4ddfe057b0e5",
+            "lzma 4" to "569978f967fc243d",
+            "lzma 5" to "33d4389ba528db67",
+            "lzma 6" to "15a58f58d4986449",
+            "lzma 7" to "15a58f58d4986449",
+            "lzma 8" to "15a58f58d4986449",
+            "lzma 9" to "15a58f58d4986449",
+            "lzma2 default" to "3c18155d1d6e965f",
+            "lzma2 0" to "afd971e4c6b9d4e3",
+            "lzma2 1" to "6e2478dd6337d8fe",
+            "lzma2 2" to "280b68fe41fc4310",
+            "lzma2 3" to "3c18155d1d6e965f",
+            "lzma2 4" to "e0b139474b87138e",
+            "lzma2 5" to "71b68a4058919b91",
+            "lzma2 6" to "022f3b6727ecefd5",
+            "lzma2 7" to "022f3b6727ecefd5",
+            "lzma2 8" to "022f3b6727ecefd5",
+            "lzma2 9" to "022f3b6727ecefd5",
+            "xz default" to "c6b538b996c00cca",
+            "xz 0" to "85f515bbc22d8a92",
+            "xz 1" to "5a182907e90deb8e",
+            "xz 2" to "5086589ee81594c2",
+            "xz 3" to "c6b538b996c00cca",
+            "xz 4" to "dd5b2b6c91aae89d",
+            "xz 5" to "db44ad2a4ebfb182",
+            "xz 6" to "3fca662b267457c3",
+            "xz 7" to "3fca662b267457c3",
+            "xz 8" to "3fca662b267457c3",
+            "xz 9" to "3fca662b267457c3",
+            "lzip default" to "b9f217ac6e4d34bf",
+            "lzip 0" to "ba803ddf9cfe43ba",
+            "lzip 1" to "480be49b90d26211",
+            "lzip 2" to "686243a67322e5bb",
+            "lzip 3" to "f311e904e8eb7dbc",
+            "lzip 4" to "955c94780ed0213c",
+            "lzip 5" to "42ef7a0dc2bd7767",
+            "lzip 6" to "162361689ce04e1d",
+            "lzip 7" to "5e6dc67fdc7d4bee",
+            "lzip 8" to "013447d6bab765ad",
+            "lzip 9" to "013447d6bab765ad",
             "zstd default" to "c0277774c7b51a32",
             "brotli default" to "c85b2039b20026a1",
             "ppmd default" to "3f290a22fb610bde",

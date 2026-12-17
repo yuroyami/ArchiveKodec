@@ -19,8 +19,8 @@ internal val DEFAULT_PROPERTIES = LzmaProperties(3, 0, 2)
 @InternalArchiveKodecApi public const val WRITER_MAX_DICTIONARY: Int = 8 shl 20
 
 /** Dictionary for writing: the input size rounded up to an LZMA2-encodable size, within 4 KiB..[WRITER_MAX_DICTIONARY]. */
-internal fun writerDictionarySize(dataSize: Int): Int {
-    val wanted = dataSize.coerceIn(4096, WRITER_MAX_DICTIONARY)
+internal fun writerDictionarySize(dataSize: Int, preset: LzmaPreset = LzmaPreset.DEFAULT): Int {
+    val wanted = dataSize.coerceIn(4096, preset.dictionarySize)
     var bits = 0
     while (lzma2DictionarySize(bits) < wanted) bits++
     return lzma2DictionarySize(bits).toInt()
@@ -100,25 +100,31 @@ internal object LzmaAlone {
         return out.produced
     }
 
-    fun compress(data: ByteArray): ByteArray {
-        val dictionary = writerDictionarySize(data.size)
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
+        val dictionary = writerDictionarySize(data.size, preset)
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         out.append(DEFAULT_PROPERTIES.byte.toByte())
         for (i in 0 until 4) out.append((dictionary ushr (8 * i)).toByte())
         for (i in 0 until 8) out.append((data.size.toLong() ushr (8 * i)).toByte())
         val rc = RangeEncoder(out)
-        LzmaEncoder(data, DEFAULT_PROPERTIES, dictionary).encode(rc, 0, data.size)
+        LzmaEncoder(data, DEFAULT_PROPERTIES, dictionary, preset = preset).encode(rc, 0, data.size)
         rc.flush()
         return out.takeByteArray()
     }
 
     /**
      * Streaming `.lzma`: the header declares an unknown size, and an end marker closes the stream.
-     * The encoder keeps a [DICTIONARY] window plus up to [STEP] bytes of input not yet encoded,
-     * and the chains of that window, so memory stays near 30 MiB whatever the input's size.
+     * The encoder keeps a dictionary-sized window twice over plus up to [STEP] bytes of input
+     * not yet encoded, and the finder of that window: by default ([LzmaPreset.STREAMING]) a
+     * 4 MiB window and its hash chains, so memory stays near 30 MiB whatever the input's size.
      */
-    class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
-        private val encoder = LzmaEncoder(ByteArray(CAPACITY), DEFAULT_PROPERTIES, DICTIONARY, valid = 0, reach = DICTIONARY)
+    class EncoderSession(
+        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        preset: LzmaPreset = LzmaPreset.STREAMING,
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val dictionary = preset.dictionarySize
+        private val capacity = 2 * dictionary + 2 * STEP + 1024
+        private val encoder = LzmaEncoder(ByteArray(capacity), DEFAULT_PROPERTIES, dictionary, valid = 0, reach = dictionary, preset = preset)
         private val out = ByteArrayBuilder(STEP)
         private val rc = RangeEncoder(out)
         /** The next position to encode. */
@@ -128,7 +134,7 @@ internal object LzmaAlone {
         init {
             val header = ByteArray(13) { -1 }
             header[0] = DEFAULT_PROPERTIES.byte.toByte()
-            for (i in 0 until 4) header[1 + i] = (DICTIONARY ushr (8 * i)).toByte()
+            for (i in 0 until 4) header[1 + i] = (dictionary ushr (8 * i)).toByte()
             sink.write(header, 0, header.size)
         }
 
@@ -140,7 +146,7 @@ internal object LzmaAlone {
             while (at < end) {
                 val n = minOf(end - at, STEP)
                 // Room for n more: what is dropped is a ring behind p, out of every match's reach.
-                if (encoder.size + n > CAPACITY) {
+                if (encoder.size + n > capacity) {
                     encoder.slide()
                     p -= encoder.ring
                 }
@@ -174,9 +180,7 @@ internal object LzmaAlone {
         }
 
         private companion object {
-            const val DICTIONARY = 4 shl 20
             const val STEP = 256 shl 10
-            const val CAPACITY = 2 * DICTIONARY + 2 * STEP + 1024
         }
     }
 }
@@ -308,30 +312,37 @@ internal object Lzma2 {
     }
 
     /**
-     * Encode [data] as LZMA2 chunks, keeping the dictionary across chunks. Each LZMA chunk
-     * resets the state, so a chunk that does not shrink can be stored uncompressed instead.
+     * Encode [data] as LZMA2 chunks, keeping the dictionary and the state across chunks, as
+     * liblzma does. A chunk that does not shrink is stored uncompressed instead, and the next
+     * LZMA chunk then resets the state.
      */
-    fun encode(data: ByteArray, dictionarySize: Int, out: ByteArrayBuilder, terminate: Boolean = true) {
-        val encoder = LzmaEncoder(data, DEFAULT_PROPERTIES, dictionarySize)
+    fun encode(data: ByteArray, dictionarySize: Int, out: ByteArrayBuilder, terminate: Boolean = true, preset: LzmaPreset = LzmaPreset.DEFAULT) {
+        val encoder = LzmaEncoder(data, DEFAULT_PROPERTIES, dictionarySize, preset = preset)
         var pos = 0
         var propertiesSent = false
         var first = true
+        var stateReset = true
         while (pos < data.size) {
-            encoder.model.reset()
+            if (stateReset) {
+                encoder.model.reset()
+                encoder.discardPath()
+            }
             val packed = ByteArrayBuilder(MAX_PACKED)
             val rc = RangeEncoder(packed)
             val end = encoder.encode(rc, pos, minOf(data.size, pos + MAX_UNPACKED), MAX_PACKED - 256L)
             rc.flush()
             val unpacked = end - pos
             if (packed.size < unpacked && packed.size <= MAX_PACKED) {
-                val reset = if (first) 3 else if (!propertiesSent) 2 else 1
+                val reset = if (first) 3 else if (!propertiesSent) 2 else if (stateReset) 1 else 0
                 out.append((0x80 or (reset shl 5) or ((unpacked - 1) ushr 16)).toByte())
                 out.append(((unpacked - 1) ushr 8).toByte()); out.append((unpacked - 1).toByte())
                 out.append(((packed.size - 1) ushr 8).toByte()); out.append((packed.size - 1).toByte())
                 if (reset >= 2) out.append(DEFAULT_PROPERTIES.byte.toByte())
                 out.append(packed.takeByteArray())
                 propertiesSent = true
+                stateReset = false
             } else {
+                stateReset = true
                 var at = pos
                 while (at < end) {
                     val size = minOf(MAX_PACKED, end - at)
@@ -348,9 +359,9 @@ internal object Lzma2 {
         if (terminate) out.append(0)
     }
 
-    fun compress(data: ByteArray): ByteArray {
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
-        encode(data, writerDictionarySize(data.size), out)
+        encode(data, writerDictionarySize(data.size, preset), out, preset = preset)
         return out.takeByteArray()
     }
 
@@ -400,7 +411,10 @@ internal object Lzma2 {
      * is full and starting with a dictionary reset, and the end marker follows at [finish].
      * Memory stays near one block, as xz's session does.
      */
-    class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+    class EncoderSession(
+        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        private val preset: LzmaPreset = LzmaPreset.DEFAULT,
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         private val block = ByteArray(BLOCK)
         private var size = 0
         private var finished = false
@@ -435,7 +449,7 @@ internal object Lzma2 {
         private fun emit() {
             val data = block.copyOf(size)
             val out = ByteArrayBuilder(maxOf(64, data.size / 3))
-            encode(data, writerDictionarySize(data.size), out, terminate = false)
+            encode(data, writerDictionarySize(data.size, preset), out, terminate = false, preset = preset)
             val bytes = out.takeByteArray()
             sink.write(bytes, 0, bytes.size)
             size = 0

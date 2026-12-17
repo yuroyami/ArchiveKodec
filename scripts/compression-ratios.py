@@ -118,17 +118,17 @@ CODECS = {
         "decode": ["xz", "--format=raw", "--lzma2=dict=64MiB", "-dc"],
     },
     "xz": {
-        "variants": ["default", "session"],
-        "pairs": [("default", tool("xz -6 (default)", ["xz", "-T1", "-c", "-6"])),
-                  ("default", tool("xz -9", ["xz", "-T1", "-c", "-9"])),
-                  ("session", "xz -6 (default)")],
+        "variants": ["default"] + [f"level={n}" for n in range(0, 10) if n != 6] + ["session"],
+        "pairs": [("default", tool("xz -6 (default)", ["xz", "-T1", "-c", "-6"]))]
+                 + [(f"level={n}", tool(f"xz -{n}", ["xz", "-T1", "-c", f"-{n}"])) for n in range(0, 10) if n != 6]
+                 + [("session", "xz -6 (default)")],
         "decode": ["xz", "-dc"],
     },
     "lzip": {
-        "variants": ["default", "session"],
-        "pairs": [("default", tool("lzip -6 (default)", ["lzip", "-c", "-6"])),
-                  ("default", tool("lzip -9", ["lzip", "-c", "-9"])),
-                  ("session", "lzip -6 (default)")],
+        "variants": ["default"] + [f"level={n}" for n in range(0, 10) if n != 6] + ["session"],
+        "pairs": [("default", tool("lzip -6 (default)", ["lzip", "-c", "-6"]))]
+                 + [(f"level={n}", tool(f"lzip -{n}", ["lzip", "-c", f"-{n}"])) for n in range(0, 10) if n != 6]
+                 + [("session", "lzip -6 (default)")],
         "decode": ["lzip", "-dc"],
     },
     "zstd": {

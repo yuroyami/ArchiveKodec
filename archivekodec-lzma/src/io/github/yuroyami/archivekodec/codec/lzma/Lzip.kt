@@ -113,17 +113,17 @@ internal object Lzip {
         return out.produced
     }
 
-    fun compress(data: ByteArray): ByteArray {
-        // A power of two that covers the data, from 4 KiB up to WRITER_MAX_DICTIONARY like the other LZMA writers.
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
+        // A power of two that covers the data, from 4 KiB up to the preset's dictionary like the other LZMA writers.
         var bits = 12
-        while ((1 shl bits) < WRITER_MAX_DICTIONARY && (1 shl bits) < data.size) bits++
+        while ((1 shl bits) < preset.dictionarySize && (1 shl bits) < data.size) bits++
         val dictionary = 1 shl bits
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         "LZIP".encodeToByteArray().forEach { out.append(it) }
         out.append(1)
         out.append(bits.toByte())
         val rc = RangeEncoder(out)
-        val encoder = LzmaEncoder(data, PROPERTIES, dictionary)
+        val encoder = LzmaEncoder(data, PROPERTIES, dictionary, preset = preset)
         encoder.encode(rc, 0, data.size)
         encoder.encodeEndMarker(rc, data.size)
         rc.flush()

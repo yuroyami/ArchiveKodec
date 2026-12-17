@@ -51,7 +51,16 @@ preset dictionary. `Deflate.encode`, `Zlib.compress`, `Gzip.compress` and the
 `deflateOptions` of `ZipWriter.FileSpec` take it. `Lz4Options` sets the block size, the
 checksums, the content size, linked blocks and the level for `Lz4.frameCompress`: 1 (the
 default) and 2 are the fast parser of `lz4 -1`, 3 to 9 LZ4HC's hash chain and 10 to 12 its
-optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus.
+optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus. `LzmaOptions` sets the
+preset of the LZMA, LZMA2, xz and lzip encoders, `level` 0 to 9 and `extreme`, numbered as
+xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast parser, 4 to 9 a
+binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
+Corpus. Without options these encoders use level 3, which keeps their earlier speed;
+`LzmaOptions()` is `xz -6`, and needs 8 bytes of memory per byte of its dictionary to encode.
+
+```kotlin
+val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })
+```
 
 ```kotlin
 val fast = Deflate.encode(bytes, DeflateOptions { level = 1 })
@@ -66,7 +75,7 @@ output is within a few bytes of zlib's at the same level.
 
 `LevelOptions(level)` asks any encoder for a level by the reference tool's numbering, so a loop
 over a registry needs no options class per codec. `Encoder.levels` is the range an encoder takes
-(0 to 9 for DEFLATE, zlib and gzip, 1 to 9 for bzip2, 1 to 12 for LZ4) or null for one without levels, which
+(0 to 9 for DEFLATE, zlib, gzip, LZMA, LZMA2, xz and lzip, 1 to 9 for bzip2, 1 to 12 for LZ4) or null for one without levels, which
 rejects `LevelOptions`; a level outside the range throws `IllegalArgumentException`.
 `LevelOptions(9)` gives the same bytes as `DeflateOptions { level = 9 }`.
 
