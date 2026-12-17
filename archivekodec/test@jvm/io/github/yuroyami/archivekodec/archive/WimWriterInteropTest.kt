@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -84,7 +85,7 @@ class WimWriterInteropTest {
         try {
             block(dir)
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

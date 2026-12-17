@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamReader
@@ -104,7 +105,7 @@ class ZipStreamInteropReadTest {
                 }.onFailure { failures += "$label: $it" }
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
@@ -122,7 +123,7 @@ class ZipStreamInteropReadTest {
             reader.next()
             assertFailsWith<ArchiveUnsupportedException> { reader.read(ByteSink { _, _, _ -> }) }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

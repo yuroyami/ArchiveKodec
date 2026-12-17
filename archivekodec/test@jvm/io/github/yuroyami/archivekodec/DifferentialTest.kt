@@ -370,7 +370,7 @@ class DifferentialTest {
                     sameFiles(dir.walkTopDown().filter { it.isFile }.associate { it.relativeTo(dir).invariantSeparatorsPath to it.readBytes() }, expected)
                 }
             } finally {
-                scratch.deleteRecursively()
+                scratch.deleteTreeNoFollow()
             }
         }
     }
@@ -448,7 +448,7 @@ class DifferentialTest {
                         lines.any { "3000000" in it && "4000000" in it && it.endsWith("t/owned") }
                 }
             } finally {
-                scratch.deleteRecursively()
+                scratch.deleteTreeNoFollow()
             }
         }
     }
@@ -483,7 +483,7 @@ class DifferentialTest {
                     index == members.flatMap { m -> m.symbols.map { "$it in $prefix${m.name}" } }.toSet()
                 }
             } finally {
-                scratch.deleteRecursively()
+                scratch.deleteTreeNoFollow()
             }
         }
     }
@@ -501,7 +501,7 @@ class DifferentialTest {
             for ((name, data) in tree) File(dir, name).apply { parentFile.mkdirs(); writeBytes(data) }
             block(dir)
         } finally {
-            scratch.deleteRecursively()
+            scratch.deleteTreeNoFollow()
         }
     }
 

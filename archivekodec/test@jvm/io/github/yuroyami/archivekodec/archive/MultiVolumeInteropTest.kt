@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import java.io.File
@@ -105,7 +106,7 @@ class MultiVolumeInteropTest {
                 check(first, extractWith7z(dir, first))
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -135,7 +136,7 @@ class MultiVolumeInteropTest {
                 check(File(dir, "two.zip"), out)
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -151,7 +152,7 @@ class MultiVolumeInteropTest {
             assertTrue(File(dir, "bytes.zip.002").isFile)
             check(first, extractWith7z(dir, first))
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }

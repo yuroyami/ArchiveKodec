@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdDictionary
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
@@ -56,7 +57,7 @@ class ZstdDictionaryInteropTest {
 
     private fun withDirectory(block: (File) -> Unit) {
         val dir = createTempDirectory("zstd-dictionary").toFile()
-        try { block(dir) } finally { dir.deleteRecursively() }
+        try { block(dir) } finally { dir.deleteTreeNoFollow() }
     }
 
     /** Both ways at [levels] with [dictionary]: returns ArchiveKodec's and zstd's total sizes per level. */

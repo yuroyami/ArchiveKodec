@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.cpio.InitramfsReader
@@ -63,7 +64,7 @@ class InitramfsSegmentsTest {
                 }.onFailure { failures += "${compressor.codec}: $it" }
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }

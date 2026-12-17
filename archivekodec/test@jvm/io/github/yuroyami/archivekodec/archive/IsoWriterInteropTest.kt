@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
@@ -151,7 +152,7 @@ class IsoWriterInteropTest {
                 if (onPath("isovfy")) assertTrue("No errors found" in run(scratch, "isovfy", "x.iso"))
             } else println("Skipped the isoinfo check: not installed")
         } finally {
-            scratch.deleteRecursively()
+            scratch.deleteTreeNoFollow()
         }
     }
 
@@ -265,7 +266,7 @@ class IsoWriterInteropTest {
                 assertEquals(2, Regex(""" $size .*'/big/(big|again)\.bin'""").findAll(listing).count(), listing)
             }
         } finally {
-            scratch.deleteRecursively()
+            scratch.deleteTreeNoFollow()
         }
     }
 

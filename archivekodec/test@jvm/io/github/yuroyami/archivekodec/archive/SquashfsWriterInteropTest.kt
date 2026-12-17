@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
@@ -146,10 +147,10 @@ class SquashfsWriterInteropTest {
                 val out = File(work, "out$k")
                 run("unsquashfs", "-no-xattrs", "-d", out.path, image.path)
                 checkExtracted(out, label)
-                out.deleteRecursively()
+                out.deleteTreeNoFollow()
             }
         } finally {
-            work.deleteRecursively()
+            work.deleteTreeNoFollow()
         }
     }
 
@@ -172,10 +173,10 @@ class SquashfsWriterInteropTest {
                 } else {
                     fail("${compression.name}: user.comment was not restored")
                 }
-                out.deleteRecursively()
+                out.deleteTreeNoFollow()
             }
         } finally {
-            work.deleteRecursively()
+            work.deleteTreeNoFollow()
         }
     }
 
@@ -210,7 +211,7 @@ class SquashfsWriterInteropTest {
                 for (line in lines) assertTrue(line in stat, "$line in\n$stat")
             }
         } finally {
-            work.deleteRecursively()
+            work.deleteTreeNoFollow()
         }
     }
 
@@ -237,7 +238,7 @@ class SquashfsWriterInteropTest {
                 }
             }
         } finally {
-            work.deleteRecursively()
+            work.deleteTreeNoFollow()
         }
     }
 }

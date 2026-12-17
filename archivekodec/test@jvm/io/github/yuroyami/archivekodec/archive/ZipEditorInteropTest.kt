@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.zip.ZipEditor
@@ -131,7 +132,7 @@ class ZipEditorInteropTest {
                 if (compacted.size >= appended.size - files.getValue("noise.bin").size / 2) failures += "$label: compaction kept ${compacted.size} of ${appended.size} bytes"
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
         assertEquals(emptyList(), failures)

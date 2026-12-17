@@ -60,7 +60,7 @@ class SmallHeapWorkflowTest {
             assertEquals(0, process.waitFor(), output)
             assertTrue(output.contains("OK"), output)
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }

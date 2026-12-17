@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -42,7 +43,7 @@ class LzfseInteropTest {
             assertEquals(0, process.exitValue(), log)
             return File(dir, "out").readBytes()
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

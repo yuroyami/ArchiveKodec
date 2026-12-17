@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import java.io.File
@@ -34,7 +35,7 @@ class SevenZipBcj2InteropTest {
                 for (entry in files) assertContentEquals(inputs.first { it.name == entry.name }.readBytes(), reader.read(entry), "$name: ${entry.name}")
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }

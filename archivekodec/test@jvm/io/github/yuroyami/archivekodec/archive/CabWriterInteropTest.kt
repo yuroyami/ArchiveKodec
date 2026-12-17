@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
@@ -77,7 +78,7 @@ class CabWriterInteropTest {
                     extracted(File(dir, "gcab"), "$label by gcab")
                 }
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }
@@ -100,7 +101,7 @@ class CabWriterInteropTest {
                 run(dir, "cabextract", "-q", "-d", "out", "disk1.cab")
                 extracted(File(dir, "out"), "$label set of $count")
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }
@@ -123,7 +124,7 @@ class CabWriterInteropTest {
                 assertContentEquals(data, Codecs.LZOP.decompress(File(dir, "ref.lzo").readBytes()), "lzop -$level")
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

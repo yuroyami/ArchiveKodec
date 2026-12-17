@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.xar.XarWriter
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -101,7 +102,7 @@ class XarWriterInteropTest {
                 assertEquals(1_650_000_000L * 1000, File(out, "a.txt").lastModified(), "$label: time")
                 assertEquals(1_650_000_000L * 1000 + 4 * 3_600_000L, File(out, "odd <&> name.txt").lastModified())
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }
@@ -127,7 +128,7 @@ class XarWriterInteropTest {
                 run(out, "7z", "x", "-y", "../out.xar")
                 for ((name, data) in files) if ('<' !in name) assertContentEquals(data, File(out, name).readBytes(), "$label: $name")
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }

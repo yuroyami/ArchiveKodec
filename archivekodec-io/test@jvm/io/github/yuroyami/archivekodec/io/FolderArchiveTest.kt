@@ -123,8 +123,8 @@ class FolderArchiveTest {
             assertFailsWith<ArchiveUnsupportedException> { archive(folder, Path(out.path, "x.rar"), ArchiveFormat.RAR) }
             assertFalse(File(out, "x.rar").exists(), "a failed archive is deleted")
         } finally {
-            root.deleteRecursively()
-            out.deleteRecursively()
+            root.deleteTreeNoFollow()
+            out.deleteTreeNoFollow()
         }
     }
 
@@ -155,8 +155,8 @@ class FolderArchiveTest {
                 archive(folder, Path(out.path, "x.7z"), ArchiveFormat.SEVEN_ZIP, FolderArchiveOptions { compression = Codecs.GZIP })
             }
         } finally {
-            root.deleteRecursively()
-            out.deleteRecursively()
+            root.deleteTreeNoFollow()
+            out.deleteTreeNoFollow()
         }
     }
 
@@ -182,8 +182,8 @@ class FolderArchiveTest {
                 assertFalse(into.exists(), "$label: a failed archive is deleted")
             }
         } finally {
-            root.deleteRecursively()
-            out.deleteRecursively()
+            root.deleteTreeNoFollow()
+            out.deleteTreeNoFollow()
         }
     }
 
@@ -219,8 +219,8 @@ class FolderArchiveTest {
             assertFailsWith<ArchivePathException> { folderEntries(folder) }
             assertEquals(skipped.map { it.name }, folderEntries(folder, FolderArchiveOptions { links = FolderLinks.SKIP }).map { it.name })
         } finally {
-            root.deleteRecursively()
-            outside.deleteRecursively()
+            root.deleteTreeNoFollow()
+            outside.deleteTreeNoFollow()
         }
     }
 
@@ -233,7 +233,7 @@ class FolderArchiveTest {
             assertEquals("../..", folderEntries(folder).single { it.name == "b/d/up" }.linkTarget)
             assertFailsWith<ArchivePathException> { folderEntries(folder, FolderArchiveOptions { links = FolderLinks.FOLLOW }) }
         } finally {
-            root.deleteRecursively()
+            root.deleteTreeNoFollow()
         }
     }
 
@@ -255,7 +255,7 @@ class FolderArchiveTest {
                 assertEquals(1_700_000_000_000L, zip.getEntry("a.txt").lastModifiedTime.toMillis())
             }
         } finally {
-            root.deleteRecursively()
+            root.deleteTreeNoFollow()
         }
     }
 
@@ -287,8 +287,8 @@ class FolderArchiveTest {
             }
             assertTrue(file.length() < first.size - noise.size / 2)
         } finally {
-            root.deleteRecursively()
-            out.deleteRecursively()
+            root.deleteTreeNoFollow()
+            out.deleteTreeNoFollow()
         }
     }
 

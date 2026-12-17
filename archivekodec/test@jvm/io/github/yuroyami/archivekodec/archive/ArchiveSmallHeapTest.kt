@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
@@ -49,7 +50,7 @@ class ArchiveSmallHeapTest {
 
     /** Run [command] in a work directory whose `d/` holds the input as `big.bin`, and return [output] there. */
     private fun tool(name: String, output: String, vararg command: String) = Row(name, command[0]) { input, dir ->
-        val work = File(dir, name).apply { deleteRecursively(); mkdirs() }
+        val work = File(dir, name).apply { deleteTreeNoFollow(); mkdirs() }
         val folder = File(work, "d").apply { mkdirs() }
         input.copyTo(File(folder, ENTRY))
         try {
@@ -57,7 +58,7 @@ class ArchiveSmallHeapTest {
             val log = process.inputStream.bufferedReader().readText()
             check(process.waitFor() == 0) { "${command.joinToString(" ")} failed: ${log.takeLast(400)}" }
         } finally {
-            folder.deleteRecursively()
+            folder.deleteTreeNoFollow()
         }
         File(work, output)
     }
@@ -138,7 +139,7 @@ class ArchiveSmallHeapTest {
                 }
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }

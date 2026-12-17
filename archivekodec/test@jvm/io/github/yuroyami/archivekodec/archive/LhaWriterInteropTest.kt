@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -101,7 +102,7 @@ class LhaWriterInteropTest {
                 run(into, "lha", "xq", archive.path)
                 check(into, "$label (lha)")
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }
@@ -123,7 +124,7 @@ class LhaWriterInteropTest {
                 run(into, "bsdtar", "-xpf", archive.path)
                 check(into, "$label (bsdtar)")
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }

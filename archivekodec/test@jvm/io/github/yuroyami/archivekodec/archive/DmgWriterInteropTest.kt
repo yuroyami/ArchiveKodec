@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.DmgWriter
 import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
@@ -61,7 +62,7 @@ class DmgWriterInteropTest {
         try {
             return block(work)
         } finally {
-            work.deleteRecursively()
+            work.deleteTreeNoFollow()
         }
     }
 

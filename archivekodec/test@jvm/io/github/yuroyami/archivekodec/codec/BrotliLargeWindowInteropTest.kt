@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions
@@ -77,7 +78,7 @@ class BrotliLargeWindowInteropTest {
             val standard = Codecs.BROTLI.compress(far, BrotliOptions { quality = 5; window = 24 })
             assertTrue(sizes.getValue(5 to 25) < standard.size - (1 shl 20) * 9 / 10, "window 25: ${sizes[5 to 25]} B, window 24: ${standard.size} B")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }

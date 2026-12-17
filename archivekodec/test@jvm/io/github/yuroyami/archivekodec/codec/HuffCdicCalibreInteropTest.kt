@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdic
 import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions
@@ -68,7 +69,7 @@ class HuffCdicCalibreInteropTest {
                     assertTrue(record.contentEquals(decoded), "record $i of ${records.size} with $options: Calibre read ${decoded.size} bytes, not ${record.size}")
                 }
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }

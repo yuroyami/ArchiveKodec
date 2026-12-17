@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -29,7 +30,7 @@ class Rar20AudioInteropTest {
             assertEquals(0, process.waitFor(), output)
             return out.walk().filter { it.isFile }.associate { it.relativeTo(out).invariantSeparatorsPath to it.readBytes() }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

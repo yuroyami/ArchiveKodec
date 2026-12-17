@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -75,7 +76,7 @@ class IsoUdfZisofsInteropTest {
             val files = tree(File(dir, "src"))
             for (filter in listOf("block_size=32k", "block_size=64k", "version_2=on:block_size_v2=128k", "version_2=on:susp_z2=on:block_size_v2=1024k")) {
                 File(dir, "a.iso").delete()
-                File(dir, "out").deleteRecursively()
+                File(dir, "out").deleteTreeNoFollow()
                 run(dir, "xorriso", "-zisofs", filter, "-outdev", "a.iso", "-blank", "as_needed", "-map", "src", "/", "-set_filter_r", "--zisofs", "/", "--", "-commit")
                 val image = File(dir, "a.iso").readBytes()
                 IsoReader(ByteArrayRandomAccessSource(image)).use { reader ->
@@ -87,7 +88,7 @@ class IsoUdfZisofsInteropTest {
                 assertSameFiles(extracted(File(dir, "out")), ours, "xorriso -extract, $filter")
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -116,7 +117,7 @@ class IsoUdfZisofsInteropTest {
                 assertEquals("d/rand.bin", reader.entries().single { it.name == "link" }.linkTarget)
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }

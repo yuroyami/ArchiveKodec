@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -68,7 +69,7 @@ class SinkReadParityTest {
                 archive.delete()
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail(failures.joinToString("\n"))
     }
@@ -90,7 +91,7 @@ class SinkReadParityTest {
                 compare(run(dir, Row("cab", "a.cab", *command.toTypedArray())).readBytes())
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -130,7 +131,7 @@ class SinkReadParityTest {
             assertEquals(0, process.waitFor(), log)
             for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "cabextract: $name")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -156,7 +157,7 @@ class SinkReadParityTest {
                 assertEquals(0, process.waitFor(), log)
                 for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "7z: $name, solid $solid")
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }
@@ -181,7 +182,7 @@ class SinkReadParityTest {
                 for ((i, file) in files.withIndex()) assertContentEquals(wholes[i], got.getValue(file).toByteArray(), "${file.name} with $filter")
             }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -202,7 +203,7 @@ class SinkReadParityTest {
             assertEquals(0L, written)
             assertFailsWith<ArchiveFormatException> { damaged.read(entry) }
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

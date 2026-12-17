@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Dependency
@@ -105,7 +106,7 @@ class RpmWriterInteropTest {
                 assertContentEquals(files[0].second, File(into, "usr/share/akw/hard").readBytes(), "$label: hard link")
                 assertEquals("a.txt", Files.readSymbolicLink(File(into, "usr/share/akw/link").toPath()).toString(), label)
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }

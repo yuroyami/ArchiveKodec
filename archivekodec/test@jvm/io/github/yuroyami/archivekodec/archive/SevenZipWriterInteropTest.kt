@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder
@@ -183,7 +184,7 @@ class SevenZipWriterInteropTest {
             for (case in cases()) {
                 val entries = case.entries ?: corpus(case.big)
                 val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(entries, write, case.options)) }
-                val out = File(scratch, "out").apply { deleteRecursively(); mkdirs() }
+                val out = File(scratch, "out").apply { deleteTreeNoFollow(); mkdirs() }
                 val password = "-p" + (case.options.password?.concatToString() ?: "")
                 try {
                     run(tool.path, "t", "-bd", password, archive.path)
@@ -195,7 +196,7 @@ class SevenZipWriterInteropTest {
                 }
             }
         } finally {
-            scratch.deleteRecursively()
+            scratch.deleteTreeNoFollow()
         }
         if (failures.isNotEmpty()) fail("${failures.size} 7-Zip failures:\n" + failures.joinToString("\n"))
     }
@@ -224,7 +225,7 @@ class SevenZipWriterInteropTest {
             val files = run(tool.path, "l", "-slt", archive.path).substringAfter("----------\n")
             assertEquals(8, Regex("""Method = LZMA2:""").findAll(files).count())
         } finally {
-            scratch.deleteRecursively()
+            scratch.deleteTreeNoFollow()
         }
     }
 

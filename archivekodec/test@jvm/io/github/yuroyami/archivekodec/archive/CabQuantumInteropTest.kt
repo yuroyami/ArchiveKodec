@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
@@ -30,7 +31,7 @@ class CabQuantumInteropTest {
             assertEquals(0, process.waitFor(), log)
             for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "cabextract: $name")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 

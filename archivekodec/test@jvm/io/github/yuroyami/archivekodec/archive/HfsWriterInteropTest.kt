@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
 import java.io.File
@@ -87,7 +88,7 @@ class HfsWriterInteropTest {
             val many = (0 until 20_000).map { EntrySpec.file("d${it % 4}/File ${it.toString().padStart(5, '0')}", ByteArray(it % 5) { 1 }) }
             fsck(dir, HfsWriter.writeEntries(many), "many")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -106,7 +107,7 @@ class HfsWriterInteropTest {
             fsck(dir, HfsWriter.writeEntries(specs), "hfs+")
             fsck(dir, HfsWriter.writeEntries(specs, HfsWriter.Options { caseSensitive = true }), "hfsx")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 
@@ -127,7 +128,7 @@ class HfsWriterInteropTest {
                 assertEquals("sub/deeper/c.txt", Files.readSymbolicLink(File(root, "link").toPath()).toString(), label)
                 assertTrue(File(root, "empty dir").isDirectory, label)
             } finally {
-                dir.deleteRecursively()
+                dir.deleteTreeNoFollow()
             }
         }
     }

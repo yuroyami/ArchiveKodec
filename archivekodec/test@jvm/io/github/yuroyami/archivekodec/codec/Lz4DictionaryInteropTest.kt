@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.codec.fast.FastCodecs
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4BlockSize
@@ -80,7 +81,7 @@ class Lz4DictionaryInteropTest {
             }
             assertTrue(ours < theirs * 1.01, "ours $ours B, lz4's $theirs B")
         } finally {
-            dir.deleteRecursively()
+            dir.deleteTreeNoFollow()
         }
     }
 }
