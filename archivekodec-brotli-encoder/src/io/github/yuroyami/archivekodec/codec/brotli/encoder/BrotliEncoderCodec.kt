@@ -12,6 +12,7 @@ import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodec
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCompressor
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions
 import io.github.yuroyami.archivekodec.codec.checkedLevel
 
@@ -25,14 +26,16 @@ internal object BrotliFullEncoding : Encoder {
     override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, SESSION_DEFAULT)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
-        return if (o.quality < 2) BrotliCompressor.compress(data, o.quality, o.window)
-        else BrotliStreamCompressor.compress(data, o.quality, o.window)
+        // Qualities 0 to 2 write no large-window stream and a window of at most 24, as brotli's
+        // SanitizeParams has it.
+        return if (o.quality < 2) BrotliCompressor.compress(data, o.quality, o.window?.coerceAtMost(BrotliConstants.MAX_WINDOW_BITS))
+        else BrotliStreamCompressor.compress(data, o.quality, o.window, o.largeWindow)
     }
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         val o = brotliOptions(options)
         val window = o.window ?: BrotliCompressor.SESSION_WINDOW
-        return if (o.quality < 2) BrotliCompressor.Session(sink, o.quality, window)
-        else BrotliStreamCompressor.Session(sink, o.quality, window)
+        return if (o.quality < 2) BrotliCompressor.Session(sink, o.quality, window.coerceAtMost(BrotliConstants.MAX_WINDOW_BITS))
+        else BrotliStreamCompressor.Session(sink, o.quality, window, o.largeWindow)
     }
 
     private fun brotliOptions(options: CodecOptions): BrotliOptions = when (options) {

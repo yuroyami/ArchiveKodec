@@ -3,11 +3,12 @@ package io.github.yuroyami.archivekodec.codec.ppmd
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
-/** How often a PPMd model restarted and, for var.I, was cut off; tests check these paths ran. */
+/** How often a PPMd model restarted and, for var.I, was cut off or froze; tests check these paths ran. */
 @InternalArchiveKodecApi
 public interface PpmdModelStats {
     public val restarts: Int
     public val cutOffs: Int
+    public val freezes: Int
 }
 
 /**
@@ -33,6 +34,7 @@ internal abstract class PpmdHeap(val size: Int, extraBytes: Int, seeContexts: In
 
     override var restarts = 0
     override var cutOffs = 0
+    override var freezes = 0
 
     // See contexts: Summ (16 bits), Shift and Count; the last one is the dummy.
     val seeSumm = IntArray(seeContexts + 1)

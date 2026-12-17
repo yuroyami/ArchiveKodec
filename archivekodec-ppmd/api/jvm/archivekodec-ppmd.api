@@ -37,6 +37,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdMethods {
 
 public abstract interface class io/github/yuroyami/archivekodec/codec/ppmd/PpmdModelStats {
 	public abstract fun getCutOffs ()I
+	public abstract fun getFreezes ()I
 	public abstract fun getRestarts ()I
 }
 
@@ -79,6 +80,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions$Compan
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore : java/lang/Enum {
 	public static final field CUT_OFF Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public static final field FREEZE Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
 	public static final field RESTART Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;

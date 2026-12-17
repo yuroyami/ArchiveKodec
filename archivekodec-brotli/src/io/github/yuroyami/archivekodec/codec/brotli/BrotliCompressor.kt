@@ -71,11 +71,14 @@ public object BrotliCompressor {
      * The window the tool picks for an input of [size] bytes: the smallest from 10 whose largest
      * distance covers it, at most 24.
      */
-    public fun windowBitsFor(size: Long): Int {
+    public fun windowBitsFor(size: Long): Int = windowBitsFor(size, BrotliConstants.MAX_WINDOW_BITS)
+
+    /** As [windowBitsFor], at most [maximum]: 30 for a large-window stream. */
+    public fun windowBitsFor(size: Long, maximum: Int): Int {
         var lgwin = BrotliConstants.MIN_WINDOW_BITS
         while (BrotliConstants.maxBackwardLimit(lgwin) < size) {
             lgwin++
-            if (lgwin == BrotliConstants.MAX_WINDOW_BITS) break
+            if (lgwin == maximum) break
         }
         return lgwin
     }

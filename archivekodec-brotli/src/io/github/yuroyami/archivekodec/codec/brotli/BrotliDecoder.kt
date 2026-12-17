@@ -8,6 +8,11 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * context modelling, block switching and static dictionary references. The whole output
  * is kept, so the window is only a distance bound. Exactly one stream is accepted: its
  * padding must be zero and no bytes may follow it.
+ *
+ * With `largeWindow`, it also reads brotli's large-window streams (`brotli --large_window`), which
+ * RFC 7932 does not define: a 14-bit header names a window of 2^10 to 2^30 bytes, and distances
+ * reach up to 2^31 - 4 with a larger distance alphabet, as brotli 1.1.0's `decode.c` reads them
+ * with `BROTLI_DECODER_PARAM_LARGE_WINDOW`.
  */
 internal object BrotliDecoder {
     private val CODE_LENGTH_ORDER = intArrayOf(1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15)
@@ -37,10 +42,11 @@ internal object BrotliDecoder {
 
     private const val MAX_DISTANCE = 0x7FFFFFFC
 
-    fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
+    fun decompress(input: ByteArray, limits: ArchiveLimits, largeWindow: Boolean = false): ByteArray {
         val bits = BrotliBits(input, 0, input.size)
         val out = LzOutput(limits, input.size)
-        decode(bits, out, readWindowBits(bits))
+        val windowBits = readWindowBits(bits, largeWindow)
+        decode(bits, out, windowBits, windowBits < 0)
         return out.take()
     }
 
@@ -48,9 +54,14 @@ internal object BrotliDecoder {
      * Decode the stream read from [source] to [sink] and return the byte count. Output leaves
      * through a window of the stream's own, at most 16 MiB, which [ArchiveLimits.maxDecoderMemory] bounds.
      */
-    fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
+    fun decompress(
+        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
+        largeWindow: Boolean = false,
+    ): Long {
         val bits = BrotliBits(ByteArray(0), 0, 0, io.github.yuroyami.archivekodec.codec.SourceBuffer(source))
-        val windowBits = readWindowBits(bits)
+        val header = readWindowBits(bits, largeWindow)
+        val windowBits = if (header < 0) -header else header
+        // A large window keeps at most 1 GiB of history, which counts as decoder memory too.
         val window = 1L shl windowBits
         if (window > limits.maxDecoderMemory) {
             throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
@@ -58,13 +69,15 @@ internal object BrotliDecoder {
         }
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
         out.compressedProgress = { bits.offset }
-        decode(bits, out, windowBits)
+        decode(bits, out, windowBits, header < 0)
         out.flush()
         return out.produced
     }
 
-    private fun decode(bits: BrotliBits, out: LzOutput, windowBits: Int) {
-        val maxBackward = (1 shl windowBits) - 16
+    /** Decode the meta-blocks after the header; [large] is a large-window stream, whose header gave -[windowBits]. */
+    private fun decode(bits: BrotliBits, out: LzOutput, header: Int, large: Boolean) {
+        val windowBits = if (large) -header else header
+        val maxBackward = (1L shl windowBits) - 16
         val distances = intArrayOf(16, 15, 11, 4)
         var distanceIndex = 3 // distances[distanceIndex] is the last distance
         while (true) {
@@ -99,19 +112,33 @@ internal object BrotliDecoder {
                 bits.bytes(length) { b, o, n -> out.put(b, o, n) }
                 continue
             }
-            distanceIndex = MetaBlock(bits, out, length, maxBackward, distances, distanceIndex).decode()
+            distanceIndex = MetaBlock(bits, out, length, maxBackward, distances, distanceIndex, large).decode()
             if (last) break
         }
         bits.alignToByte()
         if (!bits.atEnd) bits.fail("data follows the end of the stream")
     }
 
-    private fun readWindowBits(bits: BrotliBits): Int {
+    /**
+     * The window bits of the stream header, negated for a large-window header (`DecodeWindowBits`
+     * and `BROTLI_STATE_LARGE_WINDOW_BITS`), which only [largeWindow] accepts.
+     */
+    private fun readWindowBits(bits: BrotliBits, largeWindow: Boolean): Int {
         if (bits.read(1) == 0) return 16
         val n = bits.read(3)
         if (n != 0) return 17 + n
         val m = bits.read(3)
-        if (m == 1) bits.fail("large-window streams are not supported")
+        if (m == 1) {
+            if (!largeWindow) {
+                bits.fail("large-window streams are not RFC 7932; read them with BrotliCodecs.LARGE_WINDOW_DECODER")
+            }
+            if (bits.read(1) == 1) bits.fail("invalid window bits")
+            val windowBits = bits.read(6)
+            if (windowBits !in BrotliConstants.MIN_WINDOW_BITS..BrotliConstants.LARGE_MAX_WINDOW_BITS) {
+                bits.fail("large window bits $windowBits outside ${BrotliConstants.MIN_WINDOW_BITS}..${BrotliConstants.LARGE_MAX_WINDOW_BITS}")
+            }
+            return -windowBits
+        }
         return if (m == 0) 17 else 8 + m
     }
 
@@ -122,11 +149,12 @@ internal object BrotliDecoder {
     }
 
     /** Read a prefix code over [alphabetSize] symbols (RFC 7932 section 3.4 and 3.5). */
-    private fun readPrefixCode(bits: BrotliBits, alphabetSize: Int): BrotliPrefixCode {
+    private fun readPrefixCode(bits: BrotliBits, alphabetSizeMax: Int, alphabetSize: Int = alphabetSizeMax): BrotliPrefixCode {
+        // A large-window distance code takes symbols of the bits of [alphabetSizeMax], below [alphabetSize].
         val hskip = bits.read(2)
         val lengths = IntArray(alphabetSize)
         if (hskip == 1) {
-            val symbolBits = 32 - (alphabetSize - 1).countLeadingZeroBits()
+            val symbolBits = 32 - (alphabetSizeMax - 1).countLeadingZeroBits()
             val nsym = bits.read(2) + 1
             val symbols = IntArray(nsym) {
                 bits.read(symbolBits).also { if (it >= alphabetSize) bits.fail("simple prefix code symbol $it out of range") }
@@ -262,9 +290,10 @@ internal object BrotliDecoder {
         private val bits: BrotliBits,
         private val out: LzOutput,
         private var remaining: Int,
-        private val maxBackward: Int,
+        private val maxBackward: Long,
         private val distances: IntArray,
         private var distanceIndex: Int,
+        private val large: Boolean,
     ) {
         fun decode(): Int {
             val literalBlocks = BlockSwitch(bits)
@@ -280,7 +309,14 @@ internal object BrotliDecoder {
             val distanceMap = readContextMap(bits, 4 * distanceBlocks.types, distanceTrees)
             val literalCodes = Array(literalTrees) { readPrefixCode(bits, 256) }
             val commandCodes = Array(commandBlocks.types) { readPrefixCode(bits, 704) }
-            val distanceCodes = Array(distanceTrees) { readPrefixCode(bits, 16 + direct + (48 shl postfix)) }
+            val distanceAlphabet = 16 + direct + (48 shl postfix)
+            val distanceCodes = if (large) {
+                val limit = (BrotliConstants.distanceCodeLimit(BrotliConstants.MAX_ALLOWED_DISTANCE, postfix, direct) ushr 32).toInt()
+                val max = BrotliConstants.distanceAlphabetSize(postfix, direct, BrotliConstants.LARGE_MAX_DISTANCE_BITS)
+                Array(distanceTrees) { readPrefixCode(bits, max, limit) }
+            } else {
+                Array(distanceTrees) { readPrefixCode(bits, distanceAlphabet) }
+            }
 
             while (remaining > 0) {
                 commandBlocks.next(bits)
@@ -317,7 +353,7 @@ internal object BrotliDecoder {
                     distanceCode = distanceCodes[distanceMap[4 * distanceBlocks.type + context]].decode(bits)
                 }
                 val distance = distance(distanceCode, direct, postfix, postfixMask)
-                val maxDistance = minOf(out.produced, maxBackward.toLong()).toInt()
+                val maxDistance = minOf(out.produced, maxBackward).toInt()
                 if (distance > maxDistance) {
                     if (distance > MAX_DISTANCE) bits.fail("invalid distance")
                     val written = dictionaryWord(copy, distance - maxDistance - 1)

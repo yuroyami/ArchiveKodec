@@ -2,6 +2,9 @@ package io.github.yuroyami.archivekodec.codec.fast
 
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4Dictionary
+import io.github.yuroyami.archivekodec.codec.lz4.Lz4DictionaryDecoding
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Codec
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
 import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
@@ -19,6 +22,20 @@ public object FastCodecs {
     /** The LZ4 frame format. The core's `Codecs.LZ4` is this codec. */
     @JvmStatic
     public val LZ4: Codec get() = Lz4Codec
+
+    /**
+     * An LZ4 decoder that reads frames written with [dictionaries], as `lz4 -d -D dict` does. A
+     * frame that names a dictionary ID decodes with the dictionary of that ID, or else the first
+     * without an ID; a frame that names none (as the `lz4` tool writes them) decodes with the
+     * first dictionary. Frames whose blocks match into no dictionary decode as with [LZ4].
+     * Register it with `CodecRegistry.withDecoder` to read archives whose LZ4 members use one.
+     *
+     * A frame's dictionary counts towards `ArchiveLimits.maxDecoderMemory`. A block that matches
+     * into a named dictionary when none was given throws `ArchiveUnsupportedException`; one that
+     * matches into a dictionary ID none of [dictionaries] has throws `ArchiveFormatException`.
+     */
+    @JvmStatic
+    public fun lz4Decoder(vararg dictionaries: Lz4Dictionary): Decoder = Lz4DictionaryDecoding(dictionaries.toList())
 
     /** Raw Snappy blocks. The core's `Codecs.SNAPPY` is this codec. */
     @JvmStatic

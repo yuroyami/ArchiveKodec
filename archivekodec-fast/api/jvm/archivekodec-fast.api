@@ -5,20 +5,27 @@ public final class io/github/yuroyami/archivekodec/codec/fast/FastCodecs {
 	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun lz4Decoder ([Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;)Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4 {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lz4/Lz4;
 	public final fun blockCompress ([BIILio/github/yuroyami/archivekodec/codec/EncoderMatchTable;)[B
+	public final fun blockCompress ([BIILio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;I)[B
 	public static synthetic fun blockCompress$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4;[BIILio/github/yuroyami/archivekodec/codec/EncoderMatchTable;ILjava/lang/Object;)[B
+	public static synthetic fun blockCompress$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4;[BIILio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;IILjava/lang/Object;)[B
 	public final fun blockDecompress ([BIIII)[B
+	public final fun blockDecompress ([BIILio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;I)[B
 	public static synthetic fun blockDecompress$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4;[BIIIIILjava/lang/Object;)[B
+	public static synthetic fun blockDecompress$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4;[BIILio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;IILjava/lang/Object;)[B
 	public static final fun frameCompress ([B)[B
 	public static final fun frameCompress ([BLio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;)[B
 	public final fun frameDecompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public final fun frameDecompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Ljava/util/List;)J
 	public static final fun frameDecompress ([B)[B
 	public static final fun frameDecompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public static final fun frameDecompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;Ljava/util/List;)[B
 	public static synthetic fun frameDecompress$default ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 }
 
@@ -50,6 +57,26 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Codec : io/githu
 	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
+public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary$Companion;
+	public static final field IDS Lkotlin/ranges/LongRange;
+	public static final field MAX_SIZE I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/Long;
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public static final fun of ([B)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
+	public static final fun of ([BLjava/lang/Long;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
+	public final fun toByteArray ()[B
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary$Companion {
+	public final fun of ([B)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
+	public final fun of ([BLjava/lang/Long;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
+	public static synthetic fun of$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary$Companion;[BLjava/lang/Long;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Methods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Methods;
 	public final fun getSQUASHFS_LZ4 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
@@ -67,6 +94,7 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options : io/git
 	public final fun getBlockSize ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;
 	public final fun getContentChecksum ()Z
 	public final fun getContentSize ()Z
+	public final fun getDictionary ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
 	public final fun getLevel ()I
 	public final fun getLinkedBlocks ()Z
 	public fun hashCode ()I
@@ -82,12 +110,14 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Builder 
 	public final fun getBlockSize ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;
 	public final fun getContentChecksum ()Z
 	public final fun getContentSize ()Z
+	public final fun getDictionary ()Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;
 	public final fun getLevel ()I
 	public final fun getLinkedBlocks ()Z
 	public final fun setBlockChecksum (Z)V
 	public final fun setBlockSize (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4BlockSize;)V
 	public final fun setContentChecksum (Z)V
 	public final fun setContentSize (Z)V
+	public final fun setDictionary (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary;)V
 	public final fun setLevel (I)V
 	public final fun setLinkedBlocks (Z)V
 }

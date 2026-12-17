@@ -36,6 +36,7 @@ public enum class Lz4BlockSize(
  * - [linkedBlocks] false: each block is independent. Linked blocks may match into the
  *   previous 64 KiB of earlier blocks, which compresses small blocks better.
  * - [level] 1: the fast parser of `lz4 -1`. Levels 3 to 12 are LZ4HC's, as `lz4 -3` to `lz4 -12`.
+ * - [dictionary] null: `lz4 -D`, an [Lz4Dictionary] the blocks may match into.
  *
  * Instances are immutable.
  */
@@ -62,6 +63,15 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
      */
     public val level: Int = builder.level
 
+    /**
+     * A dictionary, as `lz4 -D dict`: every block may match into its content as if it came just
+     * before the frame (independent blocks each start from it; linked blocks see it before the
+     * first block). A dictionary with an ID has the frame record it. Decode the frames with
+     * `FastCodecs.lz4Decoder(dictionary)` or `lz4 -d -D dict`. Small inputs like the dictionary
+     * gain the most.
+     */
+    public val dictionary: Lz4Dictionary? = builder.dictionary
+
     init {
         require(level in LEVELS) { "LZ4 level $level is outside $LEVELS" }
     }
@@ -86,6 +96,9 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
         /** See [Lz4Options.level]; initially 1. */
         public var level: Int = 1
 
+        /** See [Lz4Options.dictionary]; initially null. */
+        public var dictionary: Lz4Dictionary? = null
+
         internal constructor(source: Lz4Options) : this() {
             blockSize = source.blockSize
             blockChecksum = source.blockChecksum
@@ -93,6 +106,7 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
             contentSize = source.contentSize
             linkedBlocks = source.linkedBlocks
             level = source.level
+            dictionary = source.dictionary
         }
 
         /** Snapshot the settings. */
@@ -106,14 +120,17 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
     /** Compare every setting. */
     override fun equals(other: Any?): Boolean = other is Lz4Options && blockSize == other.blockSize &&
         blockChecksum == other.blockChecksum && contentChecksum == other.contentChecksum &&
-        contentSize == other.contentSize && linkedBlocks == other.linkedBlocks && level == other.level
+        contentSize == other.contentSize && linkedBlocks == other.linkedBlocks && level == other.level &&
+        dictionary == other.dictionary
 
     /** Hash every setting. */
-    override fun hashCode(): Int = listOf(blockSize, blockChecksum, contentChecksum, contentSize, linkedBlocks, level).hashCode()
+    override fun hashCode(): Int = listOf(blockSize, blockChecksum, contentChecksum, contentSize, linkedBlocks, level).hashCode() +
+        31 * (dictionary?.hashCode() ?: 0)
 
     /** Describe every setting. */
     override fun toString(): String = "Lz4Options(blockSize=$blockSize, blockChecksum=$blockChecksum, " +
-        "contentChecksum=$contentChecksum, contentSize=$contentSize, linkedBlocks=$linkedBlocks, level=$level)"
+        "contentChecksum=$contentChecksum, contentSize=$contentSize, linkedBlocks=$linkedBlocks, level=$level" +
+        (dictionary?.let { ", dictionary=$it" } ?: "") + ")"
 
     /** Defaults and builder-based construction. */
     public companion object {

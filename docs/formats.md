@@ -20,9 +20,9 @@ The tables below say how much of each format ArchiveKodec implements. The
 | lzop (`.lzo`) | LZO1X blocks, Adler-32 and CRC-32 checks; filters and multi-part files are refused | Greedy LZO1X, 256 KiB blocks, Adler-32 |
 | lzip (`.lz`, version 1) | Concatenated members, CRC-32 and size trailers | One member with an end marker |
 | zstd (RFC 8878) | All block, literal and table modes, skippable and concatenated frames, xxHash64 checks, dictionaries (formatted or raw content, `ZstdCodecs.decoder`) | Levels -7 to 22 after zstd 1.5.5 (Huffman literals, FSE tables, every parser), long-distance matching, dictionaries and dictionary training |
-| brotli (RFC 7932) | Context modeling, block switching, the static dictionary with all 121 transforms | One prefix code for each category, no dictionary references |
-| PPMd var.I rev. 1 (ZIP method 98) | Restart and cut-off restore | 7-Zip's levels 1 to 9 (order 4 to 12, 1 to 256 MiB; level 5 by default), restart and cut-off restore |
-| LZ4 (frame and block) | Yes, also legacy frames | 64 KiB to 4 MiB blocks, block and content checksums, content size, linked blocks |
+| brotli (RFC 7932) | Context modeling, block switching, the static dictionary with all 121 transforms; large-window streams (`brotli --large_window`, windows up to 1 GiB) with `BrotliCodecs.LARGE_WINDOW_DECODER` | One prefix code for each category, no dictionary references; large-window streams with `BrotliOptions.largeWindow` |
+| PPMd var.I rev. 1 (ZIP method 98) | Restart, cut-off and freeze restore | 7-Zip's levels 1 to 9 (order 4 to 12, 1 to 256 MiB; level 5 by default), restart, cut-off and freeze restore |
+| LZ4 (frame and block) | Yes, also legacy frames and dictionaries (`FastCodecs.lz4Decoder`) | 64 KiB to 4 MiB blocks, block and content checksums, content size, linked blocks, dictionaries with or without an ID |
 | Snappy (raw block) | Yes | Greedy matching |
 | Snappy (framed `.sz`) | CRC-32C checks | Yes, with stored chunks when incompressible |
 | LZW (PDF, TIFF, GIF) | 9- to 12-bit codes in either bit order, early change or not, 2- to 8-bit literals | Yes, in every form it decodes |
@@ -30,7 +30,8 @@ The tables below say how much of each format ArchiveKodec implements. The
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
 | HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | No |
 
-Refused on decode: PPMd's freeze restore and supplied LZ4 dictionaries.
+Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read them with
+`BrotliCodecs.LARGE_WINDOW_DECODER`.
 
 ## Archives
 
@@ -154,8 +155,11 @@ Sniffing does not close the source. `open` adds the ZIP footer search, ZIP's fal
 - It checks the descriptor checksum, each block checksum before the block is used and the
   content checksum before it returns.
 - The output cap covers all frames together, and the ratio applies to each frame.
-- A block that needs an external dictionary throws `ArchiveUnsupportedException` with the
-  dictionary id, when the frame has one.
+- A frame or block that needs a dictionary reads one given to
+  `FastCodecs.lz4Decoder(dictionaries)` or `Lz4.frameDecompress(…, dictionaries)`: the one with
+  the frame's dictionary ID, else one without an ID. Without dictionaries it throws
+  `ArchiveUnsupportedException` naming the ID; a named ID that none of the given dictionaries
+  has throws `ArchiveFormatException`. The dictionary counts towards `maxDecoderMemory`.
 
 ### Snappy
 

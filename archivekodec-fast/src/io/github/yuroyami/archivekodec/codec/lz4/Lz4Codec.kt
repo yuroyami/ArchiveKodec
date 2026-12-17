@@ -29,6 +29,15 @@ internal object Lz4Decoding : Decoder, io.github.yuroyami.archivekodec.codec.Mem
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.frameDecompress(source, sink, limits)
 }
 
+/** `FastCodecs.lz4Decoder(dictionaries)`: LZ4 frames, with [dictionaries] for blocks that match into one. */
+internal class Lz4DictionaryDecoding(private val dictionaries: List<Lz4Dictionary>) : Decoder, io.github.yuroyami.archivekodec.codec.MemberDecoder {
+    override val id = CodecId.LZ4
+    override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.decodeMember(source, sink, limits, dictionaries)
+    override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Lz4.frameDecompress(data, limits, dictionaries)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lz4.frameDecompress(source, sink, limits, dictionaries)
+    override fun toString(): String = "FastCodecs.lz4Decoder(${dictionaries.joinToString()})"
+}
+
 internal object Lz4Encoding : Encoder {
     override val id = CodecId.LZ4
     override val levels: IntRange get() = Lz4Options.LEVELS

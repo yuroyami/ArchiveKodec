@@ -24,6 +24,15 @@ internal object BrotliDecoding : Decoder {
         BrotliDecoder.decompress(source, sink, limits)
 }
 
+/** `BrotliCodecs.LARGE_WINDOW_DECODER`: brotli streams, and large-window streams as well. */
+internal object BrotliLargeWindowDecoding : Decoder {
+    override val id = CodecId.BROTLI
+    override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = BrotliDecoder.decompress(data, limits, largeWindow = true)
+    override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
+        BrotliDecoder.decompress(source, sink, limits, largeWindow = true)
+    override fun toString(): String = "BrotliCodecs.LARGE_WINDOW_DECODER"
+}
+
 /**
  * The encoder of this module alone: qualities 0 and 1. `archivekodec-brotli-encoder` adds 2 to 11
  * (its codec is the core's `Codecs.BROTLI`); without it, a higher quality is rejected.
@@ -36,11 +45,12 @@ internal object BrotliEncoding : Encoder {
     override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, QUALITY_ONE)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
-        return BrotliCompressor.compress(data, o.quality, o.window)
+        // Qualities 0 and 1 write no large-window stream, as brotli's SanitizeParams has it.
+        return BrotliCompressor.compress(data, o.quality, o.window?.coerceAtMost(BrotliConstants.MAX_WINDOW_BITS))
     }
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         val o = brotliOptions(options)
-        return BrotliCompressor.Session(sink, o.quality, o.window ?: BrotliCompressor.SESSION_WINDOW)
+        return BrotliCompressor.Session(sink, o.quality, o.window?.coerceAtMost(BrotliConstants.MAX_WINDOW_BITS) ?: BrotliCompressor.SESSION_WINDOW)
     }
 
     private val FAST_QUALITIES = 0..1

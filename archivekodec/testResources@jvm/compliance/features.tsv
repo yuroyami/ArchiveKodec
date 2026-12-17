@@ -57,6 +57,8 @@ zstd	dictionary-train	Train a dictionary, as zstd --train does
 brotli	decode	Decode with context modeling and block switching
 brotli	static-dictionary	The static dictionary with all 121 transforms
 brotli	encode	Encode
+brotli	large-window	Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER
+brotli	large-window-encode	Encode large-window streams, byte for byte as brotli --large_window
 ppmd	decode	Decode PPMd var.I rev. 1 with restart and cut-off restore
 ppmd	freeze-restore	The freeze restore method
 ppmd	encode	Encode
@@ -65,8 +67,9 @@ lz4	legacy-frame	Decode legacy frames
 lz4	skippable	Skip all 16 skippable-frame types
 lz4	checksums	Descriptor, block and content checksums
 lz4	block	Decode a raw block
-lz4	dictionary	Decode a block that needs an external dictionary
+lz4	dictionary	Decode frames and blocks that need a dictionary (lz4 -D, frame dictionary IDs)
 lz4	encode	Encode frames: block sizes, checksums, content size, linked blocks
+lz4	dictionary-encode	Encode frames and blocks with a dictionary (lz4 -D), with or without a dictionary ID
 snappy	raw	Decode and encode a raw block
 snappy	framed	Decode and encode framed .sz with CRC-32C checks
 snappy	framed-chunks	Concatenated streams, repeated identifiers and skippable chunks

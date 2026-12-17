@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Added: LZ4 dictionaries (`Lz4Dictionary`, `Lz4Options.dictionary`, `FastCodecs.lz4Decoder`),
+  with frame dictionary IDs, interoperating with `lz4 -D`; PPMd's freeze restore
+  (`PpmdRestore.FREEZE`), after 7-Zip's `Ppmd8.c` with `PPMD8_FREEZE_SUPPORT`; and brotli's large
+  window up to 2^30 (`BrotliOptions.largeWindow`, `BrotliCodecs.LARGE_WINDOW_DECODER`), byte for
+  byte as `brotli --large_window`. Output without these options is unchanged.
 - Added: the WIM reader reads LZMS resources and solid resources (`.esd` files and
   `wimlib-imagex --solid`, LZMS, LZX or XPRESS), with LZMS written from wimlib's format
   description and its Huffman construction ported from wimlib's MIT `compress_common.c`; a

@@ -59,9 +59,15 @@ internal class BrotliEncoderStream(private val params: BrotliEncoderParams, priv
     private var finished = false
 
     init {
-        val header = BrotliTreeWriter.encodeWindowBits(params.lgwin)
-        lastBytes = header ushr 8
-        lastBytesBits = header and 0xFF
+        if (params.largeWindow) {
+            // EncodeWindowBits for a large window: 1, 000, 001, a 0 bit, then the six bits of lgwin.
+            lastBytes = ((params.lgwin and 0x3F) shl 8) or 0x11
+            lastBytesBits = 14
+        } else {
+            val header = BrotliTreeWriter.encodeWindowBits(params.lgwin)
+            lastBytes = header ushr 8
+            lastBytesBits = header and 0xFF
+        }
     }
 
     /**
@@ -161,11 +167,12 @@ internal class BrotliEncoderStream(private val params: BrotliEncoderParams, priv
                 h.prepare()
                 hasherPrepared = true
             }
+            h.reserve(wrappedLastProcessedPos + bytes)
             h.stitchToPreviousBlock(bytes, wrappedLastProcessedPos, data, mask)
         } else {
             val h = hasher ?: BrotliHasher.create(params).also { hasher = it }
             if (!hasherPrepared) {
-                h.prepare()
+                h.prepare(bytes, data)
                 hasherPrepared = true
             }
             h.stitchToPreviousBlock(bytes, wrappedLastProcessedPos, data, mask)

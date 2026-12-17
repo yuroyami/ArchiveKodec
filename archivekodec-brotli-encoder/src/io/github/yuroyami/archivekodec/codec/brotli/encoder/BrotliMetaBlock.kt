@@ -101,7 +101,7 @@ internal object BrotliMetaBlock {
         for (npostfix in 0..BrotliConstants.MAX_NPOSTFIX) {
             while (ndirectMsb < 16) {
                 val ndirect = ndirectMsb shl npostfix
-                val newParams = BrotliDistanceParams(npostfix, ndirect)
+                val newParams = BrotliDistanceParams(npostfix, ndirect, params.largeWindow)
                 if (npostfix == origParams.distancePostfixBits && ndirect == origParams.numDirectDistanceCodes) checkOrig = false
                 val distCost = computeDistanceCost(cmds, numCommands, origParams, newParams, tmp, distanceCluster)
                 if (distCost == null || distCost > bestDistCost) break

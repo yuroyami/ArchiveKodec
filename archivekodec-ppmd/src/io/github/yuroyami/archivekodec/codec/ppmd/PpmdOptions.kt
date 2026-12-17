@@ -5,13 +5,21 @@ import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
-/** How PPMd var.I renews its model when the memory fills: start over, or cut off old contexts. */
+/** How PPMd var.I renews its model when the memory fills: start over, cut off old contexts, or freeze it. */
 public enum class PpmdRestore {
     /** Clear the model and start again (7-Zip's levels 1 to 6). */
     RESTART,
 
     /** Drop the least used contexts and keep the rest (7-Zip's levels 7 to 9). */
     CUT_OFF,
+
+    /**
+     * Stop growing the model and keep coding with the contexts it has (ZIP's restore method 2).
+     * 7-Zip's builds neither write nor read it (they leave out `PPMD8_FREEZE_SUPPORT`), so only
+     * decoders that implement it, as ArchiveKodec does, read such streams. It suits inputs whose
+     * statistics do not change once the model is full.
+     */
+    FREEZE,
 }
 
 /**
@@ -84,6 +92,7 @@ public class PpmdOptions private constructor(builder: Builder) : CodecOptions {
         get() = when (restore ?: if (level >= 7) PpmdRestore.CUT_OFF else PpmdRestore.RESTART) {
             PpmdRestore.RESTART -> Ppmd8.RESTORE_RESTART
             PpmdRestore.CUT_OFF -> Ppmd8.RESTORE_CUT_OFF
+            PpmdRestore.FREEZE -> Ppmd8.RESTORE_FREEZE
         }
 
     /** ZIP's memory in MiB for an input of [size] bytes: the smallest power of two of at least 16 times it, at most the level's. */

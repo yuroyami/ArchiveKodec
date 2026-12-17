@@ -149,7 +149,10 @@ in). A fixture the CI cannot generate is checked in with its generating command 
 - Step 5, zstd part, is done: dictionaries (formatted and raw content) for decoding, streamed or
   whole, encoding at every level (within 2.7% smaller to 0.06% larger than `zstd -N -D`), and
   `ZstdDictionary.train`, zstd's FastCover, which picks zstd's content on 9 of 10 test sets.
-  LZ4 dictionaries, PPMd freeze and brotli large window remain.
+  The rest of step 5 is done too: LZ4 dictionaries both ways with frame dictionary IDs
+  (`lz4 -D` reads ours and we read its, within 1% of its size); PPMd freeze restore, byte for byte
+  as 7-Zip's C code built with `PPMD8_FREEZE_SUPPORT` (stock 7-Zip refuses the method); and
+  brotli large window up to 2^30, decode and encode, byte for byte as `brotli --large_window`.
 - Step 7 (WIM) is done but for reparse data: LZMS chunks and solid resources (`.esd`, LZMS, LZX
   or XPRESS, several per WIM) read and match `wimlib-imagex apply` 1.14.4 on every file, and
   alternate data streams list as `file:stream` entries with `ArchiveEntry.streamOf`, checked

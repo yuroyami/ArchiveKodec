@@ -19,9 +19,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzop](#lzop) | 2 | 0 | 1 |
 | [lzip](#lzip) | 2 | 0 | 0 |
 | [zstd](#zstd) | 7 | 0 | 0 |
-| [brotli](#brotli) | 3 | 0 | 0 |
-| [ppmd](#ppmd) | 2 | 1 | 0 |
-| [lz4](#lz4) | 6 | 1 | 0 |
+| [brotli](#brotli) | 5 | 0 | 0 |
+| [ppmd](#ppmd) | 3 | 0 | 0 |
+| [lz4](#lz4) | 8 | 0 | 0 |
 | [snappy](#snappy) | 3 | 0 | 0 |
 | [lzw](#lzw) | 2 | 0 | 0 |
 | [packbits](#packbits) | 1 | 0 | 0 |
@@ -157,13 +157,15 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode with context modeling and block switching | Accepted | `BrotliTest.decodesReferenceStreams` |
 | The static dictionary with all 121 transforms | Accepted | `BrotliTest.decodesReferenceStreams` |
 | Encode | Accepted | `BrotliTest.encoderRoundTrips` |
+| Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER | Accepted | `BrotliLargeWindowTest.readsLargeWindowStreamsOnlyWhenAskedTo` |
+| Encode large-window streams, byte for byte as brotli --large_window | Accepted | `BrotliLargeWindowTest.writesWhatTheBrotliToolWrites` |
 
 ## ppmd
 
 | Feature | Status | Tests |
 | --- | --- | --- |
 | Decode PPMd var.I rev. 1 with restart and cut-off restore | Accepted | `PpmdTest.readsZipArchivesWithBothRestoreMethods` |
-| The freeze restore method | Refused | `PpmdTest.malformedStreamsFail` |
+| The freeze restore method | Accepted | `PpmdFreezeTest.encodesAsSevenZipsFreezeBuildAndDecodesBack`, `PpmdFreezeTest.everyOrderRoundTripsWhenFrozen` |
 | Encode | Accepted | `PpmdTest.encoderRoundTrips` |
 
 ## lz4
@@ -175,8 +177,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Skip all 16 skippable-frame types | Accepted | `Lz4SequenceTest.allSkippableMagicsWorkBeforeBetweenAndAfterFrames`, `Lz4SequenceTest.skippableOnlySequencesAndZeroLengthPayloadsProduceNoOutput` |
 | Descriptor, block and content checksums | Accepted | `Lz4ChecksumTest.contentChecksumCoversCompleteDecodedOutputIncludingEmptyFrames`, `Lz4ChecksumTest.descriptorAndOptionalFieldsAreProtectedByHeaderChecksum`, `Lz4ChecksumTest.everyBlockChecksumCoversStoredBytesIncludingEmptyBlocks` |
 | Decode a raw block | Accepted | `Lz4ConformanceTest.completeReferenceBlockHonorsItsSlice` |
-| Decode a block that needs an external dictionary | Refused | `Lz4DescriptorTest.declaredDictionaryFailureNamesTheUnsignedIdAndMatchOffset` |
+| Decode frames and blocks that need a dictionary (lz4 -D, frame dictionary IDs) | Accepted | `Lz4DictionaryTest.readsFramesThatNameADictionaryAndFramesThatDoNot` |
 | Encode frames: block sizes, checksums, content size, linked blocks | Accepted | `EncoderOptionsTest.lz4FramesFollowTheirOptions`, `Lz4CompressionSliceTest.frameBlocksReadTheirOwnSliceIncludingTheShortTail`, `Lz4Test.frameRoundTrip` |
+| Encode frames and blocks with a dictionary (lz4 -D), with or without a dictionary ID | Accepted | `Lz4DictionaryTest.blocksRoundTripWithADictionary`, `Lz4DictionaryTest.everyLevelAndBlockModeRoundTripsWithADictionary` |
 
 ## snappy
 

@@ -24,6 +24,7 @@ package io.github.yuroyami.archivekodec.codec.brotli.encoder
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCompressor
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
@@ -32,13 +33,20 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * the file size as the size hint), a [Session] as on a pipe (no size hint).
  */
 internal object BrotliStreamCompressor {
-    /** Compress [data] at [quality] (2 to 11) with window [lgwin], or the tool's for the size when null. */
-    fun compress(data: ByteArray, quality: Int, lgwin: Int?): ByteArray {
+    /**
+     * Compress [data] at [quality] (2 to 11) with window [lgwin], or the tool's for the size when
+     * null (up to 30 with [largeWindow]). [largeWindow] writes brotli's large-window stream from
+     * quality 3, as `brotli --large_window`.
+     */
+    fun compress(data: ByteArray, quality: Int, lgwin: Int?, largeWindow: Boolean = false): ByteArray {
         require(quality in 2..11) { "brotli quality must be 2 to 11 here: $quality" }
-        val window = lgwin ?: BrotliCompressor.windowBitsFor(data.size.toLong())
+        val large = largeWindow && quality > BrotliEncoderParams.MAX_QUALITY_FOR_STATIC_ENTROPY_CODES
+        val window = lgwin ?: BrotliCompressor.windowBitsFor(
+            data.size.toLong(), if (large) BrotliConstants.LARGE_MAX_WINDOW_BITS else BrotliConstants.MAX_WINDOW_BITS,
+        )
         val out = ByteArrayBuilder(1 shl 16)
         val sizeHint = minOf(data.size.toLong(), 1L shl 30)
-        val stream = BrotliEncoderStream(BrotliEncoderParams(quality, window, sizeHint)) { bytes, offset, length ->
+        val stream = BrotliEncoderStream(BrotliEncoderParams(quality, window, sizeHint, large)) { bytes, offset, length ->
             out.append(bytes, offset, length)
         }
         var pos = 0
@@ -57,8 +65,8 @@ internal object BrotliStreamCompressor {
      * pipe: no size hint, the input through [BrotliEncoderStream] as it arrives. [flush] is
      * `BROTLI_OPERATION_FLUSH`: the pending meta-block is written and the stream padded to a byte.
      */
-    class Session(sink: ByteSink, quality: Int, lgwin: Int) : EncoderSession {
-        private val stream = BrotliEncoderStream(BrotliEncoderParams(quality, lgwin, 0L), sink)
+    class Session(sink: ByteSink, quality: Int, lgwin: Int, largeWindow: Boolean = false) : EncoderSession {
+        private val stream = BrotliEncoderStream(BrotliEncoderParams(quality, lgwin, 0L, largeWindow), sink)
         private var finished = false
 
         override fun write(bytes: ByteArray, offset: Int, length: Int) {

@@ -56,7 +56,11 @@ default strategy only and never use the platform deflater; their sessions encode
 `Zlib.compress`, `Gzip.compress` and the `deflateOptions` of `ZipWriter.FileSpec` take it. `Lz4Options` sets the block size, the
 checksums, the content size, linked blocks and the level for `Lz4.frameCompress`: 1 (the
 default) and 2 are the fast parser of `lz4 -1`, 3 to 9 LZ4HC's hash chain and 10 to 12 its
-optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus. `LzmaOptions` sets the
+optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus. `dictionary` is
+`lz4 -D`: an `Lz4Dictionary.of(bytes, id)`, of which LZ4 keeps the last 64 KiB. Independent
+blocks each start from it; linked blocks see it before the first. With an `id` the frame names
+it (FLG.DictID), which the lz4 tool ignores. Output is within 1% of `lz4 -N -D`, and
+`lz4 -d -D` reads it. `Lz4.blockCompress` and `blockDecompress` take one too. `LzmaOptions` sets the
 preset of the LZMA, LZMA2, xz and lzip encoders, `level` 0 to 9 and `extreme`, numbered as
 xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast parser, 4 to 9 a
 binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
@@ -93,6 +97,9 @@ A dictionary's content counts towards `maxDecoderMemory`.
 MiB of model memory, cutting off old contexts from level 7; `order`, `memoryMiB` and `restore`
 override the level. Like 7-Zip it shrinks the memory for inputs under a sixteenth of it, and each
 level writes the same number of bytes as `7z a -tzip -mm=PPMd -mx=N` on the Canterbury Corpus.
+`restore = PpmdRestore.FREEZE` is ZIP's restore method 2: when memory runs out the model stops
+growing and keeps its contexts. 7-Zip's builds neither write nor read it; ArchiveKodec's output
+equals 7-Zip's C code built with `PPMD8_FREEZE_SUPPORT`.
 `BrotliOptions` sets brotli's `quality`, 0 to 11, and `window`, the window bits from 10 to 24.
 Each quality is a port of brotli 1.1.0's: `compress` gives the same bytes as `brotli -q N` on a
 file, the window shrunk to the input as the tool does unless `window` is set, and a session the
@@ -104,6 +111,12 @@ quality 11, brotli's own default, and a session quality 1, since one at 11 holds
 `archivekodec-brotli` alone encodes only 0 and 1 and uses 1. A session at window 22 holds an 8 MiB ring buffer and
 the quality's match finder, up to 32 MiB at quality 9 and 32 MiB more (8 bytes per window byte)
 at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the JVM.
+`largeWindow = true` is `brotli --large_window=N`: `window` may be 10 to 30, and from quality 3
+the output is the tool's, byte for byte; qualities 0 to 2 ignore it, as brotli does. Such
+streams are not RFC 7932: browsers and `Codecs.BROTLI` refuse them, while
+`BrotliCodecs.LARGE_WINDOW_DECODER` and `brotli -d` read them. Streamed, the window counts as
+decoder memory. Window 30 takes a little under 2 GiB of input, and under 1 GiB at qualities 10
+and 11.
 Qualities 2 to 11 live in `archivekodec-brotli-encoder`, which the core depends on, so
 `Codecs.BROTLI` has them all. A consumer of `archivekodec-brotli` alone gets the decoder and
 qualities 0 and 1 (`BrotliCodecs.BROTLI`, the same bytes as the core's at those qualities);

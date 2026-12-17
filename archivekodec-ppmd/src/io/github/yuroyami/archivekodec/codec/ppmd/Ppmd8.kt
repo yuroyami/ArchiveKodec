@@ -5,10 +5,12 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 /**
  * PPMd var.I revision 1, the model ZIP method 98 uses, with Subbotin's carryless range
  * coder. A context is 12 bytes: NumStats (symbols - 1, 8 bits), Flags, SummFreq (16 bits),
- * Stats and Suffix. The restart and cut-off restore methods are supported; freeze, which
- * the reference also leaves out, is not.
+ * Stats and Suffix. All three restore methods are supported: restart, cut-off and freeze. Freeze
+ * follows 7-Zip's `Ppmd8.c` built with `PPMD8_FREEZE_SUPPORT` (Igor Pavlov, public domain, after
+ * Dmitry Shkarin's PPMd var.I, public domain), which 7-Zip's own builds leave out: once memory
+ * runs out, the model drops binary contexts without successors and stops growing.
  */
-internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMethod: Int) : PpmdHeap(size, 0, 24 * 32) {
+internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMethod: Int) : PpmdHeap(size, 0, 24 * 32) {
     private var minContext = 0
     private var maxContext = 0
     private var foundState = 0
@@ -157,7 +159,13 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
     private fun freeUnits(ptr: Int, nu: Int) = insertNode(ptr, u2i(nu))
 
     private fun specialFreeUnit(ptr: Int) {
-        if (ptr != unitsStart) insertNode(ptr, 0) else unitsStart += UNIT_SIZE
+        if (ptr != unitsStart) {
+            insertNode(ptr, 0)
+        } else {
+            // Marks the unit free for removeBinContexts' check of a suffix's Flags.
+            if (restoreMethod >= RESTORE_FREEZE) setU32(ptr, EMPTY_NODE)
+            unitsStart += UNIT_SIZE
+        }
     }
 
     private fun moveUnitsUp(oldPtr: Int, nu: Int): Int {
@@ -257,6 +265,8 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
         var i = numStats(ctx)
         var s = shrinkUnits(stats(ctx), oldNU, (i + 2) shr 1)
         setStats(ctx, s)
+        // A frozen model's SummFreq can reach 2^15, which the range coder cannot take: 7-Zip's fix.
+        val scale = if (restoreMethod >= RESTORE_FREEZE && summFreq(ctx) >= 1 shl 15) 1 else scale
         var flags = (flags(ctx) and (0x10 + 0x04 * scale)) + 0x08 * (if (symbol(s) >= 0x40) 1 else 0)
         var escFreq = summFreq(ctx) - freq(s)
         setFreq(s, (freq(s) + scale) shr scale)
@@ -318,13 +328,40 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
         return ctx
     }
 
+    /**
+     * Freeze: successors at the maximum order and into the text area become null, and binary
+     * contexts left without a successor are freed when their suffix is binary or already freed.
+     */
+    private fun removeBinContexts(ctx: Int, order: Int): Int {
+        if (numStats(ctx) == 0) {
+            val s = oneState(ctx)
+            var successor = successor(s)
+            successor = if (successor >= unitsStart && order < maxOrder) removeBinContexts(successor, order + 1) else 0
+            setSuccessor(s, successor)
+            // The suffix may be freed already, since several successors can share a context:
+            // a free unit's Flags byte is 0xFF.
+            if (successor == 0 && (numStats(suffix(ctx)) == 0 || flags(suffix(ctx)) == 0xFF)) {
+                freeUnits(ctx, 1)
+                return 0
+            }
+        } else {
+            var s = stats(ctx) + numStats(ctx) * 6
+            do {
+                val successor = successor(s)
+                setSuccessor(s, if (successor >= unitsStart && order < maxOrder) removeBinContexts(successor, order + 1) else 0)
+                s -= 6
+            } while (s >= stats(ctx))
+        }
+        return ctx
+    }
+
     private fun usedMemory(): Int {
         var v = 0
         for (i in 0 until NUM_INDEXES) v += stamps[i] * i2u(i)
         return size - (hiUnit - loUnit) - (unitsStart - text) - u2b(v)
     }
 
-    private fun restoreModel(c1: Int) {
+    private fun restoreModel(c1: Int, fSuccessor: Int) {
         text = alignOffset
         var c = maxContext
         while (c != c1) {
@@ -351,7 +388,17 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
             c = suffix(c)
         }
 
-        if (restoreMethod == RESTORE_RESTART || ugt(size ushr 1, usedMemory())) {
+        if (restoreMethod == FROZEN) {
+            maxContext = fSuccessor
+            if (stamps[1] and 1 == 0) glueCount++
+        } else if (restoreMethod == RESTORE_FREEZE) {
+            freezes++
+            while (suffix(maxContext) != 0) maxContext = suffix(maxContext)
+            removeBinContexts(maxContext, 0)
+            restoreMethod = FROZEN
+            glueCount = 0
+            orderFall = maxOrder
+        } else if (restoreMethod == RESTORE_RESTART || ugt(size ushr 1, usedMemory())) {
             restartModel()
         } else {
             cutOffs++
@@ -439,6 +486,8 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
         return c
     }
 
+    private val reducePs = IntArray(MAX_ORDER + 1)
+
     private fun reduceOrder(firstState: Int, start: Int): Int {
         var s1 = firstState
         var c = start
@@ -446,6 +495,10 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
         val c1 = c
         val upBranch = text
         val foundSymbol = symbol(foundState)
+        // The states given the text as successor, which a frozen model points at the context found.
+        val track = restoreMethod >= RESTORE_FREEZE
+        var numPs = 0
+        if (track) reducePs[numPs++] = foundState
         setSuccessor(foundState, upBranch)
         orderFall++
         while (true) {
@@ -454,7 +507,14 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
                 s = s1
                 s1 = 0
             } else {
-                if (suffix(c) == 0) return c
+                if (suffix(c) == 0) {
+                    if (restoreMethod == FROZEN) {
+                        do { setSuccessor(reducePs[--numPs], c) } while (numPs != 0)
+                        text = alignOffset + 1
+                        orderFall = 1
+                    }
+                    return c
+                }
                 c = suffix(c)
                 if (numStats(c) != 0) {
                     s = stats(c)
@@ -471,8 +531,16 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
                 }
             }
             if (successor(s) != 0) break
+            if (track) reducePs[numPs++] = s
             setSuccessor(s, upBranch)
             orderFall++
+        }
+        if (restoreMethod == FROZEN) {
+            c = successor(s)
+            do { setSuccessor(reducePs[--numPs], c) } while (numPs != 0)
+            text = alignOffset + 1
+            orderFall = 1
+            return c
         }
         if (successor(s) <= upBranch) {
             val s2 = foundState
@@ -520,7 +588,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
             val cs = createSuccessors(true, s, minContext)
             if (cs == 0) {
                 setSuccessor(foundState, 0)
-                restoreModel(c)
+                restoreModel(c, fSuccessor)
             } else {
                 setSuccessor(foundState, cs)
                 maxContext = cs
@@ -530,21 +598,25 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
 
         setU8(text++, fSymbol)
         var successor = text
-        if (text >= unitsStart) { restoreModel(c); return }
+        if (text >= unitsStart) { restoreModel(c, fSuccessor); return }
 
         if (fSuccessor == 0) {
             val cs = reduceOrder(s, minContext)
-            if (cs == 0) { restoreModel(c); return }
+            if (cs == 0) { restoreModel(c, 0); return }
             fSuccessor = cs
         } else if (fSuccessor < unitsStart) {
             val cs = createSuccessors(false, s, minContext)
-            if (cs == 0) { restoreModel(c); return }
+            if (cs == 0) { restoreModel(c, 0); return }
             fSuccessor = cs
         }
 
         if (--orderFall == 0) {
             successor = fSuccessor
             if (maxContext != minContext) text--
+        } else if (restoreMethod == FROZEN) {
+            successor = fSuccessor
+            text = alignOffset
+            orderFall = 0
         }
 
         val ns = numStats(minContext)
@@ -559,7 +631,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
                     val i = u2i(oldNU)
                     if (i != u2i(oldNU + 1)) {
                         val ptr = allocUnits(i + 1)
-                        if (ptr == 0) { restoreModel(c); return }
+                        if (ptr == 0) { restoreModel(c, fSuccessor); return }
                         val oldPtr = stats(c)
                         copyUnits(ptr, oldPtr, oldNU)
                         insertNode(oldPtr, i)
@@ -569,7 +641,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
                 setSummFreq(c, summFreq(c) + (if (3 * ns1 + 1 < ns) 1 else 0))
             } else {
                 val s2 = allocUnits(0)
-                if (s2 == 0) { restoreModel(c); return }
+                if (s2 == 0) { restoreModel(c, fSuccessor); return }
                 copyState(s2, oneState(c))
                 setStats(c, s2)
                 if (freq(s2) < MAX_FREQ / 4 - 1) setFreq(s2, freq(s2) shl 1) else setFreq(s2, MAX_FREQ - 4)
@@ -609,7 +681,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
 
         var escFreq = summFreq(minContext) - freq(s)
         setFreq(s, freq(s) + 4)
-        val adder = if (orderFall != 0) 1 else 0
+        val adder = if (orderFall != 0 || restoreMethod == FROZEN) 1 else 0
         setFreq(s, (freq(s) + adder) shr 1)
         var sumFreq = freq(s)
 
@@ -918,6 +990,10 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private val restoreMe
         const val MAX_ORDER = 16
         const val RESTORE_RESTART = 0
         const val RESTORE_CUT_OFF = 1
+        const val RESTORE_FREEZE = 2
+
+        /** A freeze model after memory ran out: the restore method 7-Zip sets once it freezes. */
+        private const val FROZEN = 3
         private const val EMPTY_NODE = -1
         private val NS2BSINDX = IntArray(256) { if (it == 0) 0 else if (it == 1) 2 else if (it < 11) 4 else 6 }
         private val NS2INDX = IntArray(260).also {

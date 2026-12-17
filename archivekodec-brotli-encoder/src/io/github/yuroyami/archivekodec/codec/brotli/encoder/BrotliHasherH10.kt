@@ -82,7 +82,24 @@ internal class HasherH10(lgwin: Int) {
     private val windowMask = (1 shl lgwin) - 1
     private val invalidPos = (0L - windowMask) and 0xFFFFFFFFL
     private val buckets = IntArray(BUCKET_SIZE)
-    private val forest = IntArray(2 shl lgwin)
+    // Two nodes per window position. Brotli allocates them all; for windows over 24 bits the
+    // array grows with the input instead ([reserve]), as only written nodes are ever read.
+    private val growing = lgwin > BrotliConstants.MAX_WINDOW_BITS
+    private var forest = IntArray(if (growing) 0 else 2 shl lgwin)
+
+    /**
+     * Make room for the nodes of positions before [end] (a wrapped position). With a 2^30
+     * window the nodes of 1 GiB of input would pass the largest array, so such input is refused.
+     */
+    fun reserve(end: Long) {
+        if (!growing) return
+        val need = 2 * minOf(end, windowMask + 1L)
+        if (need <= forest.size) return
+        check(need <= MAX_ARRAY_SIZE) {
+            "brotli qualities 10 and 11 with window 30 take less than 1 GiB of input here; use window 29 or less"
+        }
+        forest = forest.copyOf(minOf(maxOf(need, forest.size * 2L), 2L * (windowMask + 1L), MAX_ARRAY_SIZE).toInt())
+    }
 
     /** `HashBytes`. */
     private fun hashBytes(data: ByteArray, p: Int): Int =

@@ -11,8 +11,6 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 class Lz4DescriptorTest {
     private val first = hex("04224d186440a70600008066697273742d00000000e9193015")
@@ -64,7 +62,6 @@ class Lz4DescriptorTest {
         }
     }
 
-    @Feature("lz4", "dictionary", Support.Refused)
     @Test
     fun declaredDictionaryFailureNamesTheUnsignedIdAndMatchOffset() {
         val error = assertFailsWith<ArchiveUnsupportedException> { Lz4.frameDecompress(declared) }

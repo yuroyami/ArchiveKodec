@@ -47,6 +47,10 @@ public object BrotliConstants {
     public const val WINDOW_GAP: Int = 16
     public const val MIN_WINDOW_BITS: Int = 10
     public const val MAX_WINDOW_BITS: Int = 24
+    public const val LARGE_MAX_WINDOW_BITS: Int = 30
+
+    /** The largest distance a large-window stream may use: `BROTLI_MAX_ALLOWED_DISTANCE`. */
+    public const val MAX_ALLOWED_DISTANCE: Int = 0x7FFFFFFC
 
     /** Context modes, as `ContextType`. */
     public const val CONTEXT_LSB6: Int = 0
@@ -57,6 +61,33 @@ public object BrotliConstants {
     /** Size of the distance alphabet: `BROTLI_DISTANCE_ALPHABET_SIZE`. */
     public fun distanceAlphabetSize(npostfix: Int, ndirect: Int, maxNBits: Int): Int =
         NUM_DISTANCE_SHORT_CODES + ndirect + (maxNBits shl (npostfix + 1))
+
+    /**
+     * The distance alphabet that reaches no further than [maxDistance], and the largest distance
+     * it encodes: `BrotliCalculateDistanceCodeLimit`, packed as `alphabetSize shl 32 or distance`.
+     */
+    public fun distanceCodeLimit(maxDistance: Int, npostfix: Int, ndirect: Int): Long {
+        fun pack(alphabetSize: Int, distance: Int) = (alphabetSize.toLong() shl 32) or (distance.toLong() and 0xFFFFFFFFL)
+        if (maxDistance <= ndirect) return pack(maxDistance + NUM_DISTANCE_SHORT_CODES, maxDistance)
+        val forbidden = maxDistance + 1
+        var offset = forbidden - ndirect - 1
+        val postfix = (1 shl npostfix) - 1
+        offset = (offset ushr npostfix) + 4
+        var ndistbits = 0
+        var tmp = offset / 2
+        while (tmp != 0) { ndistbits++; tmp = tmp ushr 1 }
+        ndistbits--
+        val half = (offset ushr ndistbits) and 1
+        var group = ((ndistbits - 1) shl 1) or half
+        if (group == 0) return pack(ndirect + NUM_DISTANCE_SHORT_CODES, ndirect)
+        group--
+        ndistbits = (group ushr 1) + 1
+        val extra = (1 shl ndistbits) - 1
+        var start = (1 shl (ndistbits + 1)) - 4
+        start += (group and 1) shl ndistbits
+        return pack(((group shl npostfix) or postfix) + ndirect + NUM_DISTANCE_SHORT_CODES + 1,
+            ((start + extra) shl npostfix) + postfix + ndirect + 1)
+    }
 
     /** Largest backward distance of window [lgwin]: `BROTLI_MAX_BACKWARD_LIMIT`. */
     public fun maxBackwardLimit(lgwin: Int): Long = (1L shl lgwin) - WINDOW_GAP

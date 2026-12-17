@@ -2,6 +2,7 @@
  * Ported from brotli 1.1.0 (c/enc: hash.h and its hash_*_inc.h).
  *
  * Copyright 2010 Google Inc. All Rights Reserved.
+ * Copyright 2018 Google Inc. All Rights Reserved. (hash_rolling_inc.h, hash_composite_inc.h)
  * Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy of this software
@@ -60,6 +61,12 @@ internal abstract class BrotliHasher {
     /** Reset the tables for a new stream (contents equal to brotli's for any read entry): `Prepare`. */
     abstract fun prepare()
 
+    /**
+     * `Prepare` with the size of the first block and the ring buffer it starts: [prepare] for
+     * every hasher but the rolling one, which starts its hash from the first bytes.
+     */
+    open fun prepare(inputSize: Int, data: ByteArray) = prepare()
+
     /** Index position [ix]: `Store`. */
     abstract fun store(data: ByteArray, mask: Int, ix: Long)
 
@@ -73,7 +80,7 @@ internal abstract class BrotliHasher {
     }
 
     /** Index the three positions before [position], which needed the new block: `StitchToPreviousBlock`. */
-    fun stitchToPreviousBlock(numBytes: Int, position: Long, data: ByteArray, mask: Int) {
+    open fun stitchToPreviousBlock(numBytes: Int, position: Long, data: ByteArray, mask: Int) {
         if (numBytes >= hashTypeLength - 1 && position >= 3) {
             store(data, mask, position - 3)
             store(data, mask, position - 2)
@@ -182,7 +189,7 @@ internal abstract class BrotliHasher {
             }
         }
 
-        /** The hasher for [params]: `HasherSetup`'s type switch (qualities 2 to 9). */
+        /** The hasher for [params]: `HasherSetup`'s type switch (qualities 2 to 9; H35, H55 and H65 for large windows). */
         fun create(params: BrotliEncoderParams): BrotliHasher {
             val h = params.chooseHasher()
             return when (h.type) {
@@ -195,6 +202,13 @@ internal abstract class BrotliHasher {
                 40 -> HasherForgetfulChain(numBanks = 1, bankBits = 16, numLastDistancesToCheck = 4, params.quality)
                 41 -> HasherForgetfulChain(numBanks = 1, bankBits = 16, numLastDistancesToCheck = 10, params.quality)
                 42 -> HasherForgetfulChain(numBanks = 512, bankBits = 9, numLastDistancesToCheck = 16, params.quality)
+                35 -> HasherComposite(
+                    HasherQuickly(bucketBits = 16, sweepBits = 1, hashLen = 5, useDictionary = false), HasherRolling(jump = 4),
+                )
+                55 -> HasherComposite(
+                    HasherQuickly(bucketBits = 20, sweepBits = 2, hashLen = 7, useDictionary = false), HasherRolling(jump = 4),
+                )
+                65 -> HasherComposite(HasherLongestMatch64(h.blockBits, h.numLastDistancesToCheck), HasherRolling(jump = 1))
                 else -> throw IllegalArgumentException("no brotli hasher of type ${h.type}")
             }
         }
@@ -631,5 +645,153 @@ internal class HasherForgetfulChain(
     private companion object {
         const val BUCKET_BITS = 15
         const val BUCKET_SIZE = 1 shl BUCKET_BITS
+    }
+}
+
+/**
+ * Two hashers searched one after the other, the second improving on the first's match:
+ * hash_composite_inc.h, as brotli instantiates it for large windows (H35, H55, H65).
+ */
+internal class HasherComposite(private val a: BrotliHasher, private val b: BrotliHasher) : BrotliHasher() {
+    override val hashTypeLength get() = maxOf(a.hashTypeLength, b.hashTypeLength)
+    override val storeLookahead get() = maxOf(a.storeLookahead, b.storeLookahead)
+
+    override fun prepare() {
+        a.prepare()
+        b.prepare()
+    }
+
+    override fun prepare(inputSize: Int, data: ByteArray) {
+        a.prepare(inputSize, data)
+        b.prepare(inputSize, data)
+    }
+
+    override fun store(data: ByteArray, mask: Int, ix: Long) {
+        a.store(data, mask, ix)
+        b.store(data, mask, ix)
+    }
+
+    override fun stitchToPreviousBlock(numBytes: Int, position: Long, data: ByteArray, mask: Int) {
+        a.stitchToPreviousBlock(numBytes, position, data, mask)
+        b.stitchToPreviousBlock(numBytes, position, data, mask)
+    }
+
+    override fun prepareDistanceCache(distCache: IntArray) {
+        a.prepareDistanceCache(distCache)
+        b.prepareDistanceCache(distCache)
+    }
+
+    override fun findLongestMatch(
+        data: ByteArray, mask: Int, distCache: IntArray, curIx: Long, maxLength: Int,
+        maxBackward: Long, dictionaryDistance: Long, maxDistance: Long, out: HasherSearchResult,
+    ) {
+        a.findLongestMatch(data, mask, distCache, curIx, maxLength, maxBackward, dictionaryDistance, maxDistance, out)
+        b.findLongestMatch(data, mask, distCache, curIx, maxLength, maxBackward, dictionaryDistance, maxDistance, out)
+    }
+}
+
+/**
+ * A rolling hash over 32-byte chunks (every [jump]th byte), one position per bucket, for
+ * matches far back: hash_rolling_inc.h, as brotli instantiates it for HROLLING_FAST ([jump] 4)
+ * and HROLLING ([jump] 1). It indexes positions as the search passes them, not through [store],
+ * and searches no dictionary.
+ */
+internal class HasherRolling(private val jump: Int) : BrotliHasher() {
+    private val table = IntArray(NUM_BUCKETS).also { it.fill(INVALID_POS) }
+    private var state = 0
+    private var nextIx = 0L
+    private val factorRemove: Int = run {
+        var f = 1
+        var i = 0
+        while (i < CHUNK_LEN) {
+            f *= FACTOR
+            i += jump
+        }
+        f
+    }
+
+    override val hashTypeLength get() = 4
+    override val storeLookahead get() = 4
+
+    /** The table is filled once, by `Initialize`; `Prepare` only restarts the hash. */
+    override fun prepare() {}
+
+    override fun prepare(inputSize: Int, data: ByteArray) = prepareAt(inputSize.toLong(), data, 0)
+
+    /** `Prepare` over the [inputSize] bytes of [data] from [start]: too few leave the hash as it was. */
+    private fun prepareAt(inputSize: Long, data: ByteArray, start: Int) {
+        if (inputSize < CHUNK_LEN) return
+        var h = 0
+        var i = 0
+        while (i < CHUNK_LEN) {
+            h = FACTOR * h + (data[start + i].toInt() and 0xFF) + 1
+            i += jump
+        }
+        state = h
+    }
+
+    override fun store(data: ByteArray, mask: Int, ix: Long) {}
+
+    /** Restart the hash at [position], rounded up to a multiple of [jump]: `StitchToPreviousBlock`. */
+    override fun stitchToPreviousBlock(numBytes: Int, position: Long, data: ByteArray, mask: Int) {
+        var pos = position
+        var available = numBytes.toLong()
+        if ((pos and (jump - 1).toLong()) != 0L) {
+            val diff = jump - (pos and (jump - 1).toLong())
+            available = if (diff > available) 0 else available - diff
+            pos += diff
+        }
+        val posMasked = pos and mask.toLong()
+        if (available > mask - posMasked) available = mask - posMasked
+        prepareAt(available, data, posMasked.toInt())
+        nextIx = pos
+    }
+
+    override fun findLongestMatch(
+        data: ByteArray, mask: Int, distCache: IntArray, curIx: Long, maxLength: Int,
+        maxBackward: Long, dictionaryDistance: Long, maxDistance: Long, out: HasherSearchResult,
+    ) {
+        if ((curIx and (jump - 1).toLong()) != 0L) return
+        if (maxLength < CHUNK_LEN) return
+        val curIxMasked = curIx.toInt() and mask
+        var pos = nextIx
+        while (pos <= curIx) {
+            val code = state and MASK
+            val rem = data[pos.toInt() and mask].toInt() and 0xFF
+            val add = data[(pos + CHUNK_LEN).toInt() and mask].toInt() and 0xFF
+            state = FACTOR * state + (add + 1) - factorRemove * (rem + 1)
+            if (code < NUM_BUCKETS) {
+                val found = table[code]
+                table[code] = pos.toInt()
+                if (pos == curIx && found != INVALID_POS) {
+                    // 32-bit, as brotli's table: distances up to 4 GiB work past 4 GiB of input.
+                    val backward = (curIx - (found.toLong() and 0xFFFFFFFFL)) and 0xFFFFFFFFL
+                    if (backward <= maxBackward) {
+                        val foundMasked = found and mask
+                        val len = BrotliBytes.findMatchLengthWithLimit(data, foundMasked, curIxMasked, maxLength)
+                        if (len >= 4 && len > out.len) {
+                            val score = backwardReferenceScore(len, backward)
+                            if (score > out.score) {
+                                out.len = len
+                                out.distance = backward
+                                out.score = score
+                                out.lenCodeDelta = 0
+                            }
+                        }
+                    }
+                }
+            }
+            pos += jump
+        }
+        nextIx = curIx + jump
+    }
+
+    /** hash.h's HROLLING parameters. */
+    private companion object {
+        const val CHUNK_LEN = 32
+        const val NUM_BUCKETS = 16777216
+        const val MASK = NUM_BUCKETS * 64 - 1
+        const val FACTOR = 69069
+        const val INVALID_POS = -1
     }
 }

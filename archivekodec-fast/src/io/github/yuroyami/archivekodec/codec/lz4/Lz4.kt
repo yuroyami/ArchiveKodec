@@ -67,12 +67,28 @@ public object Lz4 {
         return out.takeByteArray()
     }
 
+    /**
+     * Decompress one LZ4 block in `src[sOff, sEnd)` whose matches may reach into [dictionary], as
+     * liblz4's `LZ4_decompress_safe_usingDict` does: the dictionary's content comes just before
+     * the block's output. [maximum] caps the output.
+     */
+    @Throws(ArchiveException::class)
+    public fun blockDecompress(src: ByteArray, sOff: Int, sEnd: Int, dictionary: Lz4Dictionary, maximum: Int = Int.MAX_VALUE): ByteArray {
+        val out = ByteArrayBuilder(64)
+        decodeBlock(
+            src, sOff, sEnd, out, maximum, ArchiveLimits.UNBOUNDED, sEnd - sOff,
+            dictionary = dictionary.content, dictionariesGiven = true,
+        )
+        return out.takeByteArray()
+    }
+
     private fun decodeBlock(
         src: ByteArray, sOff: Int, sEnd: Int, out: ByteArrayBuilder,
         blockMaximum: Int, limits: ArchiveLimits, compressedBytes: Int,
         declaredSize: Long? = null, dictionaryId: Long? = null,
         frameOutputBase: Int = 0, sizeOffset: Long = 6,
         linkedBlocks: Boolean = false,
+        dictionary: ByteArray? = null, dictionariesGiven: Boolean = false,
     ) {
         if (sOff < 0 || sEnd < sOff || sEnd > src.size) {
             throw ArchiveFormatException("lz4: invalid block slice [$sOff, $sEnd)", sOff.toLong())
@@ -126,9 +142,20 @@ public object Lz4 {
             s += 2
             if (offset == 0) throw ArchiveFormatException("lz4: invalid match offset 0", (s - 2).toLong())
             val availableHistory = out.size - outputBase + historySize
-            if (offset > availableHistory) {
+            // The bytes of the match that come from the dictionary, which precedes the history.
+            val fromDictionary = offset - availableHistory
+            if (fromDictionary > 0 && (dictionary == null || fromDictionary > dictionary.size)) {
+                if (dictionary != null) {
+                    throw ArchiveFormatException(
+                        "lz4: match offset $offset exceeds available history $availableHistory and the ${dictionary.size} B dictionary",
+                        (s - 2).toLong(),
+                    )
+                }
                 val message = "lz4: match offset $offset exceeds available history $availableHistory"
                 if (dictionaryId != null) {
+                    if (dictionariesGiven) {
+                        throw ArchiveFormatException("$message; dictionary ID $dictionaryId is none of those given", (s - 2).toLong())
+                    }
                     throw ArchiveUnsupportedException("$message; dictionary ID $dictionaryId is not supplied", (s - 2).toLong())
                 }
                 // Dictionary IDs are optional. Missing history does not establish
@@ -149,7 +176,13 @@ public object Lz4 {
             if (matchLen > budget - (out.size - outputBase)) ensure(matchLen)
             // History and this block share one buffer. The distance check above
             // still excludes prior blocks in independent frames and prior frames.
-            out.copyBack(offset, matchLen)
+            if (fromDictionary > 0) {
+                val head = minOf(matchLen, fromDictionary)
+                out.append(dictionary!!, dictionary.size - fromDictionary, head)
+                if (matchLen > head) out.copyBack(offset, matchLen - head)
+            } else {
+                out.copyBack(offset, matchLen)
+            }
             hasMatch = true
         }
         throw ArchiveFormatException("lz4: missing final literal sequence", sEnd.toLong())
@@ -197,6 +230,59 @@ public object Lz4 {
         }
         emitLastLiterals(out, data, anchor, end)
         return out.toByteArray()
+    }
+
+    /**
+     * Compress `data[offset, offset + length)` into one LZ4 block whose matches may reach into
+     * [dictionary], as liblz4's `LZ4_compress_fast_continue` after `LZ4_loadDict` (level 1 or 2)
+     * or LZ4HC's after `LZ4_loadDictHC` (levels 3 to 12). Decode it with the same dictionary.
+     */
+    @Throws(ArchiveException::class)
+    public fun blockCompress(data: ByteArray, offset: Int, length: Int, dictionary: Lz4Dictionary, level: Int = 1): ByteArray {
+        require(offset >= 0 && length >= 0 && offset <= data.size && length <= data.size - offset) {
+            "lz4: invalid input slice"
+        }
+        require(level in Lz4Options.LEVELS) { "LZ4 level $level is outside ${Lz4Options.LEVELS}" }
+        val content = dictionary.content
+        return compressAfter(content + data.copyOfRange(offset, offset + length), content.size, level)
+    }
+
+    /** One block of `buffer[start, buffer.size)`, whose matches may reach back to the start of [buffer]. */
+    private fun compressAfter(buffer: ByteArray, start: Int, level: Int): ByteArray =
+        if (level >= Lz4Hc.MIN_LEVEL) {
+            Lz4Hc.blockCompress(buffer, start, buffer.size - start, level, Lz4Hc.matcher(buffer, level, 0))
+        } else {
+            blockCompress(buffer, start, buffer.size - start, dictionaryTable(buffer, start))
+        }
+
+    /** A match table over [buffer] that already holds every position of the dictionary before [dictionaryEnd]. */
+    private fun dictionaryTable(buffer: ByteArray, dictionaryEnd: Int): EncoderMatchTable {
+        val table = EncoderMatchTable(HASH_BITS, buffer.size)
+        var i = 0
+        while (i < dictionaryEnd && i <= buffer.size - 4) {
+            table.put(hash(readI32Le(buffer, i)), i)
+            i++
+        }
+        return table
+    }
+
+    /**
+     * The block compressor of a frame with [dictionary]: independent blocks each start from the
+     * dictionary, and linked blocks follow it as they follow each other.
+     */
+    private fun dictionaryCompressor(data: ByteArray, dictionary: ByteArray, options: Lz4Options): (Int, Int) -> ByteArray {
+        val level = options.level
+        if (!options.linkedBlocks) {
+            return { pos, length -> compressAfter(dictionary + data.copyOfRange(pos, pos + length), dictionary.size, level) }
+        }
+        val buffer = dictionary + data
+        val base = dictionary.size
+        if (level >= Lz4Hc.MIN_LEVEL) {
+            val matcher = Lz4Hc.matcher(buffer, level, 0)
+            return { pos, length -> Lz4Hc.blockCompress(buffer, base + pos, length, level, matcher) }
+        }
+        val table = dictionaryTable(buffer, base)
+        return { pos, length -> blockCompress(buffer, base + pos, length, table) }
     }
 
     /** The first four bytes already match; the final five literals are outside [maximum]. */
@@ -265,13 +351,16 @@ public object Lz4 {
     public fun frameCompress(data: ByteArray, options: Lz4Options): ByteArray {
         val out = ByteArrayBuilder(maxOf(32, data.size / 2))
         out.le32(MAGIC)
+        val dictionaryId = options.dictionary?.id
         val flg = 0x40 or (if (options.linkedBlocks) 0 else 0x20) or (if (options.blockChecksum) 0x10 else 0) or
-            (if (options.contentSize) 0x08 else 0) or (if (options.contentChecksum) 0x04 else 0)
+            (if (options.contentSize) 0x08 else 0) or (if (options.contentChecksum) 0x04 else 0) or
+            (if (dictionaryId != null) 0x01 else 0)
         val bd = options.blockSize.code shl 4
         val descriptorStart = out.size
         out.append(flg.toByte())
         out.append(bd.toByte())
         if (options.contentSize) out.le64(data.size.toLong())
+        if (dictionaryId != null) out.le32(dictionaryId)
         val descriptor = out.toByteArray().copyOfRange(descriptorStart, out.size)
         val hc = (XxHash32.hash(descriptor).toInt() ushr 8) and 0xFF
         out.append(hc.toByte())
@@ -281,10 +370,13 @@ public object Lz4 {
         val highCompression = options.level >= Lz4Hc.MIN_LEVEL
         val shared = if (!highCompression && options.linkedBlocks && data.size > maxBlock) EncoderMatchTable(HASH_BITS, data.size) else null
         val linkedMatcher = if (highCompression && options.linkedBlocks) Lz4Hc.matcher(data, options.level, 0) else null
+        val withDictionary = options.dictionary?.let { dictionaryCompressor(data, it.content, options) }
         var pos = 0
         while (pos < data.size) {
             val chunkLength = minOf(data.size - pos, maxBlock)
-            val comp = if (highCompression) {
+            val comp = if (withDictionary != null) {
+                withDictionary(pos, chunkLength)
+            } else if (highCompression) {
                 Lz4Hc.blockCompress(data, pos, chunkLength, options.level, linkedMatcher ?: Lz4Hc.matcher(data, options.level, pos))
             } else {
                 blockCompress(data, pos, chunkLength, shared)
@@ -332,7 +424,22 @@ public object Lz4 {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun frameDecompress(input: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT): ByteArray {
+    public fun frameDecompress(input: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT): ByteArray =
+        frameDecompress(input, limits, emptyList())
+
+    /**
+     * Decompress LZ4 frames as [frameDecompress] does, with [dictionaries] for blocks that match
+     * into one, as `lz4 -d -D dict` does. A frame that names a dictionary ID uses the dictionary
+     * with that ID, or else the first without an ID; a frame that names none uses the first
+     * dictionary. A frame's dictionary counts towards [ArchiveLimits.maxDecoderMemory].
+     *
+     * @throws ArchiveFormatException as [frameDecompress], and for a match beyond the dictionary
+     *   or into a dictionary ID none of [dictionaries] has.
+     * @throws ArchiveUnsupportedException for a match into a named dictionary when [dictionaries] is empty.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    public fun frameDecompress(input: ByteArray, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): ByteArray {
         var p = 0
         fun needInput(n: Int) {
             if (n > input.size - p) throw ArchiveFormatException("lz4: truncated frame", p.toLong())
@@ -408,6 +515,7 @@ public object Lz4 {
                 size
             } else null
             val dictionaryId = if (dictId) nextU32() else null
+            val dictionary = dictionaryFor(dictionaries, dictionaryId, limits, frameStart.toLong())
             needInput(1)
             val headerChecksum = (XxHash32.hash(input, descriptorStart, p - descriptorStart) ushr 8).toInt() and 0xFF
             if (headerChecksum != (input[p].toInt() and 0xFF)) {
@@ -477,7 +585,7 @@ public object Lz4 {
                     decodeBlock(
                         input, p, p + blockSize, out, blockMaximum, limits,
                         compressedBytes, declaredSize, dictionaryId, frameOutput, sizeOffset,
-                        linkedBlocks = linkedBlocks,
+                        linkedBlocks = linkedBlocks, dictionary = dictionary, dictionariesGiven = dictionaries.isNotEmpty(),
                     )
                 }
                 p += blockSize
@@ -505,7 +613,14 @@ public object Lz4 {
      * stays near one block. The ratio is measured against the compressed bytes read so far.
      */
     public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
-        frames(SourceBuffer(source), sink, limits, member = false)
+        frames(SourceBuffer(source), sink, limits, member = false, emptyList())
+
+    /**
+     * Decode every frame read from [source] to [sink], as [frameDecompress] does, with
+     * [dictionaries] picked for each frame as the array overload picks them.
+     */
+    public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): Long =
+        frames(SourceBuffer(source), sink, limits, member = false, dictionaries)
 
     /**
      * Decode the one frame at the start of [source] to [sink] and return the bytes of [source] it
@@ -513,13 +628,15 @@ public object Lz4 {
      * that are no block size, such as zero padding or another stream's magic, as the kernel reads
      * an initramfs.
      */
-    internal fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+    internal fun decodeMember(
+        source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary> = emptyList(),
+    ): Long {
         val input = SourceBuffer(source)
-        frames(input, sink, limits, member = true)
+        frames(input, sink, limits, member = true, dictionaries)
         return input.streamPosition
     }
 
-    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean): Long {
+    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean, dictionaries: List<Lz4Dictionary>): Long {
         val begin = input.streamPosition
         limits.checkOutputSize(0)
         var total = 0L
@@ -585,6 +702,7 @@ public object Lz4 {
                         limits.checkOutputSize(total + declared)
                     }
                     val dictionaryId = if (flg and 0x01 != 0) readU32Le(descriptor, 2 + optional - 4) else null
+                    val dictionary = dictionaryFor(dictionaries, dictionaryId, limits, frameStart)
                     val content = if (flg and 0x04 != 0) XxHash32Streaming() else null
                     var history = ByteArray(0)
                     var frameOutput = 0L
@@ -603,7 +721,8 @@ public object Lz4 {
                             val out = ByteArrayBuilder(history.size + 64 * 1024)
                             if (linked) out.append(history)
                             decodeBlock(block, 0, size, out, blockMaximum, ArchiveLimits.UNBOUNDED, size,
-                                dictionaryId = dictionaryId, frameOutputBase = if (linked) history.size else 0, linkedBlocks = linked)
+                                dictionaryId = dictionaryId, frameOutputBase = if (linked) history.size else 0, linkedBlocks = linked,
+                                dictionary = dictionary, dictionariesGiven = dictionaries.isNotEmpty())
                             val all = out.takeByteArray()
                             if (linked) all.copyOfRange(history.size, all.size) else all
                         }
@@ -627,6 +746,22 @@ public object Lz4 {
             frames++
         }
         return total
+    }
+
+    /**
+     * The dictionary of a frame that names [id], or none: the one with that ID, else the first
+     * without an ID; for a frame that names none, the first. Its content is decoder memory.
+     */
+    private fun dictionaryFor(dictionaries: List<Lz4Dictionary>, id: Long?, limits: ArchiveLimits, offset: Long): ByteArray? {
+        if (dictionaries.isEmpty()) return null
+        val dictionary = (if (id == null) dictionaries.first() else dictionaries.firstOrNull { it.id == id } ?: dictionaries.firstOrNull { it.id == null })
+            ?: return null
+        if (dictionary.size > limits.maxDecoderMemory) {
+            throw DecompressionBombException(
+                "lz4: a ${dictionary.size} B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B", offset, null, null,
+            )
+        }
+        return dictionary.content
     }
 
     private fun findFrameEnd(

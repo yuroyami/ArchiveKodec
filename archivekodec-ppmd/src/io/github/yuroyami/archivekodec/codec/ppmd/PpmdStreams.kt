@@ -43,7 +43,6 @@ private inline fun <T> guarded(block: () -> T): T = try {
         val memory = (((header ushr 4) and 0xFF) + 1).toLong() shl 20
         val restore = header ushr 12
         if (order < 2) throw ArchiveFormatException("PPMd: model order $order is below 2")
-        if (restore == 2) throw ArchiveUnsupportedException("PPMd: the freeze restore method is not supported")
         if (restore > 2) throw ArchiveFormatException("PPMd: invalid restore method $restore")
         checkModelSize(memory, limits)
         if (expectedSize != null) limits.checkOutputSize(expectedSize)
@@ -92,7 +91,6 @@ private inline fun <T> guarded(block: () -> T): T = try {
         val memory = (((header ushr 4) and 0xFF) + 1).toLong() shl 20
         val restore = header ushr 12
         if (order < 2) throw ArchiveFormatException("PPMd: model order $order is below 2")
-        if (restore == 2) throw ArchiveUnsupportedException("PPMd: the freeze restore method is not supported")
         if (restore > 2) throw ArchiveFormatException("PPMd: invalid restore method $restore")
         checkModelSize(memory, limits)
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = 0)

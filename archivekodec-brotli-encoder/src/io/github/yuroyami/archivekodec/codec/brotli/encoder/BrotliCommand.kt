@@ -26,14 +26,27 @@ import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
 
 /**
  * Distance parameters (NPOSTFIX, NDIRECT and the alphabet they imply): `BrotliDistanceParams`
- * as `BrotliInitDistanceParams` fills it without the large-window extension.
+ * as `BrotliInitDistanceParams` fills it, with the large-window extension when [largeWindow].
  */
-internal class BrotliDistanceParams(val distancePostfixBits: Int, val numDirectDistanceCodes: Int) {
-    val alphabetSizeMax: Int =
-        BrotliConstants.distanceAlphabetSize(distancePostfixBits, numDirectDistanceCodes, BrotliConstants.MAX_DISTANCE_BITS)
-    val alphabetSizeLimit: Int = alphabetSizeMax
-    val maxDistance: Long = numDirectDistanceCodes + (1L shl (BrotliConstants.MAX_DISTANCE_BITS + distancePostfixBits + 2)) -
-        (1L shl (distancePostfixBits + 2))
+internal class BrotliDistanceParams(
+    val distancePostfixBits: Int, val numDirectDistanceCodes: Int, val largeWindow: Boolean = false,
+) {
+    private val limit = if (largeWindow) {
+        BrotliConstants.distanceCodeLimit(BrotliConstants.MAX_ALLOWED_DISTANCE, distancePostfixBits, numDirectDistanceCodes)
+    } else {
+        0L
+    }
+    val alphabetSizeMax: Int = BrotliConstants.distanceAlphabetSize(
+        distancePostfixBits, numDirectDistanceCodes,
+        if (largeWindow) BrotliConstants.LARGE_MAX_DISTANCE_BITS else BrotliConstants.MAX_DISTANCE_BITS,
+    )
+    val alphabetSizeLimit: Int = if (largeWindow) (limit ushr 32).toInt() else alphabetSizeMax
+    val maxDistance: Long = if (largeWindow) {
+        limit and 0xFFFFFFFFL
+    } else {
+        numDirectDistanceCodes + (1L shl (BrotliConstants.MAX_DISTANCE_BITS + distancePostfixBits + 2)) -
+            (1L shl (distancePostfixBits + 2))
+    }
 }
 
 /** Insert-and-copy length codes and distance prefixes: command.h, command.c and prefix.h. */

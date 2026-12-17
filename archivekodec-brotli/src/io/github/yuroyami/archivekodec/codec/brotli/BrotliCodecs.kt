@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec.brotli
 
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.Decoder
 import kotlin.jvm.JvmStatic
 
 /**
@@ -14,6 +15,20 @@ public object BrotliCodecs {
     /** Brotli (RFC 7932), encoding at qualities 0 and 1. */
     @JvmStatic
     public val BROTLI: Codec get() = BrotliCodec
+
+    /**
+     * A brotli decoder that also reads large-window streams: brotli's extension, which RFC 7932
+     * does not define, for windows of up to 2^30 bytes (`brotli --large_window=N` with N over 24,
+     * or `BrotliOptions.largeWindow`). [BROTLI] and the core's `Codecs.BROTLI` refuse such streams
+     * with `ArchiveFormatException`, as brotli's library does unless asked. Register it with
+     * `CodecRegistry.withDecoder` to read archives whose brotli members use one.
+     *
+     * Streamed, a stream's window counts towards `ArchiveLimits.maxDecoderMemory` (256 MiB by
+     * default, so windows of 2^29 and 2^30 bytes need a higher limit); decoded to an array, the
+     * whole output is kept and the window only bounds distances.
+     */
+    @JvmStatic
+    public val LARGE_WINDOW_DECODER: Decoder get() = BrotliLargeWindowDecoding
 
     /** Every codec of this module: BROTLI. */
     @JvmStatic

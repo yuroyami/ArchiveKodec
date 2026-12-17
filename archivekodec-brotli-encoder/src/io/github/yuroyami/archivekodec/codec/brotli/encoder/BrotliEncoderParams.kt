@@ -33,14 +33,19 @@ internal class BrotliHasherParams(
 
 /**
  * The encoder settings the compression path reads: `BrotliEncoderParams` after `SanitizeParams`,
- * `ComputeLgBlock` and `ChooseDistanceParams`, for the generic (non-font, no custom dictionary,
- * no large window) mode. [sizeHint] is the expected input size, 0 when unknown.
+ * `ComputeLgBlock` and `ChooseDistanceParams`, for the generic (non-font, no custom dictionary)
+ * mode. [sizeHint] is the expected input size, 0 when unknown. [largeWindow] is
+ * `BROTLI_PARAM_LARGE_WINDOW`, which qualities 0 to 2 turn off.
  */
-internal class BrotliEncoderParams(quality: Int, lgwin: Int, val sizeHint: Long) {
+internal class BrotliEncoderParams(quality: Int, lgwin: Int, val sizeHint: Long, largeWindow: Boolean = false) {
     val quality: Int = quality.coerceIn(0, 11)
-    val lgwin: Int = lgwin.coerceIn(BrotliConstants.MIN_WINDOW_BITS, BrotliConstants.MAX_WINDOW_BITS)
+    val largeWindow: Boolean = largeWindow && this.quality > MAX_QUALITY_FOR_STATIC_ENTROPY_CODES
+    val lgwin: Int = lgwin.coerceIn(
+        BrotliConstants.MIN_WINDOW_BITS,
+        if (this.largeWindow) BrotliConstants.LARGE_MAX_WINDOW_BITS else BrotliConstants.MAX_WINDOW_BITS,
+    )
     val lgblock: Int = computeLgBlock()
-    val dist = BrotliDistanceParams(0, 0)
+    val dist = BrotliDistanceParams(0, 0, this.largeWindow)
 
     /** `ComputeLgBlock` with no requested block size. */
     private fun computeLgBlock(): Int = when {
@@ -59,8 +64,23 @@ internal class BrotliEncoderParams(quality: Int, lgwin: Int, val sizeHint: Long)
     /** Literals without a match before the search thins out: `LiteralSpreeLengthForSparseSearch`. */
     fun literalSpreeLengthForSparseSearch(): Int = if (quality < 9) 64 else 512
 
-    /** The hasher for these settings: `ChooseHasher` (windows of at most 24 bits). */
-    fun chooseHasher(): BrotliHasherParams = when {
+    /**
+     * The hasher for these settings: `ChooseHasher`. Windows over 24 bits add a rolling hasher
+     * for far matches to H3, H54 and H6, making them H35, H55 and H65.
+     */
+    fun chooseHasher(): BrotliHasherParams {
+        val h = chooseWindowHasher()
+        if (lgwin <= BrotliConstants.MAX_WINDOW_BITS) return h
+        return when (h.type) {
+            3 -> BrotliHasherParams(35)
+            54 -> BrotliHasherParams(55)
+            6 -> BrotliHasherParams(65, h.bucketBits, h.blockBits, h.numLastDistancesToCheck)
+            else -> h
+        }
+    }
+
+    /** `ChooseHasher` up to its large-window remapping. */
+    private fun chooseWindowHasher(): BrotliHasherParams = when {
         quality > 9 -> BrotliHasherParams(10)
         quality == 4 && sizeHint >= (1 shl 20) -> BrotliHasherParams(54)
         quality < 5 -> BrotliHasherParams(quality)

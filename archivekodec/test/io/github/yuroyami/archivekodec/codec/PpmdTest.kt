@@ -3,7 +3,6 @@ package io.github.yuroyami.archivekodec.codec
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7z
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdZip
@@ -19,7 +18,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 /**
  * PPMd (#15). The archives were written by 7-Zip 23.01; the inputs come from the generators
@@ -567,7 +565,6 @@ class PpmdTest {
         assertTrue(Codecs.PPMD.compress(text(200_000)).size < 50_000)
     }
 
-    @Feature("ppmd", "freeze-restore", Support.Refused)
     @Test
     fun malformedStreamsFail() {
         val stream = firstEntryData(cutOffZip)
@@ -581,9 +578,9 @@ class PpmdTest {
             result.exceptionOrNull()?.let { assertTrue(it is ArchiveException, "byte $position: $it") }
             assertTrue(result.isFailure || !result.getOrThrow().contentEquals(dnaText), "byte $position")
         }
-        // Order 1, then the freeze restore method and an undefined one.
+        // Order 1, then a truncated stream with the freeze restore method and an undefined method.
         assertFailsWith<ArchiveFormatException> { Codecs.PPMD.decompress(byteArrayOf(0x00, 0x00, 0, 0, 0, 0)) }
-        assertFailsWith<ArchiveUnsupportedException> { Codecs.PPMD.decompress(byteArrayOf(0x05, 0x20, 0, 0, 0, 0)) }
+        assertFailsWith<ArchiveFormatException> { Codecs.PPMD.decompress(byteArrayOf(0x05, 0x20, 0, 0, 0, 0)) }
         assertFailsWith<ArchiveFormatException> { Codecs.PPMD.decompress(byteArrayOf(0x05, 0x30, 0, 0, 0, 0)) }
         val packed = text7z.copyOfRange(32, 32 + 5348)
         assertFailsWith<ArchiveFormatException> { Ppmd7z.decompress(packed, byteArrayOf(1, 0, 0, 1, 0), 20_000, ArchiveLimits.DEFAULT) }

@@ -18,6 +18,7 @@ import kotlin.jvm.JvmStatic
  *   which encodes only 0 and 1, uses 1.
  * - [window] is `lgwin`, 10 to 24: the window is 2^window - 16 bytes. When null, `compress`
  *   shrinks it to the input as the command-line tool does, and a session uses 22.
+ * - [largeWindow] false: brotli's large-window extension, which RFC 7932 decoders refuse; see there.
  *
  * A session encodes as `brotli -q N -w 22` does on a pipe, whatever the sizes of the writes: it
  * does not know the size, and qualities 0 and 1 compress the input in 512 KiB pieces as the tool
@@ -41,12 +42,29 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
     /** The quality, 0 to 11, numbered as brotli's. */
     public val quality: Int = builder.quality
 
-    /** The window bits, 10 to 24, or null for the tool's choice. */
+    /** The window bits, 10 to 24 (10 to 30 with [largeWindow]), or null for the tool's choice. */
     public val window: Int? = builder.window
+
+    /**
+     * Write brotli's large-window stream (`brotli --large_window=N`, or libbrotli's
+     * `BROTLI_PARAM_LARGE_WINDOW`): [window] may be 10 to 30, for matches up to 1 GiB back, and the
+     * stream starts with the large-window header, whatever the window. Such streams are not RFC
+     * 7932: only decoders that opt in read them (`BrotliCodecs.LARGE_WINDOW_DECODER`, `brotli -d`),
+     * not browsers nor the default decoder. When [window] is null, `compress` picks the smallest
+     * window that covers the input, up to 30.
+     *
+     * As in brotli, qualities 0 to 2 ignore it: they write an ordinary stream with a window of at
+     * most 24. From quality 3 the output is that of `brotli -q N --large_window=W` for W from 25
+     * to 30. The encoder holds a ring buffer of up to 2^(window + 1) bytes, as much as the input
+     * fills; qualities 10 and 11 add 8 bytes per input byte, and qualities 3 to 9 a 64 MiB table
+     * for windows over 24.
+     */
+    public val largeWindow: Boolean = builder.largeWindow
 
     init {
         require(quality in QUALITIES) { "brotli quality $quality is outside $QUALITIES" }
-        window?.let { require(it in WINDOWS) { "brotli window $it is outside $WINDOWS" } }
+        val windows = if (largeWindow) LARGE_WINDOWS else WINDOWS
+        window?.let { require(it in windows) { "brotli window $it is outside $windows" + if (largeWindow) "" else " (set largeWindow for up to 30)" } }
     }
 
     /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
@@ -57,9 +75,13 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
         /** See [BrotliOptions.window]; initially null. */
         public var window: Int? = null
 
+        /** See [BrotliOptions.largeWindow]; initially false. */
+        public var largeWindow: Boolean = false
+
         internal constructor(source: BrotliOptions) : this() {
             quality = source.quality
             window = source.window
+            largeWindow = source.largeWindow
         }
 
         /** Snapshot the settings. */
@@ -71,13 +93,14 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
     public fun copy(configure: Builder.() -> Unit = {}): BrotliOptions = Builder(this).apply(configure).build()
 
     /** Compare every setting. */
-    override fun equals(other: Any?): Boolean = other is BrotliOptions && quality == other.quality && window == other.window
+    override fun equals(other: Any?): Boolean = other is BrotliOptions && quality == other.quality && window == other.window &&
+        largeWindow == other.largeWindow
 
     /** Hash every setting. */
-    override fun hashCode(): Int = quality * 31 + (window ?: 0)
+    override fun hashCode(): Int = quality * 31 + (window ?: 0) + (if (largeWindow) 1 shl 20 else 0)
 
     /** Describe every setting. */
-    override fun toString(): String = "BrotliOptions(quality=$quality, window=$window)"
+    override fun toString(): String = "BrotliOptions(quality=$quality, window=$window" + (if (largeWindow) ", largeWindow=true" else "") + ")"
 
     /** Defaults and builder-based construction. */
     public companion object {
@@ -88,6 +111,9 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
 
         /** The window bits [window] takes. */
         @JvmField public val WINDOWS: IntRange = 10..24
+
+        /** The window bits [window] takes with [largeWindow]. */
+        @JvmField public val LARGE_WINDOWS: IntRange = 10..30
 
         /** Quality 11, the window from the input. */
         @JvmField public val DEFAULT: BrotliOptions = Builder().build()
