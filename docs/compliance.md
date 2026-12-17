@@ -31,7 +31,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 4 | 0 | 0 |
-| [lzfse](#lzfse) | 2 | 0 | 0 |
+| [lzfse](#lzfse) | 3 | 0 | 0 |
 | [zip](#zip) | 20 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
 | [7z](#7z) | 16 | 0 | 0 |
@@ -262,8 +262,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed | Accepted | `LzfseInteropTest.whatTheToolWritesDecodes`, `LzfseTest.aStreamedDecodeWritesWhatAWholeOneReturns`, `LzfseTest.rawLzvnAndLzfseBlocksDecode` |
+| Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed | Accepted | `LzfseInteropTest.whatTheToolWritesDecodesAndTheEncoderWritesTheSame`, `LzfseTest.aStreamedDecodeWritesWhatAWholeOneReturns`, `LzfseTest.rawLzvnAndLzfseBlocksDecode` |
 | Decode raw LZVN streams | Accepted | `LzfseTest.rawLzvnDecodes` |
+| Encode LZFSE streams byte for byte as lzfse -encode, and raw LZVN streams | Accepted | `LzfseInteropTest.whatTheToolWritesDecodesAndTheEncoderWritesTheSame`, `LzfseTest.outputIsDeterministic`, `LzfseTest.theEncoderWritesWhatTheToolWrote`, and 1 more |
 
 ## zip
 

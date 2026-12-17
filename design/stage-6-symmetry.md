@@ -288,6 +288,12 @@ and D5 (the reference tool reads it in the differential lane).
   `CodecId.XPRESS_HUFFMAN`. Left: reparse points (symbolic links and junctions) as raw bytes, per
   the metadata decision; integrity tables (`--check`); LZMS and solid resources (no LZMS
   encoder); split WIMs on write; security descriptors.
-- Left: step 13 (D9 and its plan, added on 2026-12-17: writers for XAR, LHA, RPM, HFS+ and DMG
-  and encoders for LZFSE and LZVN, the remaining "No" cells of `docs/formats.md` now that WIM is
-  written) and step 14, close.
+- Step 13a is done: `Lzfse.compress` and `compressLzvn`, ported from lzfse 1.0's encoder, and
+  `LzfseCodecs.LZFSE` and `LZVN` as `Codec`s. The output equals `lzfse -encode`'s byte for byte
+  on every Canterbury file, noise, runs, a 3 MB multi-block mix and inputs at the 8-byte and
+  4 KiB boundaries (`LzfseInteropTest`), and the four fixtures of `LzfseTest`, which the tool
+  wrote, come out of the encoder unchanged. The tool sizes its output buffer to the input and
+  doubles it until the encoder fits, so its bytes are those of an unbounded buffer, which is what
+  the port writes.
+- Left: step 13b to 13f (writers for XAR, LHA, RPM, HFS+ and DMG, the remaining "No" cells of
+  `docs/formats.md` now that WIM is written) and step 14, close.

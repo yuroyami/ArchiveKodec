@@ -43,6 +43,8 @@ class LzfseAloneTest {
         val registry = LzfseCodecs.register(CodecRegistry.EMPTY)
         assertSame(LzfseCodecs.LZFSE, registry.decoder(Lzfse.ID))
         assertSame(LzfseCodecs.LZVN, registry.decoder(Lzfse.LZVN_ID))
+        assertSame(LzfseCodecs.LZFSE, registry.encoder(Lzfse.ID))
+        assertSame(LzfseCodecs.LZVN, registry.encoder(Lzfse.LZVN_ID))
         assertEquals("hello", registry.decoder(Lzfse.ID)!!.decompress(stream).decodeToString())
         assertFailsWith<ArchiveFormatException> { Lzfse.decompress(stream.copyOf(stream.size - 1)) }
     }

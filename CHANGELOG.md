@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Added: LZFSE and LZVN encoders (design/stage-6-symmetry.md, step 13a), ported from Apple's
+  lzfse 1.0 (BSD-3-Clause): `Lzfse.compress` writes the bytes `lzfse -encode` writes (a raw
+  block under 8 bytes, one LZVN block under 4 KiB when smaller, LZFSE v2 blocks above), checked
+  byte for byte against the tool on the Canterbury corpus, noise, runs and a multi-block mix,
+  and `Lzfse.compressLzvn` writes raw LZVN streams. `LzfseCodecs.LZFSE`, `LZVN` and `ALL` are
+  now `Codec`s (they were `Decoder`s, unreleased), and `LzfseCodecs.register` adds both halves.
 - Added: `WimWriter` writes WIM images (design/stage-6-symmetry.md, step 8 and D8) from
   `EntrySpec` lists, one image (`writeEntries`) or several (`writeImages`, with names,
   descriptions and creation times in the XML data), to a `ByteArray` or a `RandomAccessSink`:

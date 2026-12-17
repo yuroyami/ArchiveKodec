@@ -93,6 +93,7 @@ huffcdic	encode-compressed-phrases	Store dictionary phrases as HUFF/CDIC data of
 huffcdic	encode-calibre	Calibre's MOBI reader decodes the encoded records
 lzfse	decode	Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed
 lzfse	lzvn	Decode raw LZVN streams
+lzfse	encode	Encode LZFSE streams byte for byte as lzfse -encode, and raw LZVN streams
 zip	stored-deflate	Read STORE and DEFLATE members
 zip	other-methods	Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members
 zip	legacy-methods	Read Shrink, Reduce and Implode members

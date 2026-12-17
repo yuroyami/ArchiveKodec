@@ -17,8 +17,8 @@ import kotlin.test.fail
 /**
  * LZFSE against Apple's `lzfse` tool (lzfse 1.0): every Canterbury file, noise, runs and a
  * 3 MB mix (several LZFSE blocks with matches across them) that `lzfse -encode` wrote decode
- * to the input, whole and streamed. The tool has no encoder to check in this direction: this
- * library decodes LZFSE only.
+ * to the input, whole and streamed, and [Lzfse.compress] writes the tool's bytes for each, and
+ * for inputs at the block-kind boundaries (8 bytes, 4 KiB) and LZVN streams that do not shrink.
  *
  * It runs when lzfse is on the PATH. With ARCHIVEKODEC_DIFFERENTIAL=1, as in CI's differential
  * job, a missing lzfse fails it.
@@ -47,13 +47,20 @@ class LzfseInteropTest {
     }
 
     @Feature("lzfse", "decode")
+    @Feature("lzfse", "encode")
     @Test
-    fun whatTheToolWritesDecodes() {
+    fun whatTheToolWritesDecodesAndTheEncoderWritesTheSame() {
         if (!lzfse) return println("Skipped the lzfse check: not installed")
         val random = Random(3)
         val text = canterbury.listFiles()!!.filter { it.name != "README.md" && it.name != "SHA256SUMS" }.sortedBy { it.name }
         val inputs = text.map { it.name to it.readBytes() } + listOf(
             "one byte" to byteArrayOf(7),
+            "seven" to ByteArray(7) { it.toByte() },
+            "eight" to "abcdefgh".encodeToByteArray(),
+            "lzvn" to text.first().readBytes().copyOf(4095),
+            "4 KiB" to text.first().readBytes().copyOf(4096),
+            "small noise" to random.nextBytes(3000),
+            "repeats" to random.nextBytes(5000).let { block -> ByteArray(300_000) { block[it % block.size] } },
             "noise" to random.nextBytes(300_000),
             "zeros" to ByteArray(1_000_000),
             "mix" to text.map { it.readBytes() }.reduce { a, b -> a + b }.let { it + random.nextBytes(20_000) + it },
@@ -64,6 +71,8 @@ class LzfseInteropTest {
             val out = ByteArrayOutputStream()
             assertEquals(data.size.toLong(), Lzfse.decompress(ByteSource.of(stream), ByteSink { b, o, n -> out.write(b, o, n) }, ArchiveLimits.UNBOUNDED))
             assertContentEquals(data, out.toByteArray(), "$name streamed")
+            assertContentEquals(stream, Lzfse.compress(data), "$name encoded as the tool encodes it")
+            assertContentEquals(data, Lzfse.decompressLzvn(Lzfse.compressLzvn(data), ArchiveLimits.UNBOUNDED), "$name as raw LZVN")
         }
     }
 }

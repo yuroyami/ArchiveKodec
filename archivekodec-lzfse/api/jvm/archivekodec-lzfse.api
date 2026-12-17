@@ -2,6 +2,8 @@ public final class io/github/yuroyami/archivekodec/codec/lzfse/Lzfse {
 	public static final field ID Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzfse/Lzfse;
 	public static final field LZVN_ID Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final fun compress ([B)[B
+	public static final fun compressLzvn ([B)[B
 	public static final fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public static final fun decompress ([B)[B
 	public static final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -14,8 +16,8 @@ public final class io/github/yuroyami/archivekodec/codec/lzfse/Lzfse {
 public final class io/github/yuroyami/archivekodec/codec/lzfse/LzfseCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzfse/LzfseCodecs;
 	public static final fun getALL ()Ljava/util/List;
-	public static final fun getLZFSE ()Lio/github/yuroyami/archivekodec/codec/Decoder;
-	public static final fun getLZVN ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public static final fun getLZFSE ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZVN ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 

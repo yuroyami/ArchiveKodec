@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  Apple's LZFSE and LZVN decoders for ArchiveKodec: whole-array and streaming decode. kotlin-stdlib only.
+  Apple's LZFSE and LZVN for ArchiveKodec: whole-array and streaming decode, and the encoders of the lzfse tool. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

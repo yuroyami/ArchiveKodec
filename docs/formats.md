@@ -33,7 +33,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | PackBits (TIFF, PDF `RunLengthDecode`) | Yes | Yes |
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
 | HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | A phrase dictionary shared by the book's records (suffix-array phrase search, optimal parse, codes up to 32 bits), phrases stored compressed where smaller (`HuffCdic.encode`) |
-| LZFSE (Apple, `lzfse`) | Raw, LZVN and LZFSE (v1 and v2) blocks, concatenated streams; whole or streamed (`Lzfse`, `LzfseCodecs.LZFSE`) | No |
+| LZFSE (Apple, `lzfse`) | Raw, LZVN and LZFSE (v1 and v2) blocks, concatenated streams; whole or streamed (`Lzfse`, `LzfseCodecs.LZFSE`) | The bytes `lzfse -encode` writes (raw, LZVN and LZFSE v2 blocks, chosen by size as the tool chooses); raw LZVN streams (`Lzfse.compressLzvn`, `LzfseCodecs.LZVN`) |
 | LZVN (raw) | Yes (`Lzfse.decompressLzvn`, `LzfseCodecs.LZVN`) | No |
 
 Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read them with
@@ -77,7 +77,6 @@ Refused on read:
 - LHA: `-lh3-` members are listed, but a read fails (no permissively licensed description or
   decoder of it was found). Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
   with their MacBinary header.
-- LZFSE: decode only; there is no encoder.
 - RPM: signatures are not verified, and SHA-384, SHA-512 and other file digests go unchecked.
   Payload compressors other than gzip, bzip2, xz, LZMA and zstd, and payload formats other than
   cpio (delta RPMs) are refused. `%ghost` files are in no payload and are not listed.

@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.codec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseCodecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -19,7 +20,9 @@ import kotlin.test.assertFailsWith
 /**
  * LZFSE and LZVN, decoded from streams that Apple's `lzfse -encode` (lzfse 1.0) wrote: "hello"
  * (a raw `bvx-` block), [sample] (2000, 1) (an LZVN `bvxn` block), [sample] (16000, 2) (an
- * LZFSE `bvx2` block) and 70,000 zeros (an LZFSE block whose literal payload is empty).
+ * LZFSE `bvx2` block) and 70,000 zeros (an LZFSE block whose literal payload is empty). The
+ * encoder writes those same bytes from the same inputs; LzfseInteropTest compares it with the
+ * tool on more.
  */
 @OptIn(ExperimentalEncodingApi::class)
 class LzfseTest {
@@ -151,7 +154,62 @@ class LzfseTest {
         }
     }
 
+    @Feature("lzfse", "encode")
+    @Test
+    fun theEncoderWritesWhatTheToolWrote() {
+        // Each fixture is lzfse -encode's output; the encoder picks the same block kinds by size.
+        assertContentEquals(raw, Lzfse.compress("hello".encodeToByteArray()))
+        assertContentEquals(lzvn, Lzfse.compress(sample(2000, 1)))
+        assertContentEquals(lzfse, Lzfse.compress(sample(16000, 2)))
+        assertContentEquals(zeros, Lzfse.compress(ByteArray(70_000)))
+        assertContentEquals(lzfse, LzfseCodecs.LZFSE.compress(sample(16000, 2)))
+        val out = ByteArrayBuilder(1024)
+        LzfseCodecs.LZFSE.encoder { b, o, n -> out.append(b, o, n) }.apply { write(sample(16000, 2)); finish() }
+        assertContentEquals(lzfse, out.takeByteArray())
+    }
+
+    @Feature("lzfse", "encode")
+    @Test
+    fun whatTheEncoderWritesDecodes() {
+        val random = Random(5)
+        val inputs = listOf(
+            ByteArray(0), byteArrayOf(1), ByteArray(7) { it.toByte() }, ByteArray(8) { it.toByte() },
+            sample(4095, 3), sample(4096, 3), random.nextBytes(3000), random.nextBytes(100_000),
+            // Over 40,000 literals and 10,000 matches, so several blocks; and matches longer than
+            // one (L, M, D) triple holds.
+            sample(400_000, 4) + random.nextBytes(50_000) + ByteArray(300_000) + sample(200_000, 4),
+        )
+        for (data in inputs) {
+            assertContentEquals(data, Lzfse.decompress(Lzfse.compress(data), ArchiveLimits.UNBOUNDED), "${data.size} B")
+            val raw = Lzfse.compressLzvn(data)
+            assertContentEquals(data, Lzfse.decompressLzvn(raw, ArchiveLimits.UNBOUNDED), "${data.size} B as LZVN")
+        }
+    }
+
+    @Feature("lzfse", "encode")
+    @Test
+    fun outputIsDeterministic() {
+        val random = Random(9)
+        val inputs = mapOf(
+            "words" to sample(300_000, 6),
+            "noise" to random.nextBytes(20_000),
+            "mixed" to sample(60_000, 7) + random.nextBytes(5_000) + ByteArray(250_000) + sample(60_000, 7),
+        )
+        val got = inputs.mapValues { (_, data) ->
+            val lzfse = Lzfse.compress(data)
+            val lzvn = Lzfse.compressLzvn(data)
+            "${lzfse.size}:${Crc32.of(lzfse).toString(16)}/${lzvn.size}:${Crc32.of(lzvn).toString(16)}"
+        }
+        assertEquals(GOLDEN, got, "golden")
+    }
+
     companion object {
+        private val GOLDEN = mapOf(
+            "words" to "60302:78c47522/81706:ad4fc980",
+            "noise" to "20330:ff7bfaec/20169:5aa469c2",
+            "mixed" to "30118:baf9fa1a/39701:121ffd01",
+        )
+
         private val WORDS = listOf(
             "archive", "kodec", "stream", "block", "literal", "match", "distance", "table", "state",
             "symbol", "window", "header", "payload", "entropy", "finite", "lzfse", "lzvn", "apple",

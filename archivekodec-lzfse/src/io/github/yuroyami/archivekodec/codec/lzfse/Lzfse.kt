@@ -3,9 +3,11 @@ package io.github.yuroyami.archivekodec.codec.lzfse
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -15,14 +17,15 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
- * Apple's LZFSE and LZVN, decode only, ported from the reference implementation
- * (`lzfse 1.0`, BSD-3-Clause). An LZFSE stream is a sequence of raw (`bvx-`), LZFSE (`bvx1`,
- * `bvx2`) and LZVN (`bvxn`) blocks ending with `bvx$`; concatenated streams are decoded one
- * after another. LZVN alone is the raw coder of Apple's compressed files, ending with its
- * end-of-stream opcode.
+ * Apple's LZFSE and LZVN, ported from the reference implementation (`lzfse 1.0`,
+ * BSD-3-Clause). An LZFSE stream is a sequence of raw (`bvx-`), LZFSE (`bvx1`, `bvx2`) and LZVN
+ * (`bvxn`) blocks ending with `bvx$`; concatenated streams are decoded one after another. LZVN
+ * alone is the raw coder of Apple's compressed files, ending with its end-of-stream opcode.
  *
  * Decoding streams with a 256 KiB window, since no match reaches further back, and holds one
  * block's payload at a time: about 3.4 MiB, declared against [ArchiveLimits.maxDecoderMemory].
+ * Encoding ([compress]) writes the bytes `lzfse -encode` writes, as one stream; it works on the
+ * whole input, which it holds with the output and about 760 KiB of tables.
  */
 public object Lzfse {
     /** The codec id of LZFSE streams, `lzfse`. */
@@ -79,6 +82,25 @@ public object Lzfse {
         return out.take()
     }
 
+    /**
+     * Encode [data] as one LZFSE stream, byte for byte as `lzfse -encode` (lzfse 1.0) writes it:
+     * input under 8 bytes as a raw block, under 4 KiB as one LZVN block when that is smaller, and
+     * otherwise as LZFSE `bvx2` blocks of up to 10,000 matches and 40,000 literals.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the output cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    public fun compress(data: ByteArray): ByteArray = LzfseEncoder.encode(data)
+
+    /**
+     * Encode [data] as one raw LZVN stream, ending with the end-of-stream opcode, as the
+     * reference's `lzvn_encode_buffer` writes it for Apple's compressed files.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the output cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    public fun compressLzvn(data: ByteArray): ByteArray = LzvnEncoder.encode(data)
+
     private fun decodeAll(input: SourceBuffer, out: LzOutput, limits: ArchiveLimits) {
         val decoder = LzfseDecoder(input, out, limits)
         do decoder.decodeStream() while (!input.atEnd())
@@ -104,24 +126,45 @@ internal object LzvnDecoding : Decoder {
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Lzfse.decompressLzvn(data, limits)
 }
 
+internal object LzfseEncoding : Encoder {
+    override val id: CodecId get() = Lzfse.ID
+    override fun compress(data: ByteArray): ByteArray = Lzfse.compress(data)
+}
+
+internal object LzvnEncoding : Encoder {
+    override val id: CodecId get() = Lzfse.LZVN_ID
+    override fun compress(data: ByteArray): ByteArray = Lzfse.compressLzvn(data)
+}
+
+internal object LzfseCodec : Codec, Decoder by LzfseDecoding, Encoder by LzfseEncoding {
+    override val id: CodecId get() = Lzfse.ID
+}
+
+internal object LzvnCodec : Codec, Decoder by LzvnDecoding, Encoder by LzvnEncoding {
+    override val id: CodecId get() = Lzfse.LZVN_ID
+}
+
 /**
- * The decoders of `archivekodec-lzfse`, for a consumer that depends on this module alone.
+ * The codecs of `archivekodec-lzfse`, for a consumer that depends on this module alone.
  * [register] adds them to a registry.
  */
 public object LzfseCodecs {
-    /** LZFSE streams (`lzfse -encode`, XAR's `application/x-lzfse`, UDIF `ULFO` chunks). */
+    /**
+     * LZFSE streams (`lzfse -encode`, XAR's `application/x-lzfse`, UDIF `ULFO` chunks). Encoding
+     * writes what `lzfse -encode` writes; a streaming encoder keeps the input until it finishes.
+     */
     @JvmStatic
-    public val LZFSE: Decoder get() = LzfseDecoding
+    public val LZFSE: Codec get() = LzfseCodec
 
     /** Raw LZVN streams, as in Apple's compressed files. */
     @JvmStatic
-    public val LZVN: Decoder get() = LzvnDecoding
+    public val LZVN: Codec get() = LzvnCodec
 
-    /** Every decoder of this module: LZFSE, LZVN. */
+    /** Every codec of this module: LZFSE, LZVN. */
     @JvmStatic
-    public val ALL: List<Decoder> get() = listOf(LZFSE, LZVN)
+    public val ALL: List<Codec> get() = listOf(LZFSE, LZVN)
 
-    /** [registry] with the LZFSE and LZVN decoders added. */
+    /** [registry] with the LZFSE and LZVN codecs added. */
     @JvmStatic
-    public fun register(registry: CodecRegistry): CodecRegistry = registry.withDecoder(LZFSE).withDecoder(LZVN)
+    public fun register(registry: CodecRegistry): CodecRegistry = registry.with(LZFSE).with(LZVN)
 }

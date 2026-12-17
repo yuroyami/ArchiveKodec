@@ -67,9 +67,9 @@ Microsoft's [MS-XCA] Open Specification. The LZO1X-1 and LZO1X-999 encoders (arc
 are written from the LZO1X format, with the LZO library and lzop (GPL-2.0-or-later) read as a
 description only; no code was taken. One lzop 1.04 output block is a test fixture.
 
-The LZFSE and LZVN decoders (archivekodec-lzfse) are ported from Apple's lzfse reference
-implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice is retained in
-LzfseDecoder.kt and Lzvn.kt.
+The LZFSE and LZVN decoders and encoders (archivekodec-lzfse) are ported from Apple's lzfse
+reference implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice is
+retained in LzfseDecoder.kt, and Lzvn.kt, LzfseEncoder.kt and LzvnEncoder.kt refer to it.
 
 The LHA decoders and header parsing (archivekodec-lha) are ported from lhasa (ISC, Copyright (c)
 2011-2025 Simon Howard); its notice is retained in LhaDecoders.kt and LhaReader.kt. The PMarc
