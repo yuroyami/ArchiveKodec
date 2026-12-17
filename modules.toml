@@ -186,7 +186,7 @@ packages = ["archive.xar"]
 dir = "archivekodec-lha"
 pom = "ArchiveKodec LHA"
 jvm = "io.github.yuroyami.archivekodec.lha"
-description = "The LHA/LZH reader for ArchiveKodec: -lh0-, -lh1-, -lh4- to -lh7-, -lhx-, -lk7-, -lzs-, -lz4-, -lz5- and -pm0- members, header levels 0 to 3, CRC-16 checks. kotlin-stdlib only."
+description = "The LHA/LZH reader and writer for ArchiveKodec: reads -lh0-, -lh1-, -lh4- to -lh7-, -lhx-, -lk7-, -lzs-, -lz4-, -lz5- and -pm0- members at header levels 0 to 3; writes -lh5-, -lh6-, -lh7- and stored members at levels 0 to 2. CRC-16 checks. kotlin-stdlib only."
 depends = ["archive-api"]
 packages = ["archive.lha"]
 

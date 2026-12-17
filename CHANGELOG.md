@@ -2,6 +2,14 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `LhaWriter` writes LHA archives (design/stage-6-symmetry.md, step 13c) from
+  `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, as LHa for UNIX writes them: `-lh5-`
+  (the default), `-lh6-` and `-lh7-` members from a new LZ77 and static Huffman encoder written
+  from the format (Lhasa has no encoder), `-lh0-` when a method does not shrink a member, per
+  archive or per entry; header levels 2 (the default), 1 and 0 with the Unix extensions;
+  directories and symbolic links (`name|target`), modes, uid and gid, owner and group names,
+  modification times and CRC-16 checks. No clock is read. Lhasa 0.4.0's `lha t` and `lha x` and
+  bsdtar 3.7.2 test and extract the archives at every method and level.
 - Added: `XarWriter` writes XAR archives (design/stage-6-symmetry.md, step 13b) from
   `EntrySpec` lists, to a `ByteArray` or a `ByteSink`: member data stored, zlib
   (`application/x-gzip`, the default, as `xar -c`), bzip2, xz or LZFSE, per archive or per

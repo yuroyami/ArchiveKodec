@@ -307,4 +307,16 @@ and D5 (the reference tool reads it in the differential lane).
   tests and extracts stored, gzip and bzip2 archives with every checksum, but refuses any entry
   that is not a file or directory and does not decode XML entities in names, whoever wrote the
   archive. LZFSE members are read back by `XarReader` alone.
-- Left: step 13c to 13f (writers for LHA, RPM, HFS+ and DMG) and step 14, close.
+- Step 13c is done: `LhaWriter.writeEntries`, to a `ByteArray` or a `ByteSink`. The encoder
+  (`LhaEncoder`) is new: hash chains over the window with one step of lazy matching, blocks of
+  16384 symbols, code lengths from the package-merge builder limited to 15 bits, canonical codes
+  in the order Lhasa's tree builder assigns them, and the single-symbol form for a code with one
+  symbol; at `-lh7-` its output is a little smaller than `gzip -9`'s on the docs' text and on
+  an x86 binary (`-lh5-`'s 8 KiB window costs about 8% on the text). A member the method does not shrink
+  is stored, as `lha` does. Level 2 headers carry the common header's CRC-16 and pad a length
+  whose low byte is zero; symbolic links are `name|target` split at the last `/`, as LHa for
+  UNIX splits them. Lhasa 0.4.0 (`lha t`, `lha x`) and bsdtar 3.7.2 test and extract every method
+  at every level, and 7-Zip 23.01 extracts them in the differential lane. A full klib build for
+  the ABI dumps found that `truncateAt` (step 12) lacked its `ExperimentalForeignApi` opt-in on
+  Apple and Linux; fixed.
+- Left: step 13d to 13f (writers for RPM, HFS+ and DMG) and step 14, close.

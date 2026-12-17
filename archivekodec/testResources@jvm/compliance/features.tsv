@@ -215,6 +215,7 @@ lha	links	Directories and symbolic links
 lha	lh2	-lh2- members (adaptive Huffman, 8 KiB window)
 lha	lh3	-lh3- members
 lha	pm	PMarc's -pm1- and -pm2- members
+lha	write	Write -lh5-, -lh6-, -lh7- and stored members at header levels 0 to 2, with directories, symbolic links, modes, owners and times
 rpm	header	Lead, signature and main headers; the file list from the header, header SHA-256 or SHA-1 checked
 rpm	compressors	gzip, bzip2, xz, LZMA, zstd and stored cpio payloads
 rpm	stripped-cpio	rpm 4.12's stripped cpio (07070X) for files of 4 GiB or more

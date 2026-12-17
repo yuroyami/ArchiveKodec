@@ -22,3 +22,43 @@ public final class io/github/yuroyami/archivekodec/archive/lha/LhaReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/lha/LhaReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/lha/LhaWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter;
+	public static final field LH5 Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field LH6 Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field LH7 Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
+}
+
+public final class io/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public final fun getHeaderLevel ()I
+	public final fun getMethod ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+	public final fun getHeaderLevel ()I
+	public final fun getMethod ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun setHeaderLevel (I)V
+	public final fun setMethod (Lio/github/yuroyami/archivekodec/codec/CodecId;)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/lha/LhaWriter$Options;
+}
+
