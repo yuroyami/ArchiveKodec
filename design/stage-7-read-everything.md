@@ -192,7 +192,7 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   against `bsdtar -x`) and `archivekodec-lha` (`-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`,
   `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, `-pm0-`, header levels 0 to 3, ported from lhasa; 192 of
   lhasa's 218 test archives match `lha x`, the rest refused by design or differing only in
-  MacBinary wrapping). Left: LHA `-lh3-`, RPM and DMG.
+  MacBinary wrapping). Left: LHA `-lh3-`.
 - LHA `-pm1-` and `-pm2-` are done, ported from lhasa's `pm1_decoder.c` and `pm2_decoder.c`; every
   PMarc archive in lhasa's suite matches `lha x`. `-lh2-` is ported from compcol (MIT, written
   clean-room from a description); lhasa cannot read it, so UNLHA32's `lh2.lzh` is checked by its
@@ -208,3 +208,13 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   and 7-Zip both extract. About 15,000 damaged archives raised nothing but `ArchiveException`.
   Left: RAR 1.5 and 2.0 encryption, the RGB and Itanium filters on real archives (they run
   through the VM, but no fixture uses them), and RAR5 encrypted volume sets (no fixture).
+- Step 10, second part, is done: `archivekodec-rpm` (header listing, gzip, bzip2, xz, LZMA, zstd
+  and stored payloads through the cpio module's stream parser, stripped cpio, file and header
+  digests; exact against `rpm2cpio | cpio -idm` on everything rpmbuild 4.18 writes, a 4 GiB file
+  included) and `archivekodec-dmg` (UDIF chunks of every type, decoded one at a time; HFS+ and
+  HFSX volumes with resource forks, hard links, extended attributes and `decmpfs` zlib, LZVN and
+  LZFSE files; exact against `dmg2img` and `7z x` but where 7-Zip leaves hard links empty or
+  cannot read LZFSE). No installed tool writes HFS+ files on Linux, so a test-only writer makes
+  the volumes (`fsck.hfsplus` accepts them). About 84,000 damaged packages, images and volumes
+  raised nothing but `ArchiveException`. Left: APFS, encrypted and sparse images, HFS journal
+  replay, HFS (Mac OS Standard).

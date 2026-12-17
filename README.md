@@ -118,7 +118,8 @@ pages: [Java](docs/java.md), [Swift](docs/swift.md) and
 - **Image and e-book codecs:** LZW (PDF, TIFF and GIF), PackBits and PalmDOC in both
   directions, and MOBI's HUFF/CDIC decode.
 - **Archives, read and write:** ZIP and ZIP64, TAR, GNU ar and cpio.
-- **Archives, read only:** 7z, RAR4 and RAR5, ISO 9660 and UDF, CAB, WIM, SquashFS, XAR and LHA.
+- **Archives, read only:** 7z, RAR4 and RAR5, ISO 9660 and UDF, CAB, WIM, SquashFS, XAR, LHA,
+  RPM, Apple disk images (DMG) and HFS+.
 - **Apple codecs, decode only:** LZFSE and LZVN.
 - **Checksums:** CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32.
 - **Encryption:** WinZip AES read and write, ZipCrypto and 7z AES read, on every target

@@ -14,7 +14,9 @@ import io.github.yuroyami.archivekodec.archive.RandomAccessSource
  * [RandomAccessSource], and returns the matching [ArchiveFormat]. ISO 9660's signature is
  * at byte 32769: the source overload reads those 5 bytes too when the first 512 are zeros
  * or end in a boot signature, and the header overload finds it only in a header at least
- * 32774 bytes long. Raw Snappy and
+ * 32774 bytes long. Likewise HFS+'s signature at byte 1024, read when the first 512 bytes are
+ * zeros or HFS boot blocks, and a DMG's trailer, read when the first bytes can start a disk
+ * image. Raw Snappy and
  * Brotli have no identifying magic bytes. LZMA-alone headers are too weak to
  * identify reliably here, so this object never returns BROTLI or LZMA.
  * SNAPPY identifies the standard framed stream header. A match identifies a format

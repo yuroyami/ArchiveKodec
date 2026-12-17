@@ -50,6 +50,9 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
 | XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
 | LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh2-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`, `-pm1-` and `-pm2-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
+| RPM (`.rpm`, `.src.rpm`) | Package formats 3 and 4: the file list from the main header (compressed or old file names, 64-bit sizes), with the header's SHA-256 or SHA-1 checked; cpio payloads (newc, crc and rpm 4.12's stripped `07070X`) compressed with gzip, bzip2, xz, LZMA or zstd, or stored; MD5, SHA-1 and SHA-256 file digests; symbolic and hard links, devices listed; `readEach` reads in one decode | No |
+| DMG (UDIF `.dmg`) | Zero, raw, ADC, zlib, bzip2, LZFSE and LZMA (xz) chunks, decoded one at a time; the files of the largest HFS+ or HFSX partition, else every partition as a raw image (`0.name.ext`) with its CRC-32 checked | No |
+| HFS+ and HFSX volume images | Plain or in an HFS wrapper, any block size; the catalog and extents overflow files; data forks, resource forks as `file:rsrc` entries, hard and symbolic links, inline extended attributes, owners, modes and dates; `decmpfs` files compressed with zlib, LZVN or LZFSE, inline or in the resource fork | No |
 | RAR4 and RAR5 | Stored members of both; RAR 1.5 and 2.0 compressed members, with RAR 2.0's multimedia (audio) compression; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid archives; RAR 3.x AES-128 and RAR5 AES-256 encryption of members and of headers (`-hp`), with RAR5's password check; volume sets (`name.part1.rar`, ... or `name.rar`, `name.r00`, ...), members split across volumes read through `ArchiveOpenOptions.volumes`; CRC checks | No |
 
 Refused on read:
@@ -71,6 +74,17 @@ Refused on read:
   decoder of it was found). Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
   with their MacBinary header.
 - LZFSE: decode only; there is no encoder.
+- RPM: signatures are not verified, and SHA-384, SHA-512 and other file digests go unchecked.
+  Payload compressors other than gzip, bzip2, xz, LZMA and zstd, and payload formats other than
+  cpio (delta RPMs) are refused. `%ghost` files are in no payload and are not listed.
+- DMG: APFS, FAT and other file systems are not read: their partitions are listed as raw
+  images. Encrypted images, sparse images and bundles, and images without an XML property list
+  (before Mac OS X 10.2) are refused. An image whose first chunk is raw data starting with none
+  of the bytes the sniffer looks for is not sniffed; name the format `dmg` to open it.
+- HFS+: the journal is not replayed, and the journal files and private folders are not listed.
+  `decmpfs` types other than 1, 3, 4, 7, 8, 11 and 12 are listed, but a read fails. Extended
+  attributes stored in extents are not read. HFS (Mac OS Standard) volumes are refused.
+  Directory hard links (Time Machine) are listed as empty folders.
 
 ArchiveKodec reads RAR from RARLAB's published format description, and RAR 1.5 to 2.9
 compression and RAR 3.x encryption from The Unarchiver's XADMaster (used with its copyright
@@ -85,7 +99,7 @@ ArchiveKodec.sniff(source)     // reads the first 512 bytes of a RandomAccessSou
 ```
 
 The sniffer recognizes ZIP, TAR, ar, cpio, gzip, zlib, bzip2, xz, zstd, LZ4, 7z, RAR,
-ISO 9660, CAB, WIM, SquashFS, XAR, LHA and framed Snappy. It never returns brotli or LZMA, because raw
+ISO 9660, CAB, WIM, SquashFS, XAR, LHA, RPM, DMG, HFS+ and framed Snappy. It never returns brotli or LZMA, because raw
 Snappy and brotli have no signature and an LZMA header is not reliable.
 
 - A match is evidence of the format, not a full check. The reader or codec checks the rest.
@@ -93,6 +107,13 @@ Snappy and brotli have no signature and an LZMA header is not reliable.
   only when the first 512 bytes are all zero or end in an MBR boot signature, as ISO images
   do. UDF-only images are named ISO9660 by their `BEA01` volume recognition sequence at the
   same offset.
+- HFS+ keeps its `H+` or `HX` signature at byte 1024. A source sniff reads it only when the
+  first 512 bytes are all zero or start with the `LK` boot block signature, and before TAR, which
+  would take the zeros for an empty archive.
+- A DMG is known by the `koly` trailer in its last 512 bytes. A source sniff reads it first,
+  before any other rule, but only when the first bytes can start a disk image's first chunk:
+  zeros, a master boot record or driver descriptor map, a zlib, bzip2, xz, LZMA or LZFSE
+  stream, or a first byte of 0x80 or more (an ADC literal run or x86 boot code).
 - A complete TAR header with a valid checksum wins over short signatures, also when a member
   name looks like another format. A complete zero record is an empty TAR.
 - LHA has no magic number: a method such as `-lh5-` at byte 2 and a header level of 0 to 3 at

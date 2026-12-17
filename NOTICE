@@ -78,6 +78,16 @@ The XAR reader (archivekodec-xar) is written from the XAR format as libarchive's
 archive_read_support_format_xar.c (BSD-2-Clause) and Apple's xar describe it, read as a
 description only; no code was taken. Its MD5 is written from RFC 1321.
 
+The RPM reader (archivekodec-rpm) is written from the RPM file format and header tags as rpm's
+documentation describes them (rpm is GPL-2.0-or-later), read as a description only; no code was
+taken. Its MD5 is the XAR reader's, written from RFC 1321.
+
+The DMG and HFS+ readers (archivekodec-dmg) are written from Apple's Technical Note TN1150 (HFS
+Plus Volume Format) and the UDIF layout as libdmg-hfsplus (GPL-3.0) describes it, read as a
+description only; no code was taken, ADC included. The test-only HFS+ writer follows hfsprogs'
+hfs_format.h (APSL-2.0, Apple's diskdev_cmds 540.1) for the hard-link chain fields, read as a
+description only.
+
 The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
 format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,
 and no code was taken. The same holds for cabinet sets: how folders continued across cabinets

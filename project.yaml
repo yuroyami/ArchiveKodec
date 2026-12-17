@@ -25,6 +25,8 @@ modules:
   - archivekodec-lzfse
   - archivekodec-xar
   - archivekodec-lha
+  - archivekodec-rpm
+  - archivekodec-dmg
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm

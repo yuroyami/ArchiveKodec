@@ -4,9 +4,12 @@ import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
+import io.github.yuroyami.archivekodec.archive.dmg.DmgReader
+import io.github.yuroyami.archivekodec.archive.dmg.HfsReader
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.archive.lha.LhaReader
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
+import io.github.yuroyami.archivekodec.archive.rpm.RpmReader
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
@@ -21,16 +24,21 @@ import kotlin.jvm.JvmField
  */
 public object Formats {
     /**
-     * Built-in header rules; TAR, ZIP, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM, SquashFS, XAR
-     * and LHA readers, with ZIP's footer search as a fallback; and the compression layers that
-     * [ArchiveKodec.open] removes, one at most: gzip, bzip2,
+     * Built-in header rules; DMG (by its trailer), ISO 9660, HFS+, TAR, ZIP, ar, cpio, 7z, RAR,
+     * CAB, WIM, SquashFS, XAR, RPM and LHA readers, with ZIP's footer search as a fallback;
+     * and the compression layers that [ArchiveKodec.open] removes, one at most: gzip, bzip2,
      * xz, lzip, Unix compress, lzop, zstd, LZ4 and framed Snappy. A zlib stream is detected
      * but not opened. LZMA and BROTLI never sniff automatically, but can be replaced and
      * selected explicitly by id.
      */
     @JvmField
     public val REGISTRY: FormatRegistry = FormatRegistry.of(
+        // A disk image is known by its trailer; its first bytes are those of a chunk, which
+        // can pass for zlib, an ISO 9660 image or anything else, so it comes first.
+        DmgReader.FORMAT,
         IsoReader.FORMAT,
+        // An HFS+ volume's signature sits at byte 1024 after zeros that pass for an empty TAR.
+        HfsReader.FORMAT,
         TarReader.FORMAT,
         Layers.GZIP,
         // The facade reads every method it has a codec for, not only each format's own.
@@ -44,6 +52,7 @@ public object Formats {
         SquashfsReader.FORMAT,
         WimReader.FORMAT,
         XarReader.FORMAT,
+        RpmReader.FORMAT,
         // LHA's signature sits at byte 2 and is short, so it comes after every longer one; its
         // first two bytes can pass for a zlib header, so before zlib.
         LhaReader.FORMAT,

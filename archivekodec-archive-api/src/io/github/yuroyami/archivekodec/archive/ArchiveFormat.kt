@@ -84,6 +84,12 @@ public class ArchiveFormat @Throws(IllegalArgumentException::class) public const
         @JvmField public val XAR: ArchiveFormat = ArchiveFormat("xar")
         /** LHA/LZH (`.lzh`, `.lha`): LHarc members with `-lh?-` and `-lz?-` methods. */
         @JvmField public val LHA: ArchiveFormat = ArchiveFormat("lha")
+        /** RPM package (`.rpm`, `.src.rpm`): a header listing the files over a compressed cpio payload. */
+        @JvmField public val RPM: ArchiveFormat = ArchiveFormat("rpm")
+        /** Apple disk image (`.dmg`, UDIF): partitions of compressed chunks, listed with the files of HFS+ ones. */
+        @JvmField public val DMG: ArchiveFormat = ArchiveFormat("dmg")
+        /** HFS+ or HFSX volume image (Mac OS Extended), plain or in an HFS wrapper. */
+        @JvmField public val HFS: ArchiveFormat = ArchiveFormat("hfs")
         /** The inspected bytes do not identify a recognized format. */
         @JvmField public val UNKNOWN: ArchiveFormat = ArchiveFormat("unknown")
     }

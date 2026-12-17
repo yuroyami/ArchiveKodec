@@ -189,3 +189,19 @@ jvm = "io.github.yuroyami.archivekodec.lha"
 description = "The LHA/LZH reader for ArchiveKodec: -lh0-, -lh1-, -lh4- to -lh7-, -lhx-, -lk7-, -lzs-, -lz4-, -lz5- and -pm0- members, header levels 0 to 3, CRC-16 checks. kotlin-stdlib only."
 depends = ["archive-api"]
 packages = ["archive.lha"]
+
+[rpm]
+dir = "archivekodec-rpm"
+pom = "ArchiveKodec RPM"
+jvm = "io.github.yuroyami.archivekodec.rpm"
+description = "The RPM package reader for ArchiveKodec: lead, signature and header, with the cpio payload compressed by gzip, bzip2, xz, LZMA or zstd, stripped cpio for large files, and file digest checks. kotlin-stdlib only."
+depends = ["archive-api", "unix", "flate", "bzip2", "lzma", "zstd"]
+packages = ["archive.rpm"]
+
+[dmg]
+dir = "archivekodec-dmg"
+pom = "ArchiveKodec DMG"
+jvm = "io.github.yuroyami.archivekodec.dmg"
+description = "The Apple disk image (UDIF .dmg) reader for ArchiveKodec: zero, raw, ADC, zlib, bzip2, LZFSE and LZMA chunks, the partition images, and the files of HFS+ partitions and plain HFS+ images. kotlin-stdlib only."
+depends = ["archive-api", "flate", "bzip2", "lzma", "lzfse"]
+packages = ["archive.dmg"]

@@ -12,7 +12,7 @@ reader takes one.
 | `maxUncompressedBytes` | 2 GiB | The output of one decode or one entry read |
 | `maxCompressionRatio` | 10,000 | Output bytes for each input byte |
 | `maxEntries` | 100,000 | The entries of one listing |
-| `maxSegments` | 100,000 | The segments of one initramfs listing |
+| `maxSegments` | 100,000 | The segments of one initramfs listing, the chunks of a DMG partition, the extents of an HFS+ fork |
 | `maxDecoderMemory` | 256 MiB | Memory that a header asks a decoder to allocate, and the phrases a HuffCdic decoder keeps |
 | `rejectUnsafeNames` | `true` | Whether a listing refuses unsafe entry names |
 
@@ -93,6 +93,10 @@ checked before that memory is allocated:
 - the windows of LHA members (4 KiB for `-lh1-` up to 1 MiB for `-lhx-`) and of LZFSE
   streams, which also hold a block's payload: about 3.4 MiB in all;
 - the table of contents of a XAR archive, which is held whole;
+- the signature and main headers of an RPM package, which are held whole;
+- the property list of a DMG image, held whole, and each chunk, decoded whole: its packed and
+  its decoded size (1 MiB as `hdiutil` writes them, at most 64 MiB);
+- the inline extended attributes of an HFS+ volume, which are held for the listing;
 - the dictionary window of a streamed xz, lzip or `.lzma` decode, and the window of a streamed
   zstd frame. A whole-array decode needs no window beyond its output, so it does not check them.
 
@@ -119,7 +123,8 @@ ArchiveKodec.open(source, limits).use { reader ->
 }
 ```
 
-`maxSegments` applies only to `InitramfsReader` and counts empty segments too.
+`maxSegments` applies to `InitramfsReader`, where it counts empty segments too, to the chunks
+of each DMG partition and to the extents of each HFS+ fork.
 
 ## What the limits do not cover
 

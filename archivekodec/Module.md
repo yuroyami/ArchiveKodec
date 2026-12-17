@@ -4,8 +4,8 @@ Compression codecs, archive readers and writers, and checksums, in pure common K
 
 The codecs are DEFLATE, Deflate64, gzip, zlib, bzip2, LZMA, LZMA2, xz, zstd, brotli, PPMd,
 LZ4 and Snappy, behind one `Codec` interface. `ArchiveReader` reads ZIP and ZIP64, TAR, ar,
-cpio, 7z, RAR, ISO 9660, CAB, WIM, SquashFS, XAR and LHA, and writers exist for ZIP, TAR, ar and
-cpio. Apple's LZFSE and LZVN decode.
+cpio, 7z, RAR, ISO 9660, CAB, WIM, SquashFS, XAR, LHA, RPM, DMG and HFS+, and writers exist for
+ZIP, TAR, ar and cpio. Apple's LZFSE and LZVN decode.
 The module also has CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32, a format sniffer and
 the `ArchiveLimits` checks. It does no file I/O and depends on `kotlin-stdlib` only.
 
@@ -18,8 +18,8 @@ for each codec family: `archivekodec-document` (LZW, PackBits, PalmDoc, HUFF/CDI
 `archivekodec-lzma` (LZMA, LZMA2, xz, lzip), `archivekodec-fast` (LZ4, Snappy, LZO) and
 `archivekodec-lzfse` (LZFSE and LZVN, decode only), and one
 module for each archive format: `archivekodec-zip`, `archivekodec-sevenzip`, `archivekodec-rar`,
-`archivekodec-iso`, `archivekodec-cab-wim`, `archivekodec-squashfs`, `archivekodec-xar` and
-`archivekodec-lha`, with
+`archivekodec-iso`, `archivekodec-cab-wim`, `archivekodec-squashfs`, `archivekodec-xar`,
+`archivekodec-lha`, `archivekodec-rpm` and `archivekodec-dmg` (DMG and HFS+), with
 `archivekodec-crypto-builtin` for their AES. This module keeps the facade: `ArchiveKodec`,
 `Codecs`, `Formats`, the sniffer and the layered readers. A consumer that needs only some of
 those can depend on them alone.

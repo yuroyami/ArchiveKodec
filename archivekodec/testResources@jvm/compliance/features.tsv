@@ -161,6 +161,25 @@ lha	links	Directories and symbolic links
 lha	lh2	-lh2- members (adaptive Huffman, 8 KiB window)
 lha	lh3	-lh3- members
 lha	pm	PMarc's -pm1- and -pm2- members
+rpm	header	Lead, signature and main headers; the file list from the header, header SHA-256 or SHA-1 checked
+rpm	compressors	gzip, bzip2, xz, LZMA, zstd and stored cpio payloads
+rpm	stripped-cpio	rpm 4.12's stripped cpio (07070X) for files of 4 GiB or more
+rpm	digests	MD5, SHA-1 and SHA-256 file digests
+rpm	links	Directories, symbolic links, hard links, devices; ghost files left out
+rpm	other-payloads	Payload compressors and formats other than these (drpm)
+dmg	chunks	Zero, raw, ADC, zlib, bzip2, LZFSE and LZMA (xz) chunks
+dmg	partitions	Partitions listed as raw images, with their CRC-32
+dmg	hfs	The files of an HFS+ or HFSX partition
+dmg	legacy	Images without an XML property list
+hfs	catalog	The catalog B-tree: folders, files, Unix modes, owners and dates
+hfs	extents	Forks of more than eight extents (extents overflow file)
+hfs	links	Hard links (iNode files), symbolic links
+hfs	resource-forks	Resource forks as file:rsrc entries
+hfs	xattrs	Extended attributes stored inline
+hfs	decmpfs	decmpfs-compressed files: zlib, LZVN and LZFSE, inline or in the resource fork
+hfs	hfsx-wrapper	HFSX volumes, HFS+ in an HFS wrapper, any block size
+hfs	decmpfs-other	Other decmpfs compression types
+hfs	hfs-standard	HFS (Mac OS Standard) volumes
 rar	rar4-stored	RAR4 stored members
 rar	rar29	RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine
 rar	rar5	RAR5 compression, delta, x86 and ARM filters
@@ -172,3 +191,5 @@ sniff	signatures	Name every signed format from its header
 sniff	iso-offset	ISO 9660's signature at byte 32769
 sniff	no-signature	Never name brotli, raw LZMA or raw Snappy
 sniff	udf	UDF's BEA01 volume recognition sequence at byte 32769
+sniff	hfs-offset	HFS+'s signature at byte 1024
+sniff	dmg-trailer	A DMG's koly trailer in its last 512 bytes

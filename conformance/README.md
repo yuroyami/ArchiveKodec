@@ -33,14 +33,14 @@ entry its reason. `ARCHIVEKODEC_CONFORMANCE_VERBOSE=1` prints what differs. CI r
 
 ## Status
 
-505 files are judged; 409 match.
+505 files are judged; 411 match.
 
 | Set | Files | Match |
 |---|---:|---:|
 | xz | 95 | 93 |
 | zstd | 6 | 6 |
 | brotli | 21 | 21 |
-| libarchive | 343 | 258 |
+| libarchive | 343 | 260 |
 | go | 32 | 26 |
 | cpython | 8 | 5 |
 
@@ -54,7 +54,6 @@ entry its reason. `ARCHIVEKODEC_CONFORMANCE_VERBOSE=1` prints what differs. CI r
 | 4 | libarchive refuses it and ArchiveKodec reads it: to investigate |
 | 4 | a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder |
 | 4 | name charset: bsdtar keeps the bytes, ArchiveKodec decodes them |
-| 3 | RPM is not implemented |
 | 3 | mtree is not implemented |
 | 2 | backslash separators: bsdtar turns them into '/', ArchiveKodec keeps the name as written |
 | 2 | to investigate |
@@ -68,6 +67,7 @@ entry its reason. `ARCHIVEKODEC_CONFORMANCE_VERBOSE=1` prints what differs. CI r
 | 1 | data before the ZIP (offsets not adjusted): rejected |
 | 1 | data after the end-of-central-directory record: rejected |
 | 1 | name charset: the reference keeps the bytes, ArchiveKodec decodes them |
+| 1 | a signature header that declares 2^31 tags: rpm refuses it too |
 | 1 | modified PAX 1.0 sparse header: to investigate |
 | 1 | two entries ArchiveKodec lists that bsdtar does not write: to investigate |
 | 1 | zisofs (compressed ISO files) is not decoded |

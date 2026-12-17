@@ -40,8 +40,11 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
 | [lha](#lha) | 8 | 1 | 0 |
+| [rpm](#rpm) | 5 | 1 | 0 |
+| [dmg](#dmg) | 3 | 1 | 0 |
+| [hfs](#hfs) | 7 | 2 | 0 |
 | [rar](#rar) | 7 | 0 | 0 |
-| [sniff](#sniff) | 4 | 0 | 0 |
+| [sniff](#sniff) | 6 | 0 | 0 |
 
 ## deflate
 
@@ -366,6 +369,40 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | -lh3- members | Refused | `LhaReaderTest.lh3MembersAreRefused` |
 | PMarc's -pm1- and -pm2- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.pmarcMembers` |
 
+## rpm
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Lead, signature and main headers; the file list from the header, header SHA-256 or SHA-1 checked | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.everyCompressorReadsTheSamePackage`, `RpmReaderTest.strippedCpioAndOldFileNames` |
+| gzip, bzip2, xz, LZMA, zstd and stored cpio payloads | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.everyCompressorReadsTheSamePackage` |
+| rpm 4.12's stripped cpio (07070X) for files of 4 GiB or more | Accepted | `RpmReaderTest.strippedCpioAndOldFileNames` |
+| MD5, SHA-1 and SHA-256 file digests | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.digestsAreChecked`, `RpmReaderTest.everyCompressorReadsTheSamePackage` |
+| Directories, symbolic links, hard links, devices; ghost files left out | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.everyCompressorReadsTheSamePackage`, `RpmReaderTest.strippedCpioAndOldFileNames` |
+| Payload compressors and formats other than these (drpm) | Refused | `RpmReaderTest.unknownCompressorsAndPayloadFormatsAreRefused` |
+
+## dmg
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Zero, raw, ADC, zlib, bzip2, LZFSE and LZMA (xz) chunks | Accepted | `DmgInteropTest.imagesConvertAsDmg2imgAndExtractAs7z`, `DmgInteropTest.lzfseChunksReadAsTheVolume`, `DmgReaderTest.everyChunkTypeReadsTheSameVolume`, and 1 more |
+| Partitions listed as raw images, with their CRC-32 | Accepted | `DmgInteropTest.imagesConvertAsDmg2imgAndExtractAs7z`, `DmgReaderTest.apfsPartitionsAreOnlyListedAsImages`, `DmgReaderTest.imagesWithoutHfsListTheirPartitions` |
+| The files of an HFS+ or HFSX partition | Accepted | `DmgInteropTest.imagesConvertAsDmg2imgAndExtractAs7z`, `DmgReaderTest.everyChunkTypeReadsTheSameVolume` |
+| Images without an XML property list | Refused | `DmgReaderTest.imagesWithoutAPropertyListAreRefused` |
+
+## hfs
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| The catalog B-tree: folders, files, Unix modes, owners and dates | Accepted | `DmgInteropTest.mkfsVolumesListNoFiles`, `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile`, and 1 more |
+| Forks of more than eight extents (extents overflow file) | Accepted | `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile` |
+| Hard links (iNode files), symbolic links | Accepted | `DmgReaderTest.hfsVolumesReadEveryFile` |
+| Resource forks as file:rsrc entries | Accepted | `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile` |
+| Extended attributes stored inline | Accepted | `DmgReaderTest.hfsVolumesReadEveryFile` |
+| decmpfs-compressed files: zlib, LZVN and LZFSE, inline or in the resource fork | Accepted | `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile` |
+| HFSX volumes, HFS+ in an HFS wrapper, any block size | Accepted | `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile` |
+| Other decmpfs compression types | Refused | `DmgReaderTest.unknownDecmpfsTypesAndPlainHfsAreRefused` |
+| HFS (Mac OS Standard) volumes | Refused | `DmgReaderTest.unknownDecmpfsTypesAndPlainHfsAreRefused` |
+
 ## rar
 
 | Feature | Status | Tests |
@@ -382,7 +419,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `LhaReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, and 3 more |
+| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `DmgReaderTest.sniffsAndOpens`, `LhaReaderTest.sniffsAndOpens`, and 5 more |
 | ISO 9660's signature at byte 32769 | Accepted | `IsoReaderTest.sniffsAtByte32769` |
 | Never name brotli, raw LZMA or raw Snappy | Accepted | `MagicTest.streamsWithoutASignatureAreNeverNamed` |
 | UDF's BEA01 volume recognition sequence at byte 32769 | Accepted | `IsoUdfZisofsTest.udfOnlyImagesAreListedFromTheirFileEntries` |
+| HFS+'s signature at byte 1024 | Accepted | `DmgReaderTest.sniffsAndOpens` |
+| A DMG's koly trailer in its last 512 bytes | Accepted | `DmgReaderTest.sniffsAndOpens` |

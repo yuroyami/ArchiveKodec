@@ -15,8 +15,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  * growth. These limits are per reader (listing) and per call (output, ratio): separate
  * calls do not add up. Pass an [ExtractionBudget] to a reader's read to cap the total
  * output of the reads that share it. Built-in readers apply [maxEntries] while listing
- * and use their policy as the default for each read. Initramfs listings and multi-volume archives also
- * apply [maxSegments]. No API opens archives
+ * and use their policy as the default for each read. Initramfs listings, multi-volume archives,
+ * DMG images and HFS+ volumes also apply [maxSegments]. No API opens archives
  * found inside other archives, so there is no nesting-depth setting.
  *
  * [rejectUnsafeNames] makes built-in readers run [PathGuard] on every listed name, and
@@ -52,8 +52,9 @@ public class ArchiveLimits private constructor(builder: Builder) {
     public val maxEntries: Int = builder.maxEntries
 
     /**
-     * Initramfs segment ceiling, including trailer-only empty segments, and the most volumes a
-     * multi-volume 7z or split ZIP may join. Default 100k. Other readers do not use it.
+     * Initramfs segment ceiling, including trailer-only empty segments, the most volumes a
+     * multi-volume 7z or split ZIP may join, the most chunks of a DMG partition and the most
+     * extents of an HFS+ fork. Default 100k. Other readers do not use it.
      */
     public val maxSegments: Int = builder.maxSegments
 

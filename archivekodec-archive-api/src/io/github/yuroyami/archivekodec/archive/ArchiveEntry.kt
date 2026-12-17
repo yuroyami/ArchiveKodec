@@ -155,8 +155,8 @@ public class ArchiveEntry private constructor(builder: Builder) {
 
     /**
      * Whether this member is a hard link to the earlier member named [linkTarget], whose
-     * data reading it returns. Only TAR, RAR5 and XAR record hard links this way; cpio and
-     * SquashFS hard links are listed as ordinary members sharing data.
+     * data reading it returns. Only TAR, RAR5 and XAR record hard links this way; cpio, RPM,
+     * SquashFS and HFS+ hard links are listed as ordinary members sharing data.
      */
     public val isHardLink: Boolean = builder.isHardLink
 
@@ -169,8 +169,9 @@ public class ArchiveEntry private constructor(builder: Builder) {
 
     /**
      * The [name] of the member whose alternate (named) data stream this entry is, or null for
-     * an ordinary member. Only the WIM reader lists such streams, as entries of type
-     * [EntryType.FILE] named `file:stream` after their member, listed right after it. Reading
+     * an ordinary member. The WIM reader lists such streams, and the DMG and HFS+ readers a
+     * file's resource fork as `file:rsrc`, as entries of type [EntryType.FILE] named
+     * `file:stream` after their member, listed right after it. Reading
      * one returns the stream's bytes. Extracting it as a file of that name writes the stream on
      * Windows (NTFS) and a separate file elsewhere; skip these entries to keep only the main data.
      */

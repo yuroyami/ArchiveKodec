@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Added: two modules, registered in the core's `Formats.REGISTRY` and the sniffer.
+  `archivekodec-rpm` reads RPM packages (`RpmReader`, `ArchiveFormat.RPM`): the file list from
+  the header, cpio payloads (newc and rpm 4.12's stripped cpio) compressed with gzip, bzip2, xz,
+  LZMA or zstd, or stored, header SHA-256/SHA-1 and MD5, SHA-1 and SHA-256 file digest checks,
+  checked against `rpm2cpio | cpio -idm`. `archivekodec-dmg` reads Apple disk images
+  (`DmgReader`, `ArchiveFormat.DMG`): UDIF zero, raw, ADC, zlib, bzip2, LZFSE and LZMA chunks,
+  with the files of an HFS+ partition, else the partitions as raw images, checked against
+  `dmg2img` and `7z x`; and HFS+ and HFSX volume images (`HfsReader`, `ArchiveFormat.HFS`):
+  resource forks as `file:rsrc` entries, hard and symbolic links, extended attributes and
+  `decmpfs` files compressed with zlib, LZVN or LZFSE. APFS is not read.
 - Added: the RAR reader reads RAR 1.5 and 2.0 compression (with RAR 2.0's multimedia
   compression), RAR 3.x AES-128 and RAR5 AES-256 encryption of members and headers (with the
   password from `ArchiveOpenOptions.password`; RAR5's password check tells a wrong password

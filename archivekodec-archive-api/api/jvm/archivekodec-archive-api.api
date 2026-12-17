@@ -120,7 +120,9 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveFormat {
 	public static final field COMPRESS Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field CPIO Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/ArchiveFormat$Companion;
+	public static final field DMG Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field GZIP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public static final field HFS Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field ISO9660 Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LHA Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LZ4 Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
@@ -128,6 +130,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveFormat {
 	public static final field LZMA Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LZOP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field RAR Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public static final field RPM Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field SEVEN_ZIP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field SNAPPY Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field SQUASHFS Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
