@@ -8,6 +8,7 @@
 // Library unique name: <io.github.yuroyami:archivekodec-ppmd>
 final enum class io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore : kotlin/Enum<io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore> { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore|null[0]
     enum entry CUT_OFF // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.CUT_OFF|null[0]
+    enum entry FREEZE // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.FREEZE|null[0]
     enum entry RESTART // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.RESTART|null[0]
 
     final val entries // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.entries|#static{}entries[0]
@@ -20,6 +21,8 @@ final enum class io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore : kotlin
 abstract interface io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats|null[0]
     abstract val cutOffs // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.cutOffs|{}cutOffs[0]
         abstract fun <get-cutOffs>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.cutOffs.<get-cutOffs>|<get-cutOffs>(){}[0]
+    abstract val freezes // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.freezes|{}freezes[0]
+        abstract fun <get-freezes>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.freezes.<get-freezes>|<get-freezes>(){}[0]
     abstract val restarts // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.restarts|{}restarts[0]
         abstract fun <get-restarts>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.restarts.<get-restarts>|<get-restarts>(){}[0]
 }
