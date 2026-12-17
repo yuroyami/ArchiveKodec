@@ -357,4 +357,21 @@ and D5 (the reference tool reads it in the differential lane).
   (the packaged `dmg2img` skips LZFSE chunks as it does `lzfse`-made ones); 7-Zip extracts the
   files of every compression, in the interop test and the differential lane. No `hdiutil` was
   available, so the layout follows the format notes, not a macOS-made image.
-- Left: step 14, close.
+- Step 14, close: done; Stage 6 is closed.
+  - `docs/formats.md` has no "No" outside RAR: LZVN's encode cell, the last one, now names
+    `Lzfse.compressLzvn`.
+  - The differential lane covers every writer: `DifferentialTest` has tar, cpio, ZIP, ar, 7z,
+    ISO 9660, CAB, WIM, SquashFS, XAR, LHA, RPM, HFS+/HFSX and DMG cases, each read by the
+    reference tools. The CI differential job now also runs every `*WriterInteropTest`, and
+    installs `cabextract` and `genisoimage` for the CAB and ISO ones. All 25 pass locally on
+    Ubuntu 24.04.
+  - Size budgets: the class-loading checks pass. The zlib probe loads only `archivekodec-base`
+    and `archivekodec-flate`, and the basic-ZIP probe only `archivekodec-zip`'s closure. zlib is
+    unchanged on every platform measured.
+  - zip and basic-zip grew by 3 KB in JS gzip, 9.8 KB in wasm and 28 KB native over the Stage 4
+    and 7 baseline. The cause is Stage 7's split-ZIP reading (`ConcatenatedSource`); no writer
+    is reached, as the bundles show. The new writers live in their modules, as D1 planned.
+  - The baseline was recorded again for JS, wasmJs and linuxX64 (`size-probes/README.md`). The
+    JVM row needs the Android SDK, which this environment has no licence acceptance for, so the
+    size-probe job's first run records it: copy the JVM sizes from its `sizes.json` artifact
+    into `baseline.json`.

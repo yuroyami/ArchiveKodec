@@ -189,9 +189,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zstd brotli lz4 lzip lzop ncompress p7zip-full \
             libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 binutils \
-            libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img
+            libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img cabextract genisoimage
       - name: Print each tool's package version
-        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img
+        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img cabextract genisoimage
       - name: Install the Android SDK for the project model
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Run each tool against ArchiveKodec, both ways
@@ -205,6 +205,7 @@ jobs:
           --include-classes 'io.github.yuroyami.archivekodec.archive.LhaFixturesTest'
           --include-classes 'io.github.yuroyami.archivekodec.archive.RpmInteropTest'
           --include-classes 'io.github.yuroyami.archivekodec.archive.DmgInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.*WriterInteropTest'
       - name: Hold each encoder to its Canterbury ratio target
         run: python3 scripts/compression-ratios.py --work "$RUNNER_TEMP/ratios" --corpus canterbury --check
 

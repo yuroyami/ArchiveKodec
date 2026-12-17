@@ -63,3 +63,20 @@ boundary a consumer can see.
 | zip | 84,136 | 52,976 | 172,293 | 804,200 |
 | basic-zip | 84,136 | 52,976 | 172,296 | 804,200 |
 | full | 552,452 | 283,950 | 732,102 | 2,547,952 |
+
+Recorded again at the close of Stage 6 (design/stage-6-symmetry.md, step 14) for JS, wasmJs and
+linuxX64; the JVM row is still the one before it, since R8 needs the Android SDK's `android.jar`,
+which the size-probe job installs. zip and basic-zip grow by 3 KB in JS gzip, 9.8 KB in wasm and
+28 KB native for Stage 7's split and byte-split ZIP reading (`ConcatenatedSource`,
+`VolumeResolver`): no writer class is reached. zlib is unchanged. The full probe grows by 25% in
+JS, 29% in wasm and 27% native: the encoders Stage 6 added to `Codecs.REGISTRY` (LZX, XPRESS and
+LZFSE among them), and the readers Stage 7
+added to `ArchiveKodec.open`. The full probe reaches no archive writer either.
+
+| Probe | JS, esbuild gzip | wasmJs, wasm-opt -Oz | linuxX64, stripped |
+|---|---:|---:|---:|
+| empty | 2,081 | 15,555 | 386,344 |
+| zlib | 14,173 | 33,891 | 447,016 |
+| zip | 59,523 | 191,088 | 866,856 |
+| basic-zip | 59,523 | 191,091 | 866,888 |
+| full | 516,180 | 1,269,243 | 4,219,600 |

@@ -2,6 +2,10 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: Stage 6 is closed (design/stage-6-symmetry.md, step 14). Every format and codec the
+  library reads is now written too, except RAR. The CI differential job runs every writer's
+  interop test against the reference tools. The size-probe baseline was recorded again: the
+  ZIP read probes grew by 3 KB in JS gzip for split-ZIP reading, and zlib is unchanged.
 - Added: `DmgWriter` writes Apple disk images (design/stage-6-symmetry.md, step 13f) as
   `hdiutil create` lays them out: `writeVolume` puts an `HfsWriter` volume in a GUID partition
   table (protective MBR, both GPTs, the volume from sector 40) or alone, and `writeImage` wraps
