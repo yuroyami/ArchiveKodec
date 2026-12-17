@@ -56,11 +56,31 @@ internal fun matchCount(d: ByteArray, a: Int, b: Int, limit: Int): Int {
 
 private const val SEARCH_STRENGTH = 8
 
-internal abstract class ZstdParser(protected val data: ByteArray, protected val params: ZstdParams) {
-    protected val window = 1 shl params.windowLog
+/**
+ * How far back matches reach: [window] bytes, and never before [floor]. With a dictionary before
+ * the input, the encoder lifts the window while the frame's output still fits its window, as
+ * zstd does, so that the whole dictionary stays in reach, and raises the floor past the
+ * dictionary once it does not.
+ */
+internal class MatchBounds(var window: Int) {
+    var floor = 0
 
     /** The oldest position a match at [pos] may reach. */
-    protected fun windowLow(pos: Int) = maxOf(0, pos - window)
+    fun low(pos: Int): Int = maxOf(floor, pos - window)
+}
+
+internal abstract class ZstdParser(
+    protected val data: ByteArray, protected val params: ZstdParams,
+    protected val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+) {
+    /** The oldest position a match at [pos] may reach. */
+    protected fun windowLow(pos: Int) = bounds.low(pos)
+
+    /**
+     * Index the dictionary data[[start] until [end]) before the first block, as
+     * ZSTD_loadDictionaryContent does, and resume indexing at [end].
+     */
+    open fun loadDictionary(start: Int, end: Int) { nextToUpdate = end }
 
     /** Parse data[[start] until [end]) into [store]. */
     abstract fun parse(store: SequenceStore, start: Int, end: Int)
@@ -89,7 +109,8 @@ internal abstract class ZstdParser(protected val data: ByteArray, protected val 
 }
 
 /** zstd's fast strategy: one hash table, positions examined in pairs, the step growing over misses. */
-internal class FastParser(data: ByteArray, params: ZstdParams) : ZstdParser(data, params) {
+internal class FastParser(data: ByteArray, params: ZstdParams, bounds: MatchBounds = MatchBounds(1 shl params.windowLog)) :
+    ZstdParser(data, params, bounds) {
     private val hlog = params.hashLog
     private val mls = params.minMatch.coerceIn(4, 7)
     private val table = IntArray(1 shl hlog) { -1 }
@@ -102,6 +123,21 @@ internal class FastParser(data: ByteArray, params: ZstdParams) : ZstdParser(data
         val iend = end - 8
         var ip = nextToUpdate
         while (ip + 3 < iend + 2) { table[hash(ip)] = ip; ip += 3 }
+    }
+
+    /** ZSTD_fillHashTable with ZSTD_dtlm_full: every third position, and the two after it where their cells are empty. */
+    override fun loadDictionary(start: Int, end: Int) {
+        val iend = end - 8
+        var ip = start
+        while (ip + 3 < iend + 2) {
+            table[hash(ip)] = ip
+            for (p in 1 until 3) {
+                val h = hash(ip + p)
+                if (table[h] == -1) table[h] = ip + p
+            }
+            ip += 3
+        }
+        nextToUpdate = end
     }
 
     override fun parse(store: SequenceStore, start: Int, end: Int) {
@@ -186,7 +222,8 @@ internal class FastParser(data: ByteArray, params: ZstdParams) : ZstdParser(data
 }
 
 /** zstd's dfast strategy: a table of 8-byte hashes and one of short hashes. */
-internal class DoubleFastParser(data: ByteArray, params: ZstdParams) : ZstdParser(data, params) {
+internal class DoubleFastParser(data: ByteArray, params: ZstdParams, bounds: MatchBounds = MatchBounds(1 shl params.windowLog)) :
+    ZstdParser(data, params, bounds) {
     private val longBits = params.hashLog
     private val shortBits = params.chainLog
     private val mls = params.minMatch.coerceIn(4, 7)
@@ -201,6 +238,23 @@ internal class DoubleFastParser(data: ByteArray, params: ZstdParams) : ZstdParse
         val iend = end - 8
         var ip = nextToUpdate
         while (ip + 2 <= iend) { hashSmall[hs(ip)] = ip; hashLong[hl(ip)] = ip; ip += 3 }
+    }
+
+    /** ZSTD_fillDoubleHashTable with ZSTD_dtlm_full: every third position, and the two after it in empty long-hash cells. */
+    override fun loadDictionary(start: Int, end: Int) {
+        val iend = end - 8
+        var ip = start
+        while (ip + 2 <= iend) {
+            for (i in 0 until 3) {
+                val curr = ip + i
+                if (curr + 8 > data.size) break
+                if (i == 0) hashSmall[hs(curr)] = curr
+                val h = hl(curr)
+                if (i == 0 || hashLong[h] == -1) hashLong[h] = curr
+            }
+            ip += 3
+        }
+        nextToUpdate = end
     }
 
     override fun parse(store: SequenceStore, start: Int, end: Int) {
@@ -302,28 +356,36 @@ internal interface MatchSearch {
     var offset: Int
     var nextToUpdate: Int
     fun find(ip: Int, end: Int): Int
+
+    /** Index the positions from [nextToUpdate] to [target], comparing no further than [end]. */
+    fun load(target: Int, end: Int)
 }
 
 /** zstd's hash chain: up to 2^searchLog candidates of the same hash, newest first. */
-internal class HashChain(private val data: ByteArray, params: ZstdParams) : MatchSearch {
+internal class HashChain(
+    private val data: ByteArray, params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+) : MatchSearch {
     private val hashLog = params.hashLog
     private val mls = params.minMatch.coerceIn(4, 6)
     private val head = IntArray(1 shl hashLog) { -1 }
     private val chain = IntArray(1 shl params.chainLog)
     private val chainMask = chain.size - 1
     private val attempts = 1 shl params.searchLog
-    private val window = 1 shl params.windowLog
     override var nextToUpdate = 0
     override var offset = 0
 
-    override fun find(ip: Int, end: Int): Int {
-        while (nextToUpdate < ip) {
+    override fun load(target: Int, end: Int) {
+        while (nextToUpdate < target) {
             val h = hashAt(data, nextToUpdate, hashLog, mls)
             chain[nextToUpdate and chainMask] = head[h]
             head[h] = nextToUpdate
             nextToUpdate++
         }
-        val low = maxOf(0, ip - window)
+    }
+
+    override fun find(ip: Int, end: Int): Int {
+        load(ip, end)
+        val low = bounds.low(ip)
         val minChain = if (ip > chain.size) ip - chain.size else 0
         var candidate = head[hashAt(data, ip, hashLog, mls)]
         var best = 3
@@ -348,14 +410,15 @@ internal class HashChain(private val data: ByteArray, params: ZstdParams) : Matc
  * A binary tree of earlier positions, sorted by the bytes that follow them, after zstd's bt
  * match finders: [best] for btlazy2, [allMatches] for the optimal parser.
  */
-internal class BinaryTree(private val data: ByteArray, private val params: ZstdParams) : MatchSearch {
+internal class BinaryTree(
+    private val data: ByteArray, private val params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+) : MatchSearch {
     private val hashLog = params.hashLog
     private val mls = params.minMatch.coerceIn(4, 6)
     private val head = IntArray(1 shl hashLog) { -1 }
     private val btMask = (1 shl (params.chainLog - 1)) - 1
     private val tree = IntArray(2 * (btMask + 1))
     private val compares = 1 shl params.searchLog
-    private val window = 1 shl params.windowLog
     override var nextToUpdate = 0
     override var offset = 0
 
@@ -377,7 +440,7 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
         var largerLength = 0
         var smallerSlot = 2 * (ip and btMask)
         var largerSlot = smallerSlot + 1
-        val low = maxOf(0, ip - window)
+        val low = bounds.low(ip)
         val btLow = if (btMask >= ip) 0 else ip - btMask
         var n = compares
         while (n-- > 0 && candidate >= low) {
@@ -409,6 +472,8 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
         return maxOf(positions, matchEnd - (ip + 8))
     }
 
+    override fun load(target: Int, end: Int) = update(target, end)
+
     fun update(target: Int, end: Int) {
         var idx = nextToUpdate
         while (idx < target) idx += insert(idx, end)
@@ -429,7 +494,7 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
         var largerLength = 0
         var smallerSlot = 2 * (ip and btMask)
         var largerSlot = smallerSlot + 1
-        val low = maxOf(0, ip - window)
+        val low = bounds.low(ip)
         val btLow = if (btMask >= ip) 0 else ip - btMask
         var n = compares
         while (n-- > 0 && candidate >= low) {
@@ -465,6 +530,7 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
         return bestLength
     }
 
+
     /**
      * Every match at [ip] longer than those before it, into [lengths] and [values] (offset
      * values: repeat offsets 1 to 3 or offset + 3), shortest first; returns how many.
@@ -474,7 +540,7 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
         update(ip, end)
         val minMatch = if (params.minMatch == 3) 3 else 4
         val sufficient = minOf(params.targetLength, OPT_NUM - 1)
-        val low = maxOf(0, ip - window)
+        val low = bounds.low(ip)
         var bestLength = lengthToBeat - 1
         var count = 0
         val first = if (ll0) 1 else 0
@@ -547,10 +613,20 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
 }
 
 /** zstd's greedy, lazy, lazy2 and btlazy2: the best match, or a better one 1 or 2 bytes later. */
-internal class LazyParser(data: ByteArray, params: ZstdParams, private val search: MatchSearch, private val depth: Int) : ZstdParser(data, params) {
+internal class LazyParser(
+    data: ByteArray, params: ZstdParams, private val search: MatchSearch, private val depth: Int,
+    bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+) : ZstdParser(data, params, bounds) {
     override var nextToUpdate: Int
         get() = search.nextToUpdate
         set(value) { search.nextToUpdate = value }
+
+    // ZSTD_insertAndFindFirstIndex and ZSTD_updateTree: every position but the last 8.
+    override fun loadDictionary(start: Int, end: Int) {
+        search.nextToUpdate = start
+        if (end - start > 8) search.load(end - 8, end)
+        search.nextToUpdate = end
+    }
 
     override fun parse(store: SequenceStore, start: Int, end: Int) {
         val ilimit = end - 8

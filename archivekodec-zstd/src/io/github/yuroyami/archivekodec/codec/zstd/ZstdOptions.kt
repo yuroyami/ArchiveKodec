@@ -16,6 +16,8 @@ import kotlin.jvm.JvmStatic
  *
  * - [longDistance] false: `zstd --long`, long-distance matching over a window of 128 MiB.
  *
+ * - [dictionary] null: `zstd -D`, a [ZstdDictionary] the frames may refer back to.
+ *
  * Without [longDistance] the window never passes 8 MiB, the most RFC 8878 asks a decoder to
  * support, so levels 20 to 22 differ from 19 only for inputs larger than that. Encoding holds the
  * input and the level's tables: a few MiB at most up to level 19.
@@ -36,6 +38,14 @@ public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
      */
     public val longDistance: Boolean = builder.longDistance
 
+    /**
+     * A dictionary, as `zstd -D dict`: its content primes the match finder, and a formatted
+     * dictionary's entropy tables and repeat offsets start the frame, which names its ID. Decode
+     * the frames with `ZstdCodecs.decoder(dictionary)` or `zstd -d -D dict`. Small inputs of the
+     * kind the dictionary was trained on gain the most.
+     */
+    public val dictionary: ZstdDictionary? = builder.dictionary
+
     init {
         require(level in LEVELS) { "zstd level $level is outside $LEVELS" }
     }
@@ -48,9 +58,13 @@ public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
         /** See [ZstdOptions.longDistance]; initially false. */
         public var longDistance: Boolean = false
 
+        /** See [ZstdOptions.dictionary]; initially null. */
+        public var dictionary: ZstdDictionary? = null
+
         internal constructor(source: ZstdOptions) : this() {
             level = source.level
             longDistance = source.longDistance
+            dictionary = source.dictionary
         }
 
         /** Snapshot the settings. */
@@ -62,13 +76,15 @@ public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
     public fun copy(configure: Builder.() -> Unit = {}): ZstdOptions = Builder(this).apply(configure).build()
 
     /** Compare every setting. */
-    override fun equals(other: Any?): Boolean = other is ZstdOptions && level == other.level && longDistance == other.longDistance
+    override fun equals(other: Any?): Boolean =
+        other is ZstdOptions && level == other.level && longDistance == other.longDistance && dictionary == other.dictionary
 
     /** Hash every setting. */
-    override fun hashCode(): Int = 31 * level + if (longDistance) 1 else 0
+    override fun hashCode(): Int = 31 * level + (if (longDistance) 1 else 0) + 961 * (dictionary?.hashCode() ?: 0)
 
     /** Describe every setting. */
-    override fun toString(): String = "ZstdOptions(level=$level, longDistance=$longDistance)"
+    override fun toString(): String =
+        "ZstdOptions(level=$level, longDistance=$longDistance" + (dictionary?.let { ", dictionary=$it" } ?: "") + ")"
 
     /** Defaults and builder-based construction. */
     public companion object {

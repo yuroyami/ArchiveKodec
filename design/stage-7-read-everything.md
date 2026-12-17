@@ -139,4 +139,15 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   inputs in the 7z reader. `SevenZipBcj2InteropTest` reads back archives `7z a -mf=BCJ2` writes
   (one file per folder, solid, and `-mx=1`). BCJ2 folders are decoded whole, as other folders
   with more than one packed stream are.
+- Step 4 (ZIP legacy methods) is done: Shrink, Reduce (factors 1 to 4) and Implode (both
+  windows, two or three trees) from APPNOTE 6.3.10, with Info-ZIP's `unshrink.c` and `explode.c`
+  consulted on the points the note leaves open. The reader decodes methods 1 to 6 itself, with any
+  registry. 147 members and raw streams from Apache Commons Compress and the Rust `zip` crate
+  (PKZIP, hwzip) decode with their CRC-32 and match UnZip and 7-Zip where those read them; a
+  test-only compressor covers the Implode flags and Reduce factors no fixture has; about 450,000
+  fuzz cases raised nothing but `ArchiveException`.
+- Step 5, zstd part, is done: dictionaries (formatted and raw content) for decoding, streamed or
+  whole, encoding at every level (within 2.7% smaller to 0.06% larger than `zstd -N -D`), and
+  `ZstdDictionary.train`, zstd's FastCover, which picks zstd's content on 9 of 10 test sets.
+  LZ4 dictionaries, PPMd freeze and brotli large window remain.
 

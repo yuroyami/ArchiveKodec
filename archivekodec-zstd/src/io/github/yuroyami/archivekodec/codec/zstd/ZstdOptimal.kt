@@ -37,9 +37,11 @@ private val BASE_OF_FREQS = intArrayOf(6, 2, 1, 1, 2, 3, 4, 4, 4, 3, 2, 1, 1, 1,
  * bytes is taken. [ultra] prices with fractional bits and never cuts the search short;
  * [ultra2] also parses the first block once to learn its statistics before parsing it again.
  */
-internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ultra: Boolean, private val ultra2: Boolean) :
-    ZstdParser(data, params) {
-    private var tree = BinaryTree(data, params)
+internal class OptimalParser(
+    data: ByteArray, params: ZstdParams, private val ultra: Boolean, private val ultra2: Boolean,
+    bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+) : ZstdParser(data, params, bounds) {
+    private var tree = BinaryTree(data, params, bounds)
     private val minMatch = if (params.minMatch == 3) 3 else 4
     private val sufficient = minOf(params.targetLength, OPT_NUM - 1)
 
@@ -67,6 +69,9 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     private val matchValues = IntArray(OPT_NUM + 8)
     private val repScratch = IntArray(3)
 
+    /** The dictionary's tables, which price the first block when its Huffman code covers every byte. */
+    var dictionaryTables: DictionaryTables? = null
+
     /** The block's long-distance matches, offered as candidates (ms->ldmSeqStore), or null. */
     var ldm: RawSeqStore? = null
     private val optLdm = OptLdm()
@@ -74,6 +79,12 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     override var nextToUpdate: Int
         get() = tree.nextToUpdate
         set(value) { tree.nextToUpdate = value }
+
+    override fun loadDictionary(start: Int, end: Int) {
+        tree.nextToUpdate = start
+        if (end - start > 8) tree.update(end - 8, end)
+        tree.nextToUpdate = end
+    }
 
     private fun weight(stat: Int): Int {
         val s = stat + 1
@@ -97,7 +108,28 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     }
 
     private fun rescale(start: Int, end: Int) {
-        if (!started) {
+        val tables = dictionaryTables
+        if (!started && tables != null && tables.huffman.codeLengths.all { it > 0 }) {
+            // ZSTD_rescaleFreqs with a dictionary's tables: each symbol as frequent as its code is short.
+            started = true
+            for (s in 0 until 256) litFreq[s] = 1 shl (11 - tables.huffman.codeLengths[s])
+            litSum = litFreq.sum()
+            fun fromTable(freq: IntArray, counts: FseCounts): Int {
+                for (s in freq.indices) {
+                    val n = if (s < counts.counts.size) counts.counts[s] else 0
+                    val bits = when (n) {
+                        0 -> counts.accuracyLog + 1
+                        -1, 1 -> counts.accuracyLog
+                        else -> counts.accuracyLog - highBit(n - 1)
+                    }
+                    freq[s] = if (bits < 10) 1 shl (10 - bits) else 1
+                }
+                return freq.sum()
+            }
+            llSum = fromTable(llFreq, tables.ll)
+            mlSum = fromTable(mlFreq, tables.ml)
+            ofSum = fromTable(ofFreq, tables.of)
+        } else if (!started) {
             started = true
             litFreq.fill(0)
             for (i in start until end) litFreq[data[i].toInt() and 0xFF]++
@@ -154,7 +186,7 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
             val scratch = SequenceStore(end - start)
             store.reps.copyInto(scratch.reps)
             parseBlock(scratch, start, end)
-            tree = BinaryTree(data, params)
+            tree = BinaryTree(data, params, bounds)
         }
         parseBlock(store, start, end)
     }

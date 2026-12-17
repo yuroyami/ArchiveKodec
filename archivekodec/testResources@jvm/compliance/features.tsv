@@ -52,6 +52,8 @@ zstd	frames	Skippable and concatenated frames
 zstd	checksum	The xxHash64 content checksum
 zstd	dictionary	Decode with a dictionary
 zstd	encode	Encode
+zstd	dictionary-encode	Encode with a dictionary, as zstd -D does
+zstd	dictionary-train	Train a dictionary, as zstd --train does
 brotli	decode	Decode with context modeling and block switching
 brotli	static-dictionary	The static dictionary with all 121 transforms
 brotli	encode	Encode
@@ -75,6 +77,7 @@ palmdoc	codec	Decode and encode PalmDOC
 huffcdic	decode	Decode HUFF/CDIC MOBI text
 zip	stored-deflate	Read STORE and DEFLATE members
 zip	other-methods	Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members
+zip	legacy-methods	Read Shrink, Reduce and Implode members
 zip	zip64	ZIP64 sizes, offsets and counts
 zip	prefix	A launcher or self-extracting prefix before the archive
 zip	data-descriptor	Members whose sizes follow their data (flag bit 3)

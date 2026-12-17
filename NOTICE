@@ -44,4 +44,10 @@ no clean open reference exists for them.
 
 Some test fixtures are third-party data, used unmodified: RAR test
 archives from libarchive's test suite (BSD-2-Clause, Copyright (c) 2003-2018 Tim
-Kientzle and the libarchive contributors).
+Kientzle and the libarchive contributors); ZIP Shrink and Implode archives from Apache
+Commons Compress's test resources (Apache-2.0, Copyright The Apache Software Foundation);
+and ZIP Shrink, Reduce and Implode archives and streams from the Rust zip crate's test data
+(MIT, Copyright (c) 2014 Mathijs van de Nes).
+
+The ZIP Shrink, Reduce and Implode decoders are written from PKWARE's APPNOTE.TXT; Info-ZIP
+UnZip's unshrink.c and explode.c (Info-ZIP license) were consulted where the note is silent.

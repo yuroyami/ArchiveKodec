@@ -77,6 +77,18 @@ and zstd 1.5.5's long-distance matcher, within 0.6% of `zstd --long -N` on the S
 at levels 1, 3, 9 and 19 (smaller at 1 to 9, since it follows zstd's single-thread path). Its
 frames declare the 128 MiB window, which `zstd -d` accepts by default; our decoder needs
 `maxDecoderMemory` of at least that, as its default of 256 MiB is.
+`dictionary` is `zstd -D`: a `ZstdDictionary` read with `ZstdDictionary.of(bytes)` (a dictionary
+from `zstd --train`, or raw content, which frames may refer back to) or trained with
+`ZstdDictionary.train(samples, capacity)`. Its frames name the dictionary's ID and `zstd -d -D`
+reads them; read them with `ZstdCodecs.decoder(dictionary, ...)`, which uses the dictionary each
+frame names, or the first for frames that name none. Each level picks zstd's parameters for
+compressing with a dictionary; on 160 to 479 small files of five kinds, with dictionaries zstd
+trained at 16 KiB and 110 KiB, totals at levels 1, 3, 9 and 19 range from 2.7% smaller to 0.06%
+larger than `zstd -N -D`. `train` is `zstd --train --maxdict=capacity`: zstd's FastCover with the
+command-line tool's defaults, which picks the same content as zstd given the samples in the order
+zstd loads them, unless two segment sizes compress within a hair of each other; its entropy
+tables come from this encoder's statistics, and its dictionaries compress within 0.5% of zstd's.
+A dictionary's content counts towards `maxDecoderMemory`.
 `PpmdOptions` sets 7-Zip's PPMd `level`, 1 to 9: for ZIP's PPMd, order 3 + N with 2^(N - 1)
 MiB of model memory, cutting off old contexts from level 7; `order`, `memoryMiB` and `restore`
 override the level. Like 7-Zip it shrinks the memory for inputs under a sixteenth of it, and each

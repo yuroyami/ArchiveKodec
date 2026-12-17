@@ -6,7 +6,11 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
  * A Huff0 decoding table (RFC 8878 4.2): every code is looked up from [maxBits] bits, giving
  * a symbol and how many bits it really used.
  */
-internal class HuffmanTable(val maxBits: Int, private val symbols: ByteArray, private val lengths: ByteArray) {
+internal class HuffmanTable(
+    val maxBits: Int, private val symbols: ByteArray, private val lengths: ByteArray,
+    /** The code length of each byte, 0 for a byte without a code. */
+    val codeLengths: IntArray,
+) {
     fun decode(bits: BackwardBits): Int {
         val index = bits.peek(maxBits)
         bits.skip(lengths[index].toInt())
@@ -90,7 +94,8 @@ internal class HuffmanTable(val maxBits: Int, private val symbols: ByteArray, pr
                 }
                 rankStart[w] += length
             }
-            return HuffmanTable(maxBits, symbols, lengths) to used
+            val codeLengths = IntArray(256) { if (it < count && weights[it] > 0) maxBits + 1 - weights[it] else 0 }
+            return HuffmanTable(maxBits, symbols, lengths, codeLengths) to used
         }
     }
 }

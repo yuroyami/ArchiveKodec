@@ -15,7 +15,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 /** Zstandard (#12, #13). Fixtures come from libzstd 1.5 through python-zstandard; encoder output was checked with it. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -447,13 +446,12 @@ class ZstdTest {
         }
     }
 
-    @Feature("zstd", "dictionary", Support.Refused)
     @Test
-    fun dictionaryFramesAreRefused() {
-        // Frame header descriptor with a one-byte dictionary id of 7.
+    fun dictionaryFramesNeedTheirDictionary() {
+        // Frame header descriptor with a one-byte dictionary id of 7: ZstdCodecs.decoder(dictionary) reads it (ZstdDictionaryTest).
         val frame = byteArrayOf(0x28, 0xB5.toByte(), 0x2F, 0xFD.toByte(), 0x21, 7, 0, 1, 0, 0)
         val error = assertFailsWith<ArchiveUnsupportedException> { Codecs.ZSTD.decompress(frame) }
-        assertTrue(error.message!!.contains("dictionary"), error.message)
+        assertTrue(error.message!!.contains("dictionary 7"), error.message)
     }
 
     @Feature("zstd", "encode")

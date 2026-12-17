@@ -49,6 +49,12 @@ internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: I
          * table and the number of bytes the description used.
          */
         fun read(input: ByteArray, start: Int, end: Int, maxSymbol: Int, maxLog: Int): Pair<FseTable, Int> {
+            val description = readCounts(input, start, end, maxSymbol, maxLog)
+            return build(description.counts, description.accuracyLog) to description.used
+        }
+
+        /** As [read], the normalized counts (FSE_readNCount) without building the table. */
+        fun readCounts(input: ByteArray, start: Int, end: Int, maxSymbol: Int, maxLog: Int): FseCounts {
             var bitPosition = 0L
             fun fail(message: String): Nothing = throw ArchiveFormatException("zstd: $message", start + bitPosition / 8)
             fun bits(n: Int, consume: Boolean = true): Int {
@@ -98,12 +104,15 @@ internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: I
                 while (remaining < threshold) { nbBits--; threshold = threshold ushr 1 }
             }
             if (remaining != 1) fail("FSE probabilities do not sum to the table size")
-            return build(counts, accuracyLog) to ((bitPosition + 7) / 8).toInt()
+            return FseCounts(counts, accuracyLog, ((bitPosition + 7) / 8).toInt())
         }
     }
 }
 
 /** FSE encoding for one distribution, as libzstd's FSE_buildCTable lays it out. */
+/** A table description as read: normalized [counts], [accuracyLog], and the bytes it [used]. */
+internal class FseCounts(val counts: IntArray, val accuracyLog: Int, val used: Int)
+
 internal class FseEncoder(counts: IntArray, val accuracyLog: Int) {
     private val size = 1 shl accuracyLog
     private val stateTable = IntArray(size)

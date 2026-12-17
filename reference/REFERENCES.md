@@ -27,6 +27,7 @@ file.
 | brotli | `brotli/java/org/brotli/dec` | The Java decoder: `Decoder.java`, `BitReader.java`, `Dictionary.java` | MIT |
 | Snappy | `snappy` | `snappy.cc`, `snappy-internal.h` and `format_description.txt` | BSD-3 |
 | ZIP, TAR, ar, cpio, 7z | `commons-compress/.../archivers` | `zip/*`, `tar/*`, `ar/*`, `cpio/*`, `sevenz/*`. The LZMA of 7z comes from xz-java | Apache-2.0 |
+| ZIP Shrink, Reduce, Implode | [PKWARE APPNOTE.TXT](https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT) 6.3.10 sections 5.1 to 5.3 (read as 6.3.11, whose text there is unchanged), remote; Info-ZIP [UnZip 6.0](https://github.com/madler/unzip), remote | APPNOTE: the decoders are written from it. UnZip: `unshrink.c` and `explode.c` consulted for what the note leaves open (each Kotlin file says which); `unreduce.c` is an empty stub. Nothing is ported | APPNOTE: PKWARE's terms; Info-ZIP license (BSD-like) |
 | CRC-32, CRC-32C, Adler-32, CRC-64 | `zlib` and `xz-java` | `crc32.c`, `adler32.c`, `xz-java/.../check/CRC64.java` | zlib, 0BSD |
 | AES for WinZip AES and 7z AES | [BearSSL](https://bearssl.org/gitweb/?p=BearSSL;a=tree;f=src/symcipher), remote | `aes_ct.c`, `aes_ct_enc.c`, `aes_ct_dec.c`, `aes_ct_cbcdec.c`: the bitsliced AES that `ConstantTimeAes.kt` is ported from | MIT |
 

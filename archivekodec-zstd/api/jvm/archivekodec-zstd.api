@@ -16,9 +16,35 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdCodec : io/git
 
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/zstd/ZstdCodecs;
+	public static final fun decoder ([Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;)Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getZSTD ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary$Companion;
+	public static final field DEFAULT_CAPACITY I
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getContentSize ()I
+	public final fun getId ()J
+	public final fun getSize ()I
+	public fun hashCode ()I
+	public final fun isRawContent ()Z
+	public static final fun of ([B)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public static final fun raw ([B)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public final fun toByteArray ()[B
+	public fun toString ()Ljava/lang/String;
+	public static final fun train (Ljava/util/List;)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public static final fun train (Ljava/util/List;I)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary$Companion {
+	public final fun of ([B)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public final fun raw ([B)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public final fun train (Ljava/util/List;)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public final fun train (Ljava/util/List;I)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
+	public static synthetic fun train$default (Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary$Companion;Ljava/util/List;IILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdEncoderKt {
@@ -38,6 +64,7 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdOptions : io/g
 	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdOptions;
 	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/zstd/ZstdOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/zstd/ZstdOptions;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDictionary ()Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
 	public final fun getLevel ()I
 	public final fun getLongDistance ()Z
 	public fun hashCode ()I
@@ -49,8 +76,10 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdOptions : io/g
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdOptions$Builder {
 	public fun <init> ()V
 	public final fun build ()Lio/github/yuroyami/archivekodec/codec/zstd/ZstdOptions;
+	public final fun getDictionary ()Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;
 	public final fun getLevel ()I
 	public final fun getLongDistance ()Z
+	public final fun setDictionary (Lio/github/yuroyami/archivekodec/codec/zstd/ZstdDictionary;)V
 	public final fun setLevel (I)V
 	public final fun setLongDistance (Z)V
 }

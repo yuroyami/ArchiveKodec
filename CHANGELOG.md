@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Added: zstd dictionaries, ported from zstd 1.5.5: `ZstdDictionary.of` reads `zstd --train`
+  dictionaries and raw content, `ZstdOptions.dictionary` encodes with one at every level
+  (`zstd -D`), `ZstdCodecs.decoder(dictionaries)` decodes frames that name one, whole or
+  streamed, and `ZstdDictionary.train(samples, capacity)` trains one as `zstd --train` does. A
+  frame that needs a dictionary that was not given throws `ArchiveUnsupportedException`; one
+  naming a dictionary none of those given has throws `ArchiveFormatException`.
 - Changed: encoders without options now use their reference tool's default, so their output
   changes: `compress` on LZMA, LZMA2 and xz uses preset 6 (`xz -6`, was 3), lzip `lzip -6`,
   brotli quality 11 (was 1) and PPMd 7-Zip's level 5 (was order 6 with memory by input size).
@@ -15,6 +21,11 @@
   7z and SquashFS and written in xz, after xz's `riscv.c`; streams from xz 5.6.3 are checked in.
 - Added: 7z BCJ2 folders, the four-stream x86 filter 7-Zip uses for executables (`-mf=BCJ2`),
   after the LZMA SDK's decoder; checked against archives 7-Zip writes.
+- Added: ZIP's legacy methods Shrink (1), Reduce (2 to 5, factors 1 to 4) and Implode (6, 4 or
+  8 KiB window, two or three trees), from PKWARE's APPNOTE, read by `ZipReader` and
+  `ZipStreamReader` with any registry; entries list them as `shrink`, `reduce` and `implode`.
+  Checked against archives from PKZIP, Info-ZIP UnZip's and 7-Zip's output, and PKZIP 0.92's
+  Reduce streams.
 - Changed: the codecs moved out of the core into modules of their own, which the core depends on
   and exports, so a dependency on `archivekodec` sees the same API: `archivekodec-document` (LZW,
   PackBits, PalmDoc, HUFF/CDIC), `archivekodec-brotli`, `archivekodec-zstd`,

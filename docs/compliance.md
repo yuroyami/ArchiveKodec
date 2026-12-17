@@ -18,7 +18,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [compress](#compress) | 2 | 1 | 0 |
 | [lzop](#lzop) | 2 | 0 | 1 |
 | [lzip](#lzip) | 2 | 0 | 0 |
-| [zstd](#zstd) | 4 | 1 | 0 |
+| [zstd](#zstd) | 7 | 0 | 0 |
 | [brotli](#brotli) | 3 | 0 | 0 |
 | [ppmd](#ppmd) | 2 | 1 | 0 |
 | [lz4](#lz4) | 6 | 1 | 0 |
@@ -27,7 +27,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 1 | 0 | 0 |
-| [zip](#zip) | 13 | 2 | 0 |
+| [zip](#zip) | 14 | 2 | 0 |
 | [tar](#tar) | 7 | 0 | 0 |
 | [7z](#7z) | 6 | 0 | 0 |
 | [ar](#ar) | 5 | 0 | 0 |
@@ -145,8 +145,10 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode all block, literal and table modes | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.decodesLibzstdFrames` |
 | Skippable and concatenated frames | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.skippableAndConcatenatedFrames` |
 | The xxHash64 content checksum | Accepted | `ZstdStreamingTest.damageAndLimitsFail`, `ZstdTest.corruptionIsDetected` |
-| Decode with a dictionary | Refused | `ZstdTest.dictionaryFramesAreRefused` |
+| Decode with a dictionary | Accepted | `ZstdDictionaryTest.readsRawContentFrames`, `ZstdDictionaryTest.readsZstdsDictionaryAndFrames` |
 | Encode | Accepted | `ZstdTest.encoderRoundTrips` |
+| Encode with a dictionary, as zstd -D does | Accepted | `ZstdDictionaryTest.everyLevelRoundTripsWithADictionary`, `ZstdDictionaryTest.rawContentAndLargeInputsRoundTrip` |
+| Train a dictionary, as zstd --train does | Accepted | `ZstdDictionaryTest.trainsTheContentZstdTrains` |
 
 ## brotli
 
@@ -215,6 +217,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Read STORE and DEFLATE members | Accepted | `ZipInteropTest.jdkZipReadByUs`, `ZipReaderTest.listsAndExtractsRealZip` |
 | Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members | Accepted | `ZipStreamedMethodsTest.membersStreamWithTheSameBytesAndFailures` |
+| Read Shrink, Reduce and Implode members | Accepted | `ZipLegacyFixturesTest.membersMatchWhatUnzipAndSevenZipExtract`, `ZipLegacyFixturesTest.rawPkzipReduceAndImplodeStreams`, `ZipLegacyMethodsTest.implodeWithEitherWindowAndEitherTreeCount`, and 2 more |
 | ZIP64 sizes, offsets and counts | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `ZipEndMetadataInteropTest.conditionalZip64EntryPayloadsAgreeWithJdk`, `ZipInteropTest.zip64LongCommentsAgreeWithJdkCentralDirectoryReader` |
 | A launcher or self-extracting prefix before the archive | Accepted | `ZipPrefixTest.classicLaunchersOpenThroughBothFacadeOverloadsAndDirectReader`, `ZipPrefixTest.zip64LaunchersResolveEndAndLocalHeaderOffsets` |
 | Members whose sizes follow their data (flag bit 3) | Accepted | `ZipCodecRegistryInteropTest.jdkInflaterReplacementReadsForeignZipIncludingDataDescriptors`, `ZipReadingOptionsTest.descriptorEntriesReadWithAndWithoutTheSignature` |

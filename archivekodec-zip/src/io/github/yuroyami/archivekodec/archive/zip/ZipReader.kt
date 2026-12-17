@@ -74,6 +74,8 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * Masked local headers with
  * central-directory encryption are unsupported. By default this reader decodes STORE (0),
  * DEFLATE (8), Deflate64 (9), bzip2 (12), LZMA (14), Zstandard (93), xz (95) and PPMd (98).
+ * It always decodes the legacy methods Shrink (1), Reduce (2 to 5) and Implode (6), which
+ * only ZIP uses, unless [codecs] binds their numbers to a decoder of its own.
  * Supply [codecs] to add methods or replace engines. Other
  * methods appear in [entries], but [read] throws when no decoder is registered.
  * [ArchiveEntry.zipMethod] preserves the numeric method; unbound methods use a
@@ -343,7 +345,7 @@ public class ZipReader(
         // A method binding owns ZIP's framing of its method. STORE and DEFLATE stream through the
         // reader's own engines; a registry that replaces one decodes in memory, through it.
         // Another method streams through the decoder registered for it.
-        val binding = codecs.method("zip", method.toString())
+        val binding = binding(codecs, method)
         val own = when (method) {
             0 -> Store
             8 -> DeflateDecoding
@@ -544,7 +546,7 @@ public class ZipReader(
         val relaxed = limits.copy { maxCompressionRatio = Int.MAX_VALUE }
         try {
             when {
-                binding != null -> binding.decode(MethodInput("zip", method.toString(), ByteArray(0), entry.size, relaxed, plain), capped)
+                binding != null -> binding.decode(MethodInput("zip", method.toString(), ZipLegacy.properties(method, member.flags), entry.size, relaxed, plain), capped)
                 codec === Store -> {
                     val chunk = ByteArray(minOf(maxOf(entry.size, 1L), 1L shl 20).toInt())
                     while (true) {
@@ -594,7 +596,7 @@ public class ZipReader(
 
         val method = if (member.aesStrength != 0) member.aesMethod else member.method
         // A method binding knows ZIP's own framing of the method; a plain decoder reads the data as it is.
-        val binding = codecs.method("zip", method.toString())
+        val binding = binding(codecs, method)
         val codec = if (binding != null) null else {
             val codecId = codecs.idForZipMethod(method)
                 ?: throw ArchiveUnsupportedException(missingMethod(method), entry.dataOffset + 8, entry.name)
@@ -765,7 +767,7 @@ public class ZipReader(
         val entry = member.entry
         val out = try {
             when {
-                binding != null -> binding.decodeToArray(MethodInput("zip", method.toString(), ByteArray(0), entry.size, limits, ByteSource.of(comp)))
+                binding != null -> binding.decodeToArray(MethodInput("zip", method.toString(), ZipLegacy.properties(method, member.flags), entry.size, limits, ByteSource.of(comp)))
                 codec === DeflateDecoding -> Inflate.inflateExact(comp, limits, entry.size)
                 codec === Deflate64Decoding -> Inflate.inflateExact(comp, limits, entry.size, deflate64 = true)
                 // readFullyChecked allocated this result; no source storage is shared.
@@ -1043,7 +1045,7 @@ public class ZipReader(
             val dataMethod = aes?.get(2) ?: method
             val provisional = ArchiveEntry(name, if (sizedByDescriptor) -1 else uncompSize, false) {
                 compressedSize = if (sizedByDescriptor) -1 else compSize
-                codec = codecs.idForZipMethod(dataMethod) ?: codecs.method("zip", dataMethod.toString())?.id
+                codec = codecs.idForZipMethod(dataMethod) ?: binding(codecs, dataMethod)?.id
                     ?: BOUND_ELSEWHERE[dataMethod] ?: CodecId("zip-method-$dataMethod")
                 isEncrypted = flags and 0x41 != 0 || method == 99
                 encryption = when {
@@ -1146,6 +1148,8 @@ public class ZipReader(
          * from archivekodec-zstd; bzip2 (12), LZMA (14), xz (95) and PPMd (98) come the same way
          * from `Bzip2Codecs`, `LzmaCodecs` and `PpmdCodecs`. `Codecs.REGISTRY` of the umbrella
          * artifact has them all, and [io.github.yuroyami.archivekodec.ArchiveKodec.open] passes it already.
+         * The legacy methods Shrink (1), Reduce (2 to 5) and Implode (6) need no registry: every
+         * ZIP reader decodes them, unless its registry binds their numbers.
          */
         @JvmField
         public val METHODS: CodecRegistry = CodecRegistry.EMPTY
@@ -1153,6 +1157,13 @@ public class ZipReader(
 
         /** The names of the ZIP methods that the built-in registry binds and [METHODS] leaves out. */
         private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
+
+        /**
+         * The method decoder for ZIP [method]: the one [codecs] binds, else the built-in decoder of
+         * a legacy method (Shrink, Reduce, Implode) when [codecs] binds no codec to its number.
+         */
+        internal fun binding(codecs: CodecRegistry, method: Int): MethodDecoder? =
+            codecs.method("zip", method.toString()) ?: if (codecs.idForZipMethod(method) == null) ZipLegacy.decoder(method) else null
 
         internal fun missingMethod(method: Int): String =
             BOUND_ELSEWHERE[method]?.let { MethodModules.missing("ZIP method $method", it) } ?: "ZIP method $method not supported"

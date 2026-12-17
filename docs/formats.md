@@ -19,7 +19,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | Unix compress (`.Z`) | LZW with 10- to 16-bit codes; 9-bit streams are refused | 16-bit codes, block mode |
 | lzop (`.lzo`) | LZO1X blocks, Adler-32 and CRC-32 checks; filters and multi-part files are refused | Greedy LZO1X, 256 KiB blocks, Adler-32 |
 | lzip (`.lz`, version 1) | Concatenated members, CRC-32 and size trailers | One member with an end marker |
-| zstd (RFC 8878) | All block, literal and table modes, skippable and concatenated frames, xxHash64 checks | Predefined tables, raw literals |
+| zstd (RFC 8878) | All block, literal and table modes, skippable and concatenated frames, xxHash64 checks, dictionaries (formatted or raw content, `ZstdCodecs.decoder`) | Levels -7 to 22 after zstd 1.5.5 (Huffman literals, FSE tables, every parser), long-distance matching, dictionaries and dictionary training |
 | brotli (RFC 7932) | Context modeling, block switching, the static dictionary with all 121 transforms | One prefix code for each category, no dictionary references |
 | PPMd var.I rev. 1 (ZIP method 98) | Restart and cut-off restore | 7-Zip's levels 1 to 9 (order 4 to 12, 1 to 256 MiB; level 5 by default), restart and cut-off restore |
 | LZ4 (frame and block) | Yes, also legacy frames | 64 KiB to 4 MiB blocks, block and content checksums, content size, linked blocks |
@@ -30,13 +30,13 @@ The tables below say how much of each format ArchiveKodec implements. The
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
 | HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | No |
 
-Refused on decode: zstd dictionaries, PPMd's freeze restore and supplied LZ4 dictionaries.
+Refused on decode: PPMd's freeze restore and supplied LZ4 dictionaries.
 
 ## Archives
 
 | Format | Read | Write |
 | --- | --- | --- |
-| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd | STORE and DEFLATE |
+| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees) | STORE and DEFLATE |
 | TAR (v7, ustar, GNU, pax) | Yes | ustar with GNU long names, regular files and directories |
 | 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once | No |
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU |
@@ -104,6 +104,14 @@ Sniffing does not close the source. `open` adds the ZIP footer search, ZIP's fal
   for a descriptor whose sizes and CRC-32 match the bytes before it. Neither reads past the
   next local header. Only stored, DEFLATE and Deflate64 entries that are not encrypted can be
   read this way.
+- The legacy methods of PKZIP 0.9 to 1.1, Shrink (1), Reduce (2 to 5) and Implode (6), are
+  read by `archivekodec-zip` itself, after PKWARE's APPNOTE 6.3.10 sections 5.1 to 5.3, with
+  any registry; a registry that binds one of these method numbers replaces the built-in
+  decoder. Reduce and Implode have no end marker, so they need the declared size: an entry sized
+  only by a data descriptor is refused. Shrink's partial clear frees every leaf of the code
+  table, as the note says and 7-Zip does; Info-ZIP UnZip frees only the codes up to the last one
+  assigned, which differs only for a stream that clears before the table is full. PKZIP 1.01
+  and 1.02 Implode streams written with those versions' minimum-match bug are not recognized.
 
 ### TAR
 

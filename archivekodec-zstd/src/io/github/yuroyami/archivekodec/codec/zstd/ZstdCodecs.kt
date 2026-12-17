@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec.zstd
 
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.Decoder
 import kotlin.jvm.JvmStatic
 
 /**
@@ -13,6 +14,22 @@ public object ZstdCodecs {
     /** Zstandard (RFC 8878). The core's `Codecs.ZSTD` is this codec. */
     @JvmStatic
     public val ZSTD: Codec get() = ZstdCodec
+
+    /**
+     * A zstd decoder that reads frames written with [dictionaries], as `zstd -d -D` does. A frame
+     * that names a dictionary ID decodes with the dictionary of that ID; a frame that names none
+     * (written with raw content, or with `--no-dictID`) decodes with the first dictionary. Frames
+     * that use no dictionary decode as with [ZSTD], unless their first sequences use repeat
+     * offsets, which a formatted dictionary sets. Register it with `CodecRegistry.withDecoder` to
+     * read archives whose zstd members use a dictionary.
+     *
+     * Each frame that uses a dictionary holds its content, which counts towards
+     * `ArchiveLimits.maxDecoderMemory`. A frame that names a dictionary when none was given throws
+     * `ArchiveUnsupportedException`; one that names a dictionary none of [dictionaries] has throws
+     * `ArchiveFormatException`.
+     */
+    @JvmStatic
+    public fun decoder(vararg dictionaries: ZstdDictionary): Decoder = ZstdDictionaryDecoding(dictionaries.toList())
 
     /** Every codec of this module: ZSTD. */
     @JvmStatic

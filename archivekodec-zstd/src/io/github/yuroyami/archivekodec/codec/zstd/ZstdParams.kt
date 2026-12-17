@@ -122,5 +122,75 @@ internal class ZstdParams(
             if (windowLog < 10) windowLog = 10
             return ZstdParams(windowLog, chainLog, hashLog, row[3], row[4], targetLength, strategy)
         }
+
+        // ZSTD_USE_CDICT_PARAMS_SRCSIZE_CUTOFF and _DICTSIZE_MULTIPLIER, and attachDictSizeCutoffs.
+        private const val CDICT_SOURCE_CUTOFF = 128 * 1024
+        private const val CDICT_DICTIONARY_MULTIPLIER = 6L
+        private val ATTACH_CUTOFFS = intArrayOf(0, 8, 16, 32, 32, 32, 32, 32, 8, 8)
+
+        /**
+         * The parameters of [level] for [size] bytes of input after [dictionarySize] bytes of
+         * dictionary content in a dictionary of [dictionaryTotal] bytes, as `zstd -D` picks them:
+         * an input under 128 KiB or six times the content takes the dictionary's own parameters
+         * (sized for the dictionary and a small input), others the level's for input and
+         * dictionary together. The window, which the frame declares, covers the input alone when
+         * zstd attaches the dictionary's tables, and the input and dictionary when it copies them
+         * or loads the dictionary.
+         */
+        fun ofDictionary(level: Int, size: Long, dictionarySize: Int, dictionaryTotal: Int): ZstdParams {
+            val dict = dictionarySize.toLong()
+            if (size < CDICT_SOURCE_CUTOFF || size < dict * CDICT_DICTIONARY_MULTIPLIER) {
+                // ZSTD_createCDict: an unknown source size becomes dictionary + 500 for the row
+                // (500 - 1 after the unsigned wrap) and 513 bytes for the adjustment.
+                val total = dictionaryTotal.toLong()
+                // `zstd -D` asks for dedicated dictionary search: for greedy to lazy2, rows for
+                // the dictionary alone (ZSTD_dedicatedDictSearch_getCParams), when they suit it.
+                val dedicated = adjusted(level, total, 0, total)
+                val isDedicated = dedicated.strategy in Strategy.GREEDY..Strategy.LAZY2 &&
+                    dedicated.hashLog + 2 > dedicated.chainLog && dedicated.chainLog <= 24
+                val cdict = if (isDedicated) dedicated else adjusted(level, total + 499, 513, total)
+                val attach = isDedicated || size <= ATTACH_CUTOFFS[cdict.strategy] * 1024L
+                val windowLog = if (attach) of(level, size).windowLog else adjusted(level, size + dict, size, dict).windowLog
+                return ZstdParams(windowLog, cdict.chainLog, cdict.hashLog, cdict.searchLog, cdict.minMatch, cdict.targetLength, cdict.strategy)
+            }
+            return adjusted(level, size + dict, size, dict)
+        }
+
+        /** ZSTD_getParams(level, [size], [dictionarySize]), as ZDICT_analyzeEntropy asks for its statistics; [size] 0 is unknown. */
+        fun forStatistics(level: Int, size: Long, dictionarySize: Int): ZstdParams {
+            val dict = dictionarySize.toLong()
+            if (size > 0) return adjusted(level, size + dict, size, dict)
+            // An unknown size: the row of dictionary + 500 bytes, and no adjustment for the source.
+            return adjusted(level, if (dict > 0) dict + 499 else -1, -1, dict)
+        }
+
+        /** ZSTD_getCParams_internal for a table row of [rowSize] bytes, then ZSTD_adjustCParams_internal for [size] and [dictionarySize]. */
+        private fun adjusted(level: Int, rowSize: Long, size: Long, dictionarySize: Long): ZstdParams {
+            val table = if (rowSize < 0) 0 else (if (rowSize <= 256 * 1024) 1 else 0) + (if (rowSize <= 128 * 1024) 1 else 0) + (if (rowSize <= 16 * 1024) 1 else 0)
+            val row = TABLES[table][if (level < 0) 0 else if (level == 0) 3 else level]
+            var windowLog = minOf(row[0], MAX_WINDOW_LOG)
+            var hashLog = row[2]
+            var chainLog = row[1]
+            val strategy = row[6]
+            val targetLength = if (level < 0) -level else row[5]
+            val total = size + dictionarySize
+            if (size >= 0 && total < (1L shl 30)) {
+                val sourceLog = if (total < 64) 6 else highBit((total - 1).toInt()) + 1
+                if (windowLog > sourceLog) windowLog = sourceLog
+            }
+            // ZSTD_dictAndWindowLog: tables large enough to reach the dictionary and the window.
+            val window = 1L shl windowLog
+            val reachLog = when {
+                size < 0 -> 32
+                dictionarySize == 0L || window >= total -> windowLog
+                dictionarySize + window >= 1L shl 31 -> 31
+                else -> highBit((dictionarySize + window - 1).toInt()) + 1
+            }
+            if (hashLog > reachLog + 1) hashLog = reachLog + 1
+            val cycleLog = chainLog - if (strategy >= Strategy.BTLAZY2) 1 else 0
+            if (cycleLog > reachLog) chainLog -= cycleLog - reachLog
+            if (windowLog < 10) windowLog = 10
+            return ZstdParams(windowLog, chainLog, hashLog, row[3], row[4], targetLength, strategy)
+        }
     }
 }

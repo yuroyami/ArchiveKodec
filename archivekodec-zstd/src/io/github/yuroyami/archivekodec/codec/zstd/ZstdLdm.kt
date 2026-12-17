@@ -230,6 +230,25 @@ internal class LongDistanceMatcher(private val data: ByteArray, private val para
         bucketOffsets[hash] = ((slot + 1) and (entsPerBucket - 1)).toByte()
     }
 
+    /** ZSTD_ldm_fillHashTable: remember the cuts of the dictionary data[[start] until [end]). */
+    fun fillHashTable(start: Int, end: Int) {
+        val minMatchLength = params.minMatchLength
+        rolling = 0xFFFFFFFFL
+        var ip = start
+        while (ip < end) {
+            numSplits = 0
+            val hashed = gearFeed(ip, end - ip)
+            for (n in 0 until numSplits) {
+                if (ip + splits[n] >= start + minMatchLength) {
+                    val split = ip + splits[n] - minMatchLength
+                    val xxhash = XxHash64.hash(data, split, minMatchLength)
+                    insertEntry((xxhash and hashMask).toInt(), split + START_INDEX, (xxhash ushr 32).toInt())
+                }
+            }
+            ip += hashed
+        }
+    }
+
     /** ZSTD_ldm_generateSequences: the long-distance matches of data[[start] until [end]) into [sequences]. */
     fun generateSequences(start: Int, end: Int) {
         val seqs = sequences

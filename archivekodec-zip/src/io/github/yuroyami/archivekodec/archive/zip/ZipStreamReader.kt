@@ -183,7 +183,7 @@ public class ZipStreamReader @JvmOverloads public constructor(
         val dataMethod = aes ?: method
         val entry = ArchiveEntry(name, if (known) size else -1, name.endsWith("/")) {
             compressedSize = if (known) compressed else -1
-            codec = codecs.idForZipMethod(dataMethod) ?: codecs.method("zip", dataMethod.toString())?.id ?: CodecId("zip-method-$dataMethod")
+            codec = codecs.idForZipMethod(dataMethod) ?: ZipReader.binding(codecs, dataMethod)?.id ?: CodecId("zip-method-$dataMethod")
             isEncrypted = flags and 0x41 != 0 || method == 99
             crc32 = if (known && !descriptor) crc else null
             lastModified = metadata.modified ?: DosTime.toEpochSeconds(dosDate, dosTime)?.let { ArchiveTime(it) }
@@ -277,10 +277,10 @@ public class ZipStreamReader @JvmOverloads public constructor(
             out.write(bytes, offset, length)
         }
         val relaxed = limits.copy { maxCompressionRatio = Int.MAX_VALUE }
-        val binding = codecs.method("zip", local.method.toString())
+        val binding = ZipReader.binding(codecs, local.method)
         val codec = codecs.decoderForZipMethod(local.method)
         when {
-            binding != null -> binding.decode(MethodInput("zip", local.method.toString(), ByteArray(0), local.size, relaxed, view), capped)
+            binding != null -> binding.decode(MethodInput("zip", local.method.toString(), ZipLegacy.properties(local.method, local.flags), local.size, relaxed, view), capped)
             codec === Store -> {
                 val chunk = ByteArray(minOf(maxOf(total, 1L), 1L shl 16).toInt())
                 while (true) {

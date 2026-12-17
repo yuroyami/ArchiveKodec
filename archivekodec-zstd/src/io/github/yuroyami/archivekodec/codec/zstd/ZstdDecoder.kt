@@ -36,14 +36,15 @@ internal val OF_DEFAULT = intArrayOf(1, 1, 1, 1, 1, 1, 2, 2, 2, 1, 1, 1, 1, 1, 1
  * Zstandard decoder (RFC 8878): frames of raw, RLE and compressed blocks, with Huff0
  * literals, FSE-coded sequences, table reuse across blocks, repeat offsets and the
  * xxHash64 content checksum. Skippable frames are ignored and concatenated frames decode
- * as one output. Frames that name a dictionary are refused.
+ * as one output. A frame decodes with the first of [dictionaries] when it names none, and with the
+ * one of its ID when it names one; a frame that names a dictionary none of them has is refused.
  */
 internal object ZstdDecoder {
     private val LL_PREDEFINED = FseTable.build(LL_DEFAULT, 6)
     private val ML_PREDEFINED = FseTable.build(ML_DEFAULT, 6)
     private val OF_PREDEFINED = FseTable.build(OF_DEFAULT, 5)
 
-    fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
+    fun decompress(input: ByteArray, limits: ArchiveLimits, dictionaries: List<ZstdDictionary> = emptyList()): ByteArray {
         val out = LzOutput(limits, input.size)
         var pos = 0
         var frames = 0
@@ -57,7 +58,7 @@ internal object ZstdDecoder {
                 pos += 8 + size.toInt()
             } else {
                 if (magic != ZSTD_MAGIC) throw ArchiveFormatException("zstd: invalid frame magic", pos.toLong())
-                pos = Frame(input, pos + 4, out, limits).decode()
+                pos = Frame(input, pos + 4, out, limits, dictionaries).decode()
             }
             frames++
         }
@@ -69,16 +70,17 @@ internal object ZstdDecoder {
      * at most 128 KiB, is read as it is needed, and output leaves through a window of the
      * frame's window size, which [ArchiveLimits.maxDecoderMemory] bounds.
      */
-    fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = frames(SourceBuffer(source), sink, limits, member = false)
+    fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<ZstdDictionary> = emptyList()): Long =
+        frames(SourceBuffer(source), sink, limits, member = false, dictionaries)
 
     /** Decode the one frame at the start of [source] to [sink], after any skippable frames; return the bytes of [source] it took. */
-    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<ZstdDictionary> = emptyList()): Long {
         val input = SourceBuffer(source)
-        frames(input, sink, limits, member = true)
+        frames(input, sink, limits, member = true, dictionaries)
         return input.streamPosition
     }
 
-    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean): Long {
+    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean, dictionaries: List<ZstdDictionary>): Long {
         val begin = input.streamPosition
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink)
         out.compressedProgress = { input.streamPosition - begin }
@@ -99,7 +101,7 @@ internal object ZstdDecoder {
                 }
             } else {
                 if (value != ZSTD_MAGIC) throw ArchiveFormatException("zstd: invalid frame magic", at)
-                Frame(ByteArray(0), 0, out, limits, input).decode()
+                Frame(ByteArray(0), 0, out, limits, dictionaries, input).decode()
                 if (member) { frames++; break }
             }
             frames++
@@ -110,6 +112,7 @@ internal object ZstdDecoder {
 
     private class Frame(
         private var input: ByteArray, private var pos: Int, private val out: LzOutput, private val limits: ArchiveLimits,
+        private val dictionaries: List<ZstdDictionary>,
         /** With a source, header fields and blocks are read from it as they are needed. */
         private val source: SourceBuffer? = null,
     ) {
@@ -121,6 +124,8 @@ internal object ZstdDecoder {
         private var llTable: FseTable? = null
         private var ofTable: FseTable? = null
         private var mlTable: FseTable? = null
+        /** The content of the frame's dictionary, which matches may reach back into, or null. */
+        private var dictionaryContent: ByteArray? = null
 
         private fun fail(message: String, at: Int = pos): Nothing = throw ArchiveFormatException("zstd: $message", at.toLong())
         private fun need(n: Int) {
@@ -151,7 +156,24 @@ internal object ZstdDecoder {
                 windowSize = base + (base / 8) * (w and 7)
             }
             val dictionaryId = le(dictionaryBytes)
-            if (dictionaryId != 0L) throw ArchiveUnsupportedException("zstd: dictionary $dictionaryId is not supported", pos.toLong())
+            val dictionary = if (dictionaryId != 0L) {
+                dictionaries.firstOrNull { it.id == dictionaryId } ?: if (dictionaries.isEmpty()) {
+                    throw ArchiveUnsupportedException("zstd: the frame needs dictionary $dictionaryId; decode it with ZstdCodecs.decoder(dictionary)", pos.toLong())
+                } else {
+                    throw ArchiveFormatException("zstd: the frame needs dictionary $dictionaryId, not ${dictionaries.joinToString { it.id.toString() }}", pos.toLong())
+                }
+            } else dictionaries.firstOrNull()
+            if (dictionary != null) {
+                if (dictionary.contentSize > limits.maxDecoderMemory) {
+                    throw DecompressionBombException("zstd: a ${dictionary.contentSize} B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+                }
+                dictionaryContent = dictionary.content
+                dictionary.tables?.let { t ->
+                    huffman = t.huffman
+                    llTable = t.llTable; ofTable = t.ofTable; mlTable = t.mlTable
+                    t.reps.copyInto(reps)
+                }
+            }
             val contentSize = when (fcsFlag) {
                 0 -> if (singleSegment) le(1) else -1L
                 1 -> le(2) + 256
@@ -160,8 +182,10 @@ internal object ZstdDecoder {
             }
             if (singleSegment) windowSize = contentSize
             if (source != null) {
-                if (windowSize > limits.maxDecoderMemory) {
-                    throw DecompressionBombException("zstd: a $windowSize B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+                val dictionarySize = dictionaryContent?.size ?: 0
+                if (windowSize + dictionarySize > limits.maxDecoderMemory) {
+                    val what = if (dictionarySize > 0) "a $windowSize B window and a $dictionarySize B dictionary exceed" else "a $windowSize B window exceeds"
+                    throw DecompressionBombException("zstd: $what the decoder memory limit ${limits.maxDecoderMemory} B")
                 }
                 out.window = maxOf(windowSize, 1024L).toInt()
             }
@@ -354,9 +378,22 @@ internal object ZstdDecoder {
                 out.put(literals, literal, literalLength)
                 literal += literalLength
                 val available = frameOutput()
-                if (offset > available || offset > windowSize) failAt("match offset $offset is too far back")
                 if (out.produced - blockOutputStart + matchLength > blockMaximum) failAt("block output exceeds the block maximum")
-                out.copy(offset - 1, matchLength)
+                if (offset <= available) {
+                    if (offset > windowSize) failAt("match offset $offset is too far back")
+                    out.copy(offset - 1, matchLength)
+                } else {
+                    // The match starts in the dictionary and may run on into the frame's output.
+                    val content = dictionaryContent ?: failAt("match offset $offset is too far back")
+                    val back = offset - available
+                    if (back > content.size) failAt("match offset $offset reaches before the dictionary")
+                    val fromDictionary = minOf(back, matchLength.toLong()).toInt()
+                    out.put(content, content.size - back.toInt(), fromDictionary)
+                    if (matchLength > fromDictionary) {
+                        if (!out.hasDistance(offset - 1)) failAt("match offset $offset is too far back")
+                        out.copy(offset - 1, matchLength - fromDictionary)
+                    }
+                }
             }
             if (!bits.finished) failAt("sequence bitstream has unused bits")
             out.put(literals, literal, literals.size - literal)
