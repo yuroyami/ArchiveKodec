@@ -1,0 +1,72 @@
+package io.github.yuroyami.archivekodec.codec.zstd
+
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import kotlin.jvm.JvmField
+import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
+
+/**
+ * Settings of the zstd encoder: zstd's levels. Create one with `ZstdOptions { level = 19 }`.
+ *
+ * - [level] 3: `zstd -3`. Levels -7 to -1 are `zstd --fast=7` to `--fast=1`: a hash table, the
+ *   literals stored raw, faster and larger the lower they go. 1 to 4 use one or two hash
+ *   tables, 5 to 12 a hash chain with up to two steps of lazy matching, 13 to 15 a binary tree,
+ *   and 16 to 22 the binary tree with an optimal parser. Each level picks its window and table
+ *   sizes from the input's size, as `zstd -N` does; 0 means 3.
+ *
+ * The window never passes 8 MiB, the most RFC 8878 asks a decoder to support, so levels 20 to 22
+ * differ from 19 only for inputs larger than that. Encoding holds the input and the level's
+ * tables: a few MiB at most up to level 19.
+ *
+ * Instances are immutable.
+ */
+public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
+    /** The level, -7 to 22, numbered as zstd's. */
+    public val level: Int = builder.level
+
+    init {
+        require(level in LEVELS) { "zstd level $level is outside $LEVELS" }
+    }
+
+    /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
+    public class Builder public constructor() {
+        /** See [ZstdOptions.level]; initially 3. */
+        public var level: Int = DEFAULT_LEVEL
+
+        internal constructor(source: ZstdOptions) : this() {
+            level = source.level
+        }
+
+        /** Snapshot the settings. */
+        public fun build(): ZstdOptions = ZstdOptions(this)
+    }
+
+    /** Copy these settings and apply [configure]. */
+    @JvmOverloads
+    public fun copy(configure: Builder.() -> Unit = {}): ZstdOptions = Builder(this).apply(configure).build()
+
+    /** Compare every setting. */
+    override fun equals(other: Any?): Boolean = other is ZstdOptions && level == other.level
+
+    /** Hash every setting. */
+    override fun hashCode(): Int = level
+
+    /** Describe every setting. */
+    override fun toString(): String = "ZstdOptions(level=$level)"
+
+    /** Defaults and builder-based construction. */
+    public companion object {
+        internal const val DEFAULT_LEVEL = 3
+
+        /** The levels [level] takes. */
+        @JvmField public val LEVELS: IntRange = -7..22
+
+        /** Level 3. */
+        @JvmField public val DEFAULT: ZstdOptions = Builder().build()
+
+        /** Build options, for example `ZstdOptions { level = 19 }`. */
+        @JvmStatic
+        @JvmOverloads
+        public operator fun invoke(configure: Builder.() -> Unit = {}): ZstdOptions = Builder().apply(configure).build()
+    }
+}

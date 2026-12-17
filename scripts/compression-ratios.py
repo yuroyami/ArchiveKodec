@@ -62,6 +62,18 @@ ZLIB_COMPRESS = "import sys,zlib;c=zlib.compressobj(6,zlib.DEFLATED,{bits});d=op
 ZLIB_DECOMPRESS = "import sys,zlib;sys.stdout.buffer.write(zlib.decompress(sys.stdin.buffer.read(),{bits}))"
 
 
+# zstd's levels besides the default: --fast=7 to --fast=1, then 1 to 22.
+ZSTD_LEVELS = [n for n in range(-7, 23) if n not in (0, 3)]
+
+
+def zstd_flag(n):
+    return f"--fast={-n}" if n < 0 else f"-{n}"
+
+
+def zstd_label(n):
+    return f"zstd --fast={-n}" if n < 0 else f"zstd -{n}"
+
+
 def tool(label, command, kind="stream"):
     """A reference setting: `command` gets the input path appended and writes the stream to stdout.
     kind "zip": the command gets the zip path then the input path, and the size is the member's."""
@@ -132,11 +144,10 @@ CODECS = {
         "decode": ["lzip", "-dc"],
     },
     "zstd": {
-        "variants": ["default", "session"],
-        "pairs": [("default", tool("zstd -3 (default)", ["zstd", "-q", "-c", "-3"])),
-                  ("default", tool("zstd -1", ["zstd", "-q", "-c", "-1"])),
-                  ("default", tool("zstd -19", ["zstd", "-q", "-c", "-19"])),
-                  ("session", "zstd -3 (default)")],
+        "variants": ["default"] + [f"level={n}" for n in ZSTD_LEVELS] + ["session"],
+        "pairs": [("default", tool("zstd -3 (default)", ["zstd", "-q", "-c", "-3"]))]
+                 + [(f"level={n}", tool(zstd_label(n), ["zstd", "-q", "-c", "--ultra", zstd_flag(n)])) for n in ZSTD_LEVELS]
+                 + [("session", "zstd -3 (default)")],
         "decode": ["zstd", "-q", "-dc"],
     },
     "lz4": {

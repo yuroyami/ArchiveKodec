@@ -28,7 +28,8 @@
   resolves a mix upward, and that Maven with the BOM resolves one version.
 - Added: `LevelOptions(level)`, which every encoder with levels takes by its reference tool's
   numbering, and `Encoder.levels`, the range it takes (null for an encoder without levels, which
-  rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to 9 and LZ4 1 to 12.
+  rejects `LevelOptions`). DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to 9, LZ4 1 to 12, the
+  LZMA family 0 to 9 and zstd -7 to 22.
 - Added: `LzmaOptions` (`level` 0 to 9 and `extreme`, xz's presets) for the LZMA, LZMA2, xz and
   lzip encoders, and `LevelOptions` for them. Levels 4 to 9 use a binary-tree match finder and an
   optimal parser over the model's prices, levels 0 to 3 a hash chain and xz's fast parser; on the
@@ -37,6 +38,14 @@
   smaller than before (xz 1.151 of `xz -6` before, 1.122 now; `LzmaOptions()` gives 1.006).
 - Changed: LZMA2 keeps the state across chunks, as liblzma does, and resets it only after a
   chunk stored uncompressed.
+- Added: `ZstdOptions` (`level` -7 to 22, zstd's levels) and `LevelOptions` for the zstd encoder,
+  which is rewritten after zstd's design: Huffman-coded literals, FSE tables built per block or
+  reused from the last, repeat offsets, and zstd's strategies with its parameter tables by input
+  size (fast and dfast hash tables, a hash chain with lazy matching, a binary tree, and the
+  optimal parser of btopt, btultra and btultra2). On the Canterbury Corpus every level is within
+  1% of `zstd -N` (zstd 1.5.5); the default, level 3, went from 1.575 of `zstd -3` to 1.000.
+  Above 2 MiB of input the default frame declares a 2 MiB window, as `zstd -3` does; no level
+  declares more than 8 MiB.
 - Added: LZ4 levels 3 to 12 (`Lz4Options { level = N }`), LZ4HC's hash-chain parser (3 to 9)
   and optimal parser (10 to 12), each within 1% of `lz4 -N` on the Canterbury Corpus. Level 1,
   the default, is unchanged.

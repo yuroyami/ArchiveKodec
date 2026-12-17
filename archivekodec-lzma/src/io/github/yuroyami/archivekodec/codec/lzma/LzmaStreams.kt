@@ -12,13 +12,14 @@ import io.github.yuroyami.archivekodec.util.LzOutput
 internal val DEFAULT_PROPERTIES = LzmaProperties(3, 0, 2)
 
 /**
- * The largest dictionary the .lzma, LZMA2, xz and lzip writers declare: 8 MiB, the dictionary of
- * `xz -6` and `lzip -6`, so a decoder needs no more memory for this library's output than for the
- * tools' default output, whatever the input size.
+ * The largest dictionary the .lzma, LZMA2, xz and lzip writers declare up to level 6: 8 MiB, the
+ * dictionary of `xz -6` and `lzip -6`, so a decoder needs no more memory for this output than for
+ * the tools' default output, whatever the input size. Levels 7 to 9 declare the tools' larger
+ * dictionaries (up to 64 MiB for xz, 32 MiB for lzip), never larger than the input rounded up.
  */
 @InternalArchiveKodecApi public const val WRITER_MAX_DICTIONARY: Int = 8 shl 20
 
-/** Dictionary for writing: the input size rounded up to an LZMA2-encodable size, within 4 KiB..[WRITER_MAX_DICTIONARY]. */
+/** Dictionary for writing: the input size rounded up to an LZMA2-encodable size, within 4 KiB and the preset's dictionary. */
 internal fun writerDictionarySize(dataSize: Int, preset: LzmaPreset = LzmaPreset.DEFAULT): Int {
     val wanted = dataSize.coerceIn(4096, preset.dictionarySize)
     var bits = 0

@@ -182,3 +182,13 @@ repeat offsets, from a hash chain of depth 32 with one step of lazy matching: 1.
   level (levels 1 to 3 1.000, 6 1.006), lzip 0.991 to 1.002. The default without options is
   preset 3 until step 8, since preset 6 encodes about 7 times slower than the old encoder and
   the speed gate holds the default; the small-heap job still streams 128 MiB in 40 MiB.
+- Step 4 (zstd) is done. The encoder is rewritten after zstd 1.5.5's design: Huffman literals
+  (package-merge code lengths of at most 11 bits, direct or FSE-compressed weights, one or four
+  streams, the last tree reused when cheaper), each sequence field coded predefined, RLE, with a
+  new normalized table or the last one by its cost in bits, repeat offsets, raw and RLE blocks
+  that leave the decoder state as it was, and zstd's parsers with its four parameter tables by
+  input size: fast and dfast, greedy/lazy/lazy2 on a hash chain, btlazy2 on a binary tree, and
+  the optimal parser (btopt, btultra, btultra2 with its first-block statistics pass). Canterbury,
+  ArchiveKodec / `zstd -N`: -7 0.996, -5 0.990, -3 0.992, -1 0.999, 1 to 15 0.993 to 0.9995,
+  16 1.008, 17 1.009, 18 to 22 1.003. Every output decodes with `zstd -d`, frames over 8 MiB
+  with `--memory=8MB`. Integer costs only, so the golden table holds on every platform.

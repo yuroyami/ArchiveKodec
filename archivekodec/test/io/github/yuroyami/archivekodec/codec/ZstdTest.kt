@@ -461,7 +461,9 @@ class ZstdTest {
     fun encoderRoundTrips() {
         val random = ByteArray(200_000).also { var x = 3L; for (i in it.indices) { x = x * 6364136223846793005L + 1442695040888963407L; it[i] = (x ushr 56).toByte() } }
         for (data in listOf(ByteArray(0), hello, ByteArray(1_000_000), random, generated(1_100_000), random + generated(300_000))) {
-            assertContentEquals(data, Codecs.ZSTD.decompress(Codecs.ZSTD.compress(data)), "${data.size} bytes")
+            // A megabyte of zeros packs into RLE blocks, past the default 10000:1 ratio limit, as zstd's own output does.
+            val unbounded = ArchiveLimits { maxCompressionRatio = 1_000_000 }
+            assertContentEquals(data, Codecs.ZSTD.decompress(Codecs.ZSTD.compress(data), unbounded), "${data.size} bytes")
         }
         assertTrue(Codecs.ZSTD.compress(generated(1_100_000)).size < 70_000)
     }

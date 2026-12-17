@@ -10,6 +10,9 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.ChunkedEncoderSession
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.checkedLevel
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
@@ -27,8 +30,20 @@ internal object ZstdDecoding : Decoder, io.github.yuroyami.archivekodec.codec.Me
 
 internal object ZstdEncoding : Encoder {
     override val id = CodecId.ZSTD
+    override val levels: IntRange get() = ZstdOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = ZstdEncoder.compress(data)
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = ZstdEncoder.compress(data, level(options))
     override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(1 shl 20, { compress(it) }, sink)
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
+        val level = level(options)
+        return ChunkedEncoderSession(1 shl 20, { ZstdEncoder.compress(it, level) }, sink)
+    }
+
+    private fun level(options: CodecOptions): Int = when (options) {
+        is ZstdOptions -> options.level
+        is LevelOptions -> checkedLevel(options)
+        else -> throw IllegalArgumentException("$id takes ZstdOptions or LevelOptions, not ${options::class.simpleName}")
+    }
 }
 
 @InternalArchiveKodecApi public object ZstdCodec : Codec, BuiltinCodec, Decoder by ZstdDecoding, Encoder by ZstdEncoding {

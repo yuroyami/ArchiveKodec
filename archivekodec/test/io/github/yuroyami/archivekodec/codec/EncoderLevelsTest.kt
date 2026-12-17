@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,7 +43,7 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
         assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4, CodecId.LZMA, CodecId.LZMA2,
-            CodecId.XZ, CodecId.LZIP), levelled)
+            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
@@ -52,6 +53,9 @@ class EncoderLevelsTest {
         }
         for (level in 0..9) {
             assertContentEquals(Codecs.XZ.compress(data, LzmaOptions { this.level = level }), Codecs.XZ.compress(data, LevelOptions(level)))
+        }
+        for (level in -7..22) {
+            assertContentEquals(Codecs.ZSTD.compress(data, ZstdOptions { this.level = level }), Codecs.ZSTD.compress(data, LevelOptions(level)))
         }
         for (level in 1..9) {
             assertContentEquals(Codecs.BZIP2.compress(data, Bzip2Options { this.level = level }), Codecs.BZIP2.compress(data, LevelOptions(level)))
@@ -196,7 +200,37 @@ class EncoderLevelsTest {
             "lzip 7" to "5e6dc67fdc7d4bee",
             "lzip 8" to "013447d6bab765ad",
             "lzip 9" to "013447d6bab765ad",
-            "zstd default" to "c0277774c7b51a32",
+            "zstd default" to "c1349731eda68f57",
+            "zstd -7" to "74ecdfeee5fb7e0f",
+            "zstd -6" to "1992bc2336b7416b",
+            "zstd -5" to "23a0efd9cfd44ab1",
+            "zstd -4" to "8956dc1d9b611def",
+            "zstd -3" to "c95a393f5b8e5444",
+            "zstd -2" to "eaf09daf2dec06e8",
+            "zstd -1" to "ca3c6b400837e7bf",
+            "zstd 0" to "c1349731eda68f57",
+            "zstd 1" to "ae379ab6c6b9e910",
+            "zstd 2" to "4f5f1b49836456e0",
+            "zstd 3" to "c1349731eda68f57",
+            "zstd 4" to "647c4afbf51e27dd",
+            "zstd 5" to "00e8106d7621c662",
+            "zstd 6" to "bd36ef95a290c550",
+            "zstd 7" to "e86669e74cacf23c",
+            "zstd 8" to "562d08876c06bf7e",
+            "zstd 9" to "f8939512e2f184e4",
+            "zstd 10" to "ecd5634522ff0ae8",
+            "zstd 11" to "bf4a47a32e270bde",
+            "zstd 12" to "28b917b8610fa6a9",
+            "zstd 13" to "d06878ee26ef0204",
+            "zstd 14" to "b9304c7ea09edcfc",
+            "zstd 15" to "dac1929de5313fb7",
+            "zstd 16" to "a31d34feb645ef87",
+            "zstd 17" to "b2991a047b2b9e5b",
+            "zstd 18" to "5f0f935026a93dd5",
+            "zstd 19" to "877848998c1f2e7d",
+            "zstd 20" to "877848998c1f2e7d",
+            "zstd 21" to "877848998c1f2e7d",
+            "zstd 22" to "877848998c1f2e7d",
             "brotli default" to "c85b2039b20026a1",
             "ppmd default" to "3f290a22fb610bde",
             "lz4 default" to "f57ec0b9652bf212",

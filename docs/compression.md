@@ -57,9 +57,15 @@ xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast pa
 binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
 Corpus. Without options these encoders use level 3, which keeps their earlier speed;
 `LzmaOptions()` is `xz -6`, and needs 8 bytes of memory per byte of its dictionary to encode.
+`ZstdOptions` sets zstd's `level`, -7 to 22 (the negative levels are `zstd --fast=N`): each
+picks its strategy, window and tables from the input's size as `zstd -N` does, from a hash
+table up to a binary tree with an optimal parser, and is within 1% of `zstd -N` on the
+Canterbury Corpus. The default is level 3. The window stays within 8 MiB, so levels 20 to 22
+match 19 for inputs up to that size.
 
 ```kotlin
 val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })
+val smaller = Codecs.ZSTD.compress(bytes, ZstdOptions { level = 19 })
 ```
 
 ```kotlin
@@ -411,9 +417,10 @@ changed, all byte-exact. For Deflate64 and PPMd the
 streams went through a ZIP member, which 7-Zip extracted and `ArchiveKodec.open` read. zlib and
 raw DEFLATE were checked against Python's `zlib`.
 
-No stream declares a window or dictionary above 8 MiB, whatever the input size: zstd frames
-declare at most 8 MiB, the most RFC 8878 asks a decoder to support, and the `.lzma`, LZMA2, xz
-and lzip writers at most 8 MiB, the dictionary of `xz -6` and `lzip -6`. Input up to 8 MiB
+By default no stream declares a window or dictionary above 8 MiB, whatever the input size: zstd
+frames declare at most 8 MiB at any level (2 MiB at the default, as `zstd -3`), the most RFC 8878
+asks a decoder to support, and the `.lzma`, LZMA2, xz and lzip writers at most 8 MiB up to level
+6, the dictionary of `xz -6` and `lzip -6` (levels 7 to 9 take the tools' larger dictionaries). Input up to 8 MiB
 gets the same bytes as before the bound. The script checks the bound on the 12 files
 concatenated in name order, 211,938,580 bytes, with each tool's memory held near it:
 
