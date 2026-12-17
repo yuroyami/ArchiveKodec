@@ -327,4 +327,22 @@ and D5 (the reference tool reads it in the differential lane).
   entries with `./` names, owners 0 and a hard-link set's data on its last member. rpm 4.18.2
   reports every digest OK and lists and extracts each compression; the differential lane adds
   `rpm2cpio | cpio` and bsdtar cases.
-- Left: step 13e and 13f (writers for HFS+ and DMG) and step 14, close.
+- Step 13e is done: `HfsWriter.writeEntries`, to a `ByteArray` or a `ByteSink`, written anew
+  rather than by promoting the test-only writer, which stays as the readers' fixture builder
+  (it makes fragmented forks and `decmpfs` files the public writer does not). Every size is known
+  before the first byte, so the volume streams: the allocation file and the three B-trees (of
+  any depth, nodes of 4 KiB or one block up to 32 KiB, padded to whole blocks), then each fork
+  as one extent in entry order. Names are decomposed with Unicode 3.2's table, as macOS 10.3
+  and later store them. HFS+'s case-insensitive order uses Kotlin's `lowercaseChar` with
+  TN1150's ignorable characters, corrected by testing with `fsck.hfsplus -n` (Apple's
+  `fsck_hfs` 540.1) as an oracle rather than by reading Apple's table (APSL): for every BMP
+  character, a pair of names whose order differs when folded and when not, in both
+  orientations, plus one folder of every unfolded character in order. 519 characters with a
+  lowercase form today are not folded by HFS+ (Latin Extended-B and -C to -E, Coptic,
+  Glagolitic, Cherokee and others added after its table), and Georgian capitals fold to
+  Mkhedruli (U+10D0), not to Nuskhuri as Unicode now says; `HfsWriterInteropTest` keeps the
+  one-folder check. A hard-link file's creation date must be the private folder's (`fsck_hfs` checks it).
+  `fsck.hfsplus -n -f` accepts every option at block sizes of 512 bytes to 64 KiB and a
+  20 000-file catalog of three levels; 7-Zip extracts the files (but for hard links, which it
+  leaves empty) in the interop test and the differential lane.
+- Left: step 13f (the DMG writer) and step 14, close.

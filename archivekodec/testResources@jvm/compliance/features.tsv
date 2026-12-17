@@ -236,6 +236,7 @@ hfs	decmpfs	decmpfs-compressed files: zlib, LZVN and LZFSE, inline or in the res
 hfs	hfsx-wrapper	HFSX volumes, HFS+ in an HFS wrapper, any block size
 hfs	decmpfs-other	Other decmpfs compression types
 hfs	hfs-standard	HFS (Mac OS Standard) volumes
+hfs	write	Write HFS+ and HFSX volumes: folders, files, resource forks, hard and symbolic links, devices, owners, dates and inline extended attributes, names decomposed and ordered as macOS orders them
 rar	rar4-stored	RAR4 stored members
 rar	rar29	RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine
 rar	rar5	RAR5 compression, delta, x86 and ARM filters

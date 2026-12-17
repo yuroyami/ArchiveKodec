@@ -7,3 +7,7 @@ in an HFS wrapper: data forks, resource forks as `file:rsrc` streams, hard and s
 extended attributes, and files compressed with `decmpfs` (zlib, LZVN and LZFSE). APFS is not
 read. It needs `archivekodec-archive-api`, `archivekodec-flate`, `archivekodec-bzip2`,
 `archivekodec-lzma` and `archivekodec-lzfse`.
+
+`HfsWriter` writes HFS+ and HFSX volume images: folders, files, resource forks, hard and
+symbolic links, devices, modes, owners, dates and inline extended attributes, with names
+decomposed and ordered as macOS does. `fsck.hfsplus` accepts them and 7-Zip extracts them.

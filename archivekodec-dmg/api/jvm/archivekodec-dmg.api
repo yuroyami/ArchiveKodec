@@ -44,3 +44,47 @@ public final class io/github/yuroyami/archivekodec/archive/dmg/HfsReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/dmg/HfsReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/dmg/HfsWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter;
+	public static final field MAX_INLINE_ATTRIBUTE I
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
+}
+
+public final class io/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public final fun getBlockSize ()I
+	public final fun getCaseSensitive ()Z
+	public final fun getSize ()Ljava/lang/Long;
+	public final fun getVolumeName ()Ljava/lang/String;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+	public final fun getBlockSize ()I
+	public final fun getCaseSensitive ()Z
+	public final fun getSize ()Ljava/lang/Long;
+	public final fun getVolumeName ()Ljava/lang/String;
+	public final fun setBlockSize (I)V
+	public final fun setCaseSensitive (Z)V
+	public final fun setSize (Ljava/lang/Long;)V
+	public final fun setVolumeName (Ljava/lang/String;)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/dmg/HfsWriter$Options;
+}
+

@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
 import io.github.yuroyami.archivekodec.archive.xar.XarWriter
@@ -273,6 +274,8 @@ class DifferentialTest {
             "rpm gzip" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "rpm xz" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.XZ }) },
             "rpm zstd" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.ZSTD; level = 3 }) },
+            "hfs+" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "hfsx" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, HfsWriter.Options { caseSensitive = true; blockSize = 512 }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -329,6 +332,9 @@ class DifferentialTest {
             listOf(script("lhasa", "lha", "cd {dir} && lha xq {in}"), bsdtar, case("7z", "7z x -bd -y -o{dir} {in}"))
         } + listOf("rpm gzip", "rpm xz", "rpm zstd").associateWith {
             listOf(script("rpm2cpio", "rpm2cpio", "cd {dir} && rpm2cpio {in} | cpio -idm --quiet"), bsdtar)
+        } + listOf("hfs+", "hfsx").associateWith {
+            // 7-Zip extracts into a folder named after the volume.
+            listOf(script("7z", "7z", "cd {dir} && 7z x -bd -y -o.volume {in} > /dev/null && mv .volume/Untitled/* . && rm -r .volume"))
         } + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to listOf(
                 case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),

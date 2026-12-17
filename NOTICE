@@ -98,7 +98,10 @@ The DMG and HFS+ readers (archivekodec-dmg) are written from Apple's Technical N
 Plus Volume Format) and the UDIF layout as libdmg-hfsplus (GPL-3.0) describes it, read as a
 description only; no code was taken, ADC included. The test-only HFS+ writer follows hfsprogs'
 hfs_format.h (APSL-2.0, Apple's diskdev_cmds 540.1) for the hard-link chain fields, read as a
-description only.
+description only. The HFS+ writer follows the same sources; its case folding was found by
+testing names against fsck.hfsplus as a black box, not taken from Apple's table. Its
+decomposition table (HfsNames.kt) is data from the Unicode Character Database 3.2.0, Copyright
+(c) 1991-2002 Unicode, Inc., used under the Unicode License v3.
 
 The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
 format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,

@@ -46,7 +46,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lha](#lha) | 9 | 1 | 0 |
 | [rpm](#rpm) | 6 | 1 | 0 |
 | [dmg](#dmg) | 3 | 1 | 0 |
-| [hfs](#hfs) | 7 | 2 | 0 |
+| [hfs](#hfs) | 8 | 2 | 0 |
 | [rar](#rar) | 7 | 0 | 0 |
 | [sniff](#sniff) | 6 | 0 | 0 |
 
@@ -482,6 +482,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | HFSX volumes, HFS+ in an HFS wrapper, any block size | Accepted | `DmgInteropTest.volumesPassFsckAndReadAs7zExtracts`, `DmgReaderTest.hfsVolumesReadEveryFile` |
 | Other decmpfs compression types | Refused | `DmgReaderTest.unknownDecmpfsTypesAndPlainHfsAreRefused` |
 | HFS (Mac OS Standard) volumes | Refused | `DmgReaderTest.unknownDecmpfsTypesAndPlainHfsAreRefused` |
+| Write HFS+ and HFSX volumes: folders, files, resource forks, hard and symbolic links, devices, owners, dates and inline extended attributes, names decomposed and ordered as macOS orders them | Accepted | `HfsWriterInteropTest.fsckAcceptsTheVolumes`, `HfsWriterInteropTest.namesAreInApplesOrder`, `HfsWriterInteropTest.sevenZipExtractsTheFiles`, and 3 more |
 
 ## rar
 

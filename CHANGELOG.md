@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `HfsWriter` writes HFS+ and HFSX volume images (design/stage-6-symmetry.md, step 13e)
+  from `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, in one pass that reads each entry's
+  data once: the volume header and its alternate, the allocation file, the catalog B-tree (of
+  any depth) with thread records, the extents overflow and attributes B-trees. Names are
+  decomposed as macOS stores them (Unicode 3.2) and ordered with HFS+'s case folding, which was
+  checked against `fsck.hfsplus` for every BMP character, or by code unit on HFSX. Folders,
+  files, resource forks from `file:rsrc` entries, hard links (through `iNode` files in the
+  private folder, with macOS's link chains), symbolic links, devices, FIFOs and sockets keep
+  their modes, owners, four dates and inline extended attributes. `fsck.hfsplus -n -f` accepts
+  every block size from 512 bytes to 64 KiB, and 7-Zip extracts the files.
 - Added: `RpmWriter` writes binary RPM packages (design/stage-6-symmetry.md, step 13d) from a
   `RpmWriter.Package` (name, epoch, version, release, architecture, OS, summary, description,
   license, group, URL, build time and host when given, requires, provides and conflicts) and
