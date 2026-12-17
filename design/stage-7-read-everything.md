@@ -163,3 +163,8 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   cabextract 1.11 does, streamed through the window, which counts against `maxDecoderMemory`. A
   test-only Quantum writer makes the fixtures; real cabinets from libmspack's suite (LGPL data,
   not checked in) match cabextract locally. Spanning cabinets remain.
+- Step 3 is done: `VolumeResolver` (with `name` and `volumeNamed` for CAB's next-cabinet field),
+  `ConcatenatedSource` (at most 8 volumes open, sizes fixed when joined) and `SiblingVolumes` in
+  `archivekodec-io`. 7z `.7z.001` sets and ZIP split (`zip -s`, ZIP64 included) and byte-split
+  (`.zip.001`) archives match `7z x` and `unzip` file for file; about 9,000 damaged or
+  incomplete sets raised nothing but `ArchiveException`. `ZipStreamReader` is not split-aware.

@@ -9,8 +9,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
-import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 class ZipEndMetadataTest {
     private fun entries(bytes: ByteArray) = ZipReader(ByteArrayRandomAccessSource(bytes)).entries()
@@ -57,7 +55,6 @@ class ZipEndMetadataTest {
         assertFailsWith<ArchiveFormatException> { entries(zipMetadataBase() + byteArrayOf(1)) }
     }
 
-    @Feature("zip", "split", Support.Refused)
     @Test
     fun classicDiskNumbersAreUnsupported() {
         for (field in listOf(4, 6)) for (disk in listOf(1L, 65534L, 65535L)) {
@@ -87,7 +84,6 @@ class ZipEndMetadataTest {
         }
     }
 
-    @Feature("zip", "split", Support.Refused)
     @Test
     fun zip64EndRecordDiskNumbersAreUnsupported() {
         for (field in listOf(16, 20)) for (disk in listOf(1L, 0xFFFFFFFFL)) {

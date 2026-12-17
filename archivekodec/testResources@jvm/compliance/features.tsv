@@ -90,7 +90,7 @@ zip	unicode-names	UTF-8 names (flag bit 11) and the Unicode path extra field
 zip	cp437-names	CP437 names
 zip	encryption	ZipCrypto and WinZip AES members
 zip	strong-encryption	PKWARE strong encryption
-zip	split	Split and spanned archives
+zip	split	Split archives (.z01 ... .zip) and byte splits (.zip.001, ...) through a volume resolver
 zip	write	Write STORE and DEFLATE members
 zip	stream-write	Write entry by entry to a ByteSink, with data descriptors
 zip	write-zip64	Write ZIP64 when sizes or counts need it
@@ -107,6 +107,7 @@ tar	write	Write ustar with GNU long names
 7z	encoded-header	Compressed headers
 7z	solid	Solid folders, decoded once
 7z	encryption	AES-256 encrypted folders and headers
+7z	multi-volume	Multi-volume archives (.7z.001, .7z.002, ...) joined through a volume resolver
 ar	gnu	GNU long names through //
 ar	bsd	BSD #1/n names and the symbol index
 ar	coff	COFF long names

@@ -51,3 +51,12 @@ public final class io/github/yuroyami/archivekodec/io/PromptedPasswords : io/git
 	public fun password (Ljava/lang/String;)[C
 }
 
+public final class io/github/yuroyami/archivekodec/io/SiblingVolumes : io/github/yuroyami/archivekodec/archive/VolumeResolver {
+	public fun <init> (Ljava/lang/String;)V
+	public fun name (I)Ljava/lang/String;
+	public final fun path (I)Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+	public fun volume (I)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
+	public fun volumeNamed (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
+}
+

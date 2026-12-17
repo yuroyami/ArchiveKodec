@@ -31,6 +31,13 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     public val codecs: CodecRegistry? = builder.codecs
     /** Supplies members stored outside the archive, such as GNU thin `ar` members; null refuses them. */
     public val externalMembers: ExternalMemberResolver? = builder.externalMembers
+    /**
+     * Supplies the other volumes of a multi-volume archive: the parts of a `.7z.001` set, of a
+     * byte-split `.zip.001` set, and the disks of a split ZIP opened on its last part
+     * (`name.zip` after `name.z01`, ...). Null reads only the volume the reader was given, and
+     * refuses an archive that needs more.
+     */
+    public val volumes: VolumeResolver? = builder.volumes
     /** Supplies passwords for encrypted ZIP and 7z members; null refuses encrypted data. */
     public val password: ArchivePasswordProvider? = builder.password
     /**
@@ -53,6 +60,8 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
         public var codecs: CodecRegistry? = null
         /** Resolver for externally stored members, initially null. */
         public var externalMembers: ExternalMemberResolver? = null
+        /** Resolver for the other volumes of a multi-volume archive, initially null. */
+        public var volumes: VolumeResolver? = null
         /** Password source for encrypted members, initially null. */
         public var password: ArchivePasswordProvider? = null
         /** Crypto primitives for AES-encrypted members; initially null, the built-in provider. */
@@ -67,6 +76,7 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
             nameDecoder = source.nameDecoder
             codecs = source.codecs
             externalMembers = source.externalMembers
+            volumes = source.volumes
             password = source.password
             crypto = source.crypto
             crcPolicy = source.crcPolicy

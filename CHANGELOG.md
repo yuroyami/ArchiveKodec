@@ -2,6 +2,13 @@
 
 ## 0.2.1 - unreleased
 
+- Added: multi-volume reading. `ArchiveOpenOptions.volumes` takes a `VolumeResolver` that
+  supplies the other volumes, and `ConcatenatedSource` joins them into one source;
+  `archivekodec-io`'s `SiblingVolumes` finds them next to the first file. The 7z reader reads
+  `.7z.001` sets, and the ZIP reader reads split archives (`zip -s`, opened on `name.zip`) and
+  byte splits (`name.zip.001`), checked against 7-Zip and Info-ZIP. Without a resolver these
+  archives are refused as before, with a message naming the option; `ArchiveLimits.maxSegments`
+  also caps the volume count.
 - Added: the CAB reader reads Quantum folders (windows of 2^10 to 2^21 bytes), written from
   Matthew Russotto's format description with libmspack's `qtmd.c` read as a description only. It
   streams through its window, counts that window against `ArchiveLimits.maxDecoderMemory`, and

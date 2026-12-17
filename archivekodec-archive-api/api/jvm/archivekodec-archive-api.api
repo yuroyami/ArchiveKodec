@@ -177,6 +177,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveOpenOptions {
 	public final fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
 	public final fun getNameDecoder ()Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;
 	public final fun getPassword ()Lio/github/yuroyami/archivekodec/crypto/ArchivePasswordProvider;
+	public final fun getVolumes ()Lio/github/yuroyami/archivekodec/archive/VolumeResolver;
 	public static final fun invoke ()Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;
 	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;
 }
@@ -192,6 +193,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveOpenOptions$Bu
 	public final fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
 	public final fun getNameDecoder ()Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;
 	public final fun getPassword ()Lio/github/yuroyami/archivekodec/crypto/ArchivePasswordProvider;
+	public final fun getVolumes ()Lio/github/yuroyami/archivekodec/archive/VolumeResolver;
 	public final fun setCodecs (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
 	public final fun setCrcMismatchListener (Lio/github/yuroyami/archivekodec/archive/CrcMismatchListener;)V
 	public final fun setCrcPolicy (Lio/github/yuroyami/archivekodec/archive/CrcPolicy;)V
@@ -200,6 +202,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveOpenOptions$Bu
 	public final fun setLimits (Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public final fun setNameDecoder (Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
 	public final fun setPassword (Lio/github/yuroyami/archivekodec/crypto/ArchivePasswordProvider;)V
+	public final fun setVolumes (Lio/github/yuroyami/archivekodec/archive/VolumeResolver;)V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ArchiveOpenOptions$Companion {
@@ -288,6 +291,28 @@ public final class io/github/yuroyami/archivekodec/archive/ByteArrayRandomAccess
 	public fun read (J[B)I
 	public fun read (J[BII)I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/ConcatenatedSource : io/github/yuroyami/archivekodec/archive/RandomAccessSource {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/ConcatenatedSource$Companion;
+	public static final field DEFAULT_MAX_VOLUMES I
+	public static final field MAX_OPEN I
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/VolumeResolver;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/VolumeResolver;I)V
+	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/VolumeResolver;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/VolumeResolver;[I)V
+	public fun close ()V
+	public fun getSize ()J
+	public final fun getVolumeCount ()I
+	public fun read (J[B)I
+	public fun read (J[BII)I
+	public fun toString ()Ljava/lang/String;
+	public final fun volumeIndex (I)I
+	public final fun volumeSize (I)J
+	public final fun volumeStart (I)J
+}
+
+public final class io/github/yuroyami/archivekodec/archive/ConcatenatedSource$Companion {
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/archive/CrcMismatchListener {
@@ -466,11 +491,23 @@ public final class io/github/yuroyami/archivekodec/archive/ReaderSource {
 	public final fun close ()V
 	public final fun getSource ()Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
 	public final fun metadata (Lkotlin/jvm/functions/Function0;)Ljava/lang/Object;
+	public final fun replace (Lkotlin/jvm/functions/Function1;)V
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/SignaturesKt {
 	public static final fun hasPrefix ([B[I)Z
 	public static final fun u8 ([BI)I
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/VolumeResolver {
+	public fun name (I)Ljava/lang/String;
+	public abstract fun volume (I)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
+	public fun volumeNamed (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/VolumeResolver$DefaultImpls {
+	public static fun name (Lio/github/yuroyami/archivekodec/archive/VolumeResolver;I)Ljava/lang/String;
+	public static fun volumeNamed (Lio/github/yuroyami/archivekodec/archive/VolumeResolver;Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
 }
 

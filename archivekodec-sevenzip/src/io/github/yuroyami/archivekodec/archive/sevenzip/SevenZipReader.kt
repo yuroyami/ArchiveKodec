@@ -19,6 +19,8 @@ import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
+import io.github.yuroyami.archivekodec.archive.ConcatenatedSource
+import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
@@ -63,6 +65,11 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * Entries report UTC modification times, Unix modes from p7zip's attribute extension, and
  * for solid folders a share of the packed size proportional to each file's size.
  *
+ * A multi-volume archive (`7z a -v`: `name.7z.001`, `name.7z.002`, ...) is one archive cut into
+ * byte pieces. Open the reader on the first piece with [ArchiveOpenOptions.volumes]: when the
+ * header lies past the first piece's end, the reader joins the others in a [ConcatenatedSource]
+ * and reads them as one. Without a resolver such an archive fails with a message saying so.
+ *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
@@ -77,7 +84,11 @@ public class SevenZipReader(
         passwords = options.password
         crypto = options.crypto ?: BuiltInCryptoProvider
         codecs = options.codecs ?: METHODS
+        volumes = options.volumes
     }
+
+    /** The other volumes of a `.7z.001` set, from [ArchiveOpenOptions.volumes]. */
+    private var volumes: VolumeResolver? = null
 
     /** The coders this reader decodes: [METHODS] unless the options give a registry. */
     private var codecs: CodecRegistry = METHODS
@@ -403,8 +414,26 @@ public class SevenZipReader(
         val nextSize = readI64Le(start, 20)
         val nextCrc = readU32Le(start, 28)
         if (nextSize == 0L) return Directory(emptyList<ArchiveEntry>().issuedBy(this, limits), emptyList(), null)
-        if (nextOffset < 0 || nextSize < 0 || nextOffset > total - SIGNATURE_SIZE || nextSize > total - SIGNATURE_SIZE - nextOffset) {
+        if (nextOffset < 0 || nextSize < 0 || nextOffset > Long.MAX_VALUE - SIGNATURE_SIZE - nextSize) {
             throw ArchiveFormatException("7z: next header lies outside the file", 12)
+        }
+        val end = SIGNATURE_SIZE + nextOffset + nextSize
+        if (end > total) {
+            // A `.7z.001` set is one archive cut into byte pieces: its header is in the last one.
+            val resolver = volumes
+                ?: throw ArchiveFormatException(
+                    "7z: next header lies outside the file, ${end - total} bytes past its end: if this is the first " +
+                        "volume of a multi-volume archive (.7z.001), give a VolumeResolver (ArchiveOpenOptions.volumes) to read it", 12,
+                )
+            if (source !is ConcatenatedSource) ownedSource.replace { ConcatenatedSource(it, resolver, limits.maxSegments) }
+            val joined = source as ConcatenatedSource
+            if (end > joined.size) {
+                val missing = joined.volumeCount
+                throw ArchiveFormatException(
+                    "7z: next header lies ${end - joined.size} bytes past the end of ${joined.volumeCount} volumes: " +
+                        "${resolver.name(missing)} is missing (volume $missing)", 12,
+                )
+            }
         }
         var header = source.readFullyChecked(SIGNATURE_SIZE + nextOffset, nextSize)
         if (Crc32.of(header) != nextCrc) throw ArchiveFormatException("7z: header CRC mismatch", SIGNATURE_SIZE + nextOffset)

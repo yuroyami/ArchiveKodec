@@ -27,9 +27,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 1 | 0 | 0 |
-| [zip](#zip) | 14 | 2 | 0 |
+| [zip](#zip) | 15 | 1 | 0 |
 | [tar](#tar) | 7 | 0 | 0 |
-| [7z](#7z) | 6 | 0 | 0 |
+| [7z](#7z) | 7 | 0 | 0 |
 | [ar](#ar) | 5 | 0 | 0 |
 | [cpio](#cpio) | 4 | 0 | 0 |
 | [iso9660](#iso9660) | 3 | 0 | 2 |
@@ -230,7 +230,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | CP437 names | Accepted | `ZipNameEncodingTest.independentJavaCp437NamesAndAllHighBytesDecodeExactly`, `ZipNameEncodingTest.unflaggedUtf8LookingBytesAreCp437WithoutGuessing` |
 | ZipCrypto and WinZip AES members | Accepted | `EncryptionTest.winZipAesReadsWithThePasswordAndEitherProvider`, `EncryptionTest.zipCryptoIsReadAndMarkedInsecure`, `ZipHeaderConsistencyTest.realZipCryptoArchiveIsListedAsEncryptedWithoutDecodingCiphertext` |
 | PKWARE strong encryption | Refused | `ZipHeaderConsistencyTest.encryptedFlagsAreReportedAndRejectedBeforeCodecInvocation`, `ZipHeaderConsistencyTest.maskedHeaderEncryptionIsUnsupportedRatherThanANameMismatch` |
-| Split and spanned archives | Refused | `ZipEndMetadataTest.classicDiskNumbersAreUnsupported`, `ZipEndMetadataTest.zip64EndRecordDiskNumbersAreUnsupported` |
+| Split archives (.z01 ... .zip) and byte splits (.zip.001, ...) through a volume resolver | Accepted | `MultiVolumeInteropTest.byteSplitZipMatches7z`, `MultiVolumeInteropTest.splitZipMatches7zAndUnzip`, `MultiVolumeTest.byteSplitZipJoinsItsParts`, and 4 more |
 | Write STORE and DEFLATE members | Accepted | `ZipInteropTest.ourZipReadByJdk`, `ZipStreamInteropTest.theJdkReadsADeflatedStreamedArchive` |
 | Write entry by entry to a ByteSink, with data descriptors | Accepted | `ZipStreamTest.entriesRoundTripThroughZipReader`, `ZipStreamTest.filesWithDataUseADataDescriptor` |
 | Write ZIP64 when sizes or counts need it | Accepted | `ZipInteropTest.zip64EntryCountRoundTrip`, `ZipStreamInteropTest.anEntryPastFourGibibytesUsesZip64AndReadsBack` |
@@ -257,6 +257,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Compressed headers | Accepted | `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce`, `SevenZipTest.treeMetadata` |
 | Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |
 | AES-256 encrypted folders and headers | Accepted | `EncryptionTest.sevenZipAesReadsDataAndEncryptedHeaders` |
+| Multi-volume archives (.7z.001, .7z.002, ...) joined through a volume resolver | Accepted | `MultiVolumeInteropTest.sevenZipVolumesMatch7z`, `MultiVolumeTest.sevenZipFirstVolumeAloneAsksForAResolver`, `MultiVolumeTest.sevenZipMissingVolumeIsNamed`, and 2 more |
 
 ## ar
 

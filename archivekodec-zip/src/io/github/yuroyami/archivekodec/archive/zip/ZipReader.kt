@@ -18,6 +18,8 @@ import io.github.yuroyami.archivekodec.archive.CrcMismatchListener
 import io.github.yuroyami.archivekodec.archive.CrcPolicy
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
+import io.github.yuroyami.archivekodec.archive.ConcatenatedSource
+import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.readFully
@@ -86,6 +88,15 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * decompression. A WinZip AES entry reports its underlying compression codec.
  * PKWARE strong encryption is refused.
  *
+ * Split archives (`zip -s`: `name.z01`, `name.z02`, ... then `name.zip`, each disk starting
+ * where the previous one stops) and byte splits (`name.zip.001`, `name.zip.002`, ...) are read
+ * through [ArchiveOpenOptions.volumes]. Open a split archive on its last part, `name.zip`,
+ * whose end record names the disks: volume `i` of the resolver is disk `i - 1`, `name.zNN`
+ * with `NN = i`. Open a byte split on its first part; the reader joins the parts that follow
+ * when that part has no end record. Both are read as one [ConcatenatedSource], with each disk
+ * number and disk-relative offset of the central directory mapped into it. Without a
+ * resolver, an archive whose end record names other disks is refused as before.
+ *
  * An entry whose sizes and CRC-32 appear only in the data descriptor after its data (flag
  * bit 3 with zeros in the central directory) lists with a size and compressed size of -1 and
  * no CRC-32. A read finds its end from the data: a stored entry by a scan for the descriptor,
@@ -135,7 +146,14 @@ public class ZipReader(
         crypto = options.crypto ?: BuiltInCryptoProvider
         crcPolicy = options.crcPolicy
         crcListener = options.crcMismatchListener
+        volumes = options.volumes
     }
+
+    /** The other volumes of a split or byte-split archive, from [ArchiveOpenOptions.volumes]. */
+    private var volumes: VolumeResolver? = null
+
+    /** True once the disks of a split archive are joined, so a listing retried after a failure maps them again. */
+    private var joinedDisks = false
 
     private var passwords: ArchivePasswordProvider? = null
     private var crypto: CryptoProvider = BuiltInCryptoProvider
@@ -843,18 +861,77 @@ public class ZipReader(
         }
     }
 
-    private fun parseCentralDirectory(): Directory {
-        val size = source.size
-        if (size < 22) throw ArchiveFormatException("ZIP: file is too small", 0)
+    /**
+     * Find the end record, joining the volumes first when [volumes] is given and the archive
+     * needs them: a split archive whose end record names a later disk than 0, or a byte split
+     * whose first part has no end record. Returns the record and, for a split archive, the
+     * joined disks.
+     */
+    private fun locateEnd(): Pair<ZipEndRecord.Record, ConcatenatedSource?> {
+        val resolver = volumes
+        val found = if (source.size < 22) null else ZipEndRecord.find(source)
+        if (found == null) {
+            if (resolver != null && source !is ConcatenatedSource) {
+                ownedSource.replace { ConcatenatedSource(it, resolver, limits.maxSegments) }
+                val joined = source as ConcatenatedSource
+                if (joined.volumeCount > 1 && joined.size >= 22) ZipEndRecord.find(joined)?.let { return it to null }
+            }
+            val size = source.size
+            if (size < 22) throw ArchiveFormatException("ZIP: file is too small", 0)
+            val start = source.readFully(0, 8)
+            val joinedCount = (source as? ConcatenatedSource)?.volumeCount ?: 1
+            val partOfSplit = readU32Le(start, 0) == ZipFormat.DATA_DESCRIPTOR && readU32Le(start, 4) == ZipFormat.LOC
+            val hint = when {
+                partOfSplit -> ": this is the first disk of a split archive (name.z01); open its last part, name.zip, with a VolumeResolver (ArchiveOpenOptions.volumes)"
+                resolver == null && readU32Le(start, 0) == ZipFormat.LOC -> ": if this is the first part of a byte split (name.zip.001), give a VolumeResolver (ArchiveOpenOptions.volumes) to read it"
+                resolver != null -> " in $joinedCount volumes: ${resolver.name(joinedCount)} may be missing"
+                else -> ""
+            }
+            throw ArchiveFormatException("ZIP: missing end-of-central-directory$hint", maxOf(0, size - 65557))
+        }
+        if (resolver == null || source is ConcatenatedSource) return found to (if (joinedDisks) source as? ConcatenatedSource else null)
+        // The last disk's end record names it; ZIP64 names the disk count in its locator.
+        var lastDisk = readU16Le(found.bytes, 4).toLong()
+        if (found.offset >= 20) {
+            val locator = source.readFully(found.offset - 20, 20)
+            if (readU32Le(locator, 0) == ZipFormat.Z64_LOC) {
+                val disks = readU32Le(locator, 16)
+                if (lastDisk == 0xFFFFL || disks > 1) lastDisk = disks - 1
+            }
+        }
+        if (lastDisk <= 0L) return found to null
+        if (lastDisk >= minOf(limits.maxSegments.toLong(), MAX_DISKS)) {
+            throw DecompressionBombException("ZIP: disk count ${lastDisk + 1} exceeds limit ${minOf(limits.maxSegments.toLong(), MAX_DISKS)}")
+        }
+        val order = IntArray(lastDisk.toInt() + 1) { if (it < lastDisk) it + 1 else 0 }
+        ownedSource.replace { ConcatenatedSource(it, resolver, order) }
+        joinedDisks = true
+        val joined = source as ConcatenatedSource
+        val end = ZipEndRecord.find(joined) ?: throw ArchiveFormatException("ZIP: missing end-of-central-directory", maxOf(0, joined.size - 65557))
+        return end to joined
+    }
 
-        val end = ZipEndRecord.find(source)
-            ?: throw ArchiveFormatException("ZIP: missing end-of-central-directory", maxOf(0, size - 65557))
+    private fun parseCentralDirectory(): Directory {
+        val (end, split) = locateEnd()
         val tail = end.bytes
         val eocd = 0
         val eocdOffset = end.offset
-        fun requireDiskZero(disk: Long, offset: Long, name: String? = null) {
-            if (disk != 0L) throw ArchiveUnsupportedException("ZIP: multi-disk archives are not supported (disk $disk)", offset, name)
+        val lastDisk = (split?.volumeCount ?: 1) - 1L
+        /** Disk 0 on one disk; any disk of a split archive. */
+        fun requireDisk(disk: Long, offset: Long, name: String? = null) {
+            if (split == null) {
+                if (disk != 0L) {
+                    throw ArchiveUnsupportedException(
+                        "ZIP: multi-disk archives are not supported without a VolumeResolver (disk $disk); " +
+                            "give one in ArchiveOpenOptions.volumes to read a split archive", offset, name,
+                    )
+                }
+            } else if (disk < 0 || disk > lastDisk) {
+                throw ArchiveFormatException("ZIP: disk $disk is past the last disk $lastDisk", offset, name)
+            }
         }
+        /** Where [disk] starts in the joined disks; 0 for an archive on one disk. */
+        fun diskStart(disk: Long): Long = if (split == null) 0L else split.volumeStart(disk.toInt())
 
         var cdEntries = readU16Le(tail, eocd + 10).toLong()
         var cdSize = readU32Le(tail, eocd + 12)
@@ -869,41 +946,61 @@ public class ZipReader(
         val hasZip64 = locator != null && readU32Le(locator, 0) == ZipFormat.Z64_LOC
         for (field in listOf(4, 6)) {
             val disk = readU16Le(tail, eocd + field).toLong()
-            if (!(hasZip64 && disk == 0xFFFFL)) requireDiskZero(disk, eocdOffset + field)
+            if (!(hasZip64 && disk == 0xFFFFL)) requireDisk(disk, eocdOffset + field)
         }
+        if (split != null && !hasZip64 && readU16Le(tail, eocd + 4).toLong() != lastDisk) {
+            throw ArchiveFormatException("ZIP: end record is on disk ${readU16Le(tail, eocd + 4)}, not the last disk $lastDisk", eocdOffset + 4)
+        }
+        var cdDisk = readU16Le(tail, eocd + 6).toLong()
         if (!hasZip64 && (cdSize == 0xFFFFFFFFL || cdOffset == 0xFFFFFFFFL)) {
             throw ArchiveFormatException("ZIP: missing ZIP64 locator", locPos)
         }
         if (hasZip64) {
             checkNotNull(locator)
-            requireDiskZero(readU32Le(locator, 4), locPos + 4)
+            val recordDisk = readU32Le(locator, 4)
+            requireDisk(recordDisk, locPos + 4)
             val disks = readU32Le(locator, 16)
             if (disks == 0L) throw ArchiveFormatException("ZIP: invalid disk count 0 in ZIP64 locator", locPos + 16)
-            if (disks != 1L) throw ArchiveUnsupportedException("ZIP: multi-disk archives are not supported ($disks disks)", locPos + 16)
+            if (split == null && disks != 1L) {
+                throw ArchiveUnsupportedException(
+                    "ZIP: multi-disk archives are not supported without a VolumeResolver ($disks disks); " +
+                        "give one in ArchiveOpenOptions.volumes to read a split archive", locPos + 16,
+                )
+            }
+            if (split != null && disks != lastDisk + 1) {
+                throw ArchiveFormatException("ZIP: ZIP64 locator names $disks disks, not ${lastDisk + 1}", locPos + 16)
+            }
             val relativeEnd = readI64Le(locator, 8)
-            val record = ZipEndRecord.zip64(source, relativeEnd, locPos)
+            val stored = ZipEndRecord.shift(relativeEnd, diskStart(recordDisk), locPos + 8)
+            val record = ZipEndRecord.zip64(source, stored, locPos)
             val z64Off = record.offset
             val z64 = record.bytes
-            prefixSize = z64Off - relativeEnd
+            prefixSize = z64Off - stored
             val recordSize = readI64Le(z64, 4)
             if (recordSize < 44 || recordSize > locPos - z64Off - 12) {
                 throw ArchiveFormatException("ZIP: invalid ZIP64 end record size $recordSize", z64Off + 4)
             }
-            requireDiskZero(readU32Le(z64, 16), z64Off + 16)
-            requireDiskZero(readU32Le(z64, 20), z64Off + 20)
+            requireDisk(readU32Le(z64, 16), z64Off + 16)
+            requireDisk(readU32Le(z64, 20), z64Off + 20)
+            if (split != null && readU32Le(z64, 16) != lastDisk) {
+                throw ArchiveFormatException("ZIP: ZIP64 end record is on disk ${readU32Le(z64, 16)}, not the last disk $lastDisk", z64Off + 16)
+            }
+            cdDisk = readU32Le(z64, 20)
             cdEntries = readI64Le(z64, 32)
             val diskEntries = readI64Le(z64, 24)
-            if (diskEntries != cdEntries) {
+            // A split archive counts the entries of the last disk's directory part only.
+            if (split == null && diskEntries != cdEntries) {
                 throw ArchiveFormatException("ZIP: per-disk count $diskEntries differs from total count $cdEntries", z64Off + 24)
             }
             cdSize = readI64Le(z64, 40)
-            cdOffset = ZipEndRecord.shift(readI64Le(z64, 48), prefixSize, z64Off + 48)
+            cdOffset = ZipEndRecord.shift(readI64Le(z64, 48), prefixSize + diskStart(cdDisk), z64Off + 48)
             directoryEnd = z64Off
         } else {
             val diskEntries = readU16Le(tail, eocd + 8).toLong()
-            if (diskEntries != cdEntries) {
+            if (split == null && diskEntries != cdEntries) {
                 throw ArchiveFormatException("ZIP: per-disk count $diskEntries differs from total count $cdEntries", eocdOffset + 8)
             }
+            cdOffset += diskStart(cdDisk)
         }
         source.requireRange(cdOffset, cdSize)
         if (cdOffset > directoryEnd || cdSize > directoryEnd - cdOffset) {
@@ -1022,9 +1119,9 @@ public class ZipReader(
                 if (!found) throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", cdOffset + extraStart, name)
             }
 
-            requireDiskZero(startDisk, diskFieldOffset, name)
+            requireDisk(startDisk, diskFieldOffset, name)
             if (uncompSize < 0) throw ArchiveFormatException("ZIP: uncompressed size exceeds Long", cdOffset + p, name)
-            localOffset = ZipEndRecord.shift(localOffset, prefixSize, localOffsetField, name)
+            localOffset = ZipEndRecord.shift(localOffset, prefixSize + diskStart(startDisk), localOffsetField, name)
             if (localOffset > cdOffset || cdOffset - localOffset < 30) {
                 throw ArchiveFormatException("ZIP: local header overlaps the central directory", cdOffset, name)
             }
@@ -1114,6 +1211,9 @@ public class ZipReader(
     public companion object {
         /** The longest data descriptor: signature, CRC-32 and two 8-byte sizes. */
         private const val DESCRIPTOR_MAX = 24L
+
+        /** The most disks a split archive may name, whatever the limits: bounds the join's tables. */
+        private const val MAX_DISKS = 1L shl 20
 
         /** The ciphertext a WinZip AES stream reads at a time: whole keystream blocks. */
         private const val AES_PIECE = 1 shl 16

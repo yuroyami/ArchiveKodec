@@ -37,9 +37,9 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 
 | Format | Read | Write |
 | --- | --- | --- |
-| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees) | STORE and DEFLATE |
+| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees); split archives (`zip -s`: `.z01` ... `.zip`, opened on `.zip`) and byte splits (`.zip.001`, ...) through `ArchiveOpenOptions.volumes` | STORE and DEFLATE |
 | TAR (v7, ustar, GNU, pax) | Yes | ustar with GNU long names, regular files and directories |
-| 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once | No |
+| 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once; multi-volume archives (`.7z.001`, ...) through `ArchiveOpenOptions.volumes` | No |
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc |
 | ISO 9660 (Joliet, Rock Ridge) | Multi-extent files, Rock Ridge symbolic links read as their target | No |
@@ -50,8 +50,8 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 
 Refused on read:
 
-- ZIP: split archives, PKWARE strong encryption, compressed patched data (bit 5) and masked
-  local headers (bit 13).
+- ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers
+  (bit 13).
 - CAB: files that span cabinets. They are listed, but a read fails.
 - WIM: data in other parts of a split WIM. Reparse data (a symbolic link's target) is not exposed.
 - RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.

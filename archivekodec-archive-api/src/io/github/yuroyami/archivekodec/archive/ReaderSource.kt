@@ -19,6 +19,15 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         }
     }
 
+    /**
+     * Replace the owned source with [wrap]'s result, which takes ownership of the current one:
+     * how a reader joins the volumes of a multi-volume archive once it knows it needs them. If
+     * [wrap] fails, the current source stays owned here.
+     */
+    public fun replace(wrap: (RandomAccessSource) -> RandomAccessSource) {
+        owned = wrap(source)
+    }
+
     public fun close() {
         val releasing = owned ?: return
         owned = null
