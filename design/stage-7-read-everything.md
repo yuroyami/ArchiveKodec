@@ -218,3 +218,12 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   the volumes (`fsck.hfsplus` accepts them). About 84,000 damaged packages, images and volumes
   raised nothing but `ArchiveException`. Left: APFS, encrypted and sparse images, HFS journal
   replay, HFS (Mac OS Standard).
+- Left: step 11 (close). `docs/formats.md`'s "Refused on read" list still holds items that are
+  not under the issue's "Out of scope": interleaved ISO files and zisofs2 with other
+  compressors, UDF named streams and extended attributes, WIM reparse data, RAR 1.5 and 2.0
+  encryption, LHA `-lh3-` (no permissive description found), XAR and RPM signatures and
+  checksum styles, DMG's APFS, encrypted and sparse images, HFS+ journal replay and HFS (Mac OS
+  Standard). Each is either done, or moved to "Out of scope" with the owner's agreement. Then:
+  a row in the stage 3 module table for each module this stage added (lzfse, xar, lha, rpm,
+  dmg), the size probes (`python3 size-probes/run.py`), and `ARCHIVEKODEC_CONFORMANCE_RECORD=1`
+  for the conformance corpora.

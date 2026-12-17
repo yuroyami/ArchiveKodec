@@ -398,3 +398,12 @@ defaults move, so the defaults move once.
   of bytes as 7-Zip 23.01 (`7z a -tzip -mm=PPMd -mx=N`, `7z a -m0=PPMd -mx=N`), and 7-Zip decodes
   each output (var.H in a one-file 7z archive the ratio script writes). `--write-targets` now
   replaces only the targets of the codecs it ran.
+- Step 8, item 5 (defaults) is done (`0499165`): without options, `compress` uses xz -6 for
+  LZMA, LZMA2 and xz, lzip -6, brotli quality 11 and 7-Zip's PPMd level 5; streaming sessions
+  without options keep bounded memory (LZMA preset 3, brotli quality 1), and the lean
+  `archivekodec-brotli` uses quality 1, its highest. Golden tables and Canterbury targets moved.
+- Left in step 8: item 4 (Silesia) and item 6 (speed baseline and sizes), then the close. A
+  first Silesia run over every codec and level wrote 44 GB of output and filled the session's
+  disk; run it one codec at a time and delete each output directory before the next. The
+  speed baseline wants an idle machine (about 2 hours for the four platforms); size probes run
+  with `python3 size-probes/run.py` (`--update-baseline` needs every platform).

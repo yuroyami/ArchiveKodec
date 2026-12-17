@@ -63,10 +63,6 @@ Refused on read:
 
 - ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers
   (bit 13).
-
-Refused on in-place edit (`ZipEditor`): split and spanned ZIP archives, an encrypted central
-directory, and appending a name the archive already holds. Encrypted members are kept as
-they are.
 - CAB: without a `VolumeResolver`, files that span cabinets are listed, but a read fails.
 - WIM: reparse data (a symbolic link's target) is not exposed. A split WIM opens only on its
   first part, and without a `VolumeResolver` data in the other parts fails to read.
@@ -95,6 +91,10 @@ they are.
   `decmpfs` types other than 1, 3, 4, 7, 8, 11 and 12 are listed, but a read fails. Extended
   attributes stored in extents are not read. HFS (Mac OS Standard) volumes are refused.
   Directory hard links (Time Machine) are listed as empty folders.
+
+Refused on in-place edit (`ZipEditor`): split and spanned ZIP archives, an encrypted central
+directory, and appending a name the archive already holds. Encrypted members are kept as
+they are.
 
 Refused on write:
 

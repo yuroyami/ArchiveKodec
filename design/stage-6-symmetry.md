@@ -189,3 +189,7 @@ compressed header stream the same way.
   before the first member; found on the way, not fixed: `ZipReader` refuses Info-ZIP's piped
   `zip -fz -` archives (end record offset 0xFFFFFFFF without a ZIP64 locator).
 - Left: step 8 (the WIM writer, which can now use the LZX and XPRESS encoders) and step 13.
+  Stage 7 added formats this plan predates, so step 13's "no No outside RAR" now also needs
+  writers for XAR, LHA, RPM, DMG and HFS+ and encoders for LZFSE and LZVN (the remaining "No"
+  cells of `docs/formats.md` on 2026-12-17: WIM, XAR, LHA/LZH, RPM, DMG, HFS+ and the two
+  codecs). They need a design addendum and plan steps here before they are written.
