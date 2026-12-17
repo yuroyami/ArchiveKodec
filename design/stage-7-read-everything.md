@@ -1,0 +1,129 @@
+# Stage 7: read everything real tools produce
+
+Issue #154, Stage 7. Done when the "Refused on read" lists in `docs/formats.md` hold only the
+items under the issue's "Out of scope": writing RAR, ACE, StuffIt and ALZ, PKWARE strong
+encryption with ZIP methods 96 and 97, and VHD, VMDK, MSI and zpaq.
+
+## Where it is
+
+Refused today, from `docs/formats.md` and the readers:
+
+| Area | Refused |
+| --- | --- |
+| Branch filters | RISC-V (xz, 7z, SquashFS); everything else, x86 with a start offset included, is read |
+| 7z | BCJ2, multi-volume archives (`.7z.001`) |
+| ZIP | Shrink (1), Reduce (2 to 5), Implode (6), split and spanned archives (`.z01`, `.zip.001`); PKWARE strong encryption, compressed patched data and masked headers stay out |
+| RAR | RAR 1.5 and 2.0 compression, RAR4 filters without a reference, RAR5 and RAR4 encryption, multi-volume archives, encrypted headers |
+| Codecs | zstd dictionaries, LZ4 supplied dictionaries, PPMd freeze restore, brotli large window |
+| CAB | Quantum, files spanning cabinets |
+| WIM | LZMS, solid `.esd`, alternate data streams and reparse points as entries |
+| ISO | UDF, zisofs |
+| New formats | LHA/LZH, XAR, LZFSE and LZVN, RPM, DMG |
+
+Done already: cpio's old binary dialect; Unix compress, lzip and lzop.
+
+## Design
+
+### D1. One volume resolver
+
+Multi-volume 7z, split ZIP, spanned CAB and multi-volume RAR share one contract in
+`archive-api`, generalising ar's `ExternalMemberResolver`:
+
+```kotlin
+public fun interface VolumeResolver {
+    /** Volume [index] (0 is the one the reader was opened on), or null when it does not exist. */
+    public fun volume(index: Int): RandomAccessSource?
+}
+```
+
+Each reader takes it as an option. It names volumes by its own rule: 7z `name.7z.002`, ZIP
+`name.z01` then `name.zip`, RAR `name.part2.rar` or `name.r00`, CAB from the `szCabinetNext`
+field. `archivekodec-io` supplies a resolver over sibling files. A `ConcatenatedSource` joins
+volumes into one `RandomAccessSource` with the logical offsets each format needs (7z and split
+ZIP are byte splits; RAR and CAB are sequences of self-describing parts and use the resolver
+per volume). Limits count the joined size. A missing volume fails with its name.
+
+### D2. References
+
+Every new decoder names a clean reference in `reference/REFERENCES.md` before code is written:
+
+| Feature | Reference |
+| --- | --- |
+| RISC-V filter | xz 5.6 `src/liblzma/simple/riscv.c` (0BSD) |
+| BCJ2 | LZMA SDK `Bcj2.c` (public domain) |
+| Shrink, Reduce, Implode | PKWARE APPNOTE 6.3.10 sections 5.1 to 5.3, checked against Info-ZIP `unshrink.c`, `unreduce.c`, `explode.c` (Info-ZIP license, BSD-like) |
+| RAR 1.5, 2.0, RAR4 filters | XADMaster at `7cb9ee0`, ported with the owner's permission (already recorded) |
+| RAR encryption | RARLAB's technote (RAR5: AES-256-CBC, PBKDF2-HMAC-SHA256, password check value); RAR4's key derivation (SHA-1, 2^18 rounds, AES-128) from libarchive v3.5.2's description only if its provenance check covers it, else from XADMaster |
+| zstd dictionaries | RFC 8878 section 5 and zstd's `zdict.c` for training (BSD) |
+| LZ4 dictionaries | LZ4 frame format (dictionary ID) and `lz4frame.c` (BSD-2) |
+| PPMd freeze | 7-Zip's `Ppmd8.c` restore method 2 (public domain) |
+| brotli large window | the large-window draft and `brotli` 1.1 decoder (MIT) |
+| Quantum | the libmspack `qtmd.c` (LGPL-2.1) as a description only, written against the Quantum notes in the CAB SDK |
+| LZMS, ESD | wimlib `lzms_decompress.c` (license of that file to confirm: wimlib states some compression files are also MIT; otherwise a description only) |
+| UDF | ECMA-167 and OSTA UDF 2.60 |
+| zisofs | the zisofs format note in `mkzftree`/libarchive (BSD-2) |
+| LHA | the LHA format notes and lhasa (ISC) |
+| XAR | the XAR specification and libarchive's `xar.c` (BSD-2) |
+| LZFSE, LZVN | Apple's `lzfse` (BSD-3) |
+| RPM | the RPM file format documentation; the payload is cpio |
+| DMG | the UDIF notes in libdmg-hfsplus (GPL, description only) and Apple's published `koly` layout; HFS+ from Apple TN1150 |
+
+The license column is checked against NOTICE when each lands.
+
+### D3. Decoder memory and time
+
+Every new decoder declares its worst-case memory to `ArchiveLimits.maxDecoderMemory` before
+allocating (the Stage 8 rule, applied from the start) and streams through `LzOutput` or a
+`ByteSink`. Implode's sliding window is 8 KiB, Reduce's 4 KiB, Quantum's up to 2 MiB, LZMS's
+up to the chunk size, LZFSE's the block size.
+
+### D4. New formats as modules
+
+Each new archive format gets its own module under the Stage 3 rules, registered in the
+umbrella: `archivekodec-lha`, `archivekodec-xar`, `archivekodec-rpm` (depends on cpio and the
+codecs its payload names), `archivekodec-dmg` (UDIF; zlib, bzip2, LZFSE and ADC chunks; the
+HFS+ and APFS file systems inside are listed through a sub-reader, HFS+ first). LZFSE and LZVN
+are codecs in `archivekodec-lzfse`, used by XAR and DMG. The sniffer learns each signature.
+
+### D5. Proof
+
+Each feature reads fixtures written by the real tool, generated by the differential lane when
+the tool is installed (`xz --riscv`, `7z a -v1m`, `zip -s 64k`, `zip -0`/Info-ZIP `-Z` legacy
+methods via `pkzip` fixtures checked in, `rar` fixtures supplied by the owner,
+`zstd --train`, `lz4 -D`, `gcab -c`, `wimlib-imagex capture --solid`, `xorriso -as mkisofs
+-zisofs`, `mkudffs`, `lha a`, `xar -c`, `lzfse -encode`, `rpmbuild`, `hdiutil` fixtures checked
+in). A fixture the CI cannot generate is checked in with its generating command and tool version.
+
+## Plan
+
+1. **RISC-V filter** (S): decoder and encoder (the encoder for Stage 6 symmetry) in `Bcj.kt`,
+   wired into xz, 7z and SquashFS; read back by `xz --riscv`.
+2. **BCJ2 decode** (M): four input streams in the 7z folder graph, its range coder; fixtures by
+   `7z a -m0=BCJ2 -m1=LZMA ...` on an x86 binary.
+3. **Volume resolver** (M): D1, `ConcatenatedSource`, the `io` sibling resolver; 7z
+   multi-volume and split ZIP first (byte splits), with fixtures by `7z -v` and `zip -s`.
+4. **ZIP legacy methods** (M): Shrink (LZW with partial clearing), Reduce (probabilistic
+   follower sets, factors 1 to 4), Implode (Shannon-Fano trees, 4 or 8 KiB window, 2 or 3
+   trees); checked-in fixtures from PKZIP 1.x and 2.x with their CRCs.
+5. **Codec gaps** (L): zstd dictionaries (`ZstdOptions.dictionary` for decode and encode,
+   `ZstdDictionary.train(samples, size)` after `zdict.c`'s COVER), LZ4 dictionary IDs and
+   supplied dictionaries, PPMd var.I restore method 2 (freeze), brotli large window (window
+   up to 30 bits, behind an option, since it breaks RFC 7932).
+6. **CAB** (M): Quantum (levels 1 to 7) and files spanning cabinets through D1.
+7. **WIM** (L): LZMS chunks and solid resources (`.esd`), alternate data streams as entries
+   (`file:stream`, the owner's model), reparse points as raw bytes on the entry.
+8. **ISO** (L): zisofs (transparent decompression of `ZF` entries), then UDF 1.02 to 2.60
+   (file entries, extended file entries, allocation descriptors, metadata partition for 2.50+).
+9. **RAR** (XL), each against the references in D2:
+   a. multi-volume RAR4 and RAR5 through D1, with members split across volumes;
+   b. RAR5 encryption: file data, encrypted headers, the password check;
+   c. RAR4 encryption (AES-128, its SHA-1 derivation), if a reference qualifies;
+   d. RAR 1.5 and 2.0 compression (including RAR 2.0 audio and multimedia), and the RAR4
+      filters from XADMaster;
+   fixtures from the owner, since RAR is not installed in CI.
+10. **New formats** (M each, DMG L): LHA/LZH (`-lh0-` to `-lh7-`, `-lzs-`, `-lz5-`, header
+    levels 0 to 3), XAR (TOC zlib XML, gzip, bzip2, xz, LZFSE data, checksums), LZFSE and LZVN
+    codecs, RPM (lead, signature and header, payload in cpio with gzip, bzip2, xz, zstd),
+    DMG (UDIF `koly` trailer, `blkx` plist, chunk types, HFS+ listing).
+11. **Close**: `docs/formats.md` refused lists match "Out of scope", the compliance matrix has
+    a row for each feature, and size budgets hold (each new format is its own module).

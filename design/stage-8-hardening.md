@@ -1,0 +1,111 @@
+# Stage 8: hardening
+
+Issue #154, Stage 8. Done when fuzzing has run for 30 days with no open finding and the
+independent review's findings are closed.
+
+## Where it is
+
+- `ArchiveLimits` carries `maxDecoderMemory` (256 MiB by default) and the entry, total-size,
+  ratio and count limits. Some decoders check their dictionary or model size against it
+  (LZMA, LZMA2, PPMd, zstd window, brotli window); others allocate from header fields without
+  a declared bound.
+- Jazzer harnesses in `fuzz/src` (`ArchiveFuzzer`, `CodecFuzzer`), a nightly `fuzz.yml` and a
+  PR smoke run. The nightly started counting on 2026-11-26; seven clean nights is a 0.2.1 item.
+- `archivekodec-io`'s `extract` rejects absolute paths and `..` (zip-slip), and applies mode and
+  times only.
+- `SECURITY.md` exists. No SBOM, no provenance attestation, no reproducible-build check.
+
+## Design
+
+### D1. Declared decoder memory
+
+Each `Decoder` and archive reader gets an internal `memoryFor(header...)`: a formula in the
+header's fields (dictionary, window, model, block size, table sizes, the number of open
+folders) giving the bytes it will hold at most. The decoder checks it against
+`maxDecoderMemory` before the first allocation and fails with
+`ArchiveLimitException(kind = DECODER_MEMORY, needed, allowed)`. A shared test,
+`DecoderMemoryTest`, runs every decoder on inputs at the largest legal header values under a
+limit one byte below the formula (must fail before allocating) and at the formula (must
+succeed), and measures retained heap on JVM with `ThreadMXBean.getThreadAllocatedBytes` to
+check the formula is an upper bound within 25%.
+
+### D2. Time bounds
+
+For each decoder and reader, a list of known algorithmic attacks with a test each, run under a
+time budget relative to a linear baseline (input size times a per-format constant measured on
+the runner, so the gate is relative, not wall-clock):
+
+- quadratic matching: long runs of length-1 offsets (LZ77 family), overlapping copies;
+- table rebuild storms: zstd and brotli tables replaced every block, Huffman trees of maximum
+  depth, bzip2 with 6 tables and 18,002 selectors;
+- archive structure: ZIP with 65,535 entries pointing at one local header ("zip bomb by
+  overlap"), central directories that loop, 7z folder graphs with cycles, ISO directory loops,
+  SquashFS inode loops, CAB folder references out of range, RAR VM filter storms, deep TAR
+  pax chains;
+- nested archives are the caller's job and documented so.
+
+A loop or overlap the reader can detect is rejected (`ArchiveFormatException`); what it cannot
+is bounded by the entry count and total-size limits.
+
+### D3. Extraction safety
+
+`extract` in `archivekodec-io` gains, behind `ExtractOptions` with safe defaults:
+
+- **Symbolic link races:** a link is created only after every file under its target path has
+  been written, and writing through an existing link inside the destination is refused (open
+  with no-follow where the platform has it: `O_NOFOLLOW` on POSIX, `LinkOption.NOFOLLOW_LINKS`
+  on JVM, reparse-point checks on Windows).
+- **Collisions:** names that collide after case folding (on case-insensitive targets, detected
+  by a probe file) or after Unicode NFC/NFD normalisation (macOS) are refused or renamed, by
+  option.
+- **Windows names:** reserved device names (`CON`, `NUL`, `COM1`...), trailing dots and spaces,
+  `:` streams, and characters invalid on NTFS are refused or escaped, on every platform when
+  `portableNames = true`.
+- **Path length:** components over 255 bytes and paths over the platform maximum are refused
+  with the entry's name.
+- **Hard links** resolve only to entries already extracted inside the destination.
+
+### D4. Mutation testing
+
+PIT on the JVM targets of the codec modules, run weekly as a report (`docs/mutation.md`). A
+module whose score has been stable for four weeks gets a gate at its score minus two points.
+Surviving mutants in limit checks are treated as missing tests and fixed.
+
+### D5. OSS-Fuzz
+
+A `projects/archivekodec` integration (Dockerfile, `build.sh` building the Jazzer harnesses
+from `fuzz/`, `project.yaml`) prepared in `fuzz/oss-fuzz/`, submitted by the owner, since it
+needs a Google account and acceptance of OSS-Fuzz's terms.
+
+### D6. Supply chain
+
+- Build provenance: `actions/attest-build-provenance` on the publish workflow for every jar,
+  klib and the npm tarball.
+- SBOM: CycloneDX JSON generated from the resolved dependency graph (the library has no
+  runtime dependencies beyond the Kotlin stdlib; the SBOM says so) and attached to releases.
+- Reproducible builds: CI builds the release artifacts twice in clean checkouts and compares
+  hashes; differences fail the job. Jar timestamps and ordering fixed where Amper allows.
+- `SECURITY.md` names the supported versions, the private reporting channel (GitHub security
+  advisories) and the response times.
+
+### D7. Independent review
+
+A review package in `docs/review.md`: the threat model, the trust boundaries (every reader and
+decoder takes hostile input; the caller owns paths and passwords), the limit-enforcement
+design, the AES and PBKDF2 ports and their test vectors, and the list of parsers by risk. The
+review itself is external; its findings land as issues and are closed here.
+
+## Plan
+
+1. **D1 memory formulas** (M): one module at a time, each with `DecoderMemoryTest` cases;
+   codecs first, then archive readers (7z folders, CAB folders, WIM chunks, SquashFS caches).
+2. **D2 attack tests** (M): the list above as `TimeBoundTest`, with the relative budget.
+3. **D3 extraction safety** (M): options, platform no-follow, collision probes, tests on JVM
+   and linuxX64 with real file systems.
+4. **D4 PIT** (M): a JVM-only Gradle-free runner (PIT's command line) over the built jars,
+   weekly workflow, report page.
+5. **D5 OSS-Fuzz files** (S).
+6. **D6 supply chain** (S): attestation, SBOM, double build, `SECURITY.md` update.
+7. **D7 review package** (S), then the external review.
+8. **Close**: 30 nights of fuzzing with no open finding (the job's history is the evidence),
+   review findings closed.
