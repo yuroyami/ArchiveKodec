@@ -33,7 +33,8 @@ HUFF/CDIC), `archivekodec-brotli` (the decoder and qualities 0 and 1),
 `archivekodec-brotli-encoder` (brotli qualities 2 to 11), `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
 `archivekodec-lzma` (LZMA, LZMA2, xz, lzip), `archivekodec-fast` (LZ4, Snappy, LZO),
 `archivekodec-crypto-builtin` (the built-in AES), `archivekodec-zip`, `archivekodec-sevenzip`,
-`archivekodec-rar`, `archivekodec-iso`, `archivekodec-cab-wim` and `archivekodec-squashfs`. The
+`archivekodec-rar`, `archivekodec-iso`, `archivekodec-cab-wim`, `archivekodec-squashfs`,
+`archivekodec-lzfse` (LZFSE and LZVN decode), `archivekodec-xar` and `archivekodec-lha`. The
 core keeps the facade. Depending on the core still brings everything. An app that
 needs only gzip, say, can depend on `archivekodec-flate` alone once these are published.
 

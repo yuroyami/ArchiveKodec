@@ -19,7 +19,8 @@ name to an output folder, read [Entry names and Zip-Slip](entry-names.md).
 
 ## What `open` accepts
 
-`open` returns a reader for ZIP, TAR, ar, cpio, 7z, RAR, ISO 9660 and UDF, CAB, WIM and SquashFS.
+`open` returns a reader for ZIP, TAR, ar, cpio, 7z, RAR, ISO 9660 and UDF, CAB, WIM, SquashFS, XAR
+and LHA.
 [Format support](formats.md#archives) lists what each reader handles. To skip the sniffer,
 name the format:
 
@@ -162,10 +163,10 @@ does not make its reader thread-safe.
 | `unixMode` | The Unix `st_mode` with the file-type bits, such as `0o100755`, or `null` |
 | `windowsAttributes` | Windows `FILE_ATTRIBUTE_*` bits, for archives made on Windows |
 | `xattrs` | Extended attributes by name, with POSIX ACLs as their `system.posix_acl_*` attributes |
-| `isSymbolicLink`, `isHardLink`, `linkTarget` | Links in TAR, ZIP, cpio, 7z, RAR, ISO 9660, UDF and SquashFS |
+| `isSymbolicLink`, `isHardLink`, `linkTarget` | Links in TAR, ZIP, cpio, 7z, RAR, ISO 9660, UDF, SquashFS, XAR and LHA |
 | `isEncrypted`, `encryption` | Whether the entry is encrypted, and the scheme |
 | `crc32` | The stored CRC-32, when the format has one |
-| `comment` | The ZIP entry comment |
+| `comment` | The ZIP entry comment, or an Amiga LHA file comment |
 | `zipMethod` | The ZIP method number from the central directory, or `null` for other formats |
 
 What each format stores:
@@ -180,6 +181,8 @@ What each format stores:
 | WIM | Modified, accessed and created at 100 ns | | Windows attributes |
 | CAB | Modified | | Read-only, hidden, system and archive |
 | SquashFS | Modified | uid and gid | Device numbers |
+| XAR | Modified, accessed and changed | uid, gid, user and group names | Device numbers, extended attributes |
+| LHA | Modified: the DOS time of level 0 and 1 headers, read as UTC, or the Unix time; created and accessed from the Windows time header | Unix uid, gid, user and group names | Unix mode from Unix hosts |
 | ISO 9660 | Rock Ridge: created, modified, accessed and changed | Rock Ridge uid and gid | Rock Ridge device numbers |
 | UDF | Modified, accessed, attribute changed; created in extended file entries | uid and gid (unset owners read as null) | |
 

@@ -5,11 +5,13 @@ import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
+import io.github.yuroyami.archivekodec.archive.lha.LhaReader
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.wim.WimReader
+import io.github.yuroyami.archivekodec.archive.xar.XarReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import kotlin.jvm.JvmField
 
@@ -19,8 +21,8 @@ import kotlin.jvm.JvmField
  */
 public object Formats {
     /**
-     * Built-in header rules; TAR, ZIP, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM and SquashFS
-     * readers, with ZIP's footer search as a fallback; and the compression layers that
+     * Built-in header rules; TAR, ZIP, ar, cpio, 7z, RAR, ISO 9660, CAB, WIM, SquashFS, XAR
+     * and LHA readers, with ZIP's footer search as a fallback; and the compression layers that
      * [ArchiveKodec.open] removes, one at most: gzip, bzip2,
      * xz, lzip, Unix compress, lzop, zstd, LZ4 and framed Snappy. A zlib stream is detected
      * but not opened. LZMA and BROTLI never sniff automatically, but can be replaced and
@@ -41,6 +43,10 @@ public object Formats {
         CabReader.FORMAT,
         SquashfsReader.FORMAT,
         WimReader.FORMAT,
+        XarReader.FORMAT,
+        // LHA's signature sits at byte 2 and is short, so it comes after every longer one; its
+        // first two bytes can pass for a zlib header, so before zlib.
+        LhaReader.FORMAT,
         Layers.ZLIB, Layers.LZMA, Layers.BROTLI,
     )
 }

@@ -1,0 +1,46 @@
+# What lhasa 0.4.0's `lha x` extracts from each archive here: archive, path, file or link, then size and CRC-32 of a file or the target of a link.
+explzh_723-h0_subdir.lzh	subdir/subdir2/hello.txt	file	12	af083b2d
+explzh_723-h1_lh7.lzh	gpl-2	file	18092	4e46f4a1
+explzh_723-h2_lh6.lzh	gpl-2	file	18092	4e46f4a1
+generated-lzs.lzs	gpl-2	file	18092	4e46f4a1
+larc333-lz4.lzs	gpl-2.gz	file	6829	e4690583
+larc333-lz5.lzs	gpl-2	file	18092	4e46f4a1
+larc333-subdir.lzs	subdir/subdir2/hello.txt	file	12	af083b2d
+lengths-lh1-0.lzh	0.bin	file	0	00000000
+lengths-lh1-1.lzh	1.bin	file	1	d202ef8d
+lengths-lz5-0.lzs	0.bin	file	0	00000000
+lengths-lz5-1.lzs	1.bin	file	1	d202ef8d
+lengths-lz5-64k.lzs	65536.bin	file	65536	d7978eeb
+lh2_222-eas.lzh	Apply-Ea.Cmd	file	505	801036a8
+lh2_222-eas.lzh	EAS/hello.txt	file	420	368b0eeb
+lh2_222-eas.lzh	hello.txt	file	14	b0595a59
+lha_amiga_122-level0.lzh	subdir/subdir2/hello.txt	file	12	af083b2d
+lha_amiga_122-level1.lzh	subdir/subdir2/hello.txt	file	12	af083b2d
+lha_amiga_122-level2.lzh	subdir/subdir2/hello.txt	file	12	af083b2d
+lha_amiga_122-lh1.lzh	gpl-2	file	18092	4e46f4a1
+lha_amiga_122-lh4.lzh	gpl-2	file	18092	4e46f4a1
+lha_amiga_212-lh6.lzh	gpl-2	file	18092	4e46f4a1
+lha_os2_208-h3_lh5.lzh	gpl-2	file	18092	4e46f4a1
+lha_os2_208-lh1.lzh	gpl-2	file	18092	4e46f4a1
+lha_os9_211c-h2_lh1.lzh	gpl2	file	18092	4e46f4a1
+lha_osk_201-h1_lh5.lzh	gpl-2	file	18092	4e46f4a1
+lha_unix114i-h0_lh6.lzh	gpl-2	file	18092	4e46f4a1
+lha_unix114i-h1_lh7.lzh	gpl-2	file	18092	4e46f4a1
+lha_unix114i-h2_subdir.lzh	subdir/subdir2/hello.txt	file	12	af083b2d
+lha_unix114i-h2_symlink2.lzh	symlink	link	path/to/target
+lha_x68k_213-h2_lh5.lzh	GPL-2	file	18092	4e46f4a1
+lharc113-lh1.lzh	gpl-2	file	18092	4e46f4a1
+lharc_atari_313a-h2_lz5.lzh	gpl2	file	18092	4e46f4a1
+lhark04d-lh5.lzh	gpl-2	file	18092	4e46f4a1
+lhark04d-lh7.lzh	gpl-2	file	18092	4e46f4a1
+lhmelt_16536-h0_lh7.lzh	gpl-2	file	18092	4e46f4a1
+morphos_lha_2717-h1_lh6.lzh	gpl-2	file	18092	4e46f4a1
+morphos_lha_2717-h2_metadata.lzh	metadata.txt	file	29	f0771cc4
+pmarc2-pm0.pma	gpl-2.gz	file	6912	549d935a
+regression-multiple.lzh	file1.txt	file	11	f4db30df
+regression-multiple.lzh	file2-1.txt	file	15	ab43a3d4
+regression-multiple.lzh	file2-2.txt	file	15	71211740
+regression-multiple.lzh	file3.txt	file	11	68626617
+regression-multiple.lzh	file4.txt	file	12	cf822ef4
+tascal_lha_051h-lh5.lzh	Mounted Volume/gpl-2	file	18092	4e46f4a1
+unlha32-h2_lhx.lzh	gpl-2	file	18092	4e46f4a1

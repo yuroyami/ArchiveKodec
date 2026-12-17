@@ -174,3 +174,10 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   files come from a generator written to ECMA-167, since no installed tool populates them. About
   82,000 damaged images raised nothing but `ArchiveException`. Interleaved ISO files and UDF named
   streams remain.
+- Step 10, first part, is done: `archivekodec-lzfse` (LZFSE and LZVN decode, ported from Apple's
+  lzfse, exact on everything `lzfse -encode` wrote), `archivekodec-xar` (TOC parsed by a bounded
+  XML reader; stored, gzip, bzip2, xz, LZMA and LZFSE data; SHA-1, SHA-256 and MD5 checks; exact
+  against `bsdtar -x`) and `archivekodec-lha` (`-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`,
+  `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, `-pm0-`, header levels 0 to 3, ported from lhasa; 192 of
+  lhasa's 218 test archives match `lha x`, the rest refused by design or differing only in
+  MacBinary wrapping). Left: LHA `-lh2-`, `-lh3-`, `-pm1-`, `-pm2-`, RPM and DMG.

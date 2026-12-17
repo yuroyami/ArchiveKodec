@@ -122,6 +122,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveFormat {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/ArchiveFormat$Companion;
 	public static final field GZIP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field ISO9660 Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public static final field LHA Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LZ4 Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LZIP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field LZMA Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
@@ -133,6 +134,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveFormat {
 	public static final field TAR Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field UNKNOWN Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field WIM Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
+	public static final field XAR Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field XZ Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field ZIP Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final field ZLIB Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;

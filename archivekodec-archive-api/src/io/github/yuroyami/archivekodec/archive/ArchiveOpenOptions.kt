@@ -19,8 +19,8 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     public val limits: ArchiveLimits = builder.limits
     /**
      * Explicit filename decoder for formats that store names in a byte encoding (ZIP, TAR,
-     * ar, cpio, RAR4, CAB, ISO 9660, SquashFS), or null to retain each format's default. 7z
-     * and WIM store UTF-16 names and ignore it.
+     * ar, cpio, RAR4, CAB, ISO 9660, SquashFS, LHA), or null to retain each format's default. 7z
+     * and WIM store UTF-16 names and XAR UTF-8 XML; they ignore it.
      */
     public val nameDecoder: ArchiveNameDecoder? = builder.nameDecoder
     /**

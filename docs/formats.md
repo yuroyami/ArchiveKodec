@@ -29,6 +29,8 @@ The tables below say how much of each format ArchiveKodec implements. The
 | PackBits (TIFF, PDF `RunLengthDecode`) | Yes | Yes |
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
 | HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | No |
+| LZFSE (Apple, `lzfse`) | Raw, LZVN and LZFSE (v1 and v2) blocks, concatenated streams; whole or streamed (`Lzfse`, `LzfseCodecs.LZFSE`) | No |
+| LZVN (raw) | Yes (`Lzfse.decompressLzvn`, `LzfseCodecs.LZVN`) | No |
 
 Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read them with
 `BrotliCodecs.LARGE_WINDOW_DECODER`.
@@ -46,6 +48,8 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once | No |
 | WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries | No |
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
+| XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
+| LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
 | RAR4 and RAR5 | Stored members of both; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid RAR5 archives, and solid RAR4 archives, which are not yet tested against archives that RAR wrote; CRC checks | No |
 
 Refused on read:
@@ -58,6 +62,11 @@ Refused on read:
   listed, but a read fails.
 - UDF: named streams and extended attributes are not read (device numbers included).
 - RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.
+- XAR: signatures are not verified, and SHA-512 and other checksum styles go unchecked.
+- LHA: `-lh2-`, `-lh3-` and PMarc's `-pm1-` and `-pm2-` members are listed, but a read fails.
+  Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
+  with their MacBinary header.
+- LZFSE: decode only; there is no encoder.
 
 ArchiveKodec reads RAR from RARLAB's published format description and will never create RAR
 archives. ACE, StuffIt and ALZ are proprietary with no clean reference, so they are out of
@@ -71,7 +80,7 @@ ArchiveKodec.sniff(source)     // reads the first 512 bytes of a RandomAccessSou
 ```
 
 The sniffer recognizes ZIP, TAR, ar, cpio, gzip, zlib, bzip2, xz, zstd, LZ4, 7z, RAR,
-ISO 9660, CAB, WIM, SquashFS and framed Snappy. It never returns brotli or LZMA, because raw
+ISO 9660, CAB, WIM, SquashFS, XAR, LHA and framed Snappy. It never returns brotli or LZMA, because raw
 Snappy and brotli have no signature and an LZMA header is not reliable.
 
 - A match is evidence of the format, not a full check. The reader or codec checks the rest.
@@ -81,6 +90,9 @@ Snappy and brotli have no signature and an LZMA header is not reliable.
   same offset.
 - A complete TAR header with a valid checksum wins over short signatures, also when a member
   name looks like another format. A complete zero record is an empty TAR.
+- LHA has no magic number: a method such as `-lh5-` at byte 2 and a header level of 0 to 3 at
+  byte 20 name it. It is tried after every other archive signature and before zlib's two-byte
+  header.
 - ZIP needs a complete four-byte signature. bzip2 needs a level digit and a complete first
   block or end marker.
 - zlib checks the header and rejects a reserved first block type.

@@ -109,6 +109,14 @@ description = "The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (
 depends = ["base"]
 packages = ["codec.fast", "codec.lz4", "codec.snappy", "codec.lzo"]
 
+[lzfse]
+dir = "archivekodec-lzfse"
+pom = "ArchiveKodec LZFSE"
+jvm = "io.github.yuroyami.archivekodec.lzfse"
+description = "Apple's LZFSE and LZVN decoders for ArchiveKodec: whole-array and streaming decode. kotlin-stdlib only."
+depends = ["base"]
+packages = ["codec.lzfse"]
+
 [crypto-builtin]
 dir = "archivekodec-crypto-builtin"
 pom = "ArchiveKodec built-in crypto"
@@ -165,3 +173,19 @@ jvm = "io.github.yuroyami.archivekodec.squashfs"
 description = "The SquashFS 4 reader for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only."
 depends = ["archive-api", "flate", "lzma", "fast", "zstd"]
 packages = ["archive.squashfs"]
+
+[xar]
+dir = "archivekodec-xar"
+pom = "ArchiveKodec XAR"
+jvm = "io.github.yuroyami.archivekodec.xar"
+description = "The XAR reader for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-256 and MD5 checksums. kotlin-stdlib only."
+depends = ["archive-api", "flate", "bzip2", "lzma", "lzfse"]
+packages = ["archive.xar"]
+
+[lha]
+dir = "archivekodec-lha"
+pom = "ArchiveKodec LHA"
+jvm = "io.github.yuroyami.archivekodec.lha"
+description = "The LHA/LZH reader for ArchiveKodec: -lh0-, -lh1-, -lh4- to -lh7-, -lhx-, -lk7-, -lzs-, -lz4-, -lz5- and -pm0- members, header levels 0 to 3, CRC-16 checks. kotlin-stdlib only."
+depends = ["archive-api"]
+packages = ["archive.lha"]

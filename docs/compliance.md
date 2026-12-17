@@ -27,6 +27,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 1 | 0 | 0 |
+| [lzfse](#lzfse) | 2 | 0 | 0 |
 | [zip](#zip) | 15 | 1 | 0 |
 | [tar](#tar) | 7 | 0 | 0 |
 | [7z](#7z) | 7 | 0 | 0 |
@@ -37,6 +38,8 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [cab](#cab) | 3 | 1 | 0 |
 | [wim](#wim) | 6 | 0 | 0 |
 | [squashfs](#squashfs) | 3 | 0 | 0 |
+| [xar](#xar) | 5 | 0 | 0 |
+| [lha](#lha) | 6 | 2 | 0 |
 | [rar](#rar) | 4 | 2 | 1 |
 | [sniff](#sniff) | 4 | 0 | 0 |
 
@@ -215,6 +218,13 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Decode HUFF/CDIC MOBI text | Accepted | `HuffCdicTest.codesOfThreeNineAndTwelveBitsAcrossTwoCdicRecords`, `HuffCdicTest.eightBitCodesPickPhrasesAndAPhraseMadeOfPhrases` |
 
+## lzfse
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed | Accepted | `LzfseInteropTest.whatTheToolWritesDecodes`, `LzfseTest.aStreamedDecodeWritesWhatAWholeOneReturns`, `LzfseTest.rawLzvnAndLzfseBlocksDecode` |
+| Decode raw LZVN streams | Accepted | `LzfseTest.rawLzvnDecodes` |
+
 ## zip
 
 | Feature | Status | Tests |
@@ -331,6 +341,29 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Fragments and sparse blocks | Accepted | `SquashfsReaderTest.aHandMadeImageReads`, `SquashfsReaderTest.everyCompressorReadsTheSameFiles` |
 | Symbolic links, devices and FIFOs | Accepted | `SquashfsReaderTest.everyCompressorReadsTheSameFiles`, `SquashfsReaderTest.fullTreeTypesAndBlocks` |
 
+## xar
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| The zlib table of contents and its SHA-1, SHA-256 or MD5 checksum | Accepted | `XarReaderTest.everyEncodingReadsTheSameTree`, `XarReaderTest.sha256ChecksumsAndExtendedAttributes` |
+| Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members | Accepted | `XarInteropTest.everyCompressionAndChecksumReadsAsBsdtarExtracts`, `XarReaderTest.everyEncodingReadsTheSameTree` |
+| Archived and extracted SHA-1, SHA-256 and MD5 checksums | Accepted | `XarInteropTest.everyCompressionAndChecksumReadsAsBsdtarExtracts`, `XarReaderTest.everyEncodingReadsTheSameTree`, `XarReaderTest.sha256ChecksumsAndExtendedAttributes` |
+| Directories, symbolic links and hard links | Accepted | `XarInteropTest.everyCompressionAndChecksumReadsAsBsdtarExtracts`, `XarReaderTest.everyEncodingReadsTheSameTree` |
+| Extended attributes | Accepted | `XarReaderTest.sha256ChecksumsAndExtendedAttributes` |
+
+## lha
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Header levels 0 to 3, extended headers, CRC-16 checks | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.levelThreeHeadersDirectoriesAndLinks`, `LhaReaderTest.lh5AndLh7MembersDecode` |
+| -lh4- to -lh7- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lh5AndLh7MembersDecode` |
+| -lh1- members (adaptive Huffman) | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lh1MembersDecode` |
+| LArc's -lzs-, -lz4- and -lz5- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lz5MembersDecodeFromTheInitialRingBuffer` |
+| -lhx- (UNLHA32) and -lk7- (LHARK) members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt` |
+| Directories and symbolic links | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.levelThreeHeadersDirectoriesAndLinks` |
+| -lh2- and -lh3- members | Refused | `LhaReaderTest.lh2AndPmarcMembersAreRefused` |
+| PMarc's -pm1- and -pm2- members | Refused | `LhaReaderTest.lh2AndPmarcMembersAreRefused` |
+
 ## rar
 
 | Feature | Status | Tests |
@@ -347,7 +380,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, `WimLzmsTest.sniffsAndOpens`, and 1 more |
+| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `LhaReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, and 3 more |
 | ISO 9660's signature at byte 32769 | Accepted | `IsoReaderTest.sniffsAtByte32769` |
 | Never name brotli, raw LZMA or raw Snappy | Accepted | `MagicTest.streamsWithoutASignatureAreNeverNamed` |
 | UDF's BEA01 volume recognition sequence at byte 32769 | Accepted | `IsoUdfZisofsTest.udfOnlyImagesAreListedFromTheirFileEntries` |

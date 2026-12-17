@@ -80,6 +80,10 @@ public class ArchiveFormat @Throws(IllegalArgumentException::class) public const
         @JvmField public val WIM: ArchiveFormat = ArchiveFormat("wim")
         /** SquashFS 4.0 compressed read-only filesystem image. */
         @JvmField public val SQUASHFS: ArchiveFormat = ArchiveFormat("squashfs")
+        /** XAR (`.xar`, macOS `.pkg`): a zlib-compressed XML table of contents over a heap of member data. */
+        @JvmField public val XAR: ArchiveFormat = ArchiveFormat("xar")
+        /** LHA/LZH (`.lzh`, `.lha`): LHarc members with `-lh?-` and `-lz?-` methods. */
+        @JvmField public val LHA: ArchiveFormat = ArchiveFormat("lha")
         /** The inspected bytes do not identify a recognized format. */
         @JvmField public val UNKNOWN: ArchiveFormat = ArchiveFormat("unknown")
     }

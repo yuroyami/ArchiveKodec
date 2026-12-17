@@ -78,6 +78,8 @@ lzw	encode	Encode in every form it decodes
 packbits	codec	Decode and encode PackBits
 palmdoc	codec	Decode and encode PalmDOC
 huffcdic	decode	Decode HUFF/CDIC MOBI text
+lzfse	decode	Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed
+lzfse	lzvn	Decode raw LZVN streams
 zip	stored-deflate	Read STORE and DEFLATE members
 zip	other-methods	Read Deflate64, bzip2, LZMA, zstd, xz and PPMd members
 zip	legacy-methods	Read Shrink, Reduce and Implode members
@@ -144,6 +146,19 @@ wim	streams	Alternate data streams as file:stream entries
 squashfs	compressors	gzip, LZMA, LZO, xz, LZ4 and zstd
 squashfs	fragments	Fragments and sparse blocks
 squashfs	special-files	Symbolic links, devices and FIFOs
+xar	toc	The zlib table of contents and its SHA-1, SHA-256 or MD5 checksum
+xar	encodings	Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members
+xar	checksums	Archived and extracted SHA-1, SHA-256 and MD5 checksums
+xar	links	Directories, symbolic links and hard links
+xar	xattrs	Extended attributes
+lha	headers	Header levels 0 to 3, extended headers, CRC-16 checks
+lha	lh4-lh7	-lh4- to -lh7- members
+lha	lh1	-lh1- members (adaptive Huffman)
+lha	larc	LArc's -lzs-, -lz4- and -lz5- members
+lha	lhx-lk7	-lhx- (UNLHA32) and -lk7- (LHARK) members
+lha	links	Directories and symbolic links
+lha	lh2-lh3	-lh2- and -lh3- members
+lha	pm	PMarc's -pm1- and -pm2- members
 rar	rar4-stored	RAR4 stored members
 rar	rar29	RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine
 rar	rar5	RAR5 compression, delta, x86 and ARM filters

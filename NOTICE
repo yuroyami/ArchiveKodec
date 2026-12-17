@@ -57,6 +57,19 @@ The WIM reader's LZMS decoder is written from wimlib's sources read as a descrip
 wimlib's compress_common.c (MIT, Copyright 2022 Eric Biggers), whose notice is retained in
 LzmsCode.kt.
 
+The LZFSE and LZVN decoders (archivekodec-lzfse) are ported from Apple's lzfse reference
+implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice is retained in
+LzfseDecoder.kt and Lzvn.kt.
+
+The LHA decoders and header parsing (archivekodec-lha) are ported from lhasa (ISC, Copyright (c)
+2011-2025 Simon Howard); its notice is retained in LhaDecoders.kt and LhaReader.kt. LHA, LArc and
+PMarc test archives from lhasa's test suite are test fixtures, used unmodified under the same
+license.
+
+The XAR reader (archivekodec-xar) is written from the XAR format as libarchive's
+archive_read_support_format_xar.c (BSD-2-Clause) and Apple's xar describe it, read as a
+description only; no code was taken. Its MD5 is written from RFC 1321.
+
 The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
 format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,
 and no code was taken.

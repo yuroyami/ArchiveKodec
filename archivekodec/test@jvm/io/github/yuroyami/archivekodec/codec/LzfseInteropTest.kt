@@ -1,0 +1,69 @@
+package io.github.yuroyami.archivekodec.codec
+
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.io.path.createTempDirectory
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.fail
+
+/**
+ * LZFSE against Apple's `lzfse` tool (lzfse 1.0): every Canterbury file, noise, runs and a
+ * 3 MB mix (several LZFSE blocks with matches across them) that `lzfse -encode` wrote decode
+ * to the input, whole and streamed. The tool has no encoder to check in this direction: this
+ * library decodes LZFSE only.
+ *
+ * It runs when lzfse is on the PATH. With ARCHIVEKODEC_DIFFERENTIAL=1, as in CI's differential
+ * job, a missing lzfse fails it.
+ */
+class LzfseInteropTest {
+    private val lzfse: Boolean by lazy {
+        val found = System.getenv("PATH").split(File.pathSeparator).any { File(it, "lzfse").canExecute() }
+        if (!found && System.getenv("ARCHIVEKODEC_DIFFERENTIAL") == "1") fail("lzfse is not installed")
+        found
+    }
+
+    private val canterbury = javaClass.classLoader.getResource("canterbury/README.md")!!.let { File(it.toURI()).parentFile }
+
+    private fun encode(data: ByteArray): ByteArray {
+        val dir = createTempDirectory("archivekodec-lzfse").toFile()
+        try {
+            File(dir, "in").writeBytes(data)
+            val process = ProcessBuilder("lzfse", "-encode", "-i", "in", "-o", "out").directory(dir).redirectErrorStream(true).start()
+            val log = process.inputStream.bufferedReader().readText()
+            assertTrue(process.waitFor(120, TimeUnit.SECONDS), "lzfse timed out")
+            assertEquals(0, process.exitValue(), log)
+            return File(dir, "out").readBytes()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Feature("lzfse", "decode")
+    @Test
+    fun whatTheToolWritesDecodes() {
+        if (!lzfse) return println("Skipped the lzfse check: not installed")
+        val random = Random(3)
+        val text = canterbury.listFiles()!!.filter { it.name != "README.md" && it.name != "SHA256SUMS" }.sortedBy { it.name }
+        val inputs = text.map { it.name to it.readBytes() } + listOf(
+            "one byte" to byteArrayOf(7),
+            "noise" to random.nextBytes(300_000),
+            "zeros" to ByteArray(1_000_000),
+            "mix" to text.map { it.readBytes() }.reduce { a, b -> a + b }.let { it + random.nextBytes(20_000) + it },
+        )
+        for ((name, data) in inputs) {
+            val stream = encode(data)
+            assertContentEquals(data, Lzfse.decompress(stream, ArchiveLimits.UNBOUNDED), name)
+            val out = ByteArrayOutputStream()
+            assertEquals(data.size.toLong(), Lzfse.decompress(ByteSource.of(stream), ByteSink { b, o, n -> out.write(b, o, n) }, ArchiveLimits.UNBOUNDED))
+            assertContentEquals(data, out.toByteArray(), "$name streamed")
+        }
+    }
+}

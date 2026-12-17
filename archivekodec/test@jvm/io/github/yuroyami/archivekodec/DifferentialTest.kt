@@ -135,6 +135,11 @@ class DifferentialTest {
         case("iso level 3", "xorriso -as mkisofs -quiet -iso-level 3 -R -o {out} {dir}"),
         script("cab mszip", "gcab", "cd {dir} && gcab -c -z {out} a.txt dir/b.bin dir/sub/c.txt empty.txt"),
         script("cab stored", "gcab", "cd {dir} && gcab -c {out} a.txt dir/b.bin dir/sub/c.txt empty.txt"),
+        case("bsdtar xar none", "bsdtar -c -f {out} --format xar --options xar:compression=none -C {dir} ."),
+        case("bsdtar xar gzip", "bsdtar -c -f {out} --format xar --options xar:compression=gzip -C {dir} ."),
+        case("bsdtar xar bzip2", "bsdtar -c -f {out} --format xar --options xar:compression=bzip2 -C {dir} ."),
+        case("bsdtar xar lzma", "bsdtar -c -f {out} --format xar --options xar:compression=lzma,xar:checksum=md5 -C {dir} ."),
+        case("bsdtar xar xz", "bsdtar -c -f {out} --format xar --options xar:compression=xz,xar:checksum=none -C {dir} ."),
     )
 
     @Test

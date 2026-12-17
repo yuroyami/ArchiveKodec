@@ -22,6 +22,9 @@ modules:
   - archivekodec-iso
   - archivekodec-cab-wim
   - archivekodec-squashfs
+  - archivekodec-lzfse
+  - archivekodec-xar
+  - archivekodec-lha
   - benchmarks
   - benchmarks-js
   - benchmarks-jvm

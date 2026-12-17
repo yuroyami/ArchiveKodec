@@ -534,6 +534,7 @@ From the code:
 | Unix compress | A hash map of up to 65,536 codes | The 65,536-entry code table and 64 KiB of output |
 | Snappy, LZW, PackBits | A hash table of at most 64 KiB (Snappy, LZW), or none (PackBits) | (whole input) |
 | PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | (whole input) |
+| LZFSE (decode only) | (no encoder) | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
 
 `(whole input)` means the codec has no streaming decoder, so `decompress(source, sink)` reads
 the whole input and decodes it in memory. `ArchiveLimits.maxDecoderMemory`, 256 MiB by default,

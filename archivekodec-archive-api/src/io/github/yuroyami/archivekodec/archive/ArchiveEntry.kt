@@ -155,7 +155,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
 
     /**
      * Whether this member is a hard link to the earlier member named [linkTarget], whose
-     * data reading it returns. Only TAR and RAR5 record hard links this way; cpio and
+     * data reading it returns. Only TAR, RAR5 and XAR record hard links this way; cpio and
      * SquashFS hard links are listed as ordinary members sharing data.
      */
     public val isHardLink: Boolean = builder.isHardLink

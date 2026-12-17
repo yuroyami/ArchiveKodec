@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Added: three modules, registered in the core's `Formats.REGISTRY` and the sniffer.
+  `archivekodec-lzfse` decodes Apple's LZFSE and LZVN (`Lzfse`, `LzfseCodecs`), whole or
+  streamed, ported from Apple's lzfse (BSD-3-Clause) and checked against `lzfse -encode`; it
+  has no encoder, so `Codecs.REGISTRY` does not list it. `archivekodec-xar` reads XAR and macOS
+  `.pkg` archives (`XarReader`, `ArchiveFormat.XAR`): stored, gzip, bzip2, xz, LZMA and LZFSE
+  members, SHA-1, SHA-256 and MD5 checksums, links and extended attributes, checked against
+  bsdtar. `archivekodec-lha` reads LHA/LZH and LArc archives (`LhaReader`, `ArchiveFormat.LHA`):
+  `-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-` and `-pm0-`,
+  header levels 0 to 3, CRC-16 checks, with decoders ported from lhasa (ISC) and checked against
+  lhasa's `lha x` on its test archives; `-lh2-`, `-lh3-`, `-pm1-` and `-pm2-` are refused.
 - Added: the ISO reader decompresses zisofs files (versions 1 and 2, zlib, as xorriso writes
   them) and reads UDF 1.02 to 2.60 images: file entries and extended file entries, all
   allocation descriptor kinds, embedded data, sparable, VAT and metadata partitions, symbolic

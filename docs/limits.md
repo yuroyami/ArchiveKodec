@@ -90,6 +90,9 @@ checked before that memory is allocated:
 - the 4 MiB RAR 2.9 window and the RAR5 window;
 - the bzip2 block table, 4 bytes for each byte of block size (3.6 MB at level 9);
 - an LZMA literal table whose lc + lp is above 4 (up to 6 MiB);
+- the windows of LHA members (4 KiB for `-lh1-` up to 1 MiB for `-lhx-`) and of LZFSE
+  streams, which also hold a block's payload: about 3.4 MiB in all;
+- the table of contents of a XAR archive, which is held whole;
 - the dictionary window of a streamed xz, lzip or `.lzma` decode, and the window of a streamed
   zstd frame. A whole-array decode needs no window beyond its output, so it does not check them.
 

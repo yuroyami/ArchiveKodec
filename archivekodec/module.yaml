@@ -25,8 +25,8 @@ product:
 
 description: >-
   Pure-Kotlin compression and archive core for Kotlin Multiplatform: DEFLATE, Deflate64, gzip, zlib, bzip2, LZMA,
-  LZMA2, xz, zstd, brotli, PPMd, LZ4, Snappy, LZW, PackBits, PalmDOC and HUFF/CDIC codecs, ZIP (+ZIP64), TAR, ar and cpio read/write, 7z, RAR4/RAR5,
-  ISO 9660, CAB, WIM and SquashFS readers, CRC, Adler and xxHash checksums, a magic sniffer, default output-size and
+  LZMA2, xz, zstd, brotli, PPMd, LZ4, Snappy, LZW, PackBits, PalmDOC and HUFF/CDIC codecs, LZFSE and LZVN decoders, ZIP (+ZIP64), TAR, ar and cpio read/write, 7z, RAR4/RAR5,
+  ISO 9660, CAB, WIM, SquashFS, XAR and LHA readers, CRC, Adler and xxHash checksums, a magic sniffer, default output-size and
   compression-ratio limits, and path checks on every listing. Whole-array API, with DEFLATE, Deflate64, zlib and gzip also
   streaming to a sink. kotlin-stdlib only; Android, JVM, JS, Wasm, Apple, Linux and Windows.
 
@@ -48,6 +48,7 @@ dependencies:
   - ../archivekodec-ppmd: exported
   - ../archivekodec-lzma: exported
   - ../archivekodec-fast: exported
+  - ../archivekodec-lzfse: exported
   - ../archivekodec-crypto-builtin: exported
   - ../archivekodec-zip: exported
   - ../archivekodec-sevenzip: exported
@@ -55,6 +56,8 @@ dependencies:
   - ../archivekodec-iso: exported
   - ../archivekodec-cab-wim: exported
   - ../archivekodec-squashfs: exported
+  - ../archivekodec-xar: exported
+  - ../archivekodec-lha: exported
 
 settings:
   kotlin:
@@ -238,7 +241,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix, io.github.yuroyami.archivekodec.document, io.github.yuroyami.archivekodec.brotli, io.github.yuroyami.archivekodec.brotli.encoder, io.github.yuroyami.archivekodec.zstd, io.github.yuroyami.archivekodec.bzip2, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.lzma, io.github.yuroyami.archivekodec.fast, io.github.yuroyami.archivekodec.crypto.builtin, io.github.yuroyami.archivekodec.zip, io.github.yuroyami.archivekodec.sevenzip, io.github.yuroyami.archivekodec.rar, io.github.yuroyami.archivekodec.iso, io.github.yuroyami.archivekodec.cabwim, io.github.yuroyami.archivekodec.squashfs ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.flate, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.unix, io.github.yuroyami.archivekodec.document, io.github.yuroyami.archivekodec.brotli, io.github.yuroyami.archivekodec.brotli.encoder, io.github.yuroyami.archivekodec.zstd, io.github.yuroyami.archivekodec.bzip2, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.lzma, io.github.yuroyami.archivekodec.fast, io.github.yuroyami.archivekodec.lzfse, io.github.yuroyami.archivekodec.crypto.builtin, io.github.yuroyami.archivekodec.zip, io.github.yuroyami.archivekodec.sevenzip, io.github.yuroyami.archivekodec.rar, io.github.yuroyami.archivekodec.iso, io.github.yuroyami.archivekodec.cabwim, io.github.yuroyami.archivekodec.squashfs, io.github.yuroyami.archivekodec.xar, io.github.yuroyami.archivekodec.lha ]
   version-constant:
     enabled: true
     file: src/io/github/yuroyami/archivekodec/GeneratedVersion.kt

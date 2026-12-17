@@ -189,15 +189,20 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zstd brotli lz4 lzip lzop ncompress p7zip-full \
             libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 binutils \
-            libdeflate-tools zopfli
+            libdeflate-tools zopfli lzfse lhasa
       - name: Print each tool's package version
-        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli
+        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli lzfse lhasa
       - name: Install the Android SDK for the project model
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Run each tool against ArchiveKodec, both ways
         env:
           ARCHIVEKODEC_DIFFERENTIAL: "1"
-        run: ./kotlin test -m archivekodec -p jvm --include-classes 'io.github.yuroyami.archivekodec.DifferentialTest'
+        run: >-
+          ./kotlin test -m archivekodec -p jvm
+          --include-classes 'io.github.yuroyami.archivekodec.DifferentialTest'
+          --include-classes 'io.github.yuroyami.archivekodec.codec.LzfseInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.XarInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.LhaFixturesTest'
       - name: Hold each encoder to its Canterbury ratio target
         run: python3 scripts/compression-ratios.py --work "$RUNNER_TEMP/ratios" --corpus canterbury --check
 
