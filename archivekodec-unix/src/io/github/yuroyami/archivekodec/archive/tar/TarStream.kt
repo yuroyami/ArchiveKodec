@@ -7,6 +7,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FailStop
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
@@ -22,8 +24,9 @@ import io.github.yuroyami.archivekodec.archive.isRootDirectory
  * Writes a TAR entry by entry to a [ByteSink], reading each file's data from a [ByteSource],
  * so neither the archive nor any member has to fit in memory. Names follow [TarWriter]: a
  * ustar prefix split where possible, otherwise a GNU long-name record. A file larger than
- * the 8 GiB ustar field gets a pax size record. Call [finish] to write the end records.
- * Not thread-safe.
+ * the 8 GiB ustar field gets a pax size record. [put] writes an [EntrySpec] as pax, with every
+ * type, link, owner, time, extended attribute and sparse map [TarWriter] describes. Call
+ * [finish] to write the end records. Not thread-safe.
  *
  * The writer is fail-stop: once a call has handed any byte to the sink and then fails, for a
  * failure of the data source, the sink, or data that ends early, the archive in the sink is
@@ -32,7 +35,10 @@ import io.github.yuroyami.archivekodec.archive.isRootDirectory
  * usable. A source read that returns 0, or more than was asked, is refused with
  * [ArchiveFormatException].
  */
-public class TarStreamWriter(private val sink: ByteSink) {
+public class TarStreamWriter(private val sink: ByteSink, private val writeOptions: ArchiveWriteOptions) {
+    /** A writer with [ArchiveWriteOptions.DEFAULT], which drops what TAR cannot hold. */
+    public constructor(sink: ByteSink) : this(sink, ArchiveWriteOptions.DEFAULT)
+
     private var finished = false
     private val failure = FailStop()
     private val out = failure.tracking(sink)
@@ -76,6 +82,26 @@ public class TarStreamWriter(private val sink: ByteSink) {
         require(mode in 0..0xFFF) { "TAR: mode must contain only Unix permission bits" }
         val header = TarWriter.headerRecords(if (name.endsWith('/')) name else "$name/", isDirectory = true, 0, mode, 0, 0, modificationTime)
         out.write(header, 0, header.size)
+    }
+
+    /**
+     * Write [entry] as pax, as [TarWriter] describes, reading its data as it goes: memory stays
+     * at a 64 KiB buffer whatever the entry's size. Everything is checked before a byte is
+     * written, so a refused entry leaves the archive as it was.
+     *
+     * @throws ArchiveFormatException for an invalid name or link target, a socket, or, when the
+     *   writer is strict, metadata TAR drops; and, after the header is written, for data that
+     *   ends before or runs past its size, or a nonzero byte in a hole, which stops the writer.
+     * @throws IllegalStateException after [finish], or when the entry's data source was read already.
+     * @throws ArchiveException when the source or the sink fails, or the failure that stopped the writer.
+     */
+    @Throws(ArchiveException::class)
+    public fun put(entry: EntrySpec): Unit = failure.guardedWrite {
+        check(!finished) { "the TAR stream is finished" }
+        val plan = TarEntryWriter.plan(entry, writeOptions.strict)
+        val data = entry.openData()
+        out.write(plan.header, 0, plan.header.size)
+        TarEntryWriter.copyData(entry.name, plan, data, buffer) { b, o, l -> out.write(b, o, l) }
     }
 
     /**

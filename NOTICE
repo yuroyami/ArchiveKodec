@@ -20,9 +20,9 @@ the Zopfli mode is Zopfli (Apache-2.0, Copyright 2011 Google Inc.); the brotli e
 follows brotli 1.1.0 (MIT, Copyright 2010-2017 Google Inc., Copyright 2009, 2010, 2013-2016
 the Brotli Authors), and its log2 follows ARM's optimized-routines (MIT, Copyright (c)
 2018-2024 Arm Limited), whose fused multiply-add build is glibc's log2 on x86-64, the libm
-the reference brotli tool links; the LZMA optimal parser
-and the PPMd var.H encoder follow Igor Pavlov's LZMA SDK and 7-Zip, which are public
-domain.
+the reference brotli tool links; the LZMA optimal parser,
+the PPMd var.H encoder and the BCJ2 encoder follow Igor Pavlov's LZMA SDK and 7-Zip, which
+are public domain.
 
 The built-in AES (ConstantTimeAes.kt) is an altered Kotlin translation of the
 constant-time AES of BearSSL by Thomas Pornin (aes_ct.c and related files,

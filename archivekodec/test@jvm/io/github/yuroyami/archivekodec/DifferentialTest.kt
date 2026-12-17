@@ -1,12 +1,19 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
+import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
@@ -190,7 +197,22 @@ class DifferentialTest {
             "zip deflated" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data) }) },
             "zip stored" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data, ZipMethod.STORED) }) },
             "ar" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) }) },
-        )
+            "ar bsd" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) }, ArWriter.NameStyle.BSD) },
+            "ar with index" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) { symbols = listOf("s_$name") } }) },
+            "tar pax" to { TarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "cpio entries" to { CpioWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+        ) + zipMethods.associate { method ->
+            "zip ${method.name.lowercase()}" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data, method) }, Codecs.REGISTRY) }
+        } + zipMethods.associate { method ->
+            "zip stream ${method.name.lowercase()}" to {
+                val out = java.io.ByteArrayOutputStream()
+                ZipStreamWriter(ByteSink { b, o, l -> out.write(b, o, l) }, ArchiveWriteOptions { codecs = Codecs.REGISTRY }).apply {
+                    for ((name, data) in tree) putFile(name, ByteSource.of(data), method)
+                    finish()
+                }
+                out.toByteArray()
+            }
+        }
         val bsdtar = case("bsdtar", "bsdtar -x -f {in} -C {dir}")
         val extractors = mapOf(
             "tar" to listOf(case("GNU tar", "tar -x -f {in} -C {dir}"), bsdtar),
@@ -198,15 +220,27 @@ class DifferentialTest {
             "zip deflated" to listOf(case("unzip", "unzip -q {in} -d {dir}"), bsdtar, case("7z", "7z x -bd -y -o{dir} {in}")),
             "zip stored" to listOf(case("unzip", "unzip -q {in} -d {dir}"), bsdtar),
             "ar" to listOf(script("ar", "ar", "cd {dir} && ar x {in}"), bsdtar),
-        )
+            "ar bsd" to listOf(script("ar", "ar", "cd {dir} && ar x {in}"), bsdtar),
+            "ar with index" to listOf(
+                script("ar", "ar", "cd {dir} && ar x {in}"),
+                case("bsdtar", "bsdtar -x -f {in} -C {dir}", known = "libarchive extracts GNU ar's symbol index as a member named /, as for GNU ar's own"),
+            ),
+            "tar pax" to listOf(case("GNU tar", "tar -x -f {in} -C {dir}"), bsdtar),
+            "cpio entries" to listOf(script("GNU cpio", "cpio", "cd {dir} && cpio --quiet -i -d < {in}"), bsdtar),
+        ) + zipMethods.flatMap { method -> listOf("zip ${method.name.lowercase()}", "zip stream ${method.name.lowercase()}").map { format ->
+            format to listOf(
+                case("7z", "7z x -bd -y -o{dir} {in}", known = if (method == ZipMethod.ZSTD) "7-Zip before 24.05 has no zstd in ZIP" else null),
+                if (method == ZipMethod.DEFLATE64) case("bsdtar", "bsdtar -x -f {in} -C {dir}", known = "libarchive has no Deflate64") else bsdtar,
+            )
+        } }
         for ((format, write) in writers) for (extractor in extractors.getValue(format)) {
             val scratch = createTempDirectory("differential").toFile()
             try {
                 val archive = File(scratch, "in.archive").apply { writeBytes(write()) }
                 val dir = File(scratch, "out").apply { mkdirs() }
-                check(failures, "$format by ${extractor.name}", null) {
+                check(failures, "$format by ${extractor.name}", extractor.known) {
                     run(extractor.tool, extractor.args.map { it.replace("{in}", archive.path).replace("{dir}", dir.path) }, ByteArray(0))
-                    val expected = if (format == "ar") tree.mapKeys { it.key.substringAfterLast('/') } else tree
+                    val expected = if (format.startsWith("ar")) tree.mapKeys { it.key.substringAfterLast('/') } else tree
                     sameFiles(dir.walkTopDown().filter { it.isFile }.associate { it.relativeTo(dir).invariantSeparatorsPath to it.readBytes() }, expected)
                 }
             } finally {
@@ -214,6 +248,122 @@ class DifferentialTest {
             }
         }
     }
+
+    /**
+     * GNU tar and bsdtar extract every pax feature of the [EntrySpec] writers (D2, D5): long names
+     * and link targets, nanosecond times, extended attributes, symbolic and hard links, FIFOs and
+     * a sparse file; and list devices, large ids and long owner names, which extraction needs
+     * root to restore.
+     */
+    @Test
+    fun tarToolsReadEveryPaxFeature() = report { failures ->
+        val text = inputs.getValue("text").copyOf(20_000)
+        val sparse = ByteArray(1 shl 20).also { it.fill(7, 0, 1000); it.fill(9, 700_000, 700_100) }
+        val long = "deep/" + "d".repeat(120) + "/" + "f".repeat(120) + ".txt"
+        val time = ArchiveTime(1_700_000_000, 123_456_700)
+        val xattr = byteArrayOf(0, 1, 2, 10, 61, -1)
+        val extracted = listOf(
+            EntrySpec.directory("t"),
+            EntrySpec.file("t/a.txt", text) { lastModified = time; xattrs = mapOf("user.archivekodec" to xattr) },
+            EntrySpec.file("t/$long", text),
+            EntrySpec.symbolicLink("t/link", "a.txt"),
+            EntrySpec.symbolicLink("t/longlink", long),
+            EntrySpec.hardLink("t/hard", "t/a.txt"),
+            EntrySpec("t/fifo") { type = EntryType.FIFO },
+            EntrySpec("t/sparse.bin") { data(sparse); holes = listOf(EntrySpec.Hole(1000, 699_000), EntrySpec.Hole(700_100, sparse.size - 700_100L)) },
+        )
+        val listed = listOf(
+            EntrySpec("t/chr") { type = EntryType.CHARACTER_DEVICE; deviceMajor = 1; deviceMinor = 3 },
+            EntrySpec("t/blk") { type = EntryType.BLOCK_DEVICE; deviceMajor = 8; deviceMinor = 1 },
+            EntrySpec.file("t/owned", text) { uid = 3_000_000; gid = 4_000_000; ownerName = "o".repeat(40); groupName = "staff" },
+        )
+        val writers = mapOf<String, (List<EntrySpec>) -> ByteArray>(
+            "TarWriter" to { TarWriter.writeEntries(it) },
+            "TarStreamWriter" to { entries ->
+                val out = java.io.ByteArrayOutputStream()
+                TarStreamWriter(ByteSink { b, o, l -> out.write(b, o, l) }).apply { entries.forEach { put(it) }; finish() }
+                out.toByteArray()
+            },
+        )
+        val tools = listOf(
+            Triple("GNU tar", "tar --xattrs -x -f {in} -C {dir}", "tar -tv --numeric-owner -f {in}"),
+            Triple("bsdtar", "bsdtar --xattrs -x -f {in} -C {dir}", "bsdtar -tv --numeric-owner -f {in}"),
+        )
+        for ((writerName, write) in writers) for ((tool, extract, list) in tools) {
+            val scratch = createTempDirectory("differential").toFile()
+            try {
+                val archive = File(scratch, "in.tar").apply { writeBytes(write(extracted)) }
+                val dir = File(scratch, "out").apply { mkdirs() }
+                check(failures, "pax by $writerName, extracted by $tool", null) {
+                    run(if (tool == "GNU tar") "tar" else "bsdtar",
+                        extract.split(' ').map { it.replace("{in}", archive.path).replace("{dir}", dir.path) }, ByteArray(0))
+                    val t = dir.toPath().resolve("t")
+                    val a = t.resolve("a.txt")
+                    val nofollow = java.nio.file.LinkOption.NOFOLLOW_LINKS
+                    val view = java.nio.file.Files.getFileAttributeView(a, java.nio.file.attribute.UserDefinedFileAttributeView::class.java)
+                    val stored = java.nio.ByteBuffer.allocate(view.size("archivekodec")).also { view.read("archivekodec", it) }.array()
+                    java.nio.file.Files.readAllBytes(a).contentEquals(text) &&
+                        java.nio.file.Files.readAllBytes(t.resolve(long)).contentEquals(text) &&
+                        java.nio.file.Files.readAllBytes(t.resolve("sparse.bin")).contentEquals(sparse) &&
+                        java.nio.file.Files.getLastModifiedTime(a).to(TimeUnit.NANOSECONDS) == 1_700_000_000_123_456_700L &&
+                        stored.contentEquals(xattr) &&
+                        java.nio.file.Files.readSymbolicLink(t.resolve("link")).toString() == "a.txt" &&
+                        java.nio.file.Files.readSymbolicLink(t.resolve("longlink")).toString() == long &&
+                        java.nio.file.Files.getAttribute(t.resolve("hard"), "unix:ino") == java.nio.file.Files.getAttribute(a, "unix:ino") &&
+                        (java.nio.file.Files.getAttribute(t.resolve("fifo"), "unix:mode", nofollow) as Int) and 0xF000 == 0x1000
+                }
+                File(scratch, "listed.tar").writeBytes(write(listed))
+                check(failures, "pax by $writerName, listed by $tool", null) {
+                    val listing = run(if (tool == "GNU tar") "tar" else "bsdtar",
+                        list.split(' ').map { it.replace("{in}", File(scratch, "listed.tar").path) }, ByteArray(0)).decodeToString()
+                    val lines = listing.lines()
+                    lines.any { it.startsWith("c") && "1,3" in it.replace(" ", "") && it.endsWith("t/chr") } &&
+                        lines.any { it.startsWith("b") && "8,1" in it.replace(" ", "") && it.endsWith("t/blk") } &&
+                        lines.any { "3000000" in it && "4000000" in it && it.endsWith("t/owned") }
+                }
+            } finally {
+                scratch.deleteRecursively()
+            }
+        }
+    }
+
+    /** `ar t` lists, and `nm --print-armap` reads the symbol index of, the GNU, BSD and thin archives ArWriter writes. */
+    @Test
+    fun arToolsReadTheSymbolIndex() = report { failures ->
+        val members = listOf(
+            ArWriter.FileSpec("one.o", ByteArray(11) { 1 }) { symbols = listOf("alpha", "beta") },
+            ArWriter.FileSpec("a_member_name_past_sixteen_bytes.o", ByteArray(20) { 2 }) { symbols = listOf("gamma") },
+        )
+        val cases = mapOf(
+            "GNU" to ArWriter.write(members),
+            "BSD" to ArWriter.write(members, ArWriter.NameStyle.BSD),
+            "thin" to ArWriter.writeThin(members.map { it.copy { name = "sub/" + name } }),
+        )
+        for ((style, archive) in cases) {
+            val scratch = createTempDirectory("differential").toFile()
+            try {
+                val file = File(scratch, "lib.a").apply { writeBytes(archive) }
+                val prefix = if (style == "thin") "sub/" else ""
+                // A thin archive's members are the files it names, next to it.
+                if (style == "thin") for (m in members) File(scratch, "sub/${m.name}").apply { parentFile.mkdirs(); writeBytes(m.data) }
+                check(failures, "ar $style by ar t", null) {
+                    // From the archive's directory, since ar names a thin member by its path joined to the archive's.
+                    run("ar", listOf("sh", "-c", "cd '${scratch.path}' && ar t lib.a"), ByteArray(0)).decodeToString().lines().filter { it.isNotEmpty() } ==
+                        members.map { prefix + it.name }
+                }
+                check(failures, "ar $style by nm --print-armap", null) {
+                    val index = run("nm", listOf("sh", "-c", "cd '${scratch.path}' && nm --print-armap lib.a"), ByteArray(0)).decodeToString().lines()
+                        .filter { " in " in it }.toSet()
+                    index == members.flatMap { m -> m.symbols.map { "$it in $prefix${m.name}" } }.toSet()
+                }
+            } finally {
+                scratch.deleteRecursively()
+            }
+        }
+    }
+
+    /** The ZIP methods beyond STORED and DEFLATED, which the writers find in `Codecs.REGISTRY` (design/stage-6-symmetry.md, D1). */
+    private val zipMethods = ZipMethod.entries.filter { it != ZipMethod.STORED && it != ZipMethod.DEFLATED }
 
     private fun sameFiles(actual: Map<String, ByteArray>, expected: Map<String, ByteArray>): Boolean =
         actual.keys == expected.keys && expected.all { (name, data) -> actual.getValue(name).contentEquals(data) }

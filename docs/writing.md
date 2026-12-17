@@ -1,7 +1,7 @@
 # Writing archives
 
-ArchiveKodec writes ZIP, TAR, GNU ar and cpio. Each writer takes a list of `FileSpec` values
-and returns the whole archive as one `ByteArray`. For an archive too large for memory, each
+ArchiveKodec writes ZIP, TAR, ar and cpio. Each writer takes a list of `FileSpec` values, or
+of the format-neutral [`EntrySpec`](#entryspec), and returns the whole archive as one `ByteArray`. For an archive too large for memory, each
 format also has a stream writer: [`ZipStreamWriter`](#large-zip-archives) here, and the TAR, ar
 and cpio ones in [Compression](compression.md#stream-both-sides). A writer is not reachable from the
 `ArchiveKodec` object, so import it directly.
@@ -12,6 +12,43 @@ and with `FileSpec.Builder(name, data).build()` from Java.
 
 No writer makes a name safe for a file system. Each one keeps names, duplicates and member
 order as given, and leaves the mapping from file system names to you.
+
+## EntrySpec
+
+An `EntrySpec` describes one entry for any writer: its name and `EntryType`, its data (bytes,
+or a `ByteSource` with its size), a link target, the mode, uid and gid, owner and group names,
+the modification, access, change and creation times as `ArchiveTime` (seconds and
+nanoseconds), device numbers, extended attributes, Windows attributes, a comment, the holes of
+a sparse file, and a compression method with its options.
+
+```kotlin
+val tar = TarWriter.writeEntries(
+    listOf(
+        EntrySpec.directory("app") { mode = 0x1ED },
+        EntrySpec.file("app/run", script) { mode = 0x1ED; lastModified = ArchiveTime(1_700_000_000, 250_000_000) },
+        EntrySpec.symbolicLink("app/current", "run"),
+        EntrySpec.hardLink("app/run2", "app/run"),
+        EntrySpec("app/disk.img") { data(image); holes = listOf(EntrySpec.Hole(4096, image.size - 8192L)) },
+    ),
+    ArchiveWriteOptions { strict = true },
+)
+```
+
+`ZipWriter.writeEntries`, `TarWriter.writeEntries`, `ArWriter.writeEntries` and
+`CpioWriter.writeEntries` take a list of them with `ArchiveWriteOptions`, and `ZipStreamWriter.put` and `TarStreamWriter.put` take one at
+a time, reading a source as they go. Each writer's documentation lists what its format cannot
+hold. It drops that metadata, or with `strict = true` throws `ArchiveFormatException` naming
+it, and it refuses a type the format has no record for:
+
+| Writer | Types | Dropped |
+| --- | --- | --- |
+| ZIP | files, directories, symbolic links | uid, gid, owner and group names, access, change and creation times, extended attributes, Windows attributes; times are kept to the second |
+| TAR | all but sockets | Windows attributes, the method |
+| ar | files | owner and group names, access, change and creation times, extended attributes, Windows attributes, the comment, the method |
+| cpio | all | the same as ar |
+
+A sparse file's holes must hold zeros. TAR stores it as pax GNU sparse 1.0; the other formats
+store the zeros.
 
 ## ZIP
 
@@ -24,8 +61,14 @@ val bytes = ZipWriter.write(
 )
 ```
 
-A `FileSpec` is stored or deflated, and the two-argument constructor deflates. Its
+A `FileSpec` is stored or deflated by default, and the two-argument constructor deflates. Its
 `deflateOptions` set the level and the other [encoder options](compression.md#encoder-options).
+`ZipMethod.DEFLATE64` is written with any registry. `BZIP2`, `LZMA` (with the end marker and
+flag bit 1, as 7-Zip writes it), `ZSTD` (93), `XZ` and `PPMD` need their modules' encoders: pass
+the umbrella's `Codecs.REGISTRY`, or `LzmaCodecs.register(ZipWriter.METHODS)` and the like, as
+`ZipWriter.write(files, codecs)` or as `ArchiveWriteOptions.codecs`. Without one the writer throws
+`ArchiveUnsupportedException` naming the module. A spec's `options` set the level for these
+methods, and an empty file is stored.
 A spec can also record a time, a Unix mode and a comment:
 
 ```kotlin
@@ -109,7 +152,7 @@ val tar = TarWriter.write(
 val tarGzip = ArchiveKodec.gzip.compress(tar)
 ```
 
-`TarWriter` writes regular files and directories with ustar headers. A name above 100 UTF-8
+`TarWriter` writes `FileSpec` files and directories with ustar headers. A name above 100 UTF-8
 bytes goes into the ustar prefix field when a split fits, and into a GNU long-name record
 otherwise, so no name is cut. An empty archive is two zero blocks.
 
@@ -120,11 +163,17 @@ otherwise, so no name is cut. An empty archive is two zero blocks.
 | `uid`, `gid` | 0 | Seven octal digits |
 | `modificationTime` | 0 | Unix seconds, zero or more, eleven octal digits |
 
-Empty names, NUL and malformed Unicode are rejected. Links, devices, pax records, sparse files
-and binary number fields are not written. Compression is a separate codec call, as the example
-shows.
+Empty names, NUL and malformed Unicode are rejected. Compression is a separate codec call, as
+the example shows.
 
-## GNU ar
+[`EntrySpec`](#entryspec)s give the rest of pax, as GNU tar and bsdtar write `--format=pax`:
+symbolic and hard links, character and block devices and FIFOs, and a pax record wherever ustar
+falls short: long names and link targets, sizes from 8 GiB, nanosecond and out-of-range times,
+access, change and creation times, large ids, owner and group names, comments and extended
+attributes (`SCHILY.xattr.*`, which `tar --xattrs` and bsdtar restore). Device numbers past seven
+octal digits use GNU's base-256 form, and sparse files are pax GNU sparse 1.0.
+
+## ar
 
 ```kotlin
 val archive = ArWriter.write(
@@ -142,10 +191,16 @@ backslashes, colons, ASCII control characters, malformed Unicode and the reserve
 the symbol index. The settings are `modificationTime`, `uid`, `gid` and `mode`, and the
 defaults are zero and octal `0100644`.
 
-No symbol index is written, so run `ranlib` when a linker needs one. Thin archives are not
-written. `ArWriter.write(files, ArWriter.NameStyle.BSD)` stores long names as BSD and macOS `ar`
-do, as `#1/length` with the name at the start of the member's data; GNU `ar` and `bsdtar` read
-both styles. For a Debian package, the order and contents of the members are your job.
+`ArWriter.write(files, ArWriter.NameStyle.BSD)` stores long names as BSD and macOS `ar` do,
+as `#1/length` with the name at the start of the member's data; GNU `ar` and `bsdtar` read both
+styles.
+
+A spec's `symbols` lists the symbols its object file defines. When any member has symbols, the
+writer adds a symbol index, as `ranlib` would: GNU's `/` member (big-endian offsets) first, or
+for BSD a `__.SYMDEF SORTED` member with the symbols in byte order. The writer does not read
+object files, so it indexes only the names you give. `ArWriter.writeThin(files)` writes a GNU
+thin archive (`!<thin>`): headers that name files beside the archive by relative path, each
+with its file's size, and no data. For a Debian package, the order and contents of the members are your job.
 
 ## cpio
 

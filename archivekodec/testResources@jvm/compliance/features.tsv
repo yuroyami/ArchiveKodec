@@ -96,6 +96,9 @@ zip	split	Split archives (.z01 ... .zip) and byte splits (.zip.001, ...) through
 zip	write	Write STORE and DEFLATE members
 zip	stream-write	Write entry by entry to a ByteSink, with data descriptors
 zip	write-zip64	Write ZIP64 when sizes or counts need it
+zip	write-methods	Write Deflate64, bzip2, LZMA, zstd, xz and PPMd members through a codec registry
+zip	zstd-method-20	Read zstd members under the deprecated method 20
+zip	write-entries	Write EntrySpecs: files, directories and symbolic links, strict about dropped metadata
 tar	ustar	Read v7 and ustar, with the pathname prefix
 tar	gnu-long-names	GNU long names and long link names
 tar	pax	pax x and g records
@@ -103,6 +106,10 @@ tar	sparse	Sparse members: GNU S, pax 0.0, 0.1 and 1.0
 tar	checksum	Check every header checksum, unsigned and signed
 tar	streaming	Read and write as a stream
 tar	write	Write ustar with GNU long names
+tar	write-pax	Write pax records: long names and links, large sizes and ids, nanosecond times, owner names, extended attributes
+tar	write-links	Write symbolic and hard links
+tar	write-devices	Write character and block devices and FIFOs
+tar	write-sparse	Write sparse files as pax GNU sparse 1.0
 7z	coders	Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders
 7z	filters	Delta and the branch filters
 7z	bcj2	The BCJ2 filter
@@ -114,11 +121,14 @@ ar	gnu	GNU long names through //
 ar	bsd	BSD #1/n names and the symbol index
 ar	coff	COFF long names
 ar	thin	GNU thin archives through an ExternalMemberResolver
-ar	write	Write GNU ar
+ar	write	Write GNU and BSD ar
+ar	write-symbols	Write GNU and BSD symbol indexes from given symbols
+ar	write-thin	Write GNU thin archives
 cpio	read	Read newc, crc, odc and old binary
 cpio	hard-links	Hard links share the last nonempty body
 cpio	crc	Check the crc format's byte sum
 cpio	write	Write newc, crc and odc
+cpio	write-entries	Write EntrySpecs: links, devices and FIFOs with inodes and link counts
 iso9660	plain	Read ISO 9660 names and files
 iso9660	joliet	Joliet names
 iso9660	rock-ridge	Rock Ridge names, modes, times and symbolic links

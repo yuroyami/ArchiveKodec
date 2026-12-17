@@ -97,7 +97,7 @@ class ZipStreamTest {
     @Test
     fun filesWithDataUseADataDescriptor() {
         val data = "hello, descriptor".encodeToByteArray()
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             val zip = stream { putFile("a.txt", ByteSource.of(data), method) }
             assertEquals(0x0808, readU16Le(zip, 6), "$method flags")
             assertEquals(0L, readU32Le(zip, 14), "$method local CRC-32")
@@ -216,7 +216,7 @@ class ZipStreamTest {
 
     @Test
     fun aSinkThatFailsPartWayThroughAnEntryStopsTheWriter() {
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             val sink = FailingSink(limit = 100)
             val writer = ZipStreamWriter(sink)
             val failure = assertFailsWith<ArchiveException> { writer.putFile("big", ByteSource.of(StreamParity.text(200_000, 5)), method) }

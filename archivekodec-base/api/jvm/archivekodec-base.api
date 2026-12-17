@@ -305,6 +305,7 @@ public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public final fun getImplemented ()Ljava/util/List;
 	public final synthetic fun idForZipMethod (I)Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public final fun method (Ljava/lang/String;Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun methodEncoder (Ljava/lang/String;Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun plus (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun toString ()Ljava/lang/String;
 	public final fun with (Lio/github/yuroyami/archivekodec/codec/Codec;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
@@ -315,6 +316,7 @@ public final class io/github/yuroyami/archivekodec/codec/CodecRegistry {
 	public static synthetic fun withDecoder$default (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;Lio/github/yuroyami/archivekodec/codec/Decoder;Ljava/lang/Integer;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun withEncoder (Lio/github/yuroyami/archivekodec/codec/Encoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun withMethod (Ljava/lang/String;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/MethodDecoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun withMethodEncoder (Ljava/lang/String;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/MethodEncoder;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/CodecRegistry$Companion {
@@ -372,6 +374,16 @@ public final class io/github/yuroyami/archivekodec/codec/EncoderMatchTableKt {
 	public static final fun ringSize (I)I
 }
 
+public final class io/github/yuroyami/archivekodec/codec/EncoderMethod : io/github/yuroyami/archivekodec/codec/MethodEncoder {
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/Encoder;)V
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
+	public fun encode ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;Lio/github/yuroyami/archivekodec/codec/ByteSink;)[B
+	public fun encodeToArray ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/MethodEncoderSession;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public abstract fun finish ()V
 	public abstract fun flush ()V
@@ -411,6 +423,27 @@ public final class io/github/yuroyami/archivekodec/codec/MethodDecoder$DefaultIm
 	public static fun decodeToArray (Lio/github/yuroyami/archivekodec/codec/MethodDecoder;Lio/github/yuroyami/archivekodec/codec/MethodInput;)[B
 }
 
+public abstract interface class io/github/yuroyami/archivekodec/codec/MethodEncoder {
+	public abstract fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
+	public abstract fun encode ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;Lio/github/yuroyami/archivekodec/codec/ByteSink;)[B
+	public fun encodeToArray ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public abstract fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/MethodEncoderSession;
+	public abstract fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/MethodEncoder$DefaultImpls {
+	public static fun encodeToArray (Lio/github/yuroyami/archivekodec/codec/MethodEncoder;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/codec/MethodEncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
+	public abstract fun getProperties ()[B
+}
+
+public final class io/github/yuroyami/archivekodec/codec/MethodEncoderSession$DefaultImpls {
+	public static fun fullFlush (Lio/github/yuroyami/archivekodec/codec/MethodEncoderSession;)V
+	public static fun write (Lio/github/yuroyami/archivekodec/codec/MethodEncoderSession;[B)V
+}
+
 public final class io/github/yuroyami/archivekodec/codec/MethodInput {
 	public final field blocks [I
 	public final field expectedSize J
@@ -430,6 +463,7 @@ public final class io/github/yuroyami/archivekodec/codec/MethodModules {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/MethodModules;
 	public static final fun artifact (Lio/github/yuroyami/archivekodec/codec/CodecId;)Ljava/lang/String;
 	public static final fun missing (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/CodecId;)Ljava/lang/String;
+	public static final fun missingEncoder (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/CodecId;)Ljava/lang/String;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/SourceBuffer {

@@ -2,6 +2,24 @@
 
 ## 0.2.1 - unreleased
 
+- Added: the groundwork of complete writing (design/stage-6-symmetry.md, D1, D2, D4). `MethodEncoder`
+  and `CodecRegistry.withMethodEncoder` bind encoders to archive methods, as `MethodDecoder` does
+  for decoders. `ZipWriter` and `ZipStreamWriter` write Deflate64 (9) with any registry, and
+  bzip2 (12), LZMA (14, with the end marker), zstd (93), xz (95) and PPMd (98) through the
+  registry they are given (`Codecs.REGISTRY`, or `ZipWriter.METHODS` with the modules
+  registered), with per-entry `options`; 7-Zip reads each, and `ZipReader` also reads zstd as
+  the deprecated method 20. `EntrySpec` describes an entry for any writer (type, data as bytes
+  or a source, link target, mode, ids, owner names, four `ArchiveTime`s, devices, extended
+  attributes, Windows attributes, sparse holes, method and options), and `ZipWriter`, `TarWriter`,
+  `ArWriter` and `CpioWriter` take lists of it (`writeEntries`, with `ArchiveWriteOptions`), and
+  `ZipStreamWriter` and `TarStreamWriter` one at a time (`put`), dropping what their format cannot hold or, when `strict`, refusing it.
+  TAR writes all of pax from it: long names and links, sizes past 8 GiB, nanosecond times,
+  large ids, owner names, `SCHILY.xattr`, symbolic and hard links, devices, FIFOs and GNU sparse
+  1.0, which GNU tar 1.35 and bsdtar 3.7.2 extract. `ArWriter` writes GNU and BSD symbol indexes
+  from `FileSpec.symbols` and GNU thin archives (`writeThin`), which `ar t` and
+  `nm --print-armap` read. The 7z module has a BCJ2 encoder, after the LZMA SDK's `Bcj2Enc.c`,
+  byte-identical to the SDK's C encoder; no 7z writer uses it yet. The same input gives the same
+  bytes: no writer reads a clock.
 - Added: two modules, registered in the core's `Formats.REGISTRY` and the sniffer.
   `archivekodec-rpm` reads RPM packages (`RpmReader`, `ArchiveFormat.RPM`): the file list from
   the header, cpio payloads (newc and rpm 4.12's stripped cpio) compressed with gzip, bzip2, xz,

@@ -75,7 +75,7 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * (CP437 by default). Conflicting valid Unicode names are malformed.
  * Masked local headers with
  * central-directory encryption are unsupported. By default this reader decodes STORE (0),
- * DEFLATE (8), Deflate64 (9), bzip2 (12), LZMA (14), Zstandard (93), xz (95) and PPMd (98).
+ * DEFLATE (8), Deflate64 (9), bzip2 (12), LZMA (14), Zstandard (93, and the deprecated 20), xz (95) and PPMd (98).
  * It always decodes the legacy methods Shrink (1), Reduce (2 to 5) and Implode (6), which
  * only ZIP uses, unless [codecs] binds their numbers to a decoder of its own.
  * Supply [codecs] to add methods or replace engines. Other
@@ -1256,7 +1256,7 @@ public class ZipReader(
             .withDecoder(Store, 0).withDecoder(DeflateDecoding, 8).withDecoder(Deflate64Decoding, 9)
 
         /** The names of the ZIP methods that the built-in registry binds and [METHODS] leaves out. */
-        private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
+        private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 20 to CodecId.ZSTD, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
 
         /**
          * The method decoder for ZIP [method]: the one [codecs] binds, else the built-in decoder of

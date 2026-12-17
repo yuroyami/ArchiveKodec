@@ -73,7 +73,7 @@ class ModuleCodecsTest {
         assertEquals(wire.toSet(), bound, "every wire method comes from one module")
         val folded = registrations.fold(CodecRegistry.EMPTY.with(Codecs.STORE, zipMethod = 0)) { r, (_, register) -> register(r) }
         assertEquals(Codecs.REGISTRY.toString(), folded.toString())
-        assertEquals(listOf(0, 8, 9, 12, 14, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
+        assertEquals(listOf(0, 8, 9, 12, 14, 20, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
     }
 
     /**

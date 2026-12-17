@@ -7,6 +7,10 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.checkedArraySize
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.archive.FailStop
 import kotlin.jvm.JvmSynthetic
 import kotlin.text.CharacterCodingException
 
@@ -191,6 +195,106 @@ public object CpioWriter {
             public operator fun invoke(name: String, data: ByteArray, configure: Builder.() -> Unit): FileSpec =
                 Builder(name, data).apply(configure).build()
         }
+    }
+
+    /**
+     * Write [entries] in [dialect]: every type cpio holds (file, directory without its trailing
+     * slash, symbolic link with its target as data, character and block device, FIFO, socket),
+     * with the mode, uid, gid and modification time in seconds; data given as a source is read
+     * whole. Each entry gets inode number `index + 1`; a hard link shares its target's inode, the
+     * group's link count is its size, and only the target carries the data. It drops the owner and
+     * group names, the access, change and creation times, extended attributes, Windows attributes,
+     * the comment and the method, which a strict writer refuses instead; a sparse file's holes are
+     * stored as zeros.
+     *
+     * @throws ArchiveFormatException for an invalid name, a hard link to no earlier member, data
+     *   that ends before or runs past its size, or, when strict, metadata cpio drops.
+     * @throws IllegalArgumentException for a time, id or device number that does not fit 32 bits.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if output cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun writeEntries(entries: List<EntrySpec>, dialect: Dialect = Dialect.NEWC, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+        val inodes = LongArray(entries.size) { it + 1L }
+        val byName = HashMap<String, Int>()
+        for ((index, entry) in entries.withIndex()) {
+            if (options.strict) {
+                val dropped = listOfNotNull(
+                    "ownerName".takeIf { entry.ownerName != null }, "groupName".takeIf { entry.groupName != null },
+                    "lastAccessed".takeIf { entry.lastAccessed != null }, "statusChanged".takeIf { entry.statusChanged != null },
+                    "created".takeIf { entry.created != null }, "xattrs".takeIf { entry.xattrs.isNotEmpty() },
+                    "windowsAttributes".takeIf { entry.windowsAttributes != null }, "comment".takeIf { entry.comment != null },
+                    "method".takeIf { entry.method != null },
+                )
+                if (dropped.isNotEmpty()) {
+                    throw ArchiveFormatException("cpio cannot store ${dropped.joinToString()}; strict writing refuses to drop them", entryName = entry.name)
+                }
+            }
+            if (entry.type == EntryType.HARD_LINK) {
+                val target = byName[entry.linkTarget!!.trimEnd('/')]
+                    ?: throw ArchiveFormatException("cpio: hard link to '${entry.linkTarget}', which no earlier member names", entryName = entry.name)
+                inodes[index] = inodes[target]
+            }
+            byName[entry.name.trimEnd('/')] = index
+        }
+        val counts = HashMap<Long, Long>()
+        for (inode in inodes) counts[inode] = (counts[inode] ?: 0) + 1
+        val specs = entries.mapIndexed { index, entry ->
+            val target = if (entry.type == EntryType.HARD_LINK) entries[byName.getValue(entry.linkTarget!!.trimEnd('/')).let { at ->
+                // The member the link names, followed through earlier links.
+                var i = at
+                while (entries[i].type == EntryType.HARD_LINK) i = byName.getValue(entries[i].linkTarget!!.trimEnd('/'))
+                i
+            }] else entry
+            val type = when (target.type) {
+                EntryType.FILE -> 0x8000
+                EntryType.DIRECTORY -> 0x4000
+                EntryType.SYMBOLIC_LINK -> 0xA000
+                EntryType.CHARACTER_DEVICE -> 0x2000
+                EntryType.BLOCK_DEVICE -> 0x6000
+                EntryType.FIFO -> 0x1000
+                EntryType.SOCKET -> 0xC000
+                EntryType.HARD_LINK -> error("followed above")
+            }
+            val data = when (entry.type) {
+                EntryType.FILE -> readWhole(entry)
+                EntryType.SYMBOLIC_LINK -> entry.linkTarget!!.encodeToByteArray()
+                else -> ByteArray(0)
+            }
+            val permissions = entry.mode ?: target.mode ?: when (type) {
+                0x4000 -> 0x1ED
+                0xA000 -> 0x1FF
+                else -> 0x1A4
+            }
+            FileSpec(if (entry.type == EntryType.DIRECTORY) entry.name.trimEnd('/').ifEmpty { "." } else entry.name, data) {
+                inode = inodes[index]
+                mode = type or permissions
+                uid = entry.uid ?: 0
+                gid = entry.gid ?: 0
+                linkCount = counts.getValue(inodes[index])
+                modificationTime = entry.lastModified?.epochSeconds ?: 0
+                rdevMajor = target.deviceMajor ?: 0
+                rdevMinor = target.deviceMinor ?: 0
+            }
+        }
+        return write(specs, dialect)
+    }
+
+    private fun readWhole(entry: EntrySpec): ByteArray {
+        entry.data?.let { return it }
+        val size = checkedArraySize(entry.size)
+        val bytes = ByteArray(size)
+        val source = entry.openData()
+        var at = 0
+        while (at < size) {
+            val n = source.read(bytes, at, size - at)
+            if (n < 0) throw ArchiveFormatException("cpio: '${entry.name}' ended after $at of $size bytes", entryName = entry.name)
+            FailStop.checkRead(n, size - at, "cpio", entry.name)
+            at += n
+        }
+        if (source.read(ByteArray(1), 0, 1) >= 0) throw ArchiveFormatException("cpio: '${entry.name}' has more data than its size $size", entryName = entry.name)
+        return bytes
     }
 
     private class Prepared(val spec: FileSpec, val name: ByteArray)

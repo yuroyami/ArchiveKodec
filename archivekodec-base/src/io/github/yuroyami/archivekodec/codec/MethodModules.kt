@@ -52,4 +52,17 @@ public object MethodModules {
             "add that module and open with ArchiveOpenOptions { codecs = ${module.registrar}.register(<the reader's METHODS>) }, " +
             "or use $GROUP:archivekodec, whose Codecs.REGISTRY has every module"
     }
+
+    /**
+     * The message for [what] (such as `ZIP method 14`), whose codec is [id], when a writer's
+     * registry has no encoder for it: the module to add and the registry to pass, or, for a codec
+     * no module implements, that it is not implemented.
+     */
+    @JvmStatic
+    public fun missingEncoder(what: String, id: CodecId): String {
+        val module = module(id) ?: return "$what (${id.name}) is not implemented"
+        return "$what (${id.name}) has no encoder in this writer's registry. It is in $GROUP:${module.artifact}: " +
+            "add that module and pass ${module.registrar}.register(<the writer's METHODS>) as the writer's codecs, " +
+            "or use $GROUP:archivekodec, whose Codecs.REGISTRY has every module"
+    }
 }

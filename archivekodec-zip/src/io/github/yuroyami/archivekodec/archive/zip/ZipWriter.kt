@@ -5,6 +5,18 @@ import kotlin.jvm.JvmStatic
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.MethodEncoder
+import io.github.yuroyami.archivekodec.codec.MethodModules
+import io.github.yuroyami.archivekodec.codec.EncoderMethod
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
@@ -18,11 +30,13 @@ import io.github.yuroyami.archivekodec.util.describeName
 import io.github.yuroyami.archivekodec.util.le16
 import io.github.yuroyami.archivekodec.util.le32
 import io.github.yuroyami.archivekodec.util.le64
+import kotlin.jvm.JvmField
 import kotlin.jvm.JvmSynthetic
 import kotlin.text.CharacterCodingException
 
 /**
- * ZIP writer for STORE and DEFLATE entries, with ZIP64 where it is needed. The whole
+ * ZIP writer for STORE and DEFLATE entries, and Deflate64, bzip2, LZMA, zstd, xz and PPMd through
+ * a codec registry ([METHODS] by default; see [ZipMethod]), with ZIP64 where it is needed. The whole
  * archive is built in memory and returned as a `ByteArray`; [ZipStreamWriter] writes one
  * entry by entry to a sink instead, for archives too large for memory. ZIP64 end records are emitted when the entry count passes 65535. Sizes and
  * offsets cannot reach the ZIP64 boundary in this whole-array API; the complete
@@ -43,6 +57,17 @@ import kotlin.text.CharacterCodingException
  * [FileSpec.unixMode] marks the entry as made on Unix and stores the mode in the high
  * 16 bits of the external attributes. Specs without these settings produce the same
  * bytes as before they existed.
+ *
+ * [EntrySpec]s are written too ([writeEntries]): files, directories, and
+ * symbolic links as Info-ZIP stores them (Unix mode 0o120777 or the given mode, the target as
+ * stored data). ZIP has no hard links, devices, FIFOs or sockets, so those are refused. It drops
+ * the uid and gid, the owner and group names, the access, change and creation times, the
+ * extended attributes and the Windows attributes, and rounds the modification time to seconds
+ * (two seconds in the DOS field); with [ArchiveWriteOptions.strict] an entry that sets any of
+ * those is refused instead. A sparse file's holes are stored as the zeros they hold.
+ *
+ * An empty file whose method is one of the registry's (Deflate64 and up) is written STORED, as
+ * 7-Zip and Info-ZIP write empty files.
  *
  * Import this writer directly; it is not reachable from the `ArchiveKodec` object.
  */
@@ -83,6 +108,14 @@ public object ZipWriter {
         /** DEFLATE settings for a [ZipMethod.DEFLATED] entry; null uses [DeflateOptions.DEFAULT]. */
         public val deflateOptions: DeflateOptions? = builder.deflateOptions
 
+        /**
+         * Encoder settings for the other compressing methods, of the class the method's codec
+         * takes (`LzmaOptions`, `Bzip2Options`, `ZstdOptions`, `PpmdOptions`, or [LevelOptions]);
+         * null uses the method's defaults. Checked by the method's encoder when the entry is
+         * written, since the encoder comes from the writer's registry.
+         */
+        public val options: CodecOptions? = builder.options
+
         @get:JvmSynthetic
         internal val payload: ByteArray get() = content
 
@@ -92,6 +125,9 @@ public object ZipWriter {
         init {
             require(unixMode == null || unixMode in 0..0xFFFF) { "ZIP: unixMode $unixMode does not fit 16 bits" }
             require(deflateOptions?.dictionary == null) { "ZIP: DEFLATE entries cannot use a preset dictionary" }
+            require(options == null || (method != ZipMethod.STORED && method != ZipMethod.DEFLATED)) {
+                "ZIP: $method entries take no options; a DEFLATED entry takes deflateOptions"
+            }
         }
 
         /** Snapshot [data] using the default deflated method. */
@@ -128,18 +164,22 @@ public object ZipWriter {
             /** DEFLATE settings, initially null. A dictionary is refused by [build]: ZIP readers have none. */
             public var deflateOptions: DeflateOptions? = null
 
+            /** Encoder settings for a method other than STORED and DEFLATED, initially null; see [FileSpec.options]. */
+            public var options: CodecOptions? = null
+
             internal constructor(source: FileSpec) : this(source.name, source.content.copyOf()) {
                 method = source.method
                 lastModifiedEpochSeconds = source.lastModifiedEpochSeconds
                 unixMode = source.unixMode
                 comment = source.comment
                 deflateOptions = source.deflateOptions
+                options = source.options
             }
 
             /**
              * Snapshot settings and bytes.
-             * @throws IllegalArgumentException if [unixMode] exceeds 16 bits, or [comment] is not
-             * valid Unicode or its UTF-8 form exceeds 65535 bytes.
+             * @throws IllegalArgumentException if [unixMode] exceeds 16 bits, [comment] is not
+             * valid Unicode or its UTF-8 form exceeds 65535 bytes, or [options] are set for STORED or DEFLATED.
              */
             @Throws(IllegalArgumentException::class)
             public fun build(): FileSpec = FileSpec(this)
@@ -158,7 +198,7 @@ public object ZipWriter {
         override fun equals(other: Any?): Boolean = this === other || other is FileSpec &&
             name == other.name && method == other.method && content.contentEquals(other.content) &&
             lastModifiedEpochSeconds == other.lastModifiedEpochSeconds && unixMode == other.unixMode && comment == other.comment &&
-            deflateOptions == other.deflateOptions
+            deflateOptions == other.deflateOptions && options == other.options
 
         /** Hash the filename, compression method, payload content and optional metadata. */
         override fun hashCode(): Int {
@@ -166,6 +206,7 @@ public object ZipWriter {
             result = 31 * result + (lastModifiedEpochSeconds?.hashCode() ?: 0)
             result = 31 * result + (unixMode ?: 0)
             result = 31 * result + (comment?.hashCode() ?: 0)
+            result = 31 * result + (options?.hashCode() ?: 0)
             return 31 * result + (deflateOptions?.hashCode() ?: 0)
         }
 
@@ -177,6 +218,7 @@ public object ZipWriter {
             unixMode?.let { append(", unixMode=0o").append(it.toString(8)) }
             comment?.let { append(", comment=\"").append(describeName(it)).append('"') }
             deflateOptions?.let { append(", deflateOptions=").append(it) }
+            options?.let { append(", options=").append(it) }
             append(')')
         }
 
@@ -361,13 +403,165 @@ public object ZipWriter {
     public fun write(files: List<FileSpec>, comment: String, encryption: ZipEncryption): ByteArray =
         write(files, encodeComment(comment, "archive comment"), encryption)
 
-    private fun write(files: List<FileSpec>, archiveComment: ByteArray, encryption: ZipEncryption? = null): ByteArray {
+    /**
+     * Write [files], encoding the methods beyond STORED and DEFLATED with [codecs]: pass the
+     * umbrella's `Codecs.REGISTRY`, or `LzmaCodecs.register(ZipWriter.METHODS)` and the like.
+     *
+     * @throws ArchiveFormatException if a name violates the rules documented on [write].
+     * @throws ArchiveUnsupportedException if [codecs] has no encoder for an entry's method; the
+     *   message names the module that has one.
+     * @throws IllegalArgumentException if an entry's [FileSpec.options] do not suit its method.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    public fun write(files: List<FileSpec>, codecs: CodecRegistry): ByteArray = write(files, ByteArray(0), null, codecs)
+
+    /**
+     * Write [files] with an archive [comment] (none when empty), optional WinZip AES or ZipCrypto
+     * [encryption], and the methods of [codecs], as the other overloads do.
+     *
+     * @throws IllegalArgumentException if [comment] is not valid Unicode or its UTF-8 form exceeds
+     *   65535 bytes, or an entry's options do not suit its method.
+     * @throws ArchiveFormatException if a name violates the rules documented on [write].
+     * @throws ArchiveUnsupportedException if [codecs] has no encoder for an entry's method.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    public fun write(files: List<FileSpec>, comment: String, encryption: ZipEncryption?, codecs: CodecRegistry): ByteArray =
+        write(files, encodeComment(comment, "archive comment"), encryption, codecs)
+
+    /**
+     * Write [entries] (see the class description for what ZIP keeps of them), with the archive
+     * comment, codec registry and strictness of [options]. Data given as a source is read whole,
+     * since this writer builds the archive in memory; [ZipStreamWriter.put] streams it.
+     *
+     * @throws ArchiveFormatException if a name violates the rules documented on [write], an entry
+     *   is a type ZIP cannot hold, or, when strict, sets metadata ZIP would drop.
+     * @throws ArchiveUnsupportedException if the registry has no encoder for an entry's method, or
+     *   ZIP has no method for it.
+     * @throws IllegalArgumentException if an entry's options do not suit its method, or the comment
+     *   is not valid Unicode or too long.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun writeEntries(entries: List<EntrySpec>, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray =
+        write(entries.map { fileSpec(it, options.strict, readWhole = true)!!.first }, options.comment?.let { encodeComment(it, "archive comment") } ?: ByteArray(0),
+            null, options.codecs ?: METHODS)
+
+    /**
+     * The methods a ZIP writer encodes without being given a registry, beyond its built-in STORED
+     * and DEFLATED: Deflate64 (9). To write bzip2, LZMA, zstd, xz or PPMd, pass a registry with
+     * their modules registered, such as the umbrella's `Codecs.REGISTRY`. The registry is searched
+     * as [CodecRegistry.withMethodEncoder] says: a method encoder for `zip`, then the encoder of
+     * the codec bound to the method number.
+     */
+    @JvmField
+    public val METHODS: CodecRegistry = CodecRegistry.EMPTY.withMethodEncoder("zip", "9", DeflateMethods.ZIP_DEFLATE64_ENCODER)
+
+    /**
+     * The encoder for [method] from [codecs], or null for the built-in STORED and DEFLATED (unless
+     * [codecs] binds method 8 itself).
+     * @throws ArchiveUnsupportedException naming the module when [codecs] has none.
+     */
+    internal fun encoderFor(codecs: CodecRegistry, method: ZipMethod): MethodEncoder? {
+        if (method == ZipMethod.STORED) return null
+        val key = method.code.toString()
+        codecs.methodEncoder("zip", key)?.let { return it }
+        if (method == ZipMethod.DEFLATED) return null
+        val encoder = codecs.idForZipMethod(method.code)?.let { codecs.encoder(it) }
+            ?: throw ArchiveUnsupportedException(MethodModules.missingEncoder("ZIP method ${method.code}", method.codec))
+        return EncoderMethod(encoder)
+    }
+
+    /**
+     * An [EntrySpec] as a [FileSpec] and its source when the data is to be streamed ([readWhole]
+     * false and a source given), or null for nothing to write.
+     */
+    internal fun fileSpec(entry: EntrySpec, strict: Boolean, readWhole: Boolean): Pair<FileSpec, io.github.yuroyami.archivekodec.codec.ByteSource?>? {
+        val dropped = listOfNotNull(
+            "uid".takeIf { entry.uid != null }, "gid".takeIf { entry.gid != null },
+            "ownerName".takeIf { entry.ownerName != null }, "groupName".takeIf { entry.groupName != null },
+            "lastAccessed".takeIf { entry.lastAccessed != null }, "statusChanged".takeIf { entry.statusChanged != null },
+            "created".takeIf { entry.created != null }, "xattrs".takeIf { entry.xattrs.isNotEmpty() },
+            "windowsAttributes".takeIf { entry.windowsAttributes != null },
+        )
+        if (strict && dropped.isNotEmpty()) {
+            throw ArchiveFormatException("ZIP cannot store ${dropped.joinToString()}; strict writing refuses to drop them", entryName = entry.name)
+        }
+        val method: ZipMethod
+        var name = entry.name
+        var data = ByteArray(0)
+        var source: io.github.yuroyami.archivekodec.codec.ByteSource? = null
+        val mode: Int?
+        when (entry.type) {
+            EntryType.FILE -> {
+                method = entry.method?.let { id ->
+                    ZipMethod.of(id) ?: throw ArchiveUnsupportedException("ZIP has no method for ${id.name}", entryName = entry.name)
+                } ?: ZipMethod.DEFLATED
+                if (name.endsWith('/')) throw ArchiveFormatException("ZIP: a file name ends with '/'", entryName = name)
+                if (entry.isStreamed && !readWhole) source = entry.openData()
+                else data = readAll(entry)
+                mode = entry.mode?.let { 0x8000 or it }
+            }
+            EntryType.DIRECTORY -> {
+                method = ZipMethod.STORED
+                if (!name.endsWith('/')) name = "$name/"
+                mode = entry.mode?.let { 0x4000 or it }
+            }
+            EntryType.SYMBOLIC_LINK -> {
+                method = ZipMethod.STORED
+                data = entry.linkTarget!!.encodeToByteArray()
+                mode = 0xA000 or (entry.mode ?: 0x1FF)
+            }
+            else -> throw ArchiveFormatException("ZIP cannot hold a ${entry.type}", entryName = entry.name)
+        }
+        val options = entry.options
+        val spec = FileSpec(name, data, method) {
+            lastModifiedEpochSeconds = entry.lastModified?.epochSeconds
+            unixMode = mode
+            comment = entry.comment
+            when {
+                method == ZipMethod.DEFLATED && options is DeflateOptions -> deflateOptions = options
+                method == ZipMethod.DEFLATED && options is LevelOptions -> deflateOptions = DeflateOptions { level = options.level }
+                method == ZipMethod.DEFLATED && options != null ->
+                    throw IllegalArgumentException("ZIP: a DEFLATED entry takes DeflateOptions or LevelOptions, not ${options::class.simpleName}")
+                method == ZipMethod.STORED && options != null -> throw IllegalArgumentException("ZIP: a STORED entry takes no options")
+                else -> this.options = options
+            }
+        }
+        return spec to source
+    }
+
+    private fun readAll(entry: EntrySpec): ByteArray {
+        entry.data?.let { return it }
+        val size = checkedArraySize(entry.size)
+        val out = ByteArray(size)
+        val source = entry.openData()
+        var at = 0
+        while (at < size) {
+            val n = source.read(out, at, size - at)
+            if (n < 0) throw ArchiveFormatException("ZIP: the data of ${describeName(entry.name)} ended after $at of $size bytes", entryName = entry.name)
+            at += n
+        }
+        if (source.read(ByteArray(1), 0, 1) >= 0) {
+            throw ArchiveFormatException("ZIP: the data of ${describeName(entry.name)} is longer than its size $size", entryName = entry.name)
+        }
+        return out
+    }
+
+    private fun write(files: List<FileSpec>, archiveComment: ByteArray, encryption: ZipEncryption? = null, codecs: CodecRegistry = METHODS): ByteArray {
         // Include both headers and the end records before constructing any output.
         var plannedSize = 22L + archiveComment.size + (if (files.size > 0xFFFF) 76 else 0) + files.size.toLong() * 76
         checkedArraySize(plannedSize)
         val prepared = ArrayList<PreparedFile>(files.size)
         for (f in files) {
             val nameBytes = encodeName(f.name)
+            // Resolve and check the method before anything is compressed.
+            encoderFor(codecs, f.method)?.check(f.options)
             plannedSize += nameBytes.size * 2L + extendedTimestamp(f.lastModifiedEpochSeconds).size * 2L + (f.commentBytes?.size ?: 0) +
                 when {
                     encryption == null -> 0L
@@ -390,9 +584,14 @@ public object ZipWriter {
             val aes = encrypt && !encryption!!.zipCrypto
             // AE-2 stores no CRC: the authentication code covers the data instead. ZipCrypto keeps it.
             val crc = if (aes) 0L else Crc32.of(data)
-            val compressed = when (f.method) {
-                ZipMethod.STORED -> data
-                ZipMethod.DEFLATED -> Deflate.encode(data, f.deflateOptions ?: DeflateOptions.DEFAULT)
+            // An empty file of a registry method is stored, as 7-Zip and Info-ZIP write it: 7-Zip
+            // reads an empty xz member as data after the end of its payload.
+            val zipMethod = if (data.isEmpty() && f.method.code > 8) ZipMethod.STORED else f.method
+            val encoder = encoderFor(codecs, zipMethod)
+            val compressed = when {
+                zipMethod == ZipMethod.STORED -> data
+                encoder != null -> encoder.encodeToArray(data, if (zipMethod == ZipMethod.DEFLATED) f.deflateOptions else f.options)
+                else -> Deflate.encode(data, f.deflateOptions ?: DeflateOptions.DEFAULT)
             }
             if (f.method != ZipMethod.STORED) {
                 plannedSize += compressed.size
@@ -415,12 +614,12 @@ public object ZipWriter {
                     password.fill('\u0000')
                 }
             } else compressed
-            val method = if (aes) AES_METHOD else f.method.code
-            val flags = if (encrypt) UTF8_FLAG or ENCRYPTED_FLAG else UTF8_FLAG
-            val versionNeeded = if (aes) 51 else 20
+            val method = if (aes) AES_METHOD else zipMethod.code
+            val flags = (if (encrypt) UTF8_FLAG or ENCRYPTED_FLAG else UTF8_FLAG) or zipMethod.flags
+            val versionNeeded = if (aes) maxOf(51, zipMethod.versionNeeded) else zipMethod.versionNeeded
             val dosDateTime = dosDateTime(f.lastModifiedEpochSeconds)
             val extra = extendedTimestamp(f.lastModifiedEpochSeconds) +
-                (if (aes) aesExtra(encryption!!.strength, f.method.code) else ByteArray(0))
+                (if (aes) aesExtra(encryption!!.strength, zipMethod.code) else ByteArray(0))
             out.le32(ZipFormat.LOC)
             out.le16(versionNeeded)
             out.le16(flags)                    // UTF-8 name, and encryption

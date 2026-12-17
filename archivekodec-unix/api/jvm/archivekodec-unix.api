@@ -53,6 +53,11 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/ar/ArWriter;
 	public static final fun write (Ljava/util/List;)[B
 	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle;)[B
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$NameStyle;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static final fun writeThin (Ljava/util/List;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter$FileSpec {
@@ -68,6 +73,7 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter$FileSpec 
 	public final fun getModificationTime ()J
 	public final fun getName ()Ljava/lang/String;
 	public final synthetic fun getPayload ()[B
+	public final fun getSymbols ()Ljava/util/List;
 	public final fun getUid ()I
 	public fun hashCode ()I
 	public static final fun invoke (Ljava/lang/String;[BLkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/ar/ArWriter$FileSpec;
@@ -82,12 +88,14 @@ public final class io/github/yuroyami/archivekodec/archive/ar/ArWriter$FileSpec$
 	public final fun getMode ()I
 	public final fun getModificationTime ()J
 	public final fun getName ()Ljava/lang/String;
+	public final fun getSymbols ()Ljava/util/List;
 	public final fun getUid ()I
 	public final fun setData ([B)V
 	public final fun setGid (I)V
 	public final fun setMode (I)V
 	public final fun setModificationTime (J)V
 	public final fun setName (Ljava/lang/String;)V
+	public final fun setSymbols (Ljava/util/List;)V
 	public final fun setUid (I)V
 }
 
@@ -209,6 +217,10 @@ public final class io/github/yuroyami/archivekodec/archive/cpio/CpioWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter;
 	public static final fun write (Ljava/util/List;)[B
 	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;)[B
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect : java/lang/Enum {
@@ -368,7 +380,9 @@ public abstract interface class io/github/yuroyami/archivekodec/archive/tar/TarS
 
 public final class io/github/yuroyami/archivekodec/archive/tar/TarStreamWriter {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)V
 	public final fun finish ()V
+	public final fun put (Lio/github/yuroyami/archivekodec/archive/EntrySpec;)V
 	public final fun putDirectory (Ljava/lang/String;)V
 	public final fun putDirectory (Ljava/lang/String;I)V
 	public final fun putDirectory (Ljava/lang/String;IJ)V
@@ -383,6 +397,9 @@ public final class io/github/yuroyami/archivekodec/archive/tar/TarWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/tar/TarWriter;
 	public final fun headerRecords (Ljava/lang/String;ZJIIIJ)[B
 	public static final fun write (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/archive/tar/TarWriter$FileSpec {

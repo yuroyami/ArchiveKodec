@@ -141,7 +141,7 @@ class ZipFileSpecTest {
 
     @Test
     fun writerUsesTheOwnedPayloadForBothMethodsAndTheirChecksums() {
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             val expected = ByteArray(257) { it.toByte() }
             val input = expected.copyOf()
             val file = ZipWriter.FileSpec("a", input, method)

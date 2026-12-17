@@ -9,6 +9,10 @@ import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
+import io.github.yuroyami.archivekodec.codec.MethodEncoder
+import io.github.yuroyami.archivekodec.codec.MethodEncoderSession
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.LzOutput
@@ -21,6 +25,13 @@ import io.github.yuroyami.archivekodec.util.LzOutput
         { input, bytes -> ZipLzma.decompress(bytes, input.limits, input.expectedSize) },
         { input, sink -> ZipLzma.decompress(input.source, sink, input.limits, input.expectedSize) },
     )
+
+    /**
+     * ZIP method 14 for writing: ZIP's LZMA header (version 9.20, properties size 5, the
+     * properties), then one LZMA stream that ends with an end marker, so a writer sets general
+     * purpose bit 1. Takes [LzmaOptions] (level and extreme) or [io.github.yuroyami.archivekodec.codec.LevelOptions].
+     */
+    public val ZIP_LZMA_ENCODER: MethodEncoder = ZipLzmaEncoder
 
     /** 7z's LZMA coder (`030101`): five property bytes, then a raw LZMA stream. */
     public val SEVEN_ZIP_LZMA: MethodDecoder = StreamingMethod(CodecId.LZMA, { input, bytes -> sevenZipLzma(input, bytes) }) { input, sink ->
@@ -103,4 +114,32 @@ private class StreamingMethod(
     private val whole = ArrayMethod(id, array)
     override fun decode(input: MethodInput, sink: ByteSink): Long = stream(input, sink)
     override fun decodeToArray(input: MethodInput): ByteArray = whole.decodeToArray(input)
+}
+
+/** ZIP method 14's encoder: [ZipLzma.compress] whole, [LzmaAlone.EncoderSession] with ZIP's header streaming. */
+@OptIn(ExperimentalArchiveImplementation::class)
+private object ZipLzmaEncoder : MethodEncoder {
+    override val id: CodecId get() = CodecId.LZMA
+
+    private fun preset(options: CodecOptions?, streaming: Boolean): LzmaPreset =
+        if (options == null) (if (streaming) LzmaPreset.STREAMING else LzmaPreset.DEFAULT) else LzmaEncoding.lzmaPreset(options)
+
+    override fun check(options: CodecOptions?) {
+        preset(options, false)
+    }
+
+    override fun encode(data: ByteArray, options: CodecOptions?, sink: ByteSink): ByteArray {
+        val out = encodeToArray(data, options)
+        sink.write(out, 0, out.size)
+        return ByteArray(0)
+    }
+
+    override fun encodeToArray(data: ByteArray, options: CodecOptions?): ByteArray = ZipLzma.compress(data, preset(options, false))
+
+    override fun encoder(sink: ByteSink, options: CodecOptions?): MethodEncoderSession {
+        val session = LzmaAlone.EncoderSession(sink, preset(options, true), zip = true)
+        return object : MethodEncoderSession, EncoderSession by session {
+            override val properties: ByteArray get() = ByteArray(0)
+        }
+    }
 }

@@ -31,8 +31,8 @@ public object LzmaCodecs {
     public val ALL: List<Codec> get() = listOf(LZMA, LZMA2, XZ, LZIP)
 
     /**
-     * [registry] with this module's codecs and bindings added: LZMA as ZIP method 14, xz as ZIP
-     * method 95, LZMA2 and lzip, the 7z LZMA, LZMA2, delta and branch-filter coders, and SquashFS's
+     * [registry] with this module's codecs and bindings added: LZMA as ZIP method 14 (with ZIP's
+     * own LZMA framing for reading and writing), xz as ZIP method 95, LZMA2 and lzip, the 7z LZMA, LZMA2, delta and branch-filter coders, and SquashFS's
      * LZMA (2) and xz (4) compressors. Pass the result as `ArchiveOpenOptions.codecs`, starting
      * from a reader's `METHODS`, to read those methods without the core.
      */
@@ -41,6 +41,7 @@ public object LzmaCodecs {
         LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(
             registry.with(LZMA, zipMethod = 14).with(LZMA2).with(XZ, zipMethod = 95).with(LZIP)
                 .withMethod("zip", "14", LzmaMethods.ZIP_LZMA)
+                .withMethodEncoder("zip", "14", LzmaMethods.ZIP_LZMA_ENCODER)
                 .withMethod("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA)
                 .withMethod("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2)
                 .withMethod("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA)

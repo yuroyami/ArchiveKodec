@@ -7,6 +7,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.checkedArraySize
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import kotlin.jvm.JvmSynthetic
 import kotlin.text.CharacterCodingException
 
@@ -20,8 +22,22 @@ import kotlin.text.CharacterCodingException
  * embedded NUL and malformed Unicode are rejected. A name ending in slash must
  * describe a directory. Metadata defaults are reproducible: time/IDs zero and
  * permission mode 0644. No filesystem is inspected or modified.
- * This writer does not emit links, devices, pax metadata, sparse files or binary
- * numeric fields. File descriptions own their payload snapshots.
+ * [FileSpec]s give regular files and directories only, with GNU long names, as before.
+ * File descriptions own their payload snapshots.
+ *
+ * [EntrySpec]s ([writeEntries] and [TarStreamWriter.put]) give
+ * the whole of pax (POSIX.1-2001), as GNU tar and bsdtar write `--format=pax`: files,
+ * directories, symbolic and hard links, character and block devices and FIFOs; a pax `x` record
+ * before a header that ustar cannot hold, with `path` and `linkpath` past the ustar fields,
+ * `size` from 8 GiB, `uid` and `gid` past seven octal digits, `uname` and `gname` past 31
+ * bytes, `mtime` with nanoseconds or outside 1970 to 2514, `atime` and `ctime` when set,
+ * `LIBARCHIVE.creationtime` for the creation time, `comment`, and each extended attribute as
+ * `SCHILY.xattr.<name>`; device numbers past seven octal digits in GNU's base-256 form; and a
+ * sparse file ([EntrySpec.holes]) as GNU sparse 1.0, its map at the start of its data and its
+ * name and size in `GNU.sparse.name` and `GNU.sparse.realsize`. Holes must hold zeros. A
+ * missing time is written as 0 and a missing mode as 0644 (0755 for a directory, 0777 for a
+ * link). TAR has no sockets, which are refused; it drops [EntrySpec.windowsAttributes] and
+ * [EntrySpec.method], which a strict writer refuses instead.
  */
 public object TarWriter {
     /** Immutable regular-file or directory settings and an owned body snapshot. */
@@ -193,7 +209,7 @@ public object TarWriter {
 
     private fun encodeName(spec: FileSpec): ByteArray = encodeName(spec.name, spec.isDirectory)
 
-    private fun encodeName(name: String, isDirectory: Boolean): ByteArray {
+    internal fun encodeName(name: String, isDirectory: Boolean): ByteArray {
         if (name.isEmpty() || '\u0000' in name || !isDirectory && name.endsWith('/')) {
             throw ArchiveFormatException("TAR: invalid member name or directory spelling on a regular file", entryName = name)
         }
@@ -251,6 +267,34 @@ public object TarWriter {
         val ustarSize = if (size > MAX_USTAR_SIZE) 0L else size
         val ustarTime = time.coerceIn(0, MAX_USTAR_SIZE)
         out.append(header(base, prefix, ustarSize, if (isDirectory) '5' else '0', mode, uid, gid, ustarTime))
+        return out.takeByteArray()
+    }
+
+    /**
+     * Assemble [entries] in order as pax (see the class description), reading data given as a
+     * source whole, since the archive is built in memory; [TarStreamWriter.put] streams it.
+     *
+     * @throws ArchiveFormatException for an invalid name or link target, a socket, data that ends
+     *   before or runs past its size, a nonzero byte in a hole, or, when strict, metadata TAR drops.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if output cannot fit in one ByteArray.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun writeEntries(entries: List<EntrySpec>, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+        val plans = entries.map { TarEntryWriter.plan(it, options.strict) }
+        var total = 1024L
+        for (plan in plans) {
+            total += plan.header.size + align512(plan.storedSize)
+            checkedArraySize(total)
+        }
+        val out = ByteArrayBuilder(checkedArraySize(total))
+        val buffer = ByteArray(64 * 1024)
+        for ((index, plan) in plans.withIndex()) {
+            out.append(plan.header)
+            TarEntryWriter.copyData(entries[index].name, plan, entries[index].openData(), buffer) { b, o, l -> out.append(b, o, l) }
+        }
+        out.append(ByteArray(1024))
         return out.takeByteArray()
     }
 

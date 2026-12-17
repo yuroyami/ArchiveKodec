@@ -2,7 +2,11 @@ package io.github.yuroyami.archivekodec.archive.zip
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.FailStop
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.MethodEncoder
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -47,8 +51,18 @@ import kotlin.jvm.JvmOverloads
  * written anything to the sink, from the source, the sink or the encoder, leaves the archive
  * incomplete, so the writer stops: every later [putFile], [putDirectory] and [finish] call
  * throws that same failure again and writes nothing. Not thread-safe.
+ *
+ * Methods beyond STORED and DEFLATED come from the codec registry of the [ArchiveWriteOptions]
+ * given ([ZipWriter.METHODS] by default), as [ZipMethod] describes, and stream through their
+ * encoders' sessions: LZMA with a 4 MiB dictionary (level 3) unless options say otherwise. [put]
+ * writes an [EntrySpec], keeping and dropping what [ZipWriter] does.
  */
-public class ZipStreamWriter(private val sink: ByteSink) {
+public class ZipStreamWriter(private val sink: ByteSink, private val writeOptions: ArchiveWriteOptions) {
+    /** A writer with [ArchiveWriteOptions.DEFAULT]: ZIP's own methods, not strict. */
+    public constructor(sink: ByteSink) : this(sink, ArchiveWriteOptions.DEFAULT)
+
+    private val codecs = writeOptions.codecs ?: ZipWriter.METHODS
+
     private class Record(
         val name: String,
         val nameBytes: ByteArray,
@@ -62,6 +76,7 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         val extra: ByteArray,
         val comment: ByteArray?,
         val unixMode: Int?,
+        val versionNeeded: Int,
     )
 
     private val records = ArrayList<Record>()
@@ -82,7 +97,8 @@ public class ZipStreamWriter(private val sink: ByteSink) {
      *
      * @param name exact archive spelling, under the rules [ZipWriter.write] states; a name that
      *   ends with `/` is a directory, which [putDirectory] writes.
-     * @param method [ZipMethod.DEFLATED] (the default) or [ZipMethod.STORED].
+     * @param method [ZipMethod.DEFLATED] (the default), [ZipMethod.STORED], or a method from the
+     *   writer's registry with its default options; [put] takes options.
      * @param lastModifiedEpochSeconds modification time in Unix epoch seconds, written as UTC,
      *   as [ZipWriter.FileSpec.lastModifiedEpochSeconds] says; null writes 1980-01-01.
      * @param unixMode Unix `st_mode` in `0..0xFFFF`, such as `0x81A4` (`0o100644`); null writes no Unix attributes.
@@ -93,6 +109,8 @@ public class ZipStreamWriter(private val sink: ByteSink) {
      *   [comment] that is not valid Unicode or whose UTF-8 form exceeds 65535 bytes, or
      *   [deflateOptions] with a preset dictionary.
      * @throws IllegalStateException after [finish].
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if the registry has
+     *   no encoder for [method]; nothing is written.
      * @throws ArchiveException for a failure of [data] or the sink, or the failure that stopped
      *   the writer; see the class description.
      */
@@ -110,35 +128,83 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         checkUsable()
         require(!name.endsWith('/')) { "ZIP: '$name' names a directory; use putDirectory" }
         require(deflateOptions?.dictionary == null) { "ZIP: DEFLATE entries cannot use a preset dictionary" }
-        val options = deflateOptions ?: DeflateOptions.DEFAULT
+        val encoder = ZipWriter.encoderFor(codecs, method)
         val prepared = prepare(name, lastModifiedEpochSeconds, unixMode, comment)
         val offset = position
         val first = readSome(data, name)
-        failure.guarded { writeFile(prepared, data, first, method, options, offset) }
+        failure.guarded { writeFile(prepared, data, first, method, encoder, deflateOptions, null, offset) }
     }
 
-    private fun writeFile(prepared: Prepared, data: ByteSource, first: Int, method: ZipMethod, options: DeflateOptions, offset: Long) {
-        val name = prepared.name
-        var n = first
-        if (n < 0) {
-            // Empty: the sizes are known, so the entry needs no descriptor, as ZipWriter writes it.
-            val compressed = when (method) {
-                ZipMethod.STORED -> ByteArray(0)
-                ZipMethod.DEFLATED -> Deflate.encode(ByteArray(0), options)
-            }
-            localHeader(prepared, UTF8_FLAG, method.code, compressed.size.toLong())
-            emit(compressed, 0, compressed.size)
-            records += prepared.record(UTF8_FLAG, method.code, 0, compressed.size.toLong(), 0, offset)
+    /**
+     * Write [entry], keeping what ZIP can hold of it as [ZipWriter] does, and reading its data
+     * source as it goes. Its method comes from the writer's registry and takes [EntrySpec.options].
+     *
+     * @throws ArchiveFormatException if the name breaks the rules [ZipWriter.write] states, the
+     *   entry is a type ZIP cannot hold, or, when the writer is strict, it sets metadata ZIP drops.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if the registry has
+     *   no encoder for the entry's method.
+     * @throws IllegalArgumentException if the options do not suit the method, or the comment is
+     *   not valid Unicode or too long.
+     * @throws IllegalStateException after [finish], or when the entry's data source was read already.
+     * @throws ArchiveException for a failure of the data or the sink, or the failure that stopped the writer.
+     */
+    @Throws(ArchiveException::class)
+    public fun put(entry: EntrySpec) {
+        checkUsable()
+        val (spec, source) = ZipWriter.fileSpec(entry, writeOptions.strict, readWhole = false)!!
+        if (spec.name.endsWith('/')) {
+            putDirectory(spec.name, spec.lastModifiedEpochSeconds, spec.unixMode, spec.comment)
             return
         }
-        val flags = UTF8_FLAG or DESCRIPTOR_FLAG
-        localHeader(prepared, flags, method.code, 0)
+        val method = spec.method
+        val encoder = ZipWriter.encoderFor(codecs, method)
+        val options = if (method == ZipMethod.DEFLATED) spec.deflateOptions else spec.options
+        encoder?.check(options)
+        val prepared = prepare(spec.name, spec.lastModifiedEpochSeconds, spec.unixMode, spec.comment)
+        val offset = position
+        val data = source ?: ByteSource.of(spec.payload)
+        val first = readSome(data, spec.name)
+        failure.guarded { writeFile(prepared, data, first, method, encoder, spec.deflateOptions, spec.options, offset, entry.size.takeIf { source != null }) }
+    }
+
+    private fun writeFile(
+        prepared: Prepared, data: ByteSource, first: Int, method: ZipMethod, methodEncoder: MethodEncoder?,
+        deflateOptions: DeflateOptions?, options: CodecOptions?, offset: Long, declaredSize: Long? = null,
+    ) {
+        val name = prepared.name
+        val deflate = deflateOptions ?: DeflateOptions.DEFAULT
+        val methodOptions = if (method == ZipMethod.DEFLATED) deflateOptions else options
+        val versionNeeded = method.versionNeeded
+        var n = first
+        if (n < 0) {
+            // Empty: the sizes are known, so the entry needs no descriptor, as ZipWriter writes it;
+            // and stored, unless DEFLATED, as ZipWriter writes it.
+            val method = if (method.code > 8) ZipMethod.STORED else method
+            val versionNeeded = method.versionNeeded
+            val compressed = when {
+                method == ZipMethod.STORED -> ByteArray(0)
+                methodEncoder != null -> methodEncoder.encodeToArray(ByteArray(0), methodOptions)
+                else -> Deflate.encode(ByteArray(0), deflate)
+            }
+            if (declaredSize != null && declaredSize != 0L) {
+                throw ArchiveFormatException("ZIP: the data of '$name' ended after 0 of $declaredSize bytes", entryName = name)
+            }
+            val flags = UTF8_FLAG or method.flags
+            localHeader(prepared, flags, method.code, compressed.size.toLong(), versionNeeded)
+            emit(compressed, 0, compressed.size)
+            records += prepared.record(flags, method.code, 0, compressed.size.toLong(), 0, offset, versionNeeded)
+            return
+        }
+        val flags = UTF8_FLAG or DESCRIPTOR_FLAG or method.flags
+        localHeader(prepared, flags, method.code, 0, versionNeeded)
         val dataStart = position
         val crc = Crc32()
         var size = 0L
-        val encoder = when (method) {
-            ZipMethod.STORED -> null
-            ZipMethod.DEFLATED -> DeflateEncoderSession(options, ByteSink { b, o, l -> emit(b, o, l) })
+        val emitting = ByteSink { b, o, l -> emit(b, o, l) }
+        val encoder = when {
+            method == ZipMethod.STORED -> null
+            methodEncoder != null -> methodEncoder.encoder(emitting, methodOptions)
+            else -> DeflateEncoderSession(deflate, emitting)
         }
         while (n >= 0) {
             crc.update(buffer, 0, n)
@@ -147,6 +213,9 @@ public class ZipStreamWriter(private val sink: ByteSink) {
             n = readSome(data, name)
         }
         encoder?.finish()
+        if (declaredSize != null && declaredSize != size) {
+            throw ArchiveFormatException("ZIP: the data of '$name' held $size bytes, not its size $declaredSize", entryName = name)
+        }
         val compressed = position - dataStart
         val value = crc.value()
         val descriptor = ByteArrayBuilder(24)
@@ -159,7 +228,7 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         }
         val bytes = descriptor.toByteArray()
         emit(bytes, 0, bytes.size)
-        records += prepared.record(flags, method.code, value, compressed, size, offset)
+        records += prepared.record(flags, method.code, value, compressed, size, offset, versionNeeded)
     }
 
     /**
@@ -181,8 +250,8 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         checkUsable()
         val prepared = prepare(if (name.endsWith('/')) name else "$name/", lastModifiedEpochSeconds, unixMode, comment)
         val offset = position
-        failure.guarded { localHeader(prepared, UTF8_FLAG, ZipMethod.STORED.code, 0) }
-        records += prepared.record(UTF8_FLAG, ZipMethod.STORED.code, 0, 0, 0, offset)
+        failure.guarded { localHeader(prepared, UTF8_FLAG, ZipMethod.STORED.code, 0, 20) }
+        records += prepared.record(UTF8_FLAG, ZipMethod.STORED.code, 0, 0, 0, offset, 20)
     }
 
     /**
@@ -194,7 +263,8 @@ public class ZipStreamWriter(private val sink: ByteSink) {
     public fun finish() {
         failure.check()
         if (finished) return
-        failure.guarded { end(ByteArray(0)) }
+        val comment = writeOptions.comment?.let { ZipWriter.encodeComment(it, "archive comment") } ?: ByteArray(0)
+        failure.guarded { end(comment) }
     }
 
     /**
@@ -225,7 +295,7 @@ public class ZipStreamWriter(private val sink: ByteSink) {
                 le16(0x0001); le16(zip64.size)
                 append(zip64.toByteArray())
             }.toByteArray()
-            val versionNeeded = if (zip64.size == 0) 20 else 45
+            val versionNeeded = if (zip64.size == 0) r.versionNeeded else maxOf(45, r.versionNeeded)
             val comment = r.comment ?: ByteArray(0)
             out.le32(ZipFormat.CEN)
             out.le16(ZipWriter.versionMadeBy(versionNeeded, r.unixMode))
@@ -282,8 +352,8 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         val comment: ByteArray?,
         val unixMode: Int?,
     ) {
-        fun record(flags: Int, method: Int, crc: Long, compressed: Long, size: Long, offset: Long) =
-            Record(name, nameBytes, flags, method, dosDateTime, crc, compressed, size, offset, extra, comment, unixMode)
+        fun record(flags: Int, method: Int, crc: Long, compressed: Long, size: Long, offset: Long, versionNeeded: Int) =
+            Record(name, nameBytes, flags, method, dosDateTime, crc, compressed, size, offset, extra, comment, unixMode, versionNeeded)
     }
 
     private fun prepare(name: String, lastModifiedEpochSeconds: Long?, unixMode: Int?, comment: String?): Prepared {
@@ -296,10 +366,10 @@ public class ZipStreamWriter(private val sink: ByteSink) {
         )
     }
 
-    private fun localHeader(p: Prepared, flags: Int, method: Int, compressed: Long) {
+    private fun localHeader(p: Prepared, flags: Int, method: Int, compressed: Long, versionNeeded: Int) {
         val out = ByteArrayBuilder(30 + p.nameBytes.size + p.extra.size)
         out.le32(ZipFormat.LOC)
-        out.le16(20)                           // version needed
+        out.le16(versionNeeded)
         out.le16(flags)
         out.le16(method)
         out.le16(p.dosDateTime and 0xFFFF); out.le16(p.dosDateTime ushr 16)

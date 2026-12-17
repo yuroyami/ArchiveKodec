@@ -29,6 +29,7 @@ public class CodecRegistry private constructor(
     private val encoders: Map<String, Encoder>,
     private val zipMethods: Map<Int, CodecId>,
     private val methods: Map<String, MethodDecoder> = emptyMap(),
+    private val methodEncoders: Map<String, MethodEncoder> = emptyMap(),
 ) {
     /** Independent snapshot of the identifiers with a decoder or an encoder, in insertion order. */
     public val implemented: List<CodecId> get() = (decoders.keys + encoders.keys).map { CodecId(it) }
@@ -71,7 +72,8 @@ public class CodecRegistry private constructor(
         require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
         val id = codec.id.name
         return CodecRegistry(codecs + (id to codec), decoders + (id to codec.decodingHalf()), encoders + (id to codec.encodingHalf()),
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to codec.id), zipTakeover(codec.id, zipMethod))
+            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to codec.id), zipTakeover(codec.id, zipMethod),
+            zipEncoderTakeover(codec.id, zipMethod))
     }
 
     /**
@@ -87,7 +89,7 @@ public class CodecRegistry private constructor(
         require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
         val id = decoder.id.name
         return CodecRegistry(whole(id, decoder, encoders[id]), decoders + (id to decoder), encoders,
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to decoder.id), zipTakeover(decoder.id, zipMethod))
+            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to decoder.id), zipTakeover(decoder.id, zipMethod), methodEncoders)
     }
 
     /**
@@ -96,7 +98,8 @@ public class CodecRegistry private constructor(
      */
     public fun withEncoder(encoder: Encoder): CodecRegistry {
         val id = encoder.id.name
-        return CodecRegistry(whole(id, decoders[id], encoder), decoders, encoders + (id to encoder), zipMethods, methods)
+        return CodecRegistry(whole(id, decoders[id], encoder), decoders, encoders + (id to encoder), zipMethods, methods,
+            zipEncoderTakeover(encoder.id, null))
     }
 
     /**
@@ -112,7 +115,8 @@ public class CodecRegistry private constructor(
         for ((id, codec) in codecs + other.codecs) {
             if (decoding[id] === codec.decodingHalf() && encoding[id] === codec.encodingHalf()) whole[id] = codec
         }
-        return CodecRegistry(whole, decoding, encoding, zipMethods + other.zipMethods, methods + other.methods)
+        return CodecRegistry(whole, decoding, encoding, zipMethods + other.zipMethods, methods + other.methods,
+            methodEncoders + other.methodEncoders)
     }
 
     /**
@@ -123,12 +127,32 @@ public class CodecRegistry private constructor(
      * method number.
      */
     public fun withMethod(format: String, method: String, decoder: MethodDecoder): CodecRegistry =
-        CodecRegistry(codecs, decoders, encoders, zipMethods, methods + (key(format, method) to decoder))
+        CodecRegistry(codecs, decoders, encoders, zipMethods, methods + (key(format, method) to decoder), methodEncoders)
 
     /** The decoder bound to [format]'s wire [method], or null. Format ids and methods are compared as given. */
     public fun method(format: String, method: String): MethodDecoder? = methods[key(format, method)]
 
-    private fun isEmpty(): Boolean = decoders.isEmpty() && encoders.isEmpty() && zipMethods.isEmpty() && methods.isEmpty()
+    /**
+     * Return a new registry in which [format]'s wire [method] encodes with [encoder], the mirror
+     * of [withMethod], spelt the same way: ZIP by its method number (`14`), 7z by its coder id in
+     * lowercase hex. The built-in writers resolve their methods here first; a ZIP writer then
+     * falls back to the encoder of the codec bound to the method number, whose stream is the
+     * method's bytes. A later registration of a codec for that ZIP number, or of the same codec,
+     * takes over from a ZIP binding made here.
+     */
+    public fun withMethodEncoder(format: String, method: String, encoder: MethodEncoder): CodecRegistry =
+        CodecRegistry(codecs, decoders, encoders, zipMethods, methods, methodEncoders + (key(format, method) to encoder))
+
+    /** The encoder bound to [format]'s wire [method], or null. Format ids and methods are compared as given. */
+    public fun methodEncoder(format: String, method: String): MethodEncoder? = methodEncoders[key(format, method)]
+
+    private fun isEmpty(): Boolean = decoders.isEmpty() && encoders.isEmpty() && zipMethods.isEmpty() && methods.isEmpty() &&
+        methodEncoders.isEmpty()
+
+    /** [methodEncoders] without the ZIP bindings that a registration of [id] (or of [zipMethod]) takes over. */
+    private fun zipEncoderTakeover(id: CodecId, zipMethod: Int?): Map<String, MethodEncoder> = methodEncoders.filter { (key, encoder) ->
+        !(key.startsWith("zip\u0000") && (encoder.id == id || (zipMethod != null && key == key("zip", zipMethod.toString()))))
+    }
 
     /**
      * [methods] without the ZIP bindings that a registration of [id] takes over: those that
@@ -155,7 +179,8 @@ public class CodecRegistry private constructor(
     public fun decoderForZipMethod(method: Int): Decoder? = zipMethods[method]?.let { decoder(it) }
 
     override fun toString(): String =
-        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods, methods=${methods.keys.map { it.replace('\u0000', ':') }})"
+        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods, methods=${methods.keys.map { it.replace('\u0000', ':') }}, " +
+            "methodEncoders=${methodEncoders.keys.map { it.replace('\u0000', ':') }})"
 
     /** The empty registry; deriving a registry never mutates it. */
     public companion object {

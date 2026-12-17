@@ -129,6 +129,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaMethods {
 	public final fun getSQUASHFS_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getSQUASHFS_XZ ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getZIP_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getZIP_LZMA_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {

@@ -36,11 +36,11 @@ public object ZstdCodecs {
     public val ALL: List<Codec> get() = listOf(ZSTD)
 
     /**
-     * [registry] with this module's codecs and bindings added: zstd as ZIP method 93 and SquashFS
-     * compressor 6. Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's
+     * [registry] with this module's codecs and bindings added: zstd as ZIP method 93 (and as 20,
+     * the number APPNOTE 6.3.7 deprecated, for reading) and SquashFS compressor 6. Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's
      * `METHODS`, to read those methods without the core.
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(ZSTD, zipMethod = 93).withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
+        registry.with(ZSTD, zipMethod = 20).with(ZSTD, zipMethod = 93).withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
 }

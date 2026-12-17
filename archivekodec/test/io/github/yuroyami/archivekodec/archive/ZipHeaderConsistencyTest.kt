@@ -190,7 +190,7 @@ class ZipHeaderConsistencyTest {
 
     @Test
     fun unchangedValueCopiesAndUtf8OrEmptyNamesRemainReadable() {
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             for (name in listOf("", "a.txt", "é/文件😀.txt")) {
                 val reader = ZipReader(ByteArrayRandomAccessSource(zip(method, name)), RAW_NAMES)
                 val entry = reader.entries().single()
@@ -308,7 +308,7 @@ class ZipHeaderConsistencyTest {
 
     @Test
     fun patchedDataIsExplicitlyUnsupported() {
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             val bytes = zip(method)
             flags(bytes, 0x820)
             val source = PayloadSource(bytes)
@@ -365,7 +365,7 @@ class ZipHeaderConsistencyTest {
 
     @Test
     fun signedAndUnsignedClassicAndZip64DescriptorsRemainReadable() {
-        for (method in ZipMethod.entries) {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             for (signed in listOf(false, true)) for (zip64 in listOf(false, true)) {
                 val bytes = descriptorZip(method, signed, zip64)
                 val reader = ZipReader(ByteArrayRandomAccessSource(bytes))

@@ -28,11 +28,11 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 1 | 0 | 0 |
 | [lzfse](#lzfse) | 2 | 0 | 0 |
-| [zip](#zip) | 15 | 1 | 0 |
-| [tar](#tar) | 7 | 0 | 0 |
+| [zip](#zip) | 18 | 1 | 0 |
+| [tar](#tar) | 11 | 0 | 0 |
 | [7z](#7z) | 7 | 0 | 0 |
-| [ar](#ar) | 5 | 0 | 0 |
-| [cpio](#cpio) | 4 | 0 | 0 |
+| [ar](#ar) | 7 | 0 | 0 |
+| [cpio](#cpio) | 5 | 0 | 0 |
 | [iso9660](#iso9660) | 5 | 0 | 2 |
 | [udf](#udf) | 7 | 0 | 0 |
 | [cab](#cab) | 4 | 0 | 0 |
@@ -248,6 +248,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Write STORE and DEFLATE members | Accepted | `ZipInteropTest.ourZipReadByJdk`, `ZipStreamInteropTest.theJdkReadsADeflatedStreamedArchive` |
 | Write entry by entry to a ByteSink, with data descriptors | Accepted | `ZipStreamTest.entriesRoundTripThroughZipReader`, `ZipStreamTest.filesWithDataUseADataDescriptor` |
 | Write ZIP64 when sizes or counts need it | Accepted | `ZipInteropTest.zip64EntryCountRoundTrip`, `ZipStreamInteropTest.anEntryPastFourGibibytesUsesZip64AndReadsBack` |
+| Write Deflate64, bzip2, LZMA, zstd, xz and PPMd members through a codec registry | Accepted | `ZipWriterMethodsTest.aMissingModuleIsNamed`, `ZipWriterMethodsTest.everyMethodRoundTripsInBothWriters`, `ZipWriterMethodsTest.lzmaHasZipsHeaderAndTheEndMarkerFlag`, and 2 more |
+| Read zstd members under the deprecated method 20 | Accepted | `ZipWriterMethodsTest.theDeprecatedZstdNumberReads` |
+| Write EntrySpecs: files, directories and symbolic links, strict about dropped metadata | Accepted | `ZipWriterMethodsTest.entrySpecsKeepWhatZipHolds` |
 
 ## tar
 
@@ -260,6 +263,10 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Check every header checksum, unsigned and signed | Accepted | `TarChecksumTest.independentUnsignedAndLegacySignedHeadersRemainReadable`, `TarChecksumTest.invalidChecksumFieldsCannotHideBehindAValidPrefix` |
 | Read and write as a stream | Accepted | `TarStreamTest.forwardReadsAgreeWithTheSeekableReader`, `TarStreamTest.theStreamWriterWritesWhatTarWriterWrites` |
 | Write ustar with GNU long names | Accepted | `TarWriterTest.unsplittableNamesUseGnuLongRecordsWithAFullTerminatedName`, `TarWriterTest.ustarHeaderContainsOctalMetadataMagicVersionAndUnsignedChecksum` |
+| Write pax records: long names and links, large sizes and ids, nanosecond times, owner names, extended attributes | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader`, `EntrySpecWriterTest.strictRefusesWhatTarDrops` |
+| Write symbolic and hard links | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader` |
+| Write character and block devices and FIFOs | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader` |
+| Write sparse files as pax GNU sparse 1.0 | Accepted | `EntrySpecWriterTest.aSparseFileStoresOnlyItsData`, `EntrySpecWriterTest.paxRoundTripsThroughTheReader` |
 
 ## 7z
 
@@ -281,7 +288,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | BSD #1/n names and the symbol index | Accepted | `ArBsdTest.realAppleArchiveSkipsTheSortedIndexAndReadsExactObjects`, `ArBsdTest.realLlvm64ArchiveSkipsTheWideIndexAndReadsExactObjects`, `ArBsdTest.realLlvmArchiveSkipsTheUnsortedIndexAndReadsExactObjects` |
 | COFF long names | Accepted | `ArLongNameTest.realCoffLibraryReturnsSeparateNamesAndExactObjectBytes` |
 | GNU thin archives through an ExternalMemberResolver | Accepted | `ArThinTest.listsWithoutTheMemberFiles`, `ArThinTest.readsThroughTheResolver` |
-| Write GNU ar | Accepted | `ArWriterTest.duplicateNamesKeepOrderAndReuseOnlyTheNameTable`, `ArWriterTest.longUnicodeAndSpaceNamesRoundTripWithoutNormalization`, `ArWriterTest.shortMembersUseFixedHeadersAndNewlinePadding` |
+| Write GNU and BSD ar | Accepted | `ArWriterTest.duplicateNamesKeepOrderAndReuseOnlyTheNameTable`, `ArWriterTest.longUnicodeAndSpaceNamesRoundTripWithoutNormalization`, `ArWriterTest.shortMembersUseFixedHeadersAndNewlinePadding`, and 1 more |
+| Write GNU and BSD symbol indexes from given symbols | Accepted | `EntrySpecWriterTest.gnuAndBsdSymbolIndexes` |
+| Write GNU thin archives | Accepted | `EntrySpecWriterTest.thinArchivesNameTheirMembers` |
 
 ## cpio
 
@@ -291,6 +300,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Hard links share the last nonempty body | Accepted | `CpioIntegrityTest.lastNonemptyPayloadWinsAndEmptyAliasesDoNotEraseIt`, `CpioIntegrityTest.readsBsdcpioNewcHardLinks`, `CpioIntegrityTest.readsBsdcpioOdcHardLinks` |
 | Check the crc format's byte sum | Accepted | `CpioIntegrityTest.rejectsBadCarrierChecksumForEveryAliasWithPhysicalContext`, `CpioWriterJvmTest.crcByteSumWrapsAtThirtyTwoBits`, `CpioWriterTest.crcChecksumsCoverUnsignedDataAndDetectCorruption` |
 | Write newc, crc and odc | Accepted | `CpioWriterTest.everyNameAndBodyRemainderUsesZeroPaddingAtFourByteBoundaries`, `CpioWriterTest.headersKeepAllThirteenFieldsInOrderWithoutSignedTruncation`, `CpioWriterTest.odcRoundTripsAndRefusesValuesItsFieldsCannotHold` |
+| Write EntrySpecs: links, devices and FIFOs with inodes and link counts | Accepted | `EntrySpecWriterTest.cpioTakesEntrySpecs` |
 
 ## iso9660
 

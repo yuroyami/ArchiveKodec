@@ -122,6 +122,8 @@ internal object LzmaAlone {
     class EncoderSession(
         private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
         preset: LzmaPreset = LzmaPreset.STREAMING,
+        /** Write ZIP's LZMA header (method 14) in place of the `.lzma` one. */
+        zip: Boolean = false,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         private val dictionary = preset.dictionarySize
         private val capacity = 2 * dictionary + 2 * STEP + 1024
@@ -133,9 +135,10 @@ internal object LzmaAlone {
         private var finished = false
 
         init {
-            val header = ByteArray(13) { -1 }
-            header[0] = DEFAULT_PROPERTIES.byte.toByte()
-            for (i in 0 until 4) header[1 + i] = (dictionary ushr (8 * i)).toByte()
+            val header = if (zip) ZipLzma.header(dictionary) else ByteArray(13) { -1 }.also { header ->
+                header[0] = DEFAULT_PROPERTIES.byte.toByte()
+                for (i in 0 until 4) header[1 + i] = (dictionary ushr (8 * i)).toByte()
+            }
             sink.write(header, 0, header.size)
         }
 
@@ -468,6 +471,34 @@ internal object Lzma2 {
  * An end marker is optional, so the entry's declared size bounds the stream.
  */
 internal object ZipLzma {
+    /**
+     * ZIP's LZMA header (APPNOTE 5.8.8): the LZMA SDK version that wrote the stream (9.20, as a
+     * constant so output never depends on the build), the properties size 5, the properties byte
+     * and the dictionary size.
+     */
+    fun header(dictionary: Int): ByteArray = ByteArray(9).also { header ->
+        header[0] = 9; header[1] = 20; header[2] = 5; header[3] = 0
+        header[4] = DEFAULT_PROPERTIES.byte.toByte()
+        for (i in 0 until 4) header[5 + i] = (dictionary ushr (8 * i)).toByte()
+    }
+
+    /**
+     * ZIP method 14 for [data]: [header], then one LZMA stream closed by an end marker, which the
+     * writer announces with general purpose bit 1. The dictionary is the input's size rounded up
+     * (at least 4 KiB), within [preset]'s.
+     */
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
+        val dictionary = writerDictionarySize(data.size, preset)
+        val out = ByteArrayBuilder(maxOf(64, data.size / 3))
+        out.append(header(dictionary))
+        val rc = RangeEncoder(out)
+        val encoder = LzmaEncoder(data, DEFAULT_PROPERTIES, dictionary, preset = preset)
+        val end = encoder.encode(rc, 0, data.size)
+        encoder.encodeEndMarker(rc, end)
+        rc.flush()
+        return out.takeByteArray()
+    }
+
     fun decompress(input: ByteArray, limits: ArchiveLimits, size: Long): ByteArray {
         if (input.size < 9) throw ArchiveFormatException("ZIP LZMA: truncated header", 0)
         val propertiesLength = (input[2].toInt() and 0xFF) or (input[3].toInt() and 0xFF shl 8)
