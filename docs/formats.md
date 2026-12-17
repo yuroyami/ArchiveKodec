@@ -45,26 +45,27 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc |
 | ISO 9660 (Joliet, Rock Ridge, zisofs) and UDF 1.02 to 2.60 | Multi-extent files; zisofs versions 1 and 2 decompressed; UDF file entries and extended file entries, short, long and extended allocation descriptors, embedded data, physical, sparable, VAT and metadata partitions; bridge images list Rock Ridge, else UDF, else Joliet (`IsoReader(..., udf = false)` lists ISO 9660); symbolic links read as their target | No |
-| CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once | No |
-| WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries | No |
+| CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once; cabinet sets (files and folders that span cabinets, data blocks split between them) through `ArchiveOpenOptions.volumes`, from any cabinet of the set | No |
+| WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries; split WIMs (`name.swm`, `name2.swm`, ..., opened on the first part) through `ArchiveOpenOptions.volumes` | No |
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
 | XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
-| LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
+| LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh2-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`, `-pm1-` and `-pm2-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
 | RAR4 and RAR5 | Stored members of both; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid RAR5 archives, and solid RAR4 archives, which are not yet tested against archives that RAR wrote; CRC checks | No |
 
 Refused on read:
 
 - ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers
   (bit 13).
-- CAB: files that span cabinets. They are listed, but a read fails.
-- WIM: data in other parts of a split WIM. Reparse data (a symbolic link's target) is not exposed.
+- CAB: without a `VolumeResolver`, files that span cabinets are listed, but a read fails.
+- WIM: reparse data (a symbolic link's target) is not exposed. A split WIM opens only on its
+  first part, and without a `VolumeResolver` data in the other parts fails to read.
 - ISO 9660: interleaved files, and zisofs2 files compressed with anything but zlib. They are
   listed, but a read fails.
 - UDF: named streams and extended attributes are not read (device numbers included).
 - RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.
 - XAR: signatures are not verified, and SHA-512 and other checksum styles go unchecked.
-- LHA: `-lh2-`, `-lh3-` and PMarc's `-pm1-` and `-pm2-` members are listed, but a read fails.
-  Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
+- LHA: `-lh3-` members are listed, but a read fails (no permissively licensed description or
+  decoder of it was found). Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
   with their MacBinary header.
 - LZFSE: decode only; there is no encoder.
 

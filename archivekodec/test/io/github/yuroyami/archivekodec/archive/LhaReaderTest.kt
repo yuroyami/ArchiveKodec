@@ -29,8 +29,11 @@ import kotlin.test.assertTrue
  * 1.14i), 65,536 zeros at -lh1- (lengths/lh1-64k.lzh), LArc 3.33's -lz5- (initial.lzs, a
  * member whose matches reach into the initial ring buffer), level 3 headers (LHA for OS/2
  * 2.08), a symbolic link (LHA for Unix), directories that Amiga LHA 1.22 stored as -lh0-
- * members without a name, an Amiga comment after the name (MorphOS LHA 2.7.17), and -lh2- (unlha32)
- * and -pm2- members (regression/evil_pm2.lzh), which are refused.
+ * members without a name, an Amiga comment after the name (MorphOS LHA 2.7.17), a -pm2- member
+ * (pmarc2/comment.pma, from PMARC2 for MSX-DOS), -lh2- (unlha32; lhasa cannot read it, so the
+ * CRC-16 and the text are the check), -lh3- (unlha32), which is refused,
+ * and a damaged -pm2- member (regression/evil_pm2.lzh). LhaFixturesTest reads longer -pm1- and
+ * -pm2- members.
  */
 @OptIn(ExperimentalEncodingApi::class)
 class LhaReaderTest {
@@ -274,8 +277,32 @@ class LhaReaderTest {
         "d8/AXH3cp2x5Zu/U/LOiZ6ZZSDsbgKbmLCoA",
     )
 
+    private val LH3 = Base64.decode(
+        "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",
+    )
+
     private val PM2 = Base64.decode(
         "F+4tcG0yLRMAAAAAEAAAAAAAACAAAUEAAHwAAAAAAAAAAAAAAAAAAAAAAAAA",
+    )
+
+    private val PM2_COMMENT = Base64.decode(
+        "UH8tcG0yLRYAAACAAAAAAAAAACAACUhFTExPLlRYVISXVGhpcyBpcyBhIGNvbW1lbnQgYXR0YWNoZWQgdG8gdGhlIGZpbGUgaGVsbG8udHh0LuyoBwAAAAAA" +
+            "+AAQMZA+i8k6FZWD8gAAGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho=",
     )
     private val gpl2Crc = 0x4e46f4a1L
 
@@ -355,15 +382,39 @@ class LhaReaderTest {
         assertEquals("This is a file with metadata\n", text.decodeToString())
     }
 
-    @Feature("lha", "lh2-lh3", Support.Refused)
-    @Feature("lha", "pm", Support.Refused)
+    @Feature("lha", "lh2")
     @Test
-    fun lh2AndPmarcMembersAreRefused() {
-        for (bytes in listOf(LH2, PM2)) {
-            LhaReader(ByteArrayRandomAccessSource(bytes)).use { lha ->
-                val entry = lha.entries().single()
-                assertFailsWith<ArchiveUnsupportedException> { lha.read(entry) }
-            }
+    fun lh2MembersDecode() {
+        // The MIT license (2,853 bytes) that UNLHA32 2.67a packed with -jm5; lhasa cannot read it.
+        val (entry, data) = single(LH2)
+        assertEquals("LICENSE.MIT", entry.name)
+        assertEquals(2853, data.size)
+        assertEquals(0x2cfe6fc4L, Crc32.of(data))
+        assertTrue(data.decodeToString().startsWith("The MIT License (MIT)"))
+    }
+
+    @Feature("lha", "lh3", Support.Refused)
+    @Test
+    fun lh3MembersAreRefused() {
+        LhaReader(ByteArrayRandomAccessSource(LH3)).use { lha ->
+            val entry = lha.entries().single()
+            assertFailsWith<ArchiveUnsupportedException> { lha.read(entry) }
+        }
+    }
+
+    @Feature("lha", "pm")
+    @Test
+    fun pmarcMembers() {
+        // "hello world" and spaces to 128 bytes, then PMarc's ^Z padding, as lhasa's lha x extracts it.
+        val (entry, data) = single(PM2_COMMENT)
+        assertEquals("HELLO.TXT", entry.name)
+        assertEquals(CodecId("pm2"), entry.codec)
+        assertEquals(128, data.size)
+        assertEquals(0x906330c5L, Crc32.of(data))
+        assertTrue(data.decodeToString().startsWith("hello world"))
+        // A -pm2- code tree with more codes than its tables hold (GHSA-j2m3-h278-rrg9) is damage.
+        LhaReader(ByteArrayRandomAccessSource(PM2)).use { lha ->
+            assertFailsWith<ArchiveFormatException> { lha.read(lha.entries().single()) }
         }
     }
 
@@ -399,7 +450,7 @@ class LhaReaderTest {
     @Test
     fun anyDamageFailsAsAnArchiveException() {
         val random = Random(23)
-        for (bytes in listOf(H0_LH5, H2_LH7, LH1_64K, LZ5, H3_SUBDIR, SYMLINK)) {
+        for (bytes in listOf(H0_LH5, H2_LH7, LH1_64K, LZ5, H3_SUBDIR, SYMLINK, LH2)) {
             for (length in listOf(0, 1, 21, 22, 30, bytes.size / 2)) {
                 try {
                     LhaReader(ByteArrayRandomAccessSource(bytes.copyOf(length))).use { lha -> lha.entries().forEach { lha.read(it) } }

@@ -136,13 +136,14 @@ udf	bridge	Bridge images list the UDF tree unless they carry Rock Ridge
 cab	stored-mszip	Stored and MSZIP folders
 cab	lzx	LZX folders
 cab	quantum	Quantum folders, windows of 2^10 to 2^21 bytes
-cab	spanning	Files that span cabinets
+cab	spanning	Files that span cabinets, read through a VolumeResolver
 wim	xpress-lzx	Uncompressed, XPRESS and LZX resources
 wim	dedup	Deduplicated resources with SHA-1 checks
 wim	images	Several images as 1/, 2/
 wim	lzms	LZMS resources
 wim	solid	Solid resources (.esd), LZMS, LZX or XPRESS
 wim	streams	Alternate data streams as file:stream entries
+wim	split	Split WIMs (.swm parts) read through a VolumeResolver from the first part
 squashfs	compressors	gzip, LZMA, LZO, xz, LZ4 and zstd
 squashfs	fragments	Fragments and sparse blocks
 squashfs	special-files	Symbolic links, devices and FIFOs
@@ -157,7 +158,8 @@ lha	lh1	-lh1- members (adaptive Huffman)
 lha	larc	LArc's -lzs-, -lz4- and -lz5- members
 lha	lhx-lk7	-lhx- (UNLHA32) and -lk7- (LHARK) members
 lha	links	Directories and symbolic links
-lha	lh2-lh3	-lh2- and -lh3- members
+lha	lh2	-lh2- members (adaptive Huffman, 8 KiB window)
+lha	lh3	-lh3- members
 lha	pm	PMarc's -pm1- and -pm2- members
 rar	rar4-stored	RAR4 stored members
 rar	rar29	RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine

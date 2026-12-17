@@ -33,6 +33,12 @@ class SiblingVolumesTest {
         assertEquals("dir/name.z99", split.path(99))
         assertEquals("dir/name.z100", split.path(100))
         assertEquals("NAME.Z07", SiblingVolumes("NAME.ZIP").path(7))
+        // A split WIM's parts after the first: name2.swm, name3.swm, ...
+        val wim = SiblingVolumes("dir/install.swm")
+        assertEquals("dir/install.swm", wim.path(0))
+        assertEquals("dir/install2.swm", wim.path(1))
+        assertEquals("dir/install12.swm", wim.path(11))
+        assertEquals("BOOT3.SWM", SiblingVolumes("BOOT.SWM").path(2))
         // Other names have no further volumes.
         assertNull(SiblingVolumes("plain.7z").path(1))
         assertNull(SiblingVolumes("archive.tar").volume(1))

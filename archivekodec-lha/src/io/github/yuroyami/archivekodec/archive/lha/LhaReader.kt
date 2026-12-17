@@ -39,10 +39,10 @@ import kotlin.jvm.JvmField
  * and its data, until a zero byte or the end of the input.
  *
  * Methods: `-lh0-`, `-lz4-` and PMarc's `-pm0-` (stored), `-lh1-` (adaptive Huffman, 4 KiB
- * window), `-lh4-`, `-lh5-`, `-lh6-`, `-lh7-` (static Huffman blocks, 4 to 64 KiB windows),
- * `-lhx-` (UNLHA32, 1 MiB window), `-lk7-` (LHARK), LArc's `-lzs-` and `-lz5-`, and `-lhd-`
- * (a directory). `-lh2-`, `-lh3-`, `-pm1-` and `-pm2-` are listed but refused on read. Every
- * read checks the CRC-16.
+ * window), `-lh2-` (adaptive Huffman, 8 KiB window), `-lh4-`, `-lh5-`, `-lh6-`, `-lh7-` (static Huffman blocks, 4 to 64 KiB windows),
+ * `-lhx-` (UNLHA32, 1 MiB window), `-lk7-` (LHARK), LArc's `-lzs-` and `-lz5-`, PMarc's `-pm1-`
+ * (16 KiB history) and `-pm2-` (8 KiB history), and `-lhd-` (a directory). `-lh3-` is listed
+ * but refused on read. Every read checks the CRC-16.
  *
  * Names come from the header, its extended filename and path headers, with `\` and 0xFF
  * read as `/` and a leading `/` dropped; they are decoded with [nameDecoder] (valid UTF-8,
@@ -129,6 +129,7 @@ public class LhaReader(
         val method: LhaMethod? = when (item.method) {
             "-lh0-", "-lz4-", "-pm0-" -> null
             "-lh1-" -> Lh1()
+            "-lh2-" -> Lh2()
             "-lh4-" -> LhNew(4, 510, false)
             "-lh5-" -> LhNew(4, 510, false)
             "-lh6-" -> LhNew(5, 510, false)
@@ -137,16 +138,21 @@ public class LhaReader(
             "-lk7-" -> LhNew(6, 289, true)
             "-lzs-" -> Lzs
             "-lz5-" -> Lz5
+            "-pm1-" -> Pm1()
+            "-pm2-" -> Pm2()
             else -> throw ArchiveUnsupportedException("LHA: method ${item.method} is not supported", item.offset)
         }
         val window = when (item.method) {
             "-lh1-" -> 1 shl 12
+            "-lh2-" -> Lh2.RING
             "-lh4-", "-lh5-" -> 1 shl 14
             "-lh6-", "-lk7-" -> 1 shl 16
             "-lh7-" -> 1 shl 17
             "-lhx-" -> 1 shl 20
             "-lzs-" -> 1 shl 11
             "-lz5-" -> 1 shl 12
+            "-pm1-" -> Pm1.RING
+            "-pm2-" -> Pm2.RING
             else -> 1
         }
         if (window > limits.maxDecoderMemory) {
@@ -154,7 +160,11 @@ public class LhaReader(
         }
         if (stored && item.length != size) fail("stored member of ${item.length} B declares $size B", item.offset)
         val out = LhaOutput(window, sink, size, { ring ->
-            if (item.method == "-lz5-") Lz5.fill(ring) else ring.fill(' '.code.toByte())
+            when (item.method) {
+                "-lz5-" -> Lz5.fill(ring)
+                "-pm1-" -> Unit // zeros, never read: a -pm1- copy cannot reach before the output
+                else -> ring.fill(' '.code.toByte())
+            }
         }, when (item.method) {
             "-lzs-" -> window - 17
             "-lz5-" -> window - 18
@@ -168,7 +178,7 @@ public class LhaReader(
                 for (i in 0 until n) out.put(piece[i].toInt())
             }
         } else {
-            method.decode(LhaInput(input), out)
+            method.decode(LhaInput(input, endless = item.method == "-pm1-"), out)
         }
         out.flush()
         if (out.produced != size) fail("member decodes to ${out.produced} B, not $size B", item.offset)

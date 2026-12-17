@@ -9,6 +9,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.inArchiveOrder
@@ -46,8 +48,14 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * the last-write times. Each named (alternate) data stream is listed after its file or
  * directory as a file entry of its own, `name:stream`, with [ArchiveEntry.streamOf] naming
  * its owner. A reparse point (such as a symbolic link) lists its unnamed data, usually empty;
- * its reparse data is not exposed. Resources in other parts of a split WIM are refused on
- * read. [limits] caps the listing count and supplies the default policy for each read.
+ * its reparse data is not exposed. [limits] caps the listing count and supplies the default
+ * policy for each read.
+ *
+ * A split WIM (`wimlib-imagex split`, `Dism /Split-Image`: `name.swm`, `name2.swm`, ...) is
+ * read from its first part, which holds the image metadata, with [ArchiveOpenOptions.volumes]:
+ * volume `i` is part `i + 1`. Every part must carry the first part's GUID and part count, and
+ * each part's resource table is read when the listing is made. Without a resolver, or with a
+ * part missing, a split WIM whose files lie in other parts fails to list, naming the part.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -57,6 +65,14 @@ public class WimReader(
     override val limits: ArchiveLimits,
 ) : ArchiveReader {
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+
+    /** Read with [options]' limits, and the other parts of a split WIM from [ArchiveOpenOptions.volumes]. */
+    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options.limits) {
+        volumes = options.volumes
+    }
+
+    /** The other parts of a split WIM, from [ArchiveOpenOptions.volumes]; null reads one part. */
+    private var volumes: VolumeResolver? = null
 
     /**
      * A stored resource: where it is, how big it is stored and expanded, and how. A file inside
@@ -68,8 +84,8 @@ public class WimReader(
         val solid: Solid? = null,
     )
 
-    /** A solid resource: its place in the file, expanded size, chunk size and compression. */
-    private class Solid(val offset: Long, val stored: Long, val size: Long, val chunkSize: Int, val compression: Int) {
+    /** A solid resource: its part and place in it, expanded size, chunk size and compression. */
+    private class Solid(val part: Int, val offset: Long, val stored: Long, val size: Long, val chunkSize: Int, val compression: Int) {
         /** Start of each chunk's stored bytes, relative to the data after the chunk table; read once. */
         var chunkStarts: LongArray? = null
     }
@@ -81,6 +97,12 @@ public class WimReader(
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
+
+    /** The parts of a split WIM open now besides the first, by part number, oldest first. */
+    private val opened = HashMap<Int, RandomAccessSource>()
+    private val recent = ArrayList<Int>()
+    /** The parts the resolver did not find, by number. */
+    private val missing = HashSet<Int>()
 
     override val format: ArchiveFormat = ArchiveFormat.WIM
 
@@ -96,7 +118,22 @@ public class WimReader(
     override fun close() {
         cachedSolid = null
         cachedBytes = null
-        ownedSource.close()
+        var failure: ArchiveException? = null
+        for (part in recent) {
+            try {
+                opened[part]?.close()
+            } catch (error: ArchiveException) {
+                if (failure == null) failure = error
+            }
+        }
+        opened.clear()
+        recent.clear()
+        try {
+            ownedSource.close()
+        } catch (error: ArchiveException) {
+            if (failure == null) failure = error
+        }
+        failure?.let { throw it }
     }
 
     /**
@@ -113,7 +150,8 @@ public class WimReader(
             return super.readEach(entries, limits, sinks)
         }
         val ordered = inOrder.sortedWith(
-            compareBy<ArchiveEntry>({ e -> directory.items[e.slotIn(this)].resource?.let { locationOf(it) } ?: -1L },
+            compareBy<ArchiveEntry>({ e -> directory.items[e.slotIn(this)].resource?.part ?: 0 },
+                { e -> directory.items[e.slotIn(this)].resource?.let { locationOf(it) } ?: -1L },
                 { e -> directory.items[e.slotIn(this)].resource?.takeIf { it.solid != null }?.offset ?: 0L }),
         )
         for (entry in ordered) {
@@ -154,6 +192,7 @@ public class WimReader(
     private var compression = NONE
     private var chunkSize = DEFAULT_CHUNK
     private var partNumber = 1
+    private var partCount = 1
     private var lzms: Lzms? = null
 
     /** The solid chunk expanded last, kept since neighbouring files usually share it. */
@@ -164,10 +203,7 @@ public class WimReader(
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("WIM: $message", offset)
 
     private fun parse(): Directory {
-        if (source.size < HEADER_SIZE) fail("file is shorter than the WIM header", 0)
-        val header = source.readFully(0, HEADER_SIZE)
-        for (i in MAGIC.indices) if (header[i] != MAGIC[i]) fail("missing MSWIM signature", 0)
-        if (readU32Le(header, 8) < HEADER_SIZE) fail("header size ${readU32Le(header, 8)} is below $HEADER_SIZE", 8)
+        val header = header(source, partName(1))
         val flags = readU32Le(header, 16).toInt()
         compression = when {
             flags and FLAG_COMPRESSION == 0 -> NONE
@@ -183,59 +219,51 @@ public class WimReader(
         // Version 0x10D00 WIMs predate solid resources, and their readers ignore the flag.
         val solidAllowed = readU32Le(header, 12) != VERSION_DEFAULT
         partNumber = readU16Le(header, 40)
+        partCount = maxOf(1, readU16Le(header, 42))
         val imageCount = readU32Le(header, 44)
+        if (partCount > 1 && partNumber != 1) {
+            throw ArchiveUnsupportedException(
+                "WIM: this is part $partNumber of $partCount of a split WIM; open the first part (name.swm), with a VolumeResolver (ArchiveOpenOptions.volumes) for the others", 40,
+            )
+        }
 
-        val table = resource(header, 48)
-        if (table.flags and FLAG_COMPRESSED == 0 && table.stored % ENTRY_SIZE != 0L) fail("resource table size is not a multiple of $ENTRY_SIZE", 48)
-        val tableBytes = resourceBytes(table, limits, verify = false)
-        if (tableBytes.size % ENTRY_SIZE != 0) fail("resource table size is not a multiple of $ENTRY_SIZE", table.offset)
-        val byHash = HashMap<String, Resource>()
-        val metadata = ArrayList<Resource>()
-        // A run of consecutive solid entries lists solid resources (expanded size 2^32 in the
-        // entry, the real one in the resource's own header) and the files in them, whose
-        // offsets count through the run's resources in order.
-        val runSolids = ArrayList<Solid>()
-        val runFiles = ArrayList<Resource>()
-        var runForeignPart = 0
-        fun endRun() {
-            for (file in runFiles) {
-                if (runForeignPart != 0) {
-                    // Its resources are in another part of a split WIM: reading it is refused.
-                    byHash.getOrPut(file.hash.toKey()) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
+        val tables = ArrayList<Pair<Resource, ByteArray>>()
+        tables += table(header, partNumber)
+        if (partCount > 1) {
+            if (partCount > limits.maxSegments) {
+                throw DecompressionBombException("WIM: split WIM has $partCount parts, above the limit of ${limits.maxSegments}", 42, null, null)
+            }
+            val resolver = volumes
+            for (part in 2..partCount) {
+                val other = resolver?.volume(part - 1)
+                if (other == null) {
+                    missing += part
                     continue
                 }
-                var offset = file.offset
-                var home: Solid? = null
-                for (solid in runSolids) {
-                    if (offset <= solid.size && file.size <= solid.size - offset) { home = solid; break }
-                    if (offset < solid.size) break
-                    offset -= solid.size
+                keepOpen(part, other)
+                try {
+                    val otherHeader = header(other, partName(part))
+                    for (i in 24 until 40) if (otherHeader[i] != header[i]) fail("${partName(part)} belongs to another split WIM: its GUID differs", 24)
+                    if (readU16Le(otherHeader, 40) != part || readU16Le(otherHeader, 42) != partCount) {
+                        fail("${partName(part)} is part ${readU16Le(otherHeader, 40)} of ${readU16Le(otherHeader, 42)}, not part $part of $partCount", 40)
+                    }
+                    if (readU32Le(otherHeader, 16).toInt() and COMPRESSION_FLAGS != flags and COMPRESSION_FLAGS || readU32Le(otherHeader, 20) != declaredChunk) {
+                        fail("${partName(part)} has another compression or chunk size than the first part", 16)
+                    }
+                    tables += table(otherHeader, part)
+                } catch (error: ArchiveException) {
+                    if (error.message?.contains(partName(part)) == true) throw error
+                    throw ArchiveFormatException("WIM: ${partName(part)}: ${error.message?.removePrefix("WIM: ")}", error.offset, cause = error)
                 }
-                home ?: fail("a file in a solid run lies outside its resources", table.offset)
-                byHash.getOrPut(file.hash.toKey()) { Resource(offset, file.size, file.size, file.flags, file.part, file.hash, home) }
             }
-            runSolids.clear()
-            runFiles.clear()
-            runForeignPart = 0
         }
-        for (at in 0 until tableBytes.size step ENTRY_SIZE) {
-            val hash = tableBytes.copyOfRange(at + 30, at + 50)
-            val resource = resource(tableBytes, at, readU16Le(tableBytes, at + 24), hash)
-            if (resource.flags and FLAG_FREE != 0) continue
-            if (solidAllowed && resource.flags and FLAG_SOLID != 0) {
-                if (resource.flags and FLAG_METADATA != 0) throw ArchiveUnsupportedException("WIM: image metadata in a solid resource", resource.offset)
-                if (resource.size == SOLID_MARKER) {
-                    if (resource.part == partNumber) runSolids.add(solid(resource)) else if (runForeignPart == 0) runForeignPart = resource.part
-                } else if (!hash.isZero() && resource.stored != 0L) {
-                    // A solid entry's stored size is the file's size; its offset is within the run.
-                    runFiles.add(Resource(resource.offset, resource.stored, resource.stored, resource.flags, resource.part, hash))
-                }
-                continue
-            }
-            if (runSolids.isNotEmpty() || runFiles.isNotEmpty()) endRun()
-            if (resource.flags and FLAG_METADATA != 0) metadata.add(resource) else byHash.getOrPut(hash.toKey()) { resource }
+
+        val byHash = HashMap<String, Resource>()
+        val metadata = ArrayList<Resource>()
+        for ((index, table) in tables.withIndex()) {
+            // Only the first part's metadata are images; a later part's copies would repeat them.
+            readTable(table.first, table.second, solidAllowed, byHash, if (index == 0) metadata else null)
         }
-        endRun()
         if (metadata.size.toLong() != imageCount) fail("header names $imageCount images but the resource table has ${metadata.size}", 44)
 
         val entries = ArrayList<ArchiveEntry>()
@@ -252,19 +280,133 @@ public class WimReader(
         return Directory(entries.issuedBy(this, limits), items)
     }
 
+    /** The WIM header of [from], checked for its signature and size. */
+    private fun header(from: RandomAccessSource, name: String): ByteArray {
+        if (from.size < HEADER_SIZE) fail("$name is shorter than the WIM header", 0)
+        val header = from.readFully(0, HEADER_SIZE)
+        for (i in MAGIC.indices) if (header[i] != MAGIC[i]) fail("$name lacks the MSWIM signature", 0)
+        if (readU32Le(header, 8) < HEADER_SIZE) fail("header size ${readU32Le(header, 8)} is below $HEADER_SIZE", 8)
+        return header
+    }
+
+    /** The resource table of part [part], whose [header] was read: its resource and its bytes. */
+    private fun table(header: ByteArray, part: Int): Pair<Resource, ByteArray> {
+        val table = resource(header, 48, part)
+        if (table.flags and FLAG_COMPRESSED == 0 && table.stored % ENTRY_SIZE != 0L) fail("resource table size is not a multiple of $ENTRY_SIZE", 48)
+        val tableBytes = resourceBytes(table, limits, verify = false)
+        if (tableBytes.size % ENTRY_SIZE != 0) fail("resource table size is not a multiple of $ENTRY_SIZE", table.offset)
+        return table to tableBytes
+    }
+
+    /**
+     * Add the resources of one part's resource table to [byHash] (the first entry for a hash
+     * wins) and its image metadata to [metadata], when given.
+     */
+    private fun readTable(table: Resource, tableBytes: ByteArray, solidAllowed: Boolean, byHash: HashMap<String, Resource>, metadata: MutableList<Resource>?) {
+        // A run of consecutive solid entries lists solid resources (expanded size 2^32 in the
+        // entry, the real one in the resource's own header) and the files in them, whose
+        // offsets count through the run's resources in order.
+        val runSolids = ArrayList<Solid>()
+        val runFiles = ArrayList<Resource>()
+        var runForeignPart = 0
+        fun endRun() {
+            for (file in runFiles) {
+                if (runForeignPart != 0) {
+                    // Its resources are in a part that is not read: reading it is refused.
+                    byHash.getOrPut(file.hash.toKey()) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
+                    continue
+                }
+                var offset = file.offset
+                var home: Solid? = null
+                for (solid in runSolids) {
+                    if (offset <= solid.size && file.size <= solid.size - offset) { home = solid; break }
+                    if (offset < solid.size) break
+                    offset -= solid.size
+                }
+                home ?: fail("a file in a solid run lies outside its resources", table.offset)
+                byHash.getOrPut(file.hash.toKey()) { Resource(offset, file.size, file.size, file.flags, home.part, file.hash, home) }
+            }
+            runSolids.clear()
+            runFiles.clear()
+            runForeignPart = 0
+        }
+        for (at in 0 until tableBytes.size step ENTRY_SIZE) {
+            val hash = tableBytes.copyOfRange(at + 30, at + 50)
+            val resource = resource(tableBytes, at, readU16Le(tableBytes, at + 24), hash)
+            if (resource.flags and FLAG_FREE != 0) continue
+            if (solidAllowed && resource.flags and FLAG_SOLID != 0) {
+                if (resource.flags and FLAG_METADATA != 0) throw ArchiveUnsupportedException("WIM: image metadata in a solid resource", resource.offset)
+                if (resource.size == SOLID_MARKER) {
+                    if (readable(resource.part)) runSolids.add(solid(resource)) else if (runForeignPart == 0) runForeignPart = resource.part
+                } else if (!hash.isZero() && resource.stored != 0L) {
+                    // A solid entry's stored size is the file's size; its offset is within the run.
+                    runFiles.add(Resource(resource.offset, resource.stored, resource.stored, resource.flags, resource.part, hash))
+                }
+                continue
+            }
+            if (runSolids.isNotEmpty() || runFiles.isNotEmpty()) endRun()
+            if (resource.flags and FLAG_METADATA != 0) metadata?.add(resource) else byHash.getOrPut(hash.toKey()) { resource }
+        }
+        endRun()
+    }
+
+    /** Whether part [part]'s data can be read: the part opened, or one the resolver found. */
+    private fun readable(part: Int): Boolean = part == partNumber || (part in 2..partCount && volumes != null && part !in missing)
+
+    /** A name for part [part] in messages: the resolver's, such as its file name. */
+    private fun partName(part: Int): String = if (part == partNumber) "the WIM" else volumes?.name(part - 1) ?: "part $part"
+
+    private fun keepOpen(part: Int, from: RandomAccessSource) {
+        opened[part] = from
+        recent += part
+        while (recent.size > MAX_OPEN) {
+            val oldest = recent.removeAt(0)
+            opened.remove(oldest)?.close()
+        }
+    }
+
+    /** The source holding part [part]'s data: the one opened, or another part through the resolver. */
+    private fun partSource(part: Int, at: Long): RandomAccessSource {
+        val own = source
+        if (part == partNumber) return own
+        opened[part]?.let {
+            recent.remove(part)
+            recent += part
+            return it
+        }
+        if (part < 1 || part > partCount) fail("data is in part $part of a WIM of $partCount", at)
+        val resolver = volumes ?: throw ArchiveUnsupportedException(
+            "WIM: data is in part $part of $partCount of a split WIM; give a VolumeResolver (ArchiveOpenOptions.volumes) to read it", at,
+        )
+        if (part in missing) fail("data is in ${partName(part)}, part $part of $partCount, which was not found", at)
+        val again = resolver.volume(part - 1) ?: fail("${partName(part)}, part $part of $partCount, can no longer be opened", at)
+        keepOpen(part, again)
+        return again
+    }
+
+    /** Why a file's hash has no resource: a part not read, or a damaged WIM. */
+    private fun noResource(what: String): Nothing = when {
+        partCount > 1 && volumes == null -> throw ArchiveUnsupportedException(
+            "WIM: $what is in another part of a split WIM of $partCount parts; give a VolumeResolver (ArchiveOpenOptions.volumes) to read it",
+        )
+        missing.isNotEmpty() -> fail("$what is in a part that was not found: ${missing.sorted().joinToString { "${partName(it)} (part $it of $partCount)" }}")
+        else -> fail("no resource has the SHA-1 of $what")
+    }
+
     /** Read a solid resource's 16-byte header: expanded size, chunk size and compression. */
     private fun solid(entry: Resource): Solid {
-        if (entry.offset > source.size || entry.stored < SOLID_HEADER || entry.stored > source.size - entry.offset) {
+        val from = partSource(entry.part, entry.offset)
+        if (entry.offset > from.size || entry.stored < SOLID_HEADER || entry.stored > from.size - entry.offset) {
             fail("solid resource lies outside the file", entry.offset)
         }
-        val header = source.readFully(entry.offset, SOLID_HEADER.toInt())
+        val header = from.readFully(entry.offset, SOLID_HEADER.toInt())
         val size = readI64(header, 0)
         val chunk = readU32Le(header, 8)
         val method = readU32Le(header, 12)
         if (size < 0) fail("solid resource has a negative size", entry.offset)
         if (chunk == 0L || chunk > Lzms.MAX_BLOCK || chunk and (chunk - 1) != 0L) fail("solid chunk size $chunk is not a power of two up to ${Lzms.MAX_BLOCK}", entry.offset + 8)
         if (method !in 0L..3L) throw ArchiveUnsupportedException("WIM: unknown solid compression $method", entry.offset + 12)
-        return Solid(entry.offset, entry.stored, size, chunk.toInt(), method.toInt())
+        return Solid(entry.part, entry.offset, entry.stored, size, chunk.toInt(), method.toInt())
     }
 
     /** Read a 24-byte resource header at [at] of [bytes]. */
@@ -312,7 +454,7 @@ public class WimReader(
     }
 
     private fun checkResource(resource: Resource, limits: ArchiveLimits) {
-        if (resource.part != partNumber) throw ArchiveUnsupportedException("WIM: data is in part ${resource.part} of a split WIM", resource.offset)
+        val from = partSource(resource.part, resource.offset)
         limits.checkOutputSize(resource.size)
         val solid = resource.solid
         if (solid != null) {
@@ -321,7 +463,7 @@ public class WimReader(
         }
         if (resource.flags and FLAG_SOLID != 0) throw ArchiveUnsupportedException("WIM: solid resource outside a solid WIM", resource.offset)
         limits.checkRatio(resource.stored, resource.size)
-        if (resource.offset > source.size || resource.stored > source.size - resource.offset) fail("resource lies outside the file", resource.offset)
+        if (resource.offset > from.size || resource.stored > from.size - resource.offset) fail("resource lies outside the file", resource.offset)
         if (resource.flags and FLAG_COMPRESSED == 0 && resource.stored != resource.size) {
             fail("uncompressed resource stores ${resource.stored} bytes for ${resource.size}", resource.offset)
         }
@@ -332,7 +474,7 @@ public class WimReader(
         val solid = resource.solid
         when {
             solid != null -> solidData(solid, resource.offset, resource.size, limits, emit)
-            resource.flags and FLAG_COMPRESSED == 0 -> source.copyRangeTo(resource.offset, resource.size, ByteSink { b, o, l -> emit(b, o, l) }, null)
+            resource.flags and FLAG_COMPRESSED == 0 -> partSource(resource.part, resource.offset).copyRangeTo(resource.offset, resource.size, ByteSink { b, o, l -> emit(b, o, l) }, null)
             else -> chunkData(resource, limits, emit)
         }
     }
@@ -373,7 +515,8 @@ public class WimReader(
         val entryBytes = if (size > 0xFFFFFFFFL) 8 else 4
         val tableSize = (count - 1).coerceAtLeast(0).toLong() * entryBytes
         if (tableSize > resource.stored) fail("chunk table is larger than its resource", resource.offset)
-        val table = source.readFullyChecked(resource.offset, tableSize)
+        val from = partSource(resource.part, resource.offset)
+        val table = from.readFullyChecked(resource.offset, tableSize)
         val dataStart = resource.offset + tableSize
         val dataSize = resource.stored - tableSize
         fun chunkStart(i: Int): Long = when {
@@ -394,7 +537,7 @@ public class WimReader(
             val stored = (chunkStart(i + 1) - start).toInt()
             val expanded = minOf(chunkSize.toLong(), size - i.toLong() * chunkSize).toInt()
             if (stored > expanded) fail("chunk $i stores $stored bytes for $expanded", dataStart + start)
-            val data = source.readFullyChecked(dataStart + start, stored.toLong())
+            val data = from.readFullyChecked(dataStart + start, stored.toLong())
             emit(expandChunk(compression, data, stored, expanded, chunkSize, dataStart + start), 0, expanded)
         }
     }
@@ -417,7 +560,7 @@ public class WimReader(
                 val at = dataStart + starts[index]
                 if (stored > expanded) fail("solid chunk $index stores $stored bytes for $expanded", at)
                 if (stored < expanded && solid.compression == NONE) fail("solid chunk $index is short in an uncompressed resource", at)
-                val data = source.readFullyChecked(at, stored.toLong())
+                val data = partSource(solid.part, at).readFullyChecked(at, stored.toLong())
                 expandChunk(solid.compression, data, stored, expanded, chunk, at).also {
                     cachedSolid = solid
                     cachedChunk = index
@@ -438,7 +581,7 @@ public class WimReader(
         val tableSize = countLong * 4
         if (tableSize > solid.stored - SOLID_HEADER || countLong >= Int.MAX_VALUE) fail("solid chunk table is larger than its resource", solid.offset)
         val count = countLong.toInt()
-        val table = source.readFullyChecked(solid.offset + SOLID_HEADER, tableSize)
+        val table = partSource(solid.part, solid.offset).readFullyChecked(solid.offset + SOLID_HEADER, tableSize)
         val starts = LongArray(count + 1)
         val dataSize = solid.stored - SOLID_HEADER - tableSize
         for (i in 0 until count) {
@@ -521,9 +664,7 @@ public class WimReader(
                 limits.checkEntryCount(entries.size + 1)
                 val hash = dentry.dataHash
                 val resource = hash?.let { byHash[it.toKey()] }
-                if (hash != null && resource == null && !isDirectory) {
-                    fail("no resource has the SHA-1 of '$fullName'")
-                }
+                if (hash != null && resource == null && !isDirectory) noResource("'$fullName'")
                 val size = if (isDirectory) 0 else resource?.size ?: 0
                 entries.add(ArchiveEntry(fullName, size, isDirectory) {
                     lastModified = dentry.modified
@@ -536,7 +677,7 @@ public class WimReader(
                 items.add(Item(if (isDirectory) null else resource, hash))
                 for ((streamName, streamHash) in dentry.named) {
                     limits.checkEntryCount(entries.size + 1)
-                    val streamResource = streamHash?.let { byHash[it.toKey()] ?: fail("no resource has the SHA-1 of stream '$streamName' of '$fullName'") }
+                    val streamResource = streamHash?.let { byHash[it.toKey()] ?: noResource("stream '$streamName' of '$fullName'") }
                     entries.add(ArchiveEntry(fullName.removeSuffix("/") + ":" + streamName, streamResource?.size ?: 0, false) {
                         lastModified = dentry.modified
                         lastAccessed = dentry.accessed
@@ -606,7 +747,7 @@ public class WimReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.WIM, { header, _ ->
             header.hasPrefix(0x4D, 0x53, 0x57, 0x49, 0x4D, 0, 0, 0)
-        }) { source, options -> WimReader(source, options.limits) }
+        }) { source, options -> WimReader(source, options) }
         private val MAGIC = byteArrayOf(0x4D, 0x53, 0x57, 0x49, 0x4D, 0, 0, 0) // "MSWIM\0\0\0"
         private const val HEADER_SIZE = 208
         private const val ENTRY_SIZE = 50
@@ -620,6 +761,10 @@ public class WimReader(
         private const val FLAG_XPRESS = 0x00020000
         private const val FLAG_LZX = 0x00040000
         private const val FLAG_LZMS = 0x00080000
+        private const val COMPRESSION_FLAGS = FLAG_COMPRESSION or FLAG_XPRESS or FLAG_LZX or FLAG_LZMS
+
+        /** The most parts of a split WIM kept open besides the first. */
+        private const val MAX_OPEN = 8
 
         private const val FLAG_FREE = 0x01
         private const val FLAG_METADATA = 0x02

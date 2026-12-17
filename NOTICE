@@ -62,9 +62,14 @@ implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice i
 LzfseDecoder.kt and Lzvn.kt.
 
 The LHA decoders and header parsing (archivekodec-lha) are ported from lhasa (ISC, Copyright (c)
-2011-2025 Simon Howard); its notice is retained in LhaDecoders.kt and LhaReader.kt. LHA, LArc and
-PMarc test archives from lhasa's test suite are test fixtures, used unmodified under the same
-license.
+2011-2025 Simon Howard); its notice is retained in LhaDecoders.kt and LhaReader.kt. The PMarc
+-pm1- and -pm2- decoders there are ported from lhasa's pm1_decoder.c, pm2_decoder.c and
+pma_common.c (commit 75ed83559f23). LHA, LArc and PMarc test archives from lhasa's test suite are
+test fixtures, used unmodified under the same license.
+
+The LHA -lh2- decoder (archivekodec-lha, Lh2Decoder.kt) is ported from compcol 0.8.3's
+src/lha/dynamic_huff.rs (MIT, Copyright (c) 2026 Karpeles Lab Inc.); its notice is retained in
+Lh2Decoder.kt.
 
 The XAR reader (archivekodec-xar) is written from the XAR format as libarchive's
 archive_read_support_format_xar.c (BSD-2-Clause) and Apple's xar describe it, read as a
@@ -72,4 +77,5 @@ description only; no code was taken. Its MD5 is written from RFC 1321.
 
 The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
 format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,
-and no code was taken.
+and no code was taken. The same holds for cabinet sets: how folders continued across cabinets
+merge follows libmspack's cabd.c read as a description, and no code was taken.

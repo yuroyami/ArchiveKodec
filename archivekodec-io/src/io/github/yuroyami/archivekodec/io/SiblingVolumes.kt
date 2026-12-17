@@ -13,11 +13,14 @@ import io.github.yuroyami.archivekodec.base.ArchiveIOException
  *   index 2 when [path] is `name.7z.001`;
  * - a split ZIP's last part, `name.zip`: index `i` from 1 is `name.z01`, `name.z02`, ...
  *   (`name.z100` past 99), in the same letter case as `.zip`;
+ * - a split WIM's first part, `name.swm`: index `i` from 1 is part `i + 1`, `name2.swm`,
+ *   `name3.swm`, ..., as `wimlib-imagex split` and DISM name them;
  * - anything else has no other volumes.
  *
  * Each volume is a new [FileRandomAccessSource]. A volume that cannot be opened, because it
  * does not exist or for another reason, is reported as missing, and the reader then names it.
- * [volumeNamed] opens a file in [path]'s folder, refusing a name with a path separator or `..`.
+ * [volumeNamed] opens a file in [path]'s folder, refusing a name with a path separator or `..`:
+ * how a CAB set's cabinets are found, by the names each cabinet gives the next.
  *
  * Pass it with the first volume's source:
  * `ArchiveKodec.open(FileRandomAccessSource(path), null, ArchiveOpenOptions { volumes = SiblingVolumes(path) })`.
@@ -31,6 +34,7 @@ public class SiblingVolumes(private val path: String) : VolumeResolver {
     private val stem = if (dot > 0) fileName.substring(0, dot) else fileName
     private val numbered = extension.length in 2..9 && extension.all { it in '0'..'9' }
     private val splitZip = extension.equals("zip", ignoreCase = true)
+    private val splitWim = extension.equals("swm", ignoreCase = true)
 
     /**
      * The path of volume [index] by this naming, or null when [path] has no volume [index].
@@ -48,6 +52,7 @@ public class SiblingVolumes(private val path: String) : VolumeResolver {
                 val z = if (extension[0] == 'Z') "Z" else "z"
                 folder + stem + "." + z + index.toString().padStart(2, '0')
             }
+            splitWim -> folder + stem + (index + 1L) + "." + extension
             else -> null
         }
     }

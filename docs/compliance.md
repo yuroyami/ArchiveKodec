@@ -35,11 +35,11 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [cpio](#cpio) | 4 | 0 | 0 |
 | [iso9660](#iso9660) | 5 | 0 | 2 |
 | [udf](#udf) | 7 | 0 | 0 |
-| [cab](#cab) | 3 | 1 | 0 |
-| [wim](#wim) | 6 | 0 | 0 |
+| [cab](#cab) | 4 | 0 | 0 |
+| [wim](#wim) | 7 | 0 | 0 |
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
-| [lha](#lha) | 6 | 2 | 0 |
+| [lha](#lha) | 8 | 1 | 0 |
 | [rar](#rar) | 4 | 2 | 1 |
 | [sniff](#sniff) | 4 | 0 | 0 |
 
@@ -320,7 +320,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Stored and MSZIP folders | Accepted | `CabReaderTest.foldersReservesHistoryAndNames`, `CabReaderTest.gcabStoredAndMszipFolders` |
 | LZX folders | Accepted | `CabReaderTest.lzxFolder`, `CabReaderTest.lzxFolderLongerThanItsWindowSlides` |
 | Quantum folders, windows of 2^10 to 2^21 bytes | Accepted | `CabQuantumInteropTest.aLargeQuantumFolderStreams`, `CabQuantumInteropTest.everyWindowSizeMatchesCabextract`, `CabReaderTest.quantumEveryWindowSize`, and 1 more |
-| Files that span cabinets | Refused | `CabReaderTest.cabinetSetMembers` |
+| Files that span cabinets, read through a VolumeResolver | Accepted | `CabSetInteropTest.aLargeFolderStreamsAcrossCabinets`, `CabSetInteropTest.setsMatchCabextract`, `CabSetTest.aBlockSplitThroughSeveralCabinets`, and 1 more |
 
 ## wim
 
@@ -332,6 +332,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | LZMS resources | Accepted | `WimLzmsTest.readsLzmsChunks` |
 | Solid resources (.esd), LZMS, LZX or XPRESS | Accepted | `WimLzmsTest.readsSolidResources` |
 | Alternate data streams as file:stream entries | Accepted | `WimLzmsTest.listsAlternateDataStreams` |
+| Split WIMs (.swm parts) read through a VolumeResolver from the first part | Accepted | `WimSplitInteropTest.splitWimsMatchWimlib`, `WimSplitTest.readsASplitWimFromItsFirstPart` |
 
 ## squashfs
 
@@ -361,8 +362,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | LArc's -lzs-, -lz4- and -lz5- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.lz5MembersDecodeFromTheInitialRingBuffer` |
 | -lhx- (UNLHA32) and -lk7- (LHARK) members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt` |
 | Directories and symbolic links | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.levelThreeHeadersDirectoriesAndLinks` |
-| -lh2- and -lh3- members | Refused | `LhaReaderTest.lh2AndPmarcMembersAreRefused` |
-| PMarc's -pm1- and -pm2- members | Refused | `LhaReaderTest.lh2AndPmarcMembersAreRefused` |
+| -lh2- members (adaptive Huffman, 8 KiB window) | Accepted | `LhaReaderTest.lh2MembersDecode` |
+| -lh3- members | Refused | `LhaReaderTest.lh3MembersAreRefused` |
+| PMarc's -pm1- and -pm2- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.pmarcMembers` |
 
 ## rar
 

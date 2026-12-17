@@ -1,6 +1,7 @@
 /*
  * The LHA decoders are ported from Lhasa (https://github.com/fragglet/lhasa: lib/lh_new_decoder.c,
- * lh1_decoder.c, lz5_decoder.c, lzs_decoder.c, tree_decode.c, bit_stream_reader.c, crc16.c).
+ * lh1_decoder.c, lz5_decoder.c, lzs_decoder.c, pm1_decoder.c, pm2_decoder.c, pma_common.c,
+ * tree_decode.c, bit_stream_reader.c, crc16.c).
  *
  * Copyright (c) 2011, 2012, Simon Howard
  *
@@ -40,9 +41,11 @@ internal object LhaCrc16 {
 
 /**
  * Reads a member's compressed bytes. LHA encoders may stop a few bits short of the last code's
- * lookahead, so up to [SLACK] zero bytes are supplied past the end before reading fails.
+ * lookahead, so up to [SLACK] zero bytes are supplied past the end before reading fails; with
+ * [endless], as PMarc's `-pm1-` needs (some archives read past their data), zero bytes never end,
+ * and the member's size bounds the decode.
  */
-internal class LhaInput(private val source: ByteSource) {
+internal class LhaInput(private val source: ByteSource, private val endless: Boolean = false) {
     private val buffer = ByteArray(16 * 1024)
     private var position = 0
     private var end = 0
@@ -52,7 +55,7 @@ internal class LhaInput(private val source: ByteSource) {
         if (position == end) {
             val n = source.read(buffer, 0, buffer.size)
             if (n <= 0) {
-                if (++padding > SLACK) corrupt("compressed data is truncated")
+                if (!endless && ++padding > SLACK) corrupt("compressed data is truncated")
                 return 0
             }
             position = 0
@@ -556,5 +559,345 @@ internal object Lzs : LhaMethod {
                 out.copyFrom(position, length + 2)
             }
         }
+    }
+}
+
+/**
+ * PMarc's history of byte values (Lhasa's `pma_common.c`): a ring linked list of the 256 byte
+ * values, the last output at its head. A literal is coded as the number of steps back from the
+ * head, so recent bytes take short codes; each output byte moves to the head.
+ */
+internal class PmHistory {
+    private val prev = IntArray(256) { (it + 1) and 0xFF }
+    private val next = IntArray(256) { (it - 1) and 0xFF }
+    private var head = 0x20
+
+    init {
+        // The chain starts in groups: printable ASCII nearest the head, then controls, then the rest.
+        prev[0x7F] = 0x00; next[0x00] = 0x7F
+        prev[0x1F] = 0xA0; next[0xA0] = 0x1F
+        prev[0xDF] = 0x80; next[0x80] = 0xDF
+        prev[0x9F] = 0xE0; next[0xE0] = 0x9F
+        prev[0xFF] = 0x20; next[0x20] = 0xFF
+    }
+
+    /** The byte [count] steps back from the head, walking the shorter way round. */
+    fun find(count: Int): Int {
+        var code = head
+        if (count < 128) repeat(count) { code = prev[code] } else repeat(256 - count) { code = next[code] }
+        return code
+    }
+
+    /** Move [b] to the head. */
+    fun update(b: Int) {
+        if (head == b) return
+        // Unhook b, then hook it in after the old head.
+        prev[next[b]] = prev[b]
+        next[prev[b]] = next[b]
+        prev[b] = head
+        next[b] = next[head]
+        prev[next[head]] = b
+        next[head] = b
+        head = b
+    }
+
+    companion object {
+        /** A value of `bits` bits added to `offset`, the pair chosen by an already decoded index. */
+        fun variable(input: LhaInput, table: IntArray, index: Int): Int {
+            if (index < 0 || 2 * index + 1 >= table.size) corrupt("PMarc code index $index is out of range")
+            return table[2 * index] + input.read(table[2 * index + 1])
+        }
+    }
+}
+
+/**
+ * PMarc's `-pm1-` (Lhasa's `pm1_decoder.c`): runs of literals coded through [PmHistory] with
+ * one of 32 fixed trees named at the start, and copies from a 16 KiB history whose distance
+ * codes widen as the output grows. The stream may be read past its end, as zeros.
+ */
+internal class Pm1 : LhaMethod {
+    private val history = PmHistory()
+    private var position = 0L
+    private var tree = 0
+
+    override fun decode(input: LhaInput, out: LhaOutput) {
+        tree = input.read(5) * 5
+        while (!out.done) {
+            if (input.bit() == 0) copy(input, out) else block(input, out)
+        }
+    }
+
+    private fun output(out: LhaOutput, b: Int) {
+        out.put(b)
+        history.update(b)
+        position++
+    }
+
+    /** A bit once the output reaches [threshold] bytes, before that [otherwise]. */
+    private fun bitAfter(input: LhaInput, threshold: Int, otherwise: Int): Int = if (position >= threshold) input.bit() else otherwise
+
+    private fun copyRange(input: LhaInput): Int {
+        if (input.bit() == 0) {
+            if (bitAfter(input, 576, 0) != 0) return 4
+            return bitAfter(input, 64, 0)
+        }
+        if (bitAfter(input, 64, 1) == 0) return 3
+        return if (bitAfter(input, 2624, 1) != 0) 2 else 5
+    }
+
+    private fun copyCount(input: LhaInput): Int {
+        var x = input.read(2)
+        if (x < 3) return x + 3
+        x = input.read(3)
+        return when {
+            x < 5 -> x + 6
+            x == 5 -> input.read(2) + 11
+            x == 6 -> input.read(3) + 15
+            else -> {
+                x = input.read(6)
+                when {
+                    x < 62 -> x + 23
+                    x == 62 -> input.read(5) + 85
+                    else -> input.read(7) + 117
+                }
+            }
+        }
+    }
+
+    private fun copy(input: LhaInput, out: LhaOutput) {
+        var range = copyRange(input)
+        val count = if (range < 2) 2 else copyCount(input)
+        // Early in the output some distances cannot occur yet, so their codes are shorter.
+        when (range) {
+            3 -> if (position < 320) range = 6
+            4 -> range = when {
+                position < 832 -> 7
+                position < 1088 -> 8
+                position < 1600 -> 9
+                else -> 4
+            }
+            5 -> range = when {
+                position < 2880 -> 10
+                position < 3136 -> 11
+                position < 3648 -> 12
+                position < 4672 -> 13
+                position < 6720 -> 14
+                else -> 5
+            }
+        }
+        val distance = PmHistory.variable(input, COPY_RANGES, range)
+        if (distance >= position) corrupt("-pm1- copy reaches $distance bytes back, before the start of the output")
+        var from = out.pos + RING - distance - 1
+        repeat(count) {
+            if (out.done) return
+            output(out, out.ring[from and (RING - 1)].toInt() and 0xFF)
+            from++
+        }
+    }
+
+    private fun decodeIndex(input: LhaInput): Int {
+        var p = tree
+        if (TREES[p].toInt() == 0) return 0
+        repeat(8) {
+            val node = TREES[p].toInt() and 0xFF
+            val child = if (input.bit() == 0) node ushr 4 else node and 0x0F
+            if (child >= 10) return child - 10
+            if (child == 0 || p + child >= TREES.size) corrupt("-pm1- literal tree is malformed")
+            p += child
+        }
+        corrupt("-pm1- literal tree is malformed")
+    }
+
+    private fun blockCount(input: LhaInput): Int {
+        var x = input.read(2)
+        if (x < 3) return x + 1
+        x = input.read(3)
+        if (x < 7) return x + 4
+        x = input.read(4)
+        return when {
+            x < 14 -> x + 11
+            x == 14 -> input.read(6) + 25
+            else -> input.read(7) + 89
+        }
+    }
+
+    private fun block(input: LhaInput, out: LhaOutput) {
+        val length = blockCount(input)
+        for (i in 0 until length) {
+            if (out.done) return
+            val index = decodeIndex(input)
+            output(out, history.find(PmHistory.variable(input, BYTE_RANGES, index)))
+        }
+        // A block shorter than the longest is always followed by a copy.
+        if (length != MAX_BLOCK && !out.done) copy(input, out)
+    }
+
+    companion object {
+        const val RING = 16384
+        private const val MAX_BLOCK = 216
+
+        /** Offset and bit count pairs for copy distances; entries 6 to 14 are early forms of 3 to 5. */
+        private val COPY_RANGES = intArrayOf(
+            0, 6, 64, 8, 0, 6, 64, 9, 576, 11, 2624, 13,
+            64, 8,
+            576, 8, 576, 9, 576, 10,
+            2624, 8, 2624, 9, 2624, 10, 2624, 11, 2624, 12,
+        )
+        private val BYTE_RANGES = intArrayOf(0, 4, 16, 4, 32, 5, 64, 6, 128, 6, 192, 6)
+
+        /**
+         * The 32 literal index trees, five bytes each: each nibble of a node is a leaf (10 to 15
+         * for indices 0 to 5) or how far on its child node lies. Entry 17 is broken in PMarc too.
+         */
+        private val TREES = byteArrayOf(
+            0x12, 0x2d, 0xef.toByte(), 0x1c, 0xab.toByte(),
+            0x12, 0x23, 0xde.toByte(), 0xab.toByte(), 0xcf.toByte(),
+            0x12, 0x2c, 0xd2.toByte(), 0xab.toByte(), 0xef.toByte(),
+            0x12, 0xa2.toByte(), 0xd2.toByte(), 0xbc.toByte(), 0xef.toByte(),
+            0x12, 0xa2.toByte(), 0xc2.toByte(), 0xbd.toByte(), 0xef.toByte(),
+            0x12, 0xa2.toByte(), 0xcd.toByte(), 0xb1.toByte(), 0xef.toByte(),
+            0x12, 0xab.toByte(), 0x12, 0xcd.toByte(), 0xef.toByte(),
+            0x12, 0xab.toByte(), 0x1d, 0xc1.toByte(), 0xef.toByte(),
+            0x12, 0xab.toByte(), 0xc1.toByte(), 0xd1.toByte(), 0xef.toByte(),
+            0xa1.toByte(), 0x12, 0x2c, 0xde.toByte(), 0xbf.toByte(),
+            0xa1.toByte(), 0x1d, 0x1c, 0xb1.toByte(), 0xef.toByte(),
+            0xa1.toByte(), 0x12, 0x2d, 0xef.toByte(), 0xbc.toByte(),
+            0xa1.toByte(), 0x12, 0xb2.toByte(), 0xde.toByte(), 0xcf.toByte(),
+            0xa1.toByte(), 0x12, 0xbc.toByte(), 0xd1.toByte(), 0xef.toByte(),
+            0xa1.toByte(), 0x1c, 0xb1.toByte(), 0xd1.toByte(), 0xef.toByte(),
+            0xa1.toByte(), 0xb1.toByte(), 0x12, 0xcd.toByte(), 0xef.toByte(),
+            0xa1.toByte(), 0xb1.toByte(), 0xc1.toByte(), 0xd1.toByte(), 0xef.toByte(),
+            0x12, 0x1c, 0xde.toByte(), 0xab.toByte(), 0,
+            0x12, 0xa2.toByte(), 0xcd.toByte(), 0xbe.toByte(), 0,
+            0x12, 0xab.toByte(), 0xc1.toByte(), 0xde.toByte(), 0,
+            0xa1.toByte(), 0x1d, 0x1c, 0xbe.toByte(), 0,
+            0xa1.toByte(), 0x12, 0xbc.toByte(), 0xde.toByte(), 0,
+            0xa1.toByte(), 0x1c, 0xb1.toByte(), 0xde.toByte(), 0,
+            0xa1.toByte(), 0xb1.toByte(), 0xc1.toByte(), 0xde.toByte(), 0,
+            0x1d, 0x1c, 0xab.toByte(), 0, 0,
+            0x1c, 0xa1.toByte(), 0xbd.toByte(), 0, 0,
+            0x12, 0xab.toByte(), 0xcd.toByte(), 0, 0,
+            0xa1.toByte(), 0x1c, 0xbd.toByte(), 0, 0,
+            0xa1.toByte(), 0xb1.toByte(), 0xcd.toByte(), 0, 0,
+            0xa1.toByte(), 0xbc.toByte(), 0, 0, 0,
+            0xab.toByte(), 0, 0, 0, 0,
+            0, 0, 0, 0, 0,
+        )
+    }
+}
+
+/**
+ * PMarc's `-pm2-` (Lhasa's `pm2_decoder.c`): a code tree of literal history indices and copy
+ * lengths, an offset tree, both rebuilt from the stream after 1, 2, 4 and 8 KiB and then every
+ * 4 KiB when the stream says so, over an 8 KiB history that starts as spaces.
+ */
+internal class Pm2 : LhaMethod {
+    private val history = PmHistory()
+    private val codeTree = LhaTree(65)
+    private val offsetTree = LhaTree(17)
+    private var needOffsetTree = false
+    private var state = UNBUILT
+    private var remaining = 0
+
+    override fun decode(input: LhaInput, out: LhaOutput) {
+        // The first bit of the stream is not used.
+        input.bit()
+        rebuild(input)
+        while (!out.done) {
+            val code = codeTree.read(input)
+            if (code < 8) {
+                output(input, out, history.find(PmHistory.variable(input, HISTORY, code)))
+                continue
+            }
+            val copy = code - 8
+            val count = if (copy < 15) copy + 2 else PmHistory.variable(input, COPY, copy - 15)
+            val offset = when {
+                copy == 0 -> input.read(6)
+                copy < 20 -> {
+                    val value = offsetTree.read(input)
+                    if (value == 0) input.read(6) else (1 shl (value + 5)) + input.read(value + 5)
+                }
+                else -> 0
+            }
+            var from = out.pos + RING - 1 - offset
+            repeat(count) {
+                if (out.done) return
+                output(input, out, out.ring[from and (RING - 1)].toInt() and 0xFF)
+                from++
+            }
+        }
+    }
+
+    private fun output(input: LhaInput, out: LhaOutput, b: Int) {
+        out.put(b)
+        history.update(b)
+        // A rebuild due right after the last byte reads nothing that is still needed, and may lie past the data.
+        if (--remaining == 0 && !out.done) rebuild(input)
+    }
+
+    private fun rebuild(input: LhaInput) {
+        when (state) {
+            UNBUILT -> { readCodeTree(input); readOffsetTree(input, 5); state = BUILD1; remaining = 1024 }
+            BUILD1 -> { readOffsetTree(input, 6); state = BUILD2; remaining = 1024 }
+            BUILD2 -> { readOffsetTree(input, 7); state = BUILD3; remaining = 2048 }
+            BUILD3 -> {
+                if (input.bit() == 1) readCodeTree(input)
+                readOffsetTree(input, 8)
+                state = CONTINUING
+                remaining = 4096
+            }
+            else -> {
+                if (input.bit() == 1) {
+                    readCodeTree(input)
+                    readOffsetTree(input, 8)
+                }
+                remaining = 4096
+            }
+        }
+    }
+
+    private fun readCodeTree(input: LhaInput) {
+        val count = input.read(5)
+        val minLength = input.read(3)
+        // More than 29 codes would index past the copy table (GHSA-j2m3-h278-rrg9).
+        if (count > 29) corrupt("-pm2- code tree has $count codes, above 29")
+        needOffsetTree = count >= 10 && !(count == 29 && minLength == 0)
+        if (minLength == 0) {
+            if (count == 0) corrupt("-pm2- code tree is empty")
+            codeTree.single(count - 1)
+            return
+        }
+        val lengthBits = input.read(3)
+        val lengths = IntArray(count)
+        for (i in 0 until count) {
+            val value = input.read(lengthBits)
+            lengths[i] = if (value == 0) 0 else minLength + value - 1
+        }
+        codeTree.build(lengths, count)
+    }
+
+    private fun readOffsetTree(input: LhaInput, count: Int) {
+        if (!needOffsetTree) return
+        val lengths = IntArray(count)
+        var codes = 0
+        var single = 0
+        for (i in 0 until count) {
+            lengths[i] = input.read(3)
+            if (lengths[i] != 0) { single = i; codes++ }
+        }
+        if (codes == 1) offsetTree.single(single) else offsetTree.build(lengths, count)
+    }
+
+    companion object {
+        const val RING = 8192
+        private const val UNBUILT = 0
+        private const val BUILD1 = 1
+        private const val BUILD2 = 2
+        private const val BUILD3 = 3
+        private const val CONTINUING = 4
+
+        /** Offset and bit count pairs for literal history indices and for long copy lengths. */
+        private val HISTORY = intArrayOf(0, 3, 8, 3, 16, 4, 32, 5, 64, 5, 96, 5, 128, 6, 192, 6)
+        private val COPY = intArrayOf(17, 3, 25, 3, 33, 5, 65, 6, 129, 7, 256, 0)
     }
 }

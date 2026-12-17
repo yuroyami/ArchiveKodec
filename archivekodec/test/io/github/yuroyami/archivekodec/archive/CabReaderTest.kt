@@ -20,7 +20,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 /**
  * Microsoft cabinets (#33), gzipped. `stored` and `mszip` come from gcab 1.6 (`-c` and `-cz`)
@@ -429,7 +428,7 @@ class CabReaderTest {
         }
     }
 
-    @Feature("cab", "spanning", Support.Refused)
+    /** A cabinet from the middle of a set, read alone; [CabSetTest] reads whole sets. */
     @Test
     fun cabinetSetMembers() {
         reader(cab(spanGz)).use {
@@ -438,6 +437,14 @@ class CabReaderTest {
             assertContentEquals("inside text!".encodeToByteArray(), it.read(entries[1]))
             assertFailsWith<ArchiveUnsupportedException> { it.read(entries[0]) }
             assertFailsWith<ArchiveUnsupportedException> { it.read(entries[2]) }
+        }
+        // With a resolver that finds neither part1.cab nor part3.cab, the reads name them.
+        val options = ArchiveOpenOptions { volumes = VolumeResolver { null } }
+        (ArchiveKodec.open(ByteArrayRandomAccessSource(cab(spanGz)), null, options) as CabReader).use {
+            val entries = it.entries()
+            assertContentEquals("inside text!".encodeToByteArray(), it.read(entries[1]))
+            assertTrue("part1.cab" in assertFailsWith<ArchiveFormatException> { it.read(entries[0]) }.message.orEmpty())
+            assertTrue("part3.cab" in assertFailsWith<ArchiveFormatException> { it.read(entries[2]) }.message.orEmpty())
         }
     }
 

@@ -46,6 +46,7 @@ class LhaFixturesTest {
     @Feature("lha", "lhx-lk7")
     @Feature("lha", "headers")
     @Feature("lha", "links")
+    @Feature("lha", "pm")
     @Test
     fun everyArchiveReadsAsLhasaExtractsIt() {
         val expected = sortedMapOf<String, MutableMap<String, String>>()

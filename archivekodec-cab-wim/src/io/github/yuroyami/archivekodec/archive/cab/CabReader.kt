@@ -10,6 +10,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.RangeSplitter
@@ -46,9 +48,14 @@ import kotlin.jvm.JvmSynthetic
  * [nameDecoder] (UTF-8 by default; cabinets made on Windows use its ANSI code page). Dates
  * are zoneless DOS times read as UTC.
  *
- * A cabinet in a multi-cabinet set lists its own files; files in a folder that continues
- * from or into another cabinet are refused on read. [limits] caps the listing count and
- * supplies the default policy for each read.
+ * A cabinet set (`makecab` with a disk size: `name1.cab`, `name2.cab`, ...) is read through
+ * [ArchiveOpenOptions.volumes]: the reader follows each cabinet's previous and next cabinet
+ * names with [VolumeResolver.volumeNamed], lists the files of the whole set once, as cabextract
+ * does, and reads a folder that continues across cabinets, data blocks split between two
+ * cabinets included. Without a resolver a cabinet lists its own files, and files in a folder
+ * that continues from or into another cabinet are refused on read. [limits] caps the listing
+ * count and the number of cabinets ([ArchiveLimits.maxSegments]), and supplies the default
+ * policy for each read.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -61,15 +68,50 @@ public class CabReader(
     public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
 
-    /** One folder: its compression, its data blocks, and how far its files reach. */
-    private class Folder(
-        val start: Long, val method: Int, val windowBits: Int, val spans: Boolean,
-        val blockOffsets: LongArray, val packedSizes: IntArray, val unpackedSizes: IntArray, val sums: LongArray,
-    ) {
-        val packed: Long = packedSizes.sumOf { it.toLong() }
+    /**
+     * Read with [options]' name decoder and limits, and the other cabinets of a set from
+     * [ArchiveOpenOptions.volumes], looked up by the names the cabinets give.
+     */
+    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
+        this(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) {
+        volumes = options.volumes
+    }
+
+    /** The other cabinets of a set, from [ArchiveOpenOptions.volumes]; null reads one cabinet. */
+    private var volumes: VolumeResolver? = null
+
+    /**
+     * A data block, or the piece of one in one cabinet: a block split between cabinets has a
+     * piece that expands to nothing ([splits]) at the end of one cabinet and the rest at the
+     * start of the next. [volume] is 0 for the cabinet the reader was opened on.
+     */
+    private class Piece(val volume: Int, val offset: Long, val packed: Int, val unpacked: Int, val sum: Long, val splits: Boolean)
+
+    /**
+     * One folder: its compression, its data blocks (each one or more pieces), and how far its
+     * files reach. [spans] holds why the folder cannot be read whole, when it continues from or
+     * into a cabinet that was not read.
+     */
+    private class Folder(val start: Long, type: Int, val blocks: List<List<Piece>>, val spans: String?) {
+        val method: Int = type and 0x0F
+        val windowBits: Int = (type ushr 8) and 0x1F
+        val blockOffsets: LongArray = LongArray(blocks.size) { blocks[it][0].offset }
+        val unpackedSizes: IntArray = IntArray(blocks.size) { blocks[it].last().unpacked }
+        val packed: Long = blocks.sumOf { block -> block.sumOf { it.packed.toLong() } }
         val unpacked: Long = unpackedSizes.sumOf { it.toLong() }
         var reach: Long = 0
     }
+
+    /** A folder as one cabinet records it, before the folders a set continues are joined. */
+    private class Part(val start: Long, val type: Int, val pieces: List<Piece>, val fromPrevious: Boolean, val toNext: Boolean)
+
+    /** A file record as one cabinet stores it, [folder] resolved to the cabinet's own folders (or -1). */
+    private class RawFile(
+        val raw: ByteArray, val name: String, val size: Long, val offset: Long, val folder: Int,
+        val date: Int, val time: Int, val attributes: Int, val at: Long,
+    )
+
+    private class Cabinet(val volume: Int, val previous: String?, val next: String?, val parts: List<Part>, val files: List<RawFile>)
 
     /** Where a listed file's bytes are: a folder index (or -1) and an offset inside it. */
     private class Location(val folder: Int, val offset: Long)
@@ -78,6 +120,11 @@ public class CabReader(
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
+
+    /** The names of the other cabinets read, volume `v` at `v - 1`, and those open now, oldest first. */
+    private val names = ArrayList<String>()
+    private val opened = HashMap<Int, RandomAccessSource>()
+    private val recent = ArrayList<Int>()
     private var cachedFolder = -1
     private var cachedBytes: ByteArray? = null
 
@@ -101,7 +148,22 @@ public class CabReader(
     override fun close() {
         cachedBytes = null
         cachedFolder = -1
-        ownedSource.close()
+        var failure: ArchiveException? = null
+        for (v in recent) {
+            try {
+                opened[v]?.close()
+            } catch (error: ArchiveException) {
+                if (failure == null) failure = error
+            }
+        }
+        opened.clear()
+        recent.clear()
+        try {
+            ownedSource.close()
+        } catch (error: ArchiveException) {
+            if (failure == null) failure = error
+        }
+        failure?.let { throw it }
     }
 
     @Throws(ArchiveException::class)
@@ -113,9 +175,8 @@ public class CabReader(
         return withEntryContext(listed.name, listed.dataOffset) {
             limits.checkOutputSize(listed.size)
             if (listed.size == 0L) return@withEntryContext ByteArray(0)
-            val folder = directory.folders.getOrNull(location.folder)
-                ?: throw ArchiveUnsupportedException("CAB: file continues in another cabinet; cabinet sets are not supported")
-            if (folder.spans) throw ArchiveUnsupportedException("CAB: folder ${location.folder} continues in another cabinet; cabinet sets are not supported")
+            val folder = directory.folders.getOrNull(location.folder) ?: spans("file continues in a cabinet with no folders")
+            folder.spans?.let { spans(it) }
             if (location.offset + listed.size > folder.unpacked) fail("file extends past the end of its folder's data")
             val bytes = cachedBytes.takeIf { cachedFolder == location.folder } ?: run {
                 folderDecodes++
@@ -152,7 +213,12 @@ public class CabReader(
         }
     }
 
-    private fun streams(folder: Folder): Boolean = !folder.spans
+    private fun streams(folder: Folder): Boolean = folder.spans == null
+
+    /** Refuse a file of a folder that continues in a cabinet not read, for the reason [why]. */
+    private fun spans(why: String): Nothing =
+        if (volumes == null) throw ArchiveUnsupportedException("CAB: $why; give a VolumeResolver (ArchiveOpenOptions.volumes) to read cabinet sets")
+        else throw ArchiveFormatException("CAB: $why")
 
     /**
      * Read [entries] in archive order. The files of a folder above 8 MiB that streams are written
@@ -253,10 +319,194 @@ public class CabReader(
 
     // ---- Parsing ----
 
+    /**
+     * List the cabinet the reader was opened on and, with a resolver, the rest of its set: the
+     * cabinets before it by their previous-cabinet names, then those after it by their next.
+     */
     private fun parse(): Directory {
-        val size = source.size
+        val given = cabinet(source, 0)
+        val chain = ArrayDeque<Cabinet>()
+        chain.add(given)
+        val resolver = volumes
+        var missingBefore: String? = null
+        var missingAfter: String? = null
+        if (resolver != null) {
+            val seen = HashSet<String>()
+            seen += resolver.name(0).lowercase()
+            while (true) {
+                val name = chain.first().previous ?: break
+                val cabinet = follow(resolver, name, seen)
+                if (cabinet == null) { missingBefore = name; break }
+                chain.addFirst(cabinet)
+            }
+            while (true) {
+                val name = chain.last().next ?: break
+                val cabinet = follow(resolver, name, seen)
+                if (cabinet == null) { missingAfter = name; break }
+                chain.addLast(cabinet)
+            }
+        }
+        return join(chain, missingBefore, missingAfter)
+    }
+
+    /** Open and list the cabinet a set names [name], or null when [resolver] does not find it. */
+    private fun follow(resolver: VolumeResolver, name: String, seen: HashSet<String>): Cabinet? {
+        if (!seen.add(name.lowercase())) fail("cabinet set names $name twice")
+        if (names.size + 1 >= limits.maxSegments) {
+            throw DecompressionBombException("CAB: cabinet set has more than ${limits.maxSegments} cabinets", null, null, null)
+        }
+        val opened = lookUp(resolver, name) ?: return null
+        names += name
+        val volume = names.size
+        keepOpen(volume, opened)
+        return try {
+            cabinet(opened, volume)
+        } catch (error: ArchiveException) {
+            throw ArchiveFormatException("CAB: cabinet $name of the set: ${error.message}", error.offset, cause = error)
+        }
+    }
+
+    /** [name] as given, then in lower case, as cabinets made on Windows name files case-insensitively. */
+    private fun lookUp(resolver: VolumeResolver, name: String): RandomAccessSource? =
+        resolver.volumeNamed(name) ?: name.lowercase().takeIf { it != name }?.let { resolver.volumeNamed(it) }
+
+    private fun keepOpen(volume: Int, opened: RandomAccessSource) {
+        this.opened[volume] = opened
+        recent += volume
+        while (recent.size > MAX_OPEN) {
+            val oldest = recent.removeAt(0)
+            this.opened.remove(oldest)?.close()
+        }
+    }
+
+    /** The source of cabinet [volume]: the reader's own for 0, else a set member, opened again if it was let go. */
+    private fun volume(volume: Int): RandomAccessSource {
+        val own = source
+        if (volume == 0) return own
+        opened[volume]?.let {
+            recent.remove(volume)
+            recent += volume
+            return it
+        }
+        val name = names[volume - 1]
+        val resolver = volumes ?: fail("cabinet $name has no resolver")
+        val again = lookUp(resolver, name) ?: fail("cabinet $name of the set can no longer be opened")
+        keepOpen(volume, again)
+        return again
+    }
+
+    /**
+     * Join the folders that [chain]'s cabinets continue, each cabinet's last folder with the next
+     * cabinet's first, and list each file once: a file in a continued folder is recorded in every
+     * cabinet its data reaches, and the later records repeat the first one's offset and size.
+     */
+    private fun join(chain: List<Cabinet>, missingBefore: String?, missingAfter: String?): Directory {
+        class Joined(val start: Long, val type: Int, val first: Int, val fromPrevious: Boolean) {
+            val pieces = ArrayList<Piece>()
+            var toNext = false
+            var last = first
+            val listed = HashSet<Pair<Long, Long>>()
+        }
+        val joined = ArrayList<Joined>()
+        val files = ArrayList<Pair<RawFile, Int>>()
+        for ((k, cabinet) in chain.withIndex()) {
+            val logical = IntArray(cabinet.parts.size)
+            var merged = false
+            for ((j, part) in cabinet.parts.withIndex()) {
+                val open = joined.lastOrNull()
+                if (j == 0 && k > 0 && open != null && open.last == k - 1 && (open.toNext || part.fromPrevious)) {
+                    if (open.type != part.type) {
+                        fail("folder continued in cabinet ${nameOf(cabinet)} has compression type ${part.type}, not ${open.type}", part.start)
+                    }
+                    open.pieces += part.pieces
+                    open.toNext = part.toNext
+                    open.last = k
+                    logical[0] = joined.size - 1
+                    merged = true
+                } else {
+                    val folder = Joined(part.start, part.type, k, part.fromPrevious)
+                    folder.pieces += part.pieces
+                    folder.toNext = part.toNext
+                    joined += folder
+                    logical[j] = joined.size - 1
+                }
+            }
+            for (file in cabinet.files) {
+                val index = if (file.folder < 0) -1 else logical[file.folder]
+                if (index >= 0) {
+                    val key = file.offset to file.size
+                    if (merged && file.folder == 0 && key in joined[index].listed) continue
+                    joined[index].listed += key
+                }
+                files += file to index
+            }
+        }
+        limits.checkEntryCount(files.size)
+        val folders = joined.mapIndexed { index, folder ->
+            val blocks = ArrayList<List<Piece>>()
+            var block = ArrayList<Piece>()
+            var size = 0
+            for (piece in folder.pieces) {
+                block += piece
+                size += piece.packed
+                if (size > MAX_PACKED) fail("data block split between cabinets holds $size bytes, above $MAX_PACKED", piece.offset)
+                if (!piece.splits) {
+                    blocks += block
+                    block = ArrayList()
+                    size = 0
+                }
+            }
+            val first = chain[folder.first]
+            val last = chain[folder.last]
+            val spans = when {
+                folder.fromPrevious && folder.first == 0 -> when {
+                    missingBefore != null -> "folder $index continues from cabinet $missingBefore, which was not found"
+                    else -> "folder $index continues from the cabinet before ${nameOf(first)}"
+                }
+                folder.fromPrevious -> "folder $index continues from a cabinet whose last folder does not continue"
+                folder.toNext || block.isNotEmpty() -> when {
+                    folder.last == chain.size - 1 && missingAfter != null -> "folder $index continues in cabinet $missingAfter, which was not found"
+                    else -> "folder $index continues in the cabinet after ${nameOf(last)}"
+                }
+                else -> null
+            }
+            Folder(folder.start, folder.type, blocks, spans)
+        }
+        val entries = ArrayList<ArchiveEntry>(files.size)
+        val locations = ArrayList<Location>(files.size)
+        for ((file, index) in files) {
+            val owner = folders.getOrNull(index)
+            if (owner != null) owner.reach = maxOf(owner.reach, file.offset + file.size)
+            entries.add(ArchiveEntry(file.name, file.size, false) {
+                lastModifiedEpochSeconds = DosTime.toEpochSeconds(file.date, file.time)
+                // Read-only, hidden, system and archive; 0x40 (run after extracting) and 0x80 (UTF-8 name) are CAB's own.
+                windowsAttributes = file.attributes and 0x27
+                compressedSize = when {
+                    owner == null -> 0
+                    owner.method == METHOD_NONE -> file.size
+                    owner.unpacked == 0L -> 0
+                    else -> (owner.packed.toDouble() * file.size / owner.unpacked).toLong()
+                }
+                codec = when (owner?.method) {
+                    METHOD_NONE -> CodecId.STORE
+                    METHOD_MSZIP -> CodecId.DEFLATE
+                    METHOD_QUANTUM -> CodecId("quantum")
+                    METHOD_LZX -> CodecId("lzx")
+                    else -> CodecId.STORE
+                }
+            }.withNameBytes(file.raw).let { if (owner != null) it.locatedAt(owner.start) else it })
+            locations.add(Location(index, file.offset))
+        }
+        return Directory(entries.issuedBy(this, limits), locations, folders)
+    }
+
+    private fun nameOf(cabinet: Cabinet): String = if (cabinet.volume == 0) "opened" else names[cabinet.volume - 1]
+
+    /** Read one cabinet's header, folders and files from [from], cabinet [volume] of the set. */
+    private fun cabinet(from: RandomAccessSource, volume: Int): Cabinet {
+        val size = from.size
         if (size < HEADER_SIZE) fail("file is shorter than the cabinet header", 0)
-        val header = source.readFully(0, HEADER_SIZE)
+        val header = from.readFully(0, HEADER_SIZE)
         if (readU32Le(header, 0) != SIGNATURE) fail("missing MSCF signature", 0)
         // The version (1.3 in every known cabinet) is not checked, as cabextract and 7-Zip do not.
         val filesOffset = readU32Le(header, 16)
@@ -270,107 +520,117 @@ public class CabReader(
         var dataReserve = 0
         if (flags and RESERVE_PRESENT != 0) {
             if (position + 4 > size) fail("reserve sizes run past the end of the file", position)
-            val sizes = source.readFully(position, 4)
+            val sizes = from.readFully(position, 4)
             val headerReserve = readU16Le(sizes, 0)
             folderReserve = sizes[2].toInt() and 0xFF
             dataReserve = sizes[3].toInt() and 0xFF
             position += 4 + headerReserve
         }
         // The previous and next cabinet's file and disk names, each NUL-terminated.
-        repeat((if (flags and PREVIOUS_CABINET != 0) 2 else 0) + (if (flags and NEXT_CABINET != 0) 2 else 0)) {
-            position = afterString(position)
+        var previous: String? = null
+        var next: String? = null
+        if (flags and PREVIOUS_CABINET != 0) {
+            previous = setName(from, position)
+            position = afterString(from, afterString(from, position))
         }
-
-        val folders = ArrayList<Folder>(folderCount)
-        for (i in 0 until folderCount) {
-            val recordSize = 8 + folderReserve
-            if (position + recordSize > size) fail("folder table runs past the end of the file", position)
-            val record = source.readFully(position, 8)
-            val type = readU16Le(record, 6)
-            val spans = (i == 0 && flags and PREVIOUS_CABINET != 0) || (i == folderCount - 1 && flags and NEXT_CABINET != 0)
-            folders.add(blocks(readU32Le(record, 0), readU16Le(record, 4), type, dataReserve, spans, position))
-            position += recordSize
+        if (flags and NEXT_CABINET != 0) {
+            next = setName(from, position)
+            position = afterString(from, afterString(from, position))
         }
 
         if (filesOffset > size) fail("file table lies outside the file", 16)
-        val table = source.readFully(filesOffset, minOf(size - filesOffset, fileCount * (FILE_HEADER + MAX_NAME + 1L)).toInt())
-        val entries = ArrayList<ArchiveEntry>(fileCount)
-        val locations = ArrayList<Location>(fileCount)
+        val table = from.readFully(filesOffset, minOf(size - filesOffset, fileCount * (FILE_HEADER + MAX_NAME + 1L)).toInt())
+        val files = ArrayList<RawFile>(fileCount)
+        var fromPrevious = false
+        var toNext = false
         var p = 0
         for (i in 0 until fileCount) {
             if (p + FILE_HEADER > table.size) fail("file table runs past the end of the file", filesOffset + p)
-            val fileSize = readU32Le(table, p)
-            val offset = readU32Le(table, p + 4)
-            val folderIndex = readU16Le(table, p + 8)
-            val date = readU16Le(table, p + 10)
-            val time = readU16Le(table, p + 12)
-            val attributes = readU16Le(table, p + 14)
             var end = p + FILE_HEADER
             while (end < table.size && table[end].toInt() != 0) end++
             if (end >= table.size) fail("file name is not terminated", filesOffset + p + FILE_HEADER)
             val raw = table.copyOfRange(p + FILE_HEADER, end)
             if (raw.isEmpty()) fail("empty file name", filesOffset + p + FILE_HEADER)
+            val attributes = readU16Le(table, p + 14)
             val decoder = if (attributes and NAME_IS_UTF8 != 0) ArchiveNameDecoder.UTF8 else nameDecoder
             val name = decoder.decodeStoredName(raw, filesOffset + p + FILE_HEADER).replace('\\', '/')
+            val folderIndex = readU16Le(table, p + 8)
+            // A file continued from the previous cabinet is in the first folder, one continued
+            // into the next in the last; one continued both ways is in the only folder.
+            if (folderIndex == CONTINUED_FROM_PREVIOUS || folderIndex == CONTINUED_PREVIOUS_AND_NEXT) fromPrevious = true
+            if (folderIndex == CONTINUED_TO_NEXT || folderIndex == CONTINUED_PREVIOUS_AND_NEXT) toNext = true
             val folder = when (folderIndex) {
-                CONTINUED_FROM_PREVIOUS, CONTINUED_PREVIOUS_AND_NEXT -> -1
-                CONTINUED_TO_NEXT -> -1
-                else -> if (folderIndex < folders.size) folderIndex else fail("file names folder $folderIndex of ${folders.size}", filesOffset + p + 8)
+                CONTINUED_FROM_PREVIOUS, CONTINUED_PREVIOUS_AND_NEXT -> if (folderCount > 0) 0 else -1
+                CONTINUED_TO_NEXT -> folderCount - 1
+                else -> if (folderIndex < folderCount) folderIndex else fail("file names folder $folderIndex of $folderCount", filesOffset + p + 8)
             }
-            val owner = folders.getOrNull(folder)
-            if (owner != null) owner.reach = maxOf(owner.reach, offset + fileSize)
-            entries.add(ArchiveEntry(name, fileSize, false) {
-                lastModifiedEpochSeconds = DosTime.toEpochSeconds(date, time)
-                // Read-only, hidden, system and archive; 0x40 (run after extracting) and 0x80 (UTF-8 name) are CAB's own.
-                windowsAttributes = attributes and 0x27
-                compressedSize = when {
-                    owner == null -> 0
-                    owner.method == METHOD_NONE -> fileSize
-                    owner.unpacked == 0L -> 0
-                    else -> (owner.packed.toDouble() * fileSize / owner.unpacked).toLong()
-                }
-                codec = when (owner?.method) {
-                    METHOD_NONE -> CodecId.STORE
-                    METHOD_MSZIP -> CodecId.DEFLATE
-                    METHOD_QUANTUM -> CodecId("quantum")
-                    METHOD_LZX -> CodecId("lzx")
-                    else -> CodecId.STORE
-                }
-            }.withNameBytes(raw).let { if (owner != null) it.locatedAt(owner.start) else it })
-            locations.add(Location(folder, offset))
+            files += RawFile(
+                raw, name, readU32Le(table, p), readU32Le(table, p + 4), folder,
+                readU16Le(table, p + 10), readU16Le(table, p + 12), attributes, filesOffset + p,
+            )
             p = end + 1
         }
-        return Directory(entries.issuedBy(this, limits), locations, folders)
+
+        val parts = ArrayList<Part>(folderCount)
+        for (i in 0 until folderCount) {
+            val recordSize = 8 + folderReserve
+            if (position + recordSize > size) fail("folder table runs past the end of the file", position)
+            val record = from.readFully(position, 8)
+            val type = readU16Le(record, 6)
+            val method = type and 0x0F
+            if (method > METHOD_LZX) throw ArchiveUnsupportedException("CAB: unknown compression type $method", position + 6)
+            val last = i == folderCount - 1
+            val pieces = pieces(from, volume, readU32Le(record, 0), readU16Le(record, 4), dataReserve, last && next != null)
+            val splits = pieces.lastOrNull()?.splits == true
+            parts += Part(
+                readU32Le(record, 0), type, pieces,
+                fromPrevious = i == 0 && previous != null && fromPrevious,
+                toNext = last && next != null && (toNext || splits),
+            )
+            position += recordSize
+        }
+        return Cabinet(volume, previous, next, parts, files)
     }
 
-    private fun afterString(start: Long): Long {
-        val chunk = source.readFully(start, minOf(source.size - start, MAX_NAME + 1L).toInt())
+    private fun setName(from: RandomAccessSource, start: Long): String {
+        val end = afterString(from, start)
+        val raw = from.readFully(start, (end - start - 1).toInt())
+        // Only a lookup uses the name, so one the decoder refuses is read as CP437 rather than failing the listing.
+        return try {
+            nameDecoder.decodeStoredName(raw, start)
+        } catch (_: ArchiveException) {
+            ArchiveNameDecoder.CP437.decode(raw)
+        }
+    }
+
+    private fun afterString(from: RandomAccessSource, start: Long): Long {
+        if (start >= from.size) fail("cabinet set name is not terminated", start)
+        val chunk = from.readFully(start, minOf(from.size - start, MAX_NAME + 1L).toInt())
         val end = chunk.indexOf(0)
         if (end < 0) fail("cabinet set name is not terminated", start)
         return start + end + 1
     }
 
-    /** Walk a folder's data block headers, so sizes are known and the blocks lie inside the file. */
-    private fun blocks(start: Long, count: Int, type: Int, reserve: Int, spans: Boolean, at: Long): Folder {
-        val offsets = LongArray(count)
-        val packed = IntArray(count)
-        val unpacked = IntArray(count)
-        val sums = LongArray(count)
+    /**
+     * Walk a folder's data block headers, so sizes are known and the blocks lie inside the file.
+     * In the last folder of a cabinet with a next one, a last block that expands to nothing is
+     * the first piece of a block split with the next cabinet.
+     */
+    private fun pieces(from: RandomAccessSource, volume: Int, start: Long, count: Int, reserve: Int, continues: Boolean): List<Piece> {
+        val pieces = ArrayList<Piece>(count)
         var position = start
         for (i in 0 until count) {
-            if (position + 8 + reserve > source.size) fail("data block $i lies outside the file", position)
-            val header = source.readFully(position, 8)
-            sums[i] = readU32Le(header, 0)
-            packed[i] = readU16Le(header, 4)
-            unpacked[i] = readU16Le(header, 6)
-            offsets[i] = position + 8 + reserve
-            if (offsets[i] + packed[i] > source.size) fail("data block $i runs past the end of the file", position)
-            if (unpacked[i] > MAX_BLOCK) fail("data block $i expands to ${unpacked[i]} bytes, above $MAX_BLOCK", position + 6)
-            position = offsets[i] + packed[i]
+            if (position + 8 + reserve > from.size) fail("data block $i lies outside the file", position)
+            val header = from.readFully(position, 8)
+            val packed = readU16Le(header, 4)
+            val unpacked = readU16Le(header, 6)
+            val offset = position + 8 + reserve
+            if (offset + packed > from.size) fail("data block $i runs past the end of the file", position)
+            if (unpacked > MAX_BLOCK) fail("data block $i expands to $unpacked bytes, above $MAX_BLOCK", position + 6)
+            pieces += Piece(volume, offset, packed, unpacked, readU32Le(header, 0), continues && i == count - 1 && unpacked == 0)
+            position = offset + packed
         }
-        val method = type and 0x0F
-        if (method > METHOD_LZX) throw ArchiveUnsupportedException("CAB: unknown compression type $method", at + 6)
-        return Folder(start, method, (type ushr 8) and 0x1F, spans, offsets, packed, unpacked, sums)
+        return pieces
     }
 
     // ---- Decoding ----
@@ -498,14 +758,28 @@ public class CabReader(
         }
     }
 
-    /** Data block [i] of [folder], checked against its checksum when it has one. */
+    /**
+     * Data block [i] of [folder], each piece checked against its checksum when it has one; the
+     * pieces of a block split between cabinets are joined.
+     */
     private fun block(folder: Folder, i: Int): ByteArray {
-        if (i >= folder.blockOffsets.size) fail("folder data ends before its files do", folder.start)
-        val data = source.readFullyChecked(folder.blockOffsets[i], folder.packedSizes[i].toLong())
-        val stored = folder.sums[i]
-        if (stored != 0L) {
-            val sizes = (folder.packedSizes[i].toLong() or (folder.unpackedSizes[i].toLong() shl 16)).toInt()
-            if ((checksum(data, 0) xor sizes.toLong()) and 0xFFFFFFFFL != stored) fail("data block $i checksum mismatch", folder.blockOffsets[i])
+        if (i >= folder.blocks.size) fail("folder data ends before its files do", folder.start)
+        val pieces = folder.blocks[i]
+        val data = if (pieces.size == 1) piece(pieces[0], i) else {
+            val parts = pieces.map { piece(it, i) }
+            val joined = ByteArray(parts.sumOf { it.size })
+            var at = 0
+            for (part in parts) { part.copyInto(joined, at); at += part.size }
+            joined
+        }
+        return data
+    }
+
+    private fun piece(piece: Piece, i: Int): ByteArray {
+        val data = volume(piece.volume).readFullyChecked(piece.offset, piece.packed.toLong())
+        if (piece.sum != 0L) {
+            val sizes = (piece.packed.toLong() or (piece.unpacked.toLong() shl 16)).toInt()
+            if ((checksum(data, 0) xor sizes.toLong()) and 0xFFFFFFFFL != piece.sum) fail("data block $i checksum mismatch", piece.offset)
         }
         return data
     }
@@ -515,12 +789,18 @@ public class CabReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.CAB, { header, _ ->
             header.hasPrefix(0x4D, 0x53, 0x43, 0x46, 0, 0, 0, 0)
-        }) { source, options -> CabReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        }) { source, options -> CabReader(source, options) }
         private const val SIGNATURE = 0x4643534DL // "MSCF"
         private const val HEADER_SIZE = 36
         private const val FILE_HEADER = 16
         private const val MAX_NAME = 256
         private const val MAX_BLOCK = 32768
+
+        /** The most bytes a data block holds, joined across cabinets or not: its size field's range. */
+        private const val MAX_PACKED = 65535
+
+        /** The most cabinets of a set kept open besides the reader's own. */
+        private const val MAX_OPEN = 8
 
         /** The folder size above which a read to a sink streams rather than decodes the folder whole. */
         private const val STREAM_FOLDER = 8L shl 20

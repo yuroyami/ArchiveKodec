@@ -162,7 +162,19 @@ in). A fixture the CI cannot generate is checked in with its generating command 
 - Step 6, Quantum half, is done: Quantum folders with windows of 2^10 to 2^21 bytes decode as
   cabextract 1.11 does, streamed through the window, which counts against `maxDecoderMemory`. A
   test-only Quantum writer makes the fixtures; real cabinets from libmspack's suite (LGPL data,
-  not checked in) match cabextract locally. Spanning cabinets remain.
+  not checked in) match cabextract locally.
+- Step 6 is done: cabinet sets read through `ArchiveOpenOptions.volumes` from any cabinet of the
+  set (the previous and next names followed, at most `maxSegments`, at most 8 cabinets open).
+  Folders continued across cabinets merge as libmspack's `cabd.c` (read as a description) merges
+  them, and data blocks split between cabinets join with each piece's checksum checked. A
+  test-only writer splits stored and MSZIP folders as makecab does; its sets, a 9 MB folder over
+  1 MB cabinets, and real makecab sets from cabextract's and libmspack's suites (GPL and LGPL
+  data, not checked in) match cabextract 1.11 from every starting cabinet. About 24,000 damaged
+  sets raised nothing but `ArchiveException`.
+- Step 7's split WIMs are done: `WimReader` reads `name.swm`, `name2.swm`, ... from the first
+  part, checking each part's GUID, number and compression, with a lookup table per part. Split
+  sets of uncompressed, XPRESS, LZX and LZMS WIMs with two images match `wimlib-imagex apply
+  --ref` 1.14.4 on every file. wimlib cannot split solid WIMs, so that case has no fixture.
 - Step 3 is done: `VolumeResolver` (with `name` and `volumeNamed` for CAB's next-cabinet field),
   `ConcatenatedSource` (at most 8 volumes open, sizes fixed when joined) and `SiblingVolumes` in
   `archivekodec-io`. 7z `.7z.001` sets and ZIP split (`zip -s`, ZIP64 included) and byte-split
@@ -180,4 +192,9 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   against `bsdtar -x`) and `archivekodec-lha` (`-lh0-`, `-lh1-`, `-lh4-` to `-lh7-`, `-lhx-`,
   `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, `-pm0-`, header levels 0 to 3, ported from lhasa; 192 of
   lhasa's 218 test archives match `lha x`, the rest refused by design or differing only in
-  MacBinary wrapping). Left: LHA `-lh2-`, `-lh3-`, `-pm1-`, `-pm2-`, RPM and DMG.
+  MacBinary wrapping). Left: LHA `-lh3-`, RPM and DMG.
+- LHA `-pm1-` and `-pm2-` are done, ported from lhasa's `pm1_decoder.c` and `pm2_decoder.c`; every
+  PMarc archive in lhasa's suite matches `lha x`. `-lh2-` is ported from compcol (MIT, written
+  clean-room from a description); lhasa cannot read it, so UNLHA32's `lh2.lzh` is checked by its
+  CRC-16 and text. `-lh3-` stays refused: no permissively licensed decoder or description of it
+  was found (lhasa lacks it, compcol has only `-lh2-`).
