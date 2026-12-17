@@ -40,7 +40,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [iso9660](#iso9660) | 11 | 0 | 2 |
 | [udf](#udf) | 7 | 0 | 0 |
 | [cab](#cab) | 6 | 0 | 0 |
-| [wim](#wim) | 7 | 0 | 0 |
+| [wim](#wim) | 10 | 0 | 0 |
 | [squashfs](#squashfs) | 10 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
 | [lha](#lha) | 8 | 1 | 0 |
@@ -402,6 +402,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Solid resources (.esd), LZMS, LZX or XPRESS | Accepted | `WimLzmsTest.readsSolidResources` |
 | Alternate data streams as file:stream entries | Accepted | `WimLzmsTest.listsAlternateDataStreams` |
 | Split WIMs (.swm parts) read through a VolumeResolver from the first part | Accepted | `WimSplitInteropTest.splitWimsMatchWimlib`, `WimSplitTest.readsASplitWimFromItsFirstPart` |
+| Write uncompressed, XPRESS and LZX WIMs, data stored once per SHA-1 | Accepted | `WimWriterInteropTest.wimlibVerifiesAndAppliesEachCompression`, `WimWriterTest.duplicatesAreStoredOnce`, `WimWriterTest.eachCompressionReadsBack` |
+| Write several images with their names and descriptions | Accepted | `WimWriterInteropTest.wimlibAppliesEachImage`, `WimWriterTest.imagesAreListedByIndex` |
+| Write alternate data streams and hard links | Accepted | `WimWriterInteropTest.wimlibListsStreamsAndLinks`, `WimWriterTest.streamsAndHardLinks` |
 
 ## squashfs
 

@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
+import io.github.yuroyami.archivekodec.archive.wim.WimWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
@@ -257,6 +258,9 @@ class DifferentialTest {
                 CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) { method = if ('/' in name) CodecId.LZX else CodecId.DEFLATE } },
                     CabWriter.Options { folderSize = 40_000 })
             },
+            "wim lzx" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "wim xpress" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN }) },
+            "wim stored" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.STORE }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -304,6 +308,8 @@ class DifferentialTest {
             "iso zisofs" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}", known = "7-Zip lists zisofs files and extracts them compressed")),
         ) + listOf("cab mszip", "cab stored", "cab lzx", "cab folders").associateWith {
             listOf(case("cabextract", "cabextract -q -d {dir} {in}"), case("gcab", "gcab -x -C {dir} {in}"), bsdtar)
+        } + listOf("wim lzx", "wim xpress", "wim stored").associateWith {
+            listOf(case("wimlib", "wimlib-imagex apply {in} 1 {dir}"), case("7z", "7z x -bd -y -o{dir} {in}"))
         } + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to listOf(
                 case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),

@@ -602,8 +602,8 @@ public class WimReader(
             else -> compression
         }
         return when (method) {
-            XPRESS -> CodecId("xpress")
-            LZX -> CodecId("lzx")
+            XPRESS -> CodecId.XPRESS_HUFFMAN
+            LZX -> CodecId.LZX
             LZMS -> CodecId("lzms")
             else -> CodecId.STORE
         }

@@ -2,6 +2,18 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `WimWriter` writes WIM images (design/stage-6-symmetry.md, step 8 and D8) from
+  `EntrySpec` lists, one image (`writeEntries`) or several (`writeImages`, with names,
+  descriptions and creation times in the XML data), to a `ByteArray` or a `RandomAccessSink`:
+  uncompressed, or XPRESS Huffman or LZX chunks of 2^12 to 2^21 bytes at wimlib's levels 1 to 100
+  (LZX level 50 in 32 KiB chunks by default, as `wimlib-imagex capture`); file data stored once
+  per SHA-1 within and across images; alternate data streams from entries named `file:stream`;
+  hard links as one inode; NTFS times and Windows attributes. Data is streamed a chunk at a time.
+  The same entries and options give the same bytes (the GUID is derived unless given).
+  `wimlib-imagex` 1.14.4 verifies and applies every compression and chunk size, and 7-Zip 23.01
+  extracts them; sizes are within 3% of wimlib's own capture.
+- Fixed: `WimReader` named XPRESS entries' codec `CodecId("xpress")` rather than
+  `CodecId.XPRESS_HUFFMAN`; LZX entries were already `CodecId.LZX`.
 - Added: `IsoWriter` writes ISO 9660 images (design/stage-6-symmetry.md, step 9) from
   `EntrySpec` lists: levels 1 to 3, Rock Ridge 1.10 (PX, PN, SL, NM, TF, ZF; SUSP SP, CE and ER),
   Joliet, files of 4 GiB or more in several extents, an El Torito no-emulation boot entry with

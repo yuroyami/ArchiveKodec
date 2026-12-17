@@ -88,6 +88,89 @@ wimlib's (compression level 1 to 100, default 50) and lzop's.
 with the salt and IV from the provider's random source. Encrypted headers (`-mhe=on`) encrypt the
 compressed header stream the same way.
 
+### D8. The WIM writer
+
+`WimWriter` in `archivekodec-cab-wim`, a `public object` like `CabWriter`: `writeEntries` for one
+image and `writeImages` for several (`WimWriter.Image`: name, description, creation time and its
+`EntrySpec`s), each to a `RandomAccessSink` or to a `ByteArray`. The layout is wimlib's: the
+208-byte header, every blob (file data) in entry order, one metadata resource per image, the
+resource table, then the XML data. Nothing else is written: no integrity table, no boot image.
+
+- **Compression** is the WIM's (the header names one): `CodecId.STORE`, `XPRESS_HUFFMAN` or `LZX`
+  (LZX by default, as `wimlib-imagex capture`), at wimlib's levels 1 to 100, in chunks of a power
+  of two (32 KiB by default; XPRESS 2^12 to 2^16, LZX 2^15 to 2^21). A chunk that does not
+  shrink is stored whole, as the format allows. An entry can ask for `STORE` alone, which writes
+  its resource uncompressed. LZMS and solid resources are not written.
+- **Streaming**: a blob is read a chunk at a time, hashed, compressed and written in place; its
+  chunk table, whose size the blob's size fixes, is filled in as each chunk lands. Memory is one
+  chunk and the encoder's window, plus each image's directory tree.
+- **Deduplication**: blobs are keyed by SHA-1. Data given as bytes is hashed first and a
+  duplicate is never written; a streamed duplicate is found once written, and the next blob
+  overwrites it. The sink is truncated at the end when such a blob was the last thing written
+  past the final size.
+- **Tree**: names split on `/`; missing parent directories are added (attributes 0x10, no
+  times). Duplicate paths are refused. Children are written in the order given. Each directory
+  is a run of dentries ending in an 8-byte zero, root first, as wimlib lays them out.
+- **Metadata kept**: the three NTFS times (100 ns), `windowsAttributes` (read-only, hidden,
+  system, archive, temporary, not-indexed, offline; `NORMAL` alone when none), hard links (a
+  shared hard-link group id and the target's streams), and alternate data streams: an entry named
+  `file:stream` (or `dir:stream`) whose owner is in the same image. A file with named streams
+  writes its unnamed stream as the first stream entry, as Windows and wimlib do.
+- **Dropped**, and refused when strict: mode, owners and their names, the change time, xattrs,
+  comments, and attribute bits the writer does not produce (reparse point, encrypted, device).
+  Symbolic links are refused until reparse points are written; devices, FIFOs and sockets are
+  refused. Without a clock (D4) a missing time is 0, and the GUID is derived from the metadata
+  and XML hashes unless given.
+- **Proof**: `wimlib-imagex verify` passes, `wimlib-imagex apply` extracts every image file for
+  file, `wimlib-imagex dir --detailed` lists the streams and hard links, and `WimReader` reads it
+  all back; the differential lane gains `wim` cases.
+
+### D9. Writers for the formats Stage 7 added (addendum to step 13)
+
+Stage 7 added XAR, LHA, RPM, DMG and HFS+ readers and the LZFSE and LZVN decoders after this plan
+was written, so step 14's "no No outside RAR" needs their write side. Each writer lives in its
+format's module as a `public object` taking `EntrySpec`s, follows D2 (what it drops, `strict`
+refusing it), D3 (a `RandomAccessSink`, with a `ByteArray` wrapper), D4 (no clock, golden hashes)
+and D5 (the reference tool reads it in the differential lane).
+
+- **LZFSE and LZVN encoders** (`archivekodec-lzfse`): ported from Apple's `lzfse` 1.0
+  (`lzfse_encode_base.c`, `lzfse_encode.c`, `lzvn_encode_base.c`, BSD-3-Clause, notice kept),
+  which is what `lzfse -encode` runs: LZFSE blocks (`bvx2`, with the `bvxn` LZVN and `bvx-`
+  stored fallbacks the reference picks by size) and raw LZVN. Target: the reference tool's bytes
+  exactly, pinned by fixtures from `lzfse -encode`; `lzfse -decode` reads ours.
+- **XAR writer** (`archivekodec-xar`): the heap and a TOC of the XML the reader parses, zlib
+  compressed, with its SHA-1 (or SHA-256) checksum; per file the data encoded as gzip (zlib,
+  `application/x-gzip`), bzip2, xz, LZFSE or stored, with archived and extracted checksums;
+  directories, symbolic and hard links, devices and FIFOs, mode, owners and names, the three
+  times in ISO 8601, and extended attributes as `<ea>` entries. No signatures. Read back by
+  bsdtar and 7-Zip (no `xar` tool is packaged for Linux).
+- **LHA writer** (`archivekodec-lha`): header level 2 by default (0 and 1 on request), methods
+  `-lh0-`, `-lh5-`, `-lh6-` and `-lh7-` (LZSS with blocks of static Huffman codes, the dictionary
+  8, 32 or 64 KiB), CRC-16 of the data and of the level 2 header, the Unix extension headers
+  (mode, uid and gid, owner names, the modification time) and directories; symbolic links as
+  `name|target`, as lha writes them. The encoder is written from the format notes and lhasa's
+  decoder (ISC), since lhasa has none. Read back by lhasa's `lha t` and `lha x`, and bsdtar.
+- **RPM writer** (`archivekodec-rpm`): the lead, the signature header (the header's SHA-256 and
+  SHA-1, the payload's SHA-256, sizes; no signature), and the main header with the package's own
+  fields (`RpmWriter.Package`: name, epoch, version, release, architecture, OS, summary,
+  description, license, group, URL, and the requires, provides and conflicts it is given) and
+  the file list (base names, directory names and indexes, sizes, modes, devices, times, SHA-256
+  digests, link targets, users and groups, inodes, flags); the payload cpio newc compressed with
+  gzip, xz or zstd, or stored. No scriptlets, triggers or signing. Read back by `rpm -qlvp`,
+  `rpm -K --nosignature` and `rpm2cpio | cpio -idm`.
+- **HFS+ writer** (`archivekodec-dmg`): the test-only volume writer of Stage 7 made public and
+  complete: HFS+ or HFSX (case-sensitive), the volume header and its copy, the allocation file,
+  the catalog B-tree with thread records, an empty extents overflow file, data forks, resource
+  forks from `file:rsrc` entries, hard links through the private metadata folder, symbolic
+  links, modes, owners and times, and inline extended attributes in the attributes B-tree.
+  Checked by `fsck.hfsplus -n` and 7-Zip.
+- **DMG writer** (`archivekodec-dmg`): UDIF around a volume, as `hdiutil create -format UDZO`
+  writes it: the image's partition map (`GPT` with one Apple_HFS partition, or a bare volume),
+  each partition's `blkx` table of chunks (zlib by default, bzip2, LZFSE, raw, and zero runs),
+  the XML property list, and the `koly` trailer with the data fork and master CRC-32 checksums.
+  `DmgWriter.writeVolume(entries)` builds an HFS+ volume and wraps it; `writeImage` wraps raw
+  bytes. Read back by `dmg2img` and 7-Zip.
+
 ## Plan
 
 1. **Encoder binding and ZIP methods** (M): D1; `ZipMethod` gains Deflate64 (9), bzip2 (12),
@@ -135,7 +218,10 @@ compressed header stream the same way.
     entries after the last one and a new central directory) and delete (the central
     directory rewritten without the entry, data left or compacted on request), both without
     rewriting the other entries.
-13. **Close**: `docs/formats.md` with no "No" outside RAR, the differential lane covering every
+13. **The formats Stage 7 added** (D9), each with its read-back, in this order since XAR and
+    DMG use LZFSE: a. LZFSE and LZVN encoders (M); b. XAR writer (M); c. LHA writer with the
+    `-lh5-` to `-lh7-` encoders (M); d. RPM writer (M); e. HFS+ writer (L); f. DMG writer (M).
+14. **Close**: `docs/formats.md` with no "No" outside RAR, the differential lane covering every
     writer, and the size budgets checked: the plain-zlib and basic-ZIP profiles are unchanged,
     since new writers live in their format modules and methods are bound through D1.
 
@@ -188,8 +274,20 @@ compressed header stream the same way.
   umbrella's tests only, and the umbrella cannot test-depend on `io`); compaction keeps space
   before the first member; found on the way, not fixed: `ZipReader` refuses Info-ZIP's piped
   `zip -fz -` archives (end record offset 0xFFFFFFFF without a ZIP64 locator).
-- Left: step 8 (the WIM writer, which can now use the LZX and XPRESS encoders) and step 13.
-  Stage 7 added formats this plan predates, so step 13's "no No outside RAR" now also needs
-  writers for XAR, LHA, RPM, DMG and HFS+ and encoders for LZFSE and LZVN (the remaining "No"
-  cells of `docs/formats.md` on 2026-12-17: WIM, XAR, LHA/LZH, RPM, DMG, HFS+ and the two
-  codecs). They need a design addendum and plan steps here before they are written.
+- Step 8 is done (D8): `WimWriter.writeEntries` and `writeImages`, uncompressed, XPRESS and LZX
+  in chunks of 2^12 to 2^21 bytes, data stored once per SHA-1 across images (given bytes hashed
+  first; a streamed duplicate overwritten, and the sink truncated when it was last), alternate
+  data streams from `file:stream` entries, hard links as one inode, NTFS times and Windows
+  attributes, the image names and descriptions in the XML data. wimlib-imagex 1.14.4 verifies
+  and applies every compression and chunk size with no warning but the absent integrity table
+  (and, on Linux, the named streams it cannot apply); `dir --detailed` lists the streams and the
+  applied hard link is one inode; 7-Zip 23.01 extracts each in the differential lane. Sizes on
+  the interop tree: LZX 142,824 bytes against wimlib's 138,298 (+3.3%), XPRESS 163,371 against
+  163,323. `archive(folder, ...)` in `archivekodec-io` writes WIM and CAB too. Found on the way
+  and fixed: `WimReader` named XPRESS entries' codec `CodecId("xpress")`, not
+  `CodecId.XPRESS_HUFFMAN`. Left: reparse points (symbolic links and junctions) as raw bytes, per
+  the metadata decision; integrity tables (`--check`); LZMS and solid resources (no LZMS
+  encoder); split WIMs on write; security descriptors.
+- Left: step 13 (D9 and its plan, added on 2026-12-17: writers for XAR, LHA, RPM, HFS+ and DMG
+  and encoders for LZFSE and LZVN, the remaining "No" cells of `docs/formats.md` now that WIM is
+  written) and step 14, close.

@@ -300,7 +300,7 @@ class WimReaderTest {
     @Feature("wim", "xpress-lzx")
     @Test
     fun readsEachCompression() {
-        for ((gz, codec) in listOf(noneGz to CodecId.STORE, xpressGz to CodecId("xpress"), lzxGz to CodecId("lzx"))) {
+        for ((gz, codec) in listOf(noneGz to CodecId.STORE, xpressGz to CodecId.XPRESS_HUFFMAN, lzxGz to CodecId.LZX)) {
             reader(wim(gz)).use {
                 val entries = it.entries().associateBy { e -> e.name }
                 assertEquals(names, entries.keys)

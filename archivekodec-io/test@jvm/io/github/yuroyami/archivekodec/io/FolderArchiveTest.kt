@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEditor
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.security.ArchivePathException
@@ -152,6 +153,33 @@ class FolderArchiveTest {
             }
             assertFailsWith<ArchiveUnsupportedException> {
                 archive(folder, Path(out.path, "x.7z"), ArchiveFormat.SEVEN_ZIP, FolderArchiveOptions { compression = Codecs.GZIP })
+            }
+        } finally {
+            root.deleteRecursively()
+            out.deleteRecursively()
+        }
+    }
+
+    /** WIM and CAB hold no symbolic links: skipped, they write the rest; recorded, the writer refuses them. */
+    @Test
+    fun aFolderBecomesWimAndCabWithoutItsLinks() = runTest {
+        val root = tree()
+        val out = Files.createTempDirectory("archivekodec-out").toFile()
+        try {
+            val folder = Path(root.path)
+            val skip = FolderArchiveOptions { links = FolderLinks.SKIP }
+            for ((label, format) in listOf("wim" to ArchiveFormat.WIM, "cab" to ArchiveFormat.CAB)) {
+                val into = File(out, "out.$label")
+                assertEquals(names.size - 2, archive(folder, Path(into.path), format, skip), label)
+                val bytes = into.readBytes()
+                val listed = listing(bytes).sortedBy { it.first }
+                val expected = if (format == ArchiveFormat.CAB) names.filter { data(it) != null } else names - listOf("b/link", "dl")
+                assertEquals(expected, listed.map { it.first }, label)
+                for ((name, _, content) in listed) data(name)?.let { assertContentEquals(it, content, "$label: $name") }
+                archive(folder, Path(into.path), format, skip)
+                assertContentEquals(bytes, into.readBytes(), "$label: the same folder gives the same bytes")
+                assertFailsWith<ArchiveException>(label) { archive(folder, Path(into.path), format) }
+                assertFalse(into.exists(), "$label: a failed archive is deleted")
             }
         } finally {
             root.deleteRecursively()

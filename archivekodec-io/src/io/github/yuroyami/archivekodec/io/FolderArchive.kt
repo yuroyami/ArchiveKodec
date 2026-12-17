@@ -10,6 +10,8 @@ import io.github.yuroyami.archivekodec.archive.RandomAccessSink
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
+import io.github.yuroyami.archivekodec.archive.wim.WimWriter
+import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
@@ -139,10 +141,12 @@ public class FolderArchiveOptions private constructor(builder: Builder) {
  * Formats: [ArchiveFormat.ZIP] (through [ZipStreamWriter]), [ArchiveFormat.TAR] (pax, through
  * [TarStreamWriter]) and [ArchiveFormat.CPIO] (newc or odc, through [CpioStreamWriter]), TAR and
  * cpio compressed whole when [FolderArchiveOptions.compression] is set (`.tar.gz`, `.tar.xz`,
- * `.tar.zst`); and [ArchiveFormat.SEVEN_ZIP], [ArchiveFormat.ISO9660] and
- * [ArchiveFormat.SQUASHFS] with their writers' default settings, through [SevenZipWriter],
- * [IsoWriter] and [SquashfsWriter] writing to the file, with `Codecs.REGISTRY` when
- * [FolderArchiveOptions.writeOptions] names no registry. Others throw
+ * `.tar.zst`); and [ArchiveFormat.SEVEN_ZIP], [ArchiveFormat.ISO9660], [ArchiveFormat.SQUASHFS],
+ * [ArchiveFormat.WIM] and [ArchiveFormat.CAB] with their writers' default settings, through
+ * [SevenZipWriter], [IsoWriter], [SquashfsWriter], [WimWriter] and [CabWriter] writing to the
+ * file, with `Codecs.REGISTRY` when [FolderArchiveOptions.writeOptions] names no registry. WIM
+ * and CAB hold no symbolic links, so a folder with links needs [FolderLinks.SKIP] or
+ * [FolderLinks.FOLLOW] for them, and a cabinet drops folders. Others throw
  * [ArchiveUnsupportedException]; [folderEntries] gives the entries to hand to another writer,
  * or to these with other settings.
  *
@@ -410,7 +414,7 @@ private class Walk(
 }
 
 /** Formats written through their `writeEntries` to the file sink, which they seek in. */
-private val WHOLE_IMAGE_FORMATS = setOf(ArchiveFormat.SEVEN_ZIP, ArchiveFormat.ISO9660, ArchiveFormat.SQUASHFS)
+private val WHOLE_IMAGE_FORMATS = setOf(ArchiveFormat.SEVEN_ZIP, ArchiveFormat.ISO9660, ArchiveFormat.SQUASHFS, ArchiveFormat.WIM, ArchiveFormat.CAB)
 
 private fun write(file: RandomAccessSink, format: ArchiveFormat, options: FolderArchiveOptions, entries: List<EntrySpec>, context: CoroutineContext) {
     if (format in WHOLE_IMAGE_FORMATS) {
@@ -422,6 +426,8 @@ private fun write(file: RandomAccessSink, format: ArchiveFormat, options: Folder
         when (format) {
             ArchiveFormat.SEVEN_ZIP -> SevenZipWriter.writeEntries(entries, file, writeOptions)
             ArchiveFormat.ISO9660 -> IsoWriter.writeEntries(entries, file, IsoWriter.Options.DEFAULT, writeOptions)
+            ArchiveFormat.WIM -> WimWriter.writeEntries(entries, file, WimWriter.Options.DEFAULT, writeOptions)
+            ArchiveFormat.CAB -> CabWriter.writeEntries(entries, file, CabWriter.Options.DEFAULT, writeOptions)
             else -> SquashfsWriter.writeEntries(entries, file, SquashfsWriter.Settings.DEFAULT, writeOptions)
         }
         return
