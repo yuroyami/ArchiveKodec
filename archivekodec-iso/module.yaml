@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The ISO 9660 and UDF reader for ArchiveKodec, with Joliet and Rock Ridge names and zisofs files. kotlin-stdlib only.
+  The ISO 9660 and UDF reader and the ISO 9660 writer for ArchiveKodec, with Joliet and Rock Ridge names, El Torito and zisofs files. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

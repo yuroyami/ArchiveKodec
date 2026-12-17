@@ -2,6 +2,7 @@ public final class io/github/yuroyami/archivekodec/crypto/platform/CryptographyK
 	public fun <init> ()V
 	public fun <init> (Ldev/whyoleg/cryptography/CryptographyProvider;)V
 	public fun aesCbcDecrypt ([B[B[B)[B
+	public fun aesCbcEncrypt ([B[B[B)[B
 	public fun aesEcbEncrypt ([B[B)[B
 	public fun hmacSha1 ([B[B)[B
 	public fun pbkdf2HmacSha1 ([B[BII)[B

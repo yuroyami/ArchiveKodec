@@ -180,7 +180,7 @@ What each format stores:
 | RAR | RAR5: modified, created and accessed, Unix or FILETIME. RAR4: modified | | Windows attributes from Windows hosts |
 | WIM | Modified, accessed and created at 100 ns | | Windows attributes |
 | CAB | Modified | | Read-only, hidden, system and archive |
-| SquashFS | Modified | uid and gid | Device numbers |
+| SquashFS | Modified | uid and gid | Device numbers, extended attributes |
 | XAR | Modified, accessed and changed | uid, gid, user and group names | Device numbers, extended attributes |
 | LHA | Modified: the DOS time of level 0 and 1 headers, read as UTC, or the Unix time; created and accessed from the Windows time header | Unix uid, gid, user and group names | Unix mode from Unix hosts |
 | RPM | Modified | User and group names | Device numbers |
@@ -190,7 +190,7 @@ What each format stores:
 
 Fields a format stores beyond the name, size, mode and modification time are informational: a
 malformed one reads as `null` instead of failing the listing. `extract` applies none of them,
-and skips devices, FIFOs and sockets. SquashFS extended attributes are not read yet.
+and skips devices, FIFOs and sockets.
 
 ZIP reads the DOS time as UTC when nothing better is stored, and an invalid DOS date gives
 `null`. ZIP reports `unixMode` only for an entry made on Unix. TAR and ar add the file-type bits

@@ -55,7 +55,7 @@ public object FastCodecs {
 
     /**
      * [registry] with this module's codecs and bindings added: LZ4, Snappy, framed Snappy and lzop,
-     * and SquashFS's LZO (3) and LZ4 (5) compressors. Pass the result as
+     * and SquashFS's LZO (3) and LZ4 (5) compressors, for reading and writing. Pass the result as
      * `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`, to read those methods
      * without the core.
      */
@@ -64,4 +64,6 @@ public object FastCodecs {
         registry.with(LZ4).with(SNAPPY).with(SNAPPY_FRAMED).with(LZOP)
             .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
             .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
+            .withMethodEncoder("squashfs", "3", LzoMethods.SQUASHFS_LZO_ENCODER)
+            .withMethodEncoder("squashfs", "5", Lz4Methods.SQUASHFS_LZ4_ENCODER)
 }

@@ -6,6 +6,16 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z {
 	public final fun properties (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;J)[B
 }
 
+public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z$EncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;)V
+	public fun finish ()V
+	public fun flush ()V
+	public fun fullFlush ()V
+	public final fun getProperties ()[B
+	public fun write ([B)V
+	public fun write ([BII)V
+}
+
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec;
 	public fun compress ([B)[B
@@ -32,6 +42,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodecs {
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdMethods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdMethods;
 	public final fun getSEVEN_ZIP_PPMD ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_PPMD_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getZIP_PPMD ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 }
 

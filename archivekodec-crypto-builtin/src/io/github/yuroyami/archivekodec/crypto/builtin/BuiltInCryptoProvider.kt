@@ -25,6 +25,9 @@ public object BuiltInCryptoProvider : CryptoProvider {
     override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
         ConstantTimeAes(key).decryptCbc(iv, data)
 
+    override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
+        ConstantTimeAes(key).encryptCbc(iv, data)
+
     override fun randomBytes(count: Int): ByteArray {
         require(count >= 0) { "count must not be negative: $count" }
         return secureRandomBytes(count)

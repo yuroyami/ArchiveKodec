@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The 7z reader for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch and delta filters, other coders through a codec registry, and AES-256. kotlin-stdlib only.
+  The 7z reader and writer for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch, delta and BCJ2 filters, other coders through a codec registry, and AES-256. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

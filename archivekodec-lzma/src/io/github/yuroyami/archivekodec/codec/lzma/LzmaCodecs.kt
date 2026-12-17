@@ -33,7 +33,7 @@ public object LzmaCodecs {
     /**
      * [registry] with this module's codecs and bindings added: LZMA as ZIP method 14 (with ZIP's
      * own LZMA framing for reading and writing), xz as ZIP method 95, LZMA2 and lzip, the 7z LZMA, LZMA2, delta and branch-filter coders, and SquashFS's
-     * LZMA (2) and xz (4) compressors. Pass the result as `ArchiveOpenOptions.codecs`, starting
+     * LZMA (2) and xz (4) compressors, for reading and writing. Pass the result as `ArchiveOpenOptions.codecs`, starting
      * from a reader's `METHODS`, to read those methods without the core.
      */
     @JvmStatic
@@ -46,6 +46,12 @@ public object LzmaCodecs {
                 .withMethod("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2)
                 .withMethod("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA)
                 .withMethod("squashfs", "2", LzmaMethods.SQUASHFS_LZMA)
-                .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ),
+                .withMethod("squashfs", "4", LzmaMethods.SQUASHFS_XZ)
+                .withMethodEncoder("squashfs", "2", LzmaMethods.SQUASHFS_LZMA_ENCODER)
+                .withMethodEncoder("squashfs", "4", LzmaMethods.SQUASHFS_XZ_ENCODER),
         ) { r, (id, filter) -> r.withMethod("7z", id, filter) }
+            .withMethodEncoder("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA_ENCODER)
+            .withMethodEncoder("7z", "21", LzmaMethods.SEVEN_ZIP_LZMA2_ENCODER)
+            .withMethodEncoder("7z", "03", LzmaMethods.SEVEN_ZIP_DELTA_ENCODER)
+            .let { start -> LzmaMethods.SEVEN_ZIP_BRANCH_ENCODERS.entries.fold(start) { r, (id, encoder) -> r.withMethodEncoder("7z", id, encoder) } }
 }

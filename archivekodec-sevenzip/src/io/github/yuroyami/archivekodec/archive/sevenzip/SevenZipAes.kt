@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
  * 7z AES-256-CBC (coder 06 F1 07 01). The key is SHA-256 over 2^cycles rounds of salt,
@@ -74,6 +75,74 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
     }
 
     private const val PIECE = 1 shl 16
+
+    /**
+     * The coder properties 7-Zip reads for 2^[power] rounds, [salt] (0 to 16 bytes) and the
+     * 16-byte [iv]: the power with the salt and IV flags, their sizes less one, then both.
+     */
+    public fun properties(power: Int, salt: ByteArray, iv: ByteArray): ByteArray {
+        require(power in 0..0x3F) { "7z: AES power $power is out of range" }
+        require(salt.size <= 16 && iv.size in 1..16) { "7z: AES salt or IV size out of range" }
+        val out = ByteArray(2 + salt.size + iv.size)
+        out[0] = (power or (if (salt.isEmpty()) 0 else 0x80) or 0x40).toByte()
+        // A salt or IV of n bytes is the flag (one byte) plus n - 1 in the nibble; 16 is the flag and 15.
+        out[1] = (((if (salt.isEmpty()) 0 else salt.size - 1) shl 4) or (iv.size - 1)).toByte()
+        salt.copyInto(out, 2)
+        iv.copyInto(out, 2 + salt.size)
+        return out
+    }
+
+    /**
+     * A sink that AES-256-CBC encrypts what it is given under [key] and [iv] and writes the
+     * ciphertext to [out], a piece of whole blocks at a time; [finish] pads the last block with
+     * zeros, as 7-Zip does (the coder's unpacked size drops them), and wipes the key.
+     */
+    public class Encrypting(
+        private val crypto: CryptoProvider, private val key: ByteArray, iv: ByteArray, private val out: ByteSink,
+    ) : ByteSink {
+        private var iv = iv.copyOf()
+        private val buffer = ByteArray(PIECE)
+        private var filled = 0
+        private var finished = false
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the AES stream is finished" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                val n = minOf(end - at, buffer.size - filled)
+                bytes.copyInto(buffer, filled, at, at + n)
+                filled += n
+                at += n
+                if (filled == buffer.size) emit(buffer.size)
+            }
+        }
+
+        private fun emit(size: Int) {
+            val cipher = crypto.aesCbcEncrypt(key, iv, if (size == buffer.size) buffer else buffer.copyOf(size))
+            if (cipher.size != size) throw IllegalStateException("crypto provider returned ${cipher.size} bytes for $size")
+            cipher.copyInto(iv, 0, size - 16, size)
+            out.write(cipher, 0, size)
+            filled = 0
+        }
+
+        /** Pad and encrypt the last block, and wipe the key and the plaintext held. */
+        public fun finish() {
+            if (finished) return
+            finished = true
+            try {
+                if (filled % 16 != 0) {
+                    val padded = (filled + 15) / 16 * 16
+                    buffer.fill(0, filled, padded)
+                    filled = padded
+                }
+                if (filled > 0) emit(filled)
+            } finally {
+                key.fill(0)
+                buffer.fill(0)
+            }
+        }
+    }
 
     /** The key and IV that [properties] name for [password]. The caller wipes the key. */
     public fun keyAndIv(password: CharArray, properties: ByteArray, cache: KeyCache): Pair<ByteArray, ByteArray> {

@@ -30,6 +30,7 @@ public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Encoder {
 public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Methods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/bzip2/Bzip2Methods;
 	public final fun getSEVEN_ZIP_BZIP2 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_BZIP2_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/bzip2/Bzip2Options : io/github/yuroyami/archivekodec/codec/CodecOptions {

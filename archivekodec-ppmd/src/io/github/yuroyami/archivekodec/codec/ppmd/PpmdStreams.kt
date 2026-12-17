@@ -276,6 +276,94 @@ private inline fun <T> guarded(block: () -> T): T = try {
         return out.takeByteArray()
     }
 
+    /**
+     * Streaming [compress] with the same output and [properties] for the whole input: the first
+     * sixteenth of the level's memory is held, since the model's size depends on the input's
+     * below that (nothing is held when [PpmdOptions.memoryMiB] is set); past it the model has the
+     * level's memory and output is written as it accumulates. [properties] are known at [finish].
+     */
+    public class EncoderSession(
+        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        private val options: PpmdOptions,
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val hold: Int = if (options.memoryMiB != null) 0 else (1 shl (19 + options.level)) / 16
+        private var held: ByteArrayBuilder? = ByteArrayBuilder(minOf(hold, 64 * 1024))
+        private var out: ByteArrayBuilder? = null
+        private var rc: RangeEncoder7? = null
+        private var model: Ppmd7? = null
+        private var total = 0L
+        private var result: ByteArray? = null
+
+        /** The coder properties, once [finish] has returned. */
+        public val properties: ByteArray get() = checkNotNull(result) { "the session is not finished" }.copyOf()
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(result == null) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            total += length
+            val buffer = held
+            if (buffer != null) {
+                buffer.append(bytes, offset, length)
+                if (buffer.size <= hold) return
+                held = null
+                start()
+                val pending = buffer.takeByteArray()
+                feed(pending, 0, pending.size)
+                return
+            }
+            feed(bytes, offset, length)
+        }
+
+        private fun start() {
+            val o = ByteArrayBuilder(DRAIN + 64)
+            out = o
+            rc = RangeEncoder7(o)
+            model = Ppmd7(options.sevenZipMemory(Long.MAX_VALUE), options.sevenZipOrder)
+        }
+
+        private fun feed(bytes: ByteArray, offset: Int, length: Int) {
+            val m = model!!
+            val r = rc!!
+            for (i in offset until offset + length) {
+                m.encodeSymbol(r, bytes[i].toInt() and 0xFF)
+                if ((i and 0xFFF) == 0) drain(false)
+            }
+            drain(false)
+        }
+
+        private fun drain(all: Boolean) {
+            val o = out!!
+            if (o.size == 0 || (!all && o.size < DRAIN)) return
+            val bytes = o.takeByteArray()
+            sink.write(bytes, 0, bytes.size)
+        }
+
+        /** Writes the bytes coded so far; PPMd cannot end a piece early. */
+        override fun flush() {
+            check(result == null) { "the session is finished" }
+            if (out != null) drain(true)
+        }
+
+        override fun finish() {
+            if (result != null) return
+            val buffer = held
+            if (buffer != null) {
+                val data = buffer.takeByteArray()
+                held = null
+                val bytes = compress(data, options)
+                sink.write(bytes, 0, bytes.size)
+            } else {
+                rc!!.flush()
+                drain(true)
+            }
+            result = properties(options, total)
+        }
+
+        private companion object {
+            const val DRAIN = 64 * 1024
+        }
+    }
+
     public fun decompress(data: ByteArray, properties: ByteArray, size: Long, limits: ArchiveLimits, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
         if (properties.size < 5) throw ArchiveFormatException("7z: PPMd properties are too short")
         val order = properties[0].toInt() and 0xFF

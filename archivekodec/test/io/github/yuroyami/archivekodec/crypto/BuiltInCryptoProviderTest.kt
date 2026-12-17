@@ -19,6 +19,7 @@ import kotlin.test.assertSame
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes
 import io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
+import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 
 /** The built-in provider: published vectors, agreement with the table-driven [TestCrypto], and archives. */
 class BuiltInCryptoProviderTest {
@@ -75,6 +76,57 @@ class BuiltInCryptoProviderTest {
                 hex("7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b273bed6b8e3c1743b7116e69e222295163ff1caa1681fac09120eca307586e1a7"),
             ),
         )
+    }
+
+    @Test
+    fun cbcEncryptionMatchesPublishedVectors() {
+        // NIST SP 800-38A F.2.1 (CBC-AES128) and F.2.5 (CBC-AES256) encryption, from the built-in
+        // provider, from the interface's default over aesEcbEncrypt, and from the reference.
+        val plain = hex("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710")
+        val iv = hex("000102030405060708090a0b0c0d0e0f")
+        val vectors = listOf(
+            "2b7e151628aed2a6abf7158809cf4f3c" to
+                "7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b273bed6b8e3c1743b7116e69e222295163ff1caa1681fac09120eca307586e1a7",
+            "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4" to
+                "f58c4c04d6e5f1ba779eabfb5f7bfbd69cfc4e967edb808d679f777bc6702c7d39f23369a9d9bacfa530e26304231461b2eb05e2c39be9fcda6c19078c6a9d1b",
+        )
+        for ((key, cipher) in vectors) {
+            for (provider in listOf(crypto, EcbOnly, reference)) {
+                assertContentEquals(hex(cipher), provider.aesCbcEncrypt(hex(key), iv, plain), "$provider, ${4 * key.length}-bit key")
+            }
+            assertContentEquals(plain, crypto.aesCbcDecrypt(hex(key), iv, hex(cipher)))
+        }
+        assertContentEquals(ByteArray(0), crypto.aesCbcEncrypt(hex(vectors[0].first), iv, ByteArray(0)))
+        for (provider in listOf(crypto, EcbOnly)) {
+            assertFailsWith<IllegalArgumentException> { provider.aesCbcEncrypt(ByteArray(16), ByteArray(15), ByteArray(16)) }
+            assertFailsWith<IllegalArgumentException> { provider.aesCbcEncrypt(ByteArray(16), ByteArray(16), ByteArray(17)) }
+        }
+        assertFailsWith<IllegalArgumentException> { crypto.aesCbcEncrypt(ByteArray(15), ByteArray(16), ByteArray(16)) }
+    }
+
+    @Test
+    fun cbcEncryptionMatchesTheReferenceAndDecrypts() {
+        val random = Random(4)
+        for (blocks in 0..9) repeat(6) {
+            val key = random.nextBytes(listOf(16, 24, 32)[it % 3])
+            val data = random.nextBytes(16 * blocks)
+            val iv = random.nextBytes(16)
+            val cipher = crypto.aesCbcEncrypt(key, iv, data)
+            assertContentEquals(reference.aesCbcEncrypt(key, iv, data), cipher, "CBC encrypt, $blocks blocks")
+            assertContentEquals(data, crypto.aesCbcDecrypt(key, iv, cipher), "CBC round trip, $blocks blocks")
+        }
+    }
+
+    /** A provider with only the required members: [aesCbcEncrypt] is the interface's default. */
+    @OptIn(ExperimentalArchiveImplementation::class)
+    private object EcbOnly : CryptoProvider {
+        override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int) =
+            BuiltInCryptoProvider.pbkdf2HmacSha1(password, salt, iterations, length)
+        override fun hmacSha1(key: ByteArray, data: ByteArray) = BuiltInCryptoProvider.hmacSha1(key, data)
+        override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray) = BuiltInCryptoProvider.aesEcbEncrypt(key, blocks)
+        override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray) = BuiltInCryptoProvider.aesCbcDecrypt(key, iv, data)
+        override fun randomBytes(count: Int) = BuiltInCryptoProvider.randomBytes(count)
+        override fun toString() = "default aesCbcEncrypt"
     }
 
     @Test

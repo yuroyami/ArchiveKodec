@@ -43,9 +43,10 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * mode and reads as its target text; devices, FIFOs and sockets are listed with their modes
  * and read as empty. Hard links list each name with the shared contents. Sparse blocks read
  * as zeros; for the ratio limit, a file with sparse blocks is measured against the larger of
- * its stored bytes and the whole image's size. Names are decoded with [nameDecoder] (UTF-8 by default). Owners and extended
- * attributes are not exposed. [limits] caps the listing count and supplies the default
- * policy for each read.
+ * its stored bytes and the whole image's size. Names are decoded with [nameDecoder] (UTF-8 by default). Owners are listed
+ * as numeric ids, and extended attributes in the `user.`, `trusted.` and `security.` namespaces
+ * as [ArchiveEntry.xattrs] (a damaged xattr table lists none). [limits] caps the listing count
+ * and supplies the default policy for each read.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -82,6 +83,7 @@ public class SquashfsReader(
     @Throws(ArchiveException::class)
     override fun close() {
         metadataCache.clear()
+        xattrCache.clear()
         cachedFragment = -1
         cachedFragmentBytes = null
         ownedSource.close()
@@ -133,6 +135,7 @@ public class SquashfsReader(
     private var fragmentCount = 0L
     private var idCount = 0
     private var idTable = 0L
+    private var xattrTable = NONE
     private var ids: LongArray? = null
     private lateinit var blockLimits: ArchiveLimits
     private lateinit var metadataLimits: ArchiveLimits
@@ -140,8 +143,9 @@ public class SquashfsReader(
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("SquashFS: $message", offset)
 
     private fun parse(): Directory {
-        // A failed parse may be retried: read the id table afresh.
+        // A failed parse may be retried: read the id and xattr tables afresh.
         ids = null
+        xattrCache.clear()
         if (source.size < SUPERBLOCK) fail("file is shorter than the superblock", 0)
         val sb = source.readFully(0, SUPERBLOCK)
         if (readU32Le(sb, 0) != MAGIC) fail("missing hsqs signature", 0)
@@ -162,6 +166,7 @@ public class SquashfsReader(
         fragmentTable = readI64(sb, 80)
         idCount = readU16Le(sb, 26)
         idTable = readI64(sb, 48)
+        xattrTable = readI64(sb, 56)
         if (inodeTable !in SUPERBLOCK until bytesUsed || directoryTable !in inodeTable until bytesUsed) fail("metadata tables lie outside the image", 64)
         val outer = limits
         blockLimits = ArchiveLimits {
@@ -263,6 +268,7 @@ public class SquashfsReader(
         val size: Long = 0, val blocksStart: Long = 0, val fragment: Long = NO_FRAGMENT, val fragmentOffset: Long = 0,
         val blockList: Long = 0, val blockListOffset: Int = 0,
         val listing: Long = 0, val listingOffset: Int = 0, val target: ByteArray? = null, val rdev: Long? = null,
+        val xattr: Long = NO_XATTR,
     )
 
     /** The inode at [block] (relative to the inode table) and [offset] within it. */
@@ -283,7 +289,7 @@ public class SquashfsReader(
             EXTENDED_DIRECTORY -> {
                 val b = stream.bytes(24)
                 Inode(DIRECTORY, S_IFDIR or permissions, modified, uidIndex, gidIndex,
-                    size = readU32Le(b, 4), listing = readU32Le(b, 8), listingOffset = readU16Le(b, 18))
+                    size = readU32Le(b, 4), listing = readU32Le(b, 8), listingOffset = readU16Le(b, 18), xattr = readU32Le(b, 20))
             }
             BASIC_FILE, EXTENDED_FILE -> {
                 val extended = type == EXTENDED_FILE
@@ -294,21 +300,29 @@ public class SquashfsReader(
                 val fragmentOffset = if (extended) readU32Le(b, 32) else readU32Le(b, 8)
                 if (size < 0 || start < 0) fail("file inode has a negative size or start", inodeTable + block)
                 val (listBlock, listOffset) = stream.here
-                Inode(FILE, S_IFREG or permissions, modified, uidIndex, gidIndex, size, start, fragment, fragmentOffset, listBlock, listOffset)
+                Inode(FILE, S_IFREG or permissions, modified, uidIndex, gidIndex, size, start, fragment, fragmentOffset, listBlock, listOffset,
+                    xattr = if (extended) readU32Le(b, 36) else NO_XATTR)
             }
             BASIC_SYMLINK, EXTENDED_SYMLINK -> {
                 val b = stream.bytes(8)
                 val length = readU32Le(b, 4)
                 if (length > MAX_TARGET) fail("symbolic link target of $length bytes", inodeTable + block)
-                Inode(SYMLINK, S_IFLNK or permissions, modified, uidIndex, gidIndex, target = stream.bytes(length.toInt()))
+                val target = stream.bytes(length.toInt())
+                Inode(SYMLINK, S_IFLNK or permissions, modified, uidIndex, gidIndex, target = target,
+                    xattr = if (type == EXTENDED_SYMLINK) xattrIndex(stream) else NO_XATTR)
             }
             // A link count, then the device number, encoded as Linux's new_encode_dev does.
             BASIC_BLOCK_DEVICE, EXTENDED_BLOCK_DEVICE ->
-                Inode(OTHER, S_IFBLK or permissions, modified, uidIndex, gidIndex, rdev = deviceNumber(stream))
+                Inode(OTHER, S_IFBLK or permissions, modified, uidIndex, gidIndex, rdev = deviceNumber(stream),
+                    xattr = if (type == EXTENDED_BLOCK_DEVICE) xattrIndex(stream) else NO_XATTR)
             BASIC_CHAR_DEVICE, EXTENDED_CHAR_DEVICE ->
-                Inode(OTHER, S_IFCHR or permissions, modified, uidIndex, gidIndex, rdev = deviceNumber(stream))
-            BASIC_FIFO, EXTENDED_FIFO -> Inode(OTHER, S_IFIFO or permissions, modified, uidIndex, gidIndex)
-            BASIC_SOCKET, EXTENDED_SOCKET -> Inode(OTHER, S_IFSOCK or permissions, modified, uidIndex, gidIndex)
+                Inode(OTHER, S_IFCHR or permissions, modified, uidIndex, gidIndex, rdev = deviceNumber(stream),
+                    xattr = if (type == EXTENDED_CHAR_DEVICE) xattrIndex(stream) else NO_XATTR)
+            // A link count, then for the extended types the xattr index.
+            BASIC_FIFO, EXTENDED_FIFO -> Inode(OTHER, S_IFIFO or permissions, modified, uidIndex, gidIndex,
+                xattr = if (type == EXTENDED_FIFO) { stream.skip(4); xattrIndex(stream) } else NO_XATTR)
+            BASIC_SOCKET, EXTENDED_SOCKET -> Inode(OTHER, S_IFSOCK or permissions, modified, uidIndex, gidIndex,
+                xattr = if (type == EXTENDED_SOCKET) { stream.skip(4); xattrIndex(stream) } else NO_XATTR)
             else -> fail("unknown inode type $type", inodeTable + block)
         }
     }
@@ -348,6 +362,78 @@ public class SquashfsReader(
     } catch (error: ArchiveException) {
         if (error.isSourceFailure()) throw error
         null
+    }
+
+    /** An extended inode's xattr index, the field after the rest; informational, so malformed data reads as none. */
+    private fun xattrIndex(stream: MetadataStream): Long = try {
+        readU32Le(stream.bytes(4), 0)
+    } catch (error: ArchiveException) {
+        if (error.isSourceFailure()) throw error
+        NO_XATTR
+    }
+
+    private val xattrCache = HashMap<Long, Map<String, ByteArray>>()
+
+    /**
+     * The extended attributes of xattr id [index]: its key and value pairs in the xattr table,
+     * read once per id. Informational, so a damaged table reads as none; a failure of the
+     * source itself still fails the listing. Values are at most 64 KiB, as Linux allows.
+     */
+    private fun xattrs(index: Long): Map<String, ByteArray> {
+        if (index == NO_XATTR || xattrTable == NONE) return emptyMap()
+        xattrCache[index]?.let { return it }
+        val found = try {
+            readXattrs(index)
+        } catch (error: ArchiveException) {
+            if (error.isSourceFailure()) throw error
+            emptyMap()
+        }
+        if (xattrCache.size >= MAX_CACHED_BLOCKS) xattrCache.clear()
+        xattrCache[index] = found
+        return found
+    }
+
+    private fun readXattrs(index: Long): Map<String, ByteArray> {
+        if (xattrTable < SUPERBLOCK || xattrTable > bytesUsed - 16) return emptyMap()
+        val header = source.readFully(xattrTable, 16)
+        val values = readI64(header, 0)
+        if (index >= readU32Le(header, 8)) return emptyMap()
+        val pointer = xattrTable + 16 + 8 * (index / XATTR_IDS_PER_BLOCK)
+        if (pointer + 8 > bytesUsed) return emptyMap()
+        val block = metadataBlock(readI64(source.readFully(pointer, 8), 0)).bytes
+        val at = ((index % XATTR_IDS_PER_BLOCK) * 16).toInt()
+        if (at + 16 > block.size) return emptyMap()
+        val ref = readI64(block, at)
+        val count = readU32Le(block, at + 8)
+        if (count > MAX_XATTRS) return emptyMap()
+        val stream = MetadataStream(values + (ref ushr 16), (ref and 0xFFFF).toInt())
+        val out = LinkedHashMap<String, ByteArray>()
+        repeat(count.toInt()) {
+            val key = stream.bytes(4)
+            val type = readU16Le(key, 0)
+            val name = stream.bytes(readU16Le(key, 2))
+            val size = readU32Le(stream.bytes(4), 0)
+            val value = if (type and XATTR_OUT_OF_LINE != 0) {
+                // The value lives elsewhere in the table: a reference to its size and bytes.
+                if (size != 8L) return emptyMap()
+                val where = readI64(stream.bytes(8), 0)
+                val elsewhere = MetadataStream(values + (where ushr 16), (where and 0xFFFF).toInt())
+                val length = readU32Le(elsewhere.bytes(4), 0)
+                if (length > MAX_XATTR_VALUE) return emptyMap()
+                elsewhere.bytes(length.toInt())
+            } else {
+                if (size > MAX_XATTR_VALUE) return emptyMap()
+                stream.bytes(size.toInt())
+            }
+            val prefix = when (type and 0xFF) {
+                0 -> "user."
+                1 -> "trusted."
+                2 -> "security."
+                else -> null
+            }
+            if (prefix != null) out[prefix + name.decodeToString()] = value
+        }
+        return out
     }
 
     /** A failed or closed source, as opposed to malformed data: never read as an absent value. */
@@ -408,6 +494,7 @@ public class SquashfsReader(
                 compressedSize = size
                 codec = if (inode.type == FILE) CODECS[compression] else CodecId.STORE
                 linkTarget = inode.target?.decodeToString()
+                xattrs = xattrs(inode.xattr)
             }.let { if (inode.type == FILE) it.locatedAt(inode.blocksStart) else it })
             items.add(Item(inode.blocksStart, inode.fragment, inode.fragmentOffset, inode.blockList, inode.blockListOffset, inode.target))
             if (isDirectory) directory(inode, "$path/", depth + 1)
@@ -532,6 +619,12 @@ public class SquashfsReader(
         private const val MAX_CACHED_BLOCKS = 4096
         private const val ENTRIES_PER_BLOCK = 512
         private const val NO_FRAGMENT = 0xFFFFFFFFL
+        private const val NO_XATTR = 0xFFFFFFFFL
+        private const val NONE = -1L
+        private const val XATTR_IDS_PER_BLOCK = 512
+        private const val XATTR_OUT_OF_LINE = 0x100
+        private const val MAX_XATTRS = 65_536L
+        private const val MAX_XATTR_VALUE = 65_536L
         private const val BLOCK_SIZE_MASK = 0x00FFFFFFL
         private const val BLOCK_UNCOMPRESSED = 0x01000000L
 

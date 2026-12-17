@@ -23,3 +23,84 @@ public final class io/github/yuroyami/archivekodec/archive/iso/IsoReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/iso/IsoReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter;
+	public static final field PLATFORM_EFI I
+	public static final field PLATFORM_X86 I
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+}
+
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoWriter$Boot {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;I)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Integer;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Integer;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILjava/lang/Integer;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBootInfoTable ()Z
+	public final fun getCatalogPath ()Ljava/lang/String;
+	public final fun getImagePath ()Ljava/lang/String;
+	public final fun getLoadSectors ()Ljava/lang/Integer;
+	public final fun getPlatform ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;
+	public final fun getApplicationId ()Ljava/lang/String;
+	public final fun getBoot ()Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Boot;
+	public final fun getJoliet ()Z
+	public final fun getLevel ()I
+	public final fun getPreparerId ()Ljava/lang/String;
+	public final fun getPublisherId ()Ljava/lang/String;
+	public final fun getRockRidge ()Z
+	public final fun getSystemId ()Ljava/lang/String;
+	public final fun getTime ()Lio/github/yuroyami/archivekodec/archive/ArchiveTime;
+	public final fun getVolumeId ()Ljava/lang/String;
+	public final fun getVolumeSetId ()Ljava/lang/String;
+	public final fun getZisofs ()Z
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;
+	public final fun getApplicationId ()Ljava/lang/String;
+	public final fun getBoot ()Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Boot;
+	public final fun getJoliet ()Z
+	public final fun getLevel ()I
+	public final fun getPreparerId ()Ljava/lang/String;
+	public final fun getPublisherId ()Ljava/lang/String;
+	public final fun getRockRidge ()Z
+	public final fun getSystemId ()Ljava/lang/String;
+	public final fun getTime ()Lio/github/yuroyami/archivekodec/archive/ArchiveTime;
+	public final fun getVolumeId ()Ljava/lang/String;
+	public final fun getVolumeSetId ()Ljava/lang/String;
+	public final fun getZisofs ()Z
+	public final fun setApplicationId (Ljava/lang/String;)V
+	public final fun setBoot (Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Boot;)V
+	public final fun setJoliet (Z)V
+	public final fun setLevel (I)V
+	public final fun setPreparerId (Ljava/lang/String;)V
+	public final fun setPublisherId (Ljava/lang/String;)V
+	public final fun setRockRidge (Z)V
+	public final fun setSystemId (Ljava/lang/String;)V
+	public final fun setTime (Lio/github/yuroyami/archivekodec/archive/ArchiveTime;)V
+	public final fun setVolumeId (Ljava/lang/String;)V
+	public final fun setVolumeSetId (Ljava/lang/String;)V
+	public final fun setZisofs (Z)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/iso/IsoWriter$Options;
+}
+

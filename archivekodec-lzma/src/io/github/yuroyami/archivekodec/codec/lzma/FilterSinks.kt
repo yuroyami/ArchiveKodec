@@ -38,6 +38,24 @@ import io.github.yuroyami.archivekodec.util.readI32Le
             else -> null
         }
 
+        /**
+         * The encoding form of 7z filter [method] with [properties], the inverse of [of]: what
+         * goes in through [write] is the coder's input, and the filtered bytes, which [of]
+         * turns back into it, come out of [out]. Null when the method is not such a filter.
+         */
+        public fun encoderOf(method: String, properties: ByteArray, out: ByteSink): FilterSink? = when (method) {
+            "03" -> DeltaEncodeSink(out, (properties.firstOrNull()?.toInt()?.and(0xFF) ?: 0) + 1)
+            "03030103" -> X86Sink(out, branchStart(properties), encoding = true)
+            "03030205", "05" -> BranchSink(out, branchStart(properties), Bcj::powerPcEncode)
+            "03030401", "06" -> BranchSink(out, branchStart(properties), Bcj::ia64Encode)
+            "03030501", "07" -> BranchSink(out, branchStart(properties), Bcj::armEncode)
+            "03030701", "08" -> BranchSink(out, branchStart(properties), Bcj::armThumbEncode)
+            "03030805", "09" -> BranchSink(out, branchStart(properties), Bcj::sparcEncode)
+            "0a" -> BranchSink(out, branchStart(properties), Bcj::arm64Encode)
+            "0b" -> BranchSink(out, branchStart(properties), Bcj::riscVEncode)
+            else -> null
+        }
+
         /** A branch filter's optional start offset: four little-endian bytes of properties. */
         private fun branchStart(properties: ByteArray): Int = when (properties.size) {
             0 -> 0
@@ -66,6 +84,32 @@ internal class DeltaSink(out: ByteSink, private val distance: Int) : FilterSink(
                 val value = (bytes[at + k] + history[(index - distance) and 0xFF]).toByte()
                 history[index and 0xFF] = value
                 piece[k] = value
+                index++
+            }
+            out.write(piece, 0, n)
+            at += n
+            left -= n
+        }
+    }
+
+    override fun finish() {}
+}
+
+/** Delta encoding: each byte is stored as its difference from the input byte [distance] before it. */
+internal class DeltaEncodeSink(out: ByteSink, private val distance: Int) : FilterSink(out) {
+    private val history = ByteArray(256)
+    private var index = 0
+    private val piece = ByteArray(PIECE)
+
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        var at = offset
+        var left = length
+        while (left > 0) {
+            val n = minOf(left, piece.size)
+            for (k in 0 until n) {
+                val value = bytes[at + k]
+                piece[k] = (value - history[(index - distance) and 0xFF]).toByte()
+                history[index and 0xFF] = value
                 index++
             }
             out.write(piece, 0, n)
@@ -120,10 +164,10 @@ internal class BranchSink(out: ByteSink, private val start: Int, private val con
 
 /**
  * The x86 filter over a stream: the LZMA SDK's `x86_Convert` with its state carried between
- * pieces. Each call converts up to its last four bytes, which wait for the next piece; the
+ * pieces, decoding or, with [encoding], encoding. Each call converts up to its last four bytes, which wait for the next piece; the
  * stream's last four bytes are never converted, as in [Bcj.x86Decode].
  */
-internal class X86Sink(out: ByteSink, private val start: Int) : FilterSink(out) {
+internal class X86Sink(out: ByteSink, private val start: Int, private val encoding: Boolean = false) : FilterSink(out) {
     private val buffer = ByteArray(PIECE + 8)
     private var filled = 0
     private var position = 0
@@ -188,12 +232,12 @@ internal class X86Sink(out: ByteSink, private val start: Int) : FilterSink(out) 
                     ((data[p + 2].toInt() and 0xFF) shl 8) or (data[p + 1].toInt() and 0xFF)
                 val cur = base + pos
                 pos += 5
-                v -= cur
+                if (encoding) v += cur else v -= cur
                 if (mask != 0) {
                     val sh = (mask and 6) shl 2
                     if (msByte((v ushr sh) and 0xFF)) {
                         v = v xor ((0x100 shl sh) - 1)
-                        v -= cur
+                        if (encoding) v += cur else v -= cur
                     }
                     mask = 0
                 }

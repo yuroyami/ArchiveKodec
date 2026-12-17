@@ -80,6 +80,7 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Dictionary$Compa
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Methods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Methods;
 	public final fun getSQUASHFS_LZ4 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSQUASHFS_LZ4_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options : io/github/yuroyami/archivekodec/codec/CodecOptions {
@@ -131,6 +132,7 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Companio
 public final class io/github/yuroyami/archivekodec/codec/lzo/LzoMethods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzo/LzoMethods;
 	public final fun getSQUASHFS_LZO ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSQUASHFS_LZO_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzo/Lzop {

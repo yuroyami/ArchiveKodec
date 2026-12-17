@@ -30,14 +30,14 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzfse](#lzfse) | 2 | 0 | 0 |
 | [zip](#zip) | 18 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
-| [7z](#7z) | 7 | 0 | 0 |
+| [7z](#7z) | 16 | 0 | 0 |
 | [ar](#ar) | 7 | 0 | 0 |
 | [cpio](#cpio) | 5 | 0 | 0 |
-| [iso9660](#iso9660) | 5 | 0 | 2 |
+| [iso9660](#iso9660) | 11 | 0 | 2 |
 | [udf](#udf) | 7 | 0 | 0 |
 | [cab](#cab) | 4 | 0 | 0 |
 | [wim](#wim) | 7 | 0 | 0 |
-| [squashfs](#squashfs) | 3 | 0 | 0 |
+| [squashfs](#squashfs) | 10 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
 | [lha](#lha) | 8 | 1 | 0 |
 | [rpm](#rpm) | 5 | 1 | 0 |
@@ -279,6 +279,15 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |
 | AES-256 encrypted folders and headers | Accepted | `EncryptionTest.sevenZipAesReadsDataAndEncryptedHeaders` |
 | Multi-volume archives (.7z.001, .7z.002, ...) joined through a volume resolver | Accepted | `MultiVolumeInteropTest.sevenZipVolumesMatch7z`, `MultiVolumeTest.sevenZipFirstVolumeAloneAsksForAResolver`, `MultiVolumeTest.sevenZipMissingVolumeIsNamed`, and 2 more |
+| Write folders of Copy, LZMA and LZMA2 with a CRC per file, from memory, to a RandomAccessSink or entry by entry | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.arraySinkAndStreamWriterGiveTheSameBytes`, `SevenZipWriterTest.dataMustMatchItsSize`, and 5 more |
+| Write solid folders split by file count and size, or one folder per file | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.randomEntriesRoundTrip`, `SevenZipWriterTest.solidBlocksSplitByCountAndSize` |
+| Write LZMA-compressed headers, or plain ones | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack` |
+| Write EntrySpecs: empty files and directories, symbolic links, times and attributes, strict about dropped metadata | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.emptyArchivesAndEmptyEntries`, `SevenZipWriterTest.entriesKeepTheirMetadata`, and 1 more |
+| Write PPMd, bzip2, Deflate and Deflate64 folders through a codec registry | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack`, `SevenZipWriterTest.largeInputsCrossTheCodersBuffers` |
+| Write Delta and the branch filters, up to three before the compressor | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack` |
+| Write BCJ2 folders as 7-Zip lays them out | Accepted | `SevenZipWriterInteropTest.sevenZipListsTheCodersAsItWritesThem`, `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.everyCoderReadsBack` |
+| Write AES-256 encrypted folders | Accepted | `SevenZipWriterInteropTest.sevenZipListsTheCodersAsItWritesThem`, `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.encryptedArchivesNeedThePassword`, and 1 more |
+| Write AES-256 encrypted headers | Accepted | `SevenZipWriterInteropTest.sevenZipTestsAndExtractsEveryOption`, `SevenZipWriterTest.encryptedArchivesNeedThePassword` |
 
 ## ar
 
@@ -313,6 +322,12 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Interleaved files | Untested |  |
 | zisofs version 1 files (RRIP ZF), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.corruptZisofsFailsWithArchiveExceptions`, `IsoUdfZisofsTest.zisofsVersion1IsDecompressed` |
 | zisofs version 2 files (ZF version 2 or Z2, zlib), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.zisofsVersion2IsDecompressed` |
+| Write ISO 9660 images at levels 1 to 3, names mapped, unique and sorted | Accepted | `IsoWriterTest.invalidEntriesAreRefused`, `IsoWriterTest.plainNamesFollowEachLevel`, `IsoWriterTest.strictWritingRefusesWhatTheImageDrops`, and 1 more |
+| Write Rock Ridge: names, modes, ids, times, symbolic and hard links, devices, FIFOs and sockets | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.rockRidgeRoundTripsThroughTheReader` |
+| Write Joliet UTF-16 names | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.jolietKeepsUnicodeNamesWithoutRockRidge` |
+| Write files of 4 GiB or more in several extents | Accepted | `IsoWriterInteropTest.aFileOfFourAndAHalfGibibytesTakesTwoExtents` |
+| Write an El Torito no-emulation boot entry, with an optional boot information table | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.elToritoBootsTheImageNamed` |
+| Write zisofs version 1 files | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.rockRidgeRoundTripsThroughTheReader`, `IsoWriterTest.zisofsForEveryFileButTheBootImage` |
 
 ## udf
 
@@ -354,6 +369,13 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | gzip, LZMA, LZO, xz, LZ4 and zstd | Accepted | `SquashfsReaderTest.everyCompressorReadsTheSameFiles` |
 | Fragments and sparse blocks | Accepted | `SquashfsReaderTest.aHandMadeImageReads`, `SquashfsReaderTest.everyCompressorReadsTheSameFiles` |
 | Symbolic links, devices and FIFOs | Accepted | `SquashfsReaderTest.everyCompressorReadsTheSameFiles`, `SquashfsReaderTest.fullTreeTypesAndBlocks` |
+| Extended attributes in the user., trusted. and security. namespaces | Accepted | `SquashfsWriterTest.everyCompressorRoundTripsThroughTheReader` |
+| Write gzip, LZMA, LZO, xz, LZ4 and zstd with mksquashfs's compressor options | Accepted | `SquashfsWriterInteropTest.unsquashfsExtractsWhatEveryCompressorWrites`, `SquashfsWriterInteropTest.unsquashfsStatNamesTheCompressorOptions`, `SquashfsWriterTest.compressorOptionsAreWrittenAsMksquashfsWritesThem`, and 1 more |
+| Write fragments, holes and duplicate files stored once | Accepted | `SquashfsWriterInteropTest.unsquashfsExtractsWhatEveryCompressorWrites`, `SquashfsWriterTest.everyCompressorRoundTripsThroughTheReader` |
+| Write symbolic and hard links, devices, FIFOs, sockets and owners | Accepted | `SquashfsWriterInteropTest.unsquashfsExtractsWhatEveryCompressorWrites`, `SquashfsWriterTest.everyCompressorRoundTripsThroughTheReader` |
+| Write extended attributes through the xattr table | Accepted | `SquashfsWriterInteropTest.unsquashfsRestoresTheExtendedAttributes`, `SquashfsWriterTest.everyCompressorRoundTripsThroughTheReader` |
+| Write directory indexes for directories across metadata blocks | Accepted | `SquashfsWriterInteropTest.unsquashfsExtractsWhatEveryCompressorWrites`, `SquashfsWriterTest.aDirectoryAcrossMetadataBlocksGetsAnIndex` |
+| The same entries give the same image, listed as mksquashfs -reproducible's | Accepted | `SquashfsWriterInteropTest.theListingMatchesMksquashfs`, `SquashfsWriterTest.theSameEntriesGiveTheSameBytes` |
 
 ## xar
 

@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The SquashFS 4 reader for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only.
+  The SquashFS 4 reader and writer for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

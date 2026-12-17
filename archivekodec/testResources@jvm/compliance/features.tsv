@@ -117,6 +117,15 @@ tar	write-sparse	Write sparse files as pax GNU sparse 1.0
 7z	solid	Solid folders, decoded once
 7z	encryption	AES-256 encrypted folders and headers
 7z	multi-volume	Multi-volume archives (.7z.001, .7z.002, ...) joined through a volume resolver
+7z	write	Write folders of Copy, LZMA and LZMA2 with a CRC per file, from memory, to a RandomAccessSink or entry by entry
+7z	write-solid	Write solid folders split by file count and size, or one folder per file
+7z	write-header-compression	Write LZMA-compressed headers, or plain ones
+7z	write-entries	Write EntrySpecs: empty files and directories, symbolic links, times and attributes, strict about dropped metadata
+7z	write-coders	Write PPMd, bzip2, Deflate and Deflate64 folders through a codec registry
+7z	write-filters	Write Delta and the branch filters, up to three before the compressor
+7z	write-bcj2	Write BCJ2 folders as 7-Zip lays them out
+7z	write-aes	Write AES-256 encrypted folders
+7z	write-header-encryption	Write AES-256 encrypted headers
 ar	gnu	GNU long names through //
 ar	bsd	BSD #1/n names and the symbol index
 ar	coff	COFF long names
@@ -136,6 +145,12 @@ iso9660	multi-extent	Files recorded in several extents
 iso9660	interleaved	Interleaved files
 iso9660	zisofs	zisofs version 1 files (RRIP ZF), decompressed
 iso9660	zisofs2	zisofs version 2 files (ZF version 2 or Z2, zlib), decompressed
+iso9660	write	Write ISO 9660 images at levels 1 to 3, names mapped, unique and sorted
+iso9660	write-rock-ridge	Write Rock Ridge: names, modes, ids, times, symbolic and hard links, devices, FIFOs and sockets
+iso9660	write-joliet	Write Joliet UTF-16 names
+iso9660	write-multi-extent	Write files of 4 GiB or more in several extents
+iso9660	write-el-torito	Write an El Torito no-emulation boot entry, with an optional boot information table
+iso9660	write-zisofs	Write zisofs version 1 files
 udf	file-entries	UDF 1.02 to 2.60 file entries and extended file entries, names, modes, owners and times
 udf	allocation-descriptors	Short, long and extended allocation descriptors, continuations, embedded data and unrecorded extents
 udf	symbolic-links	UDF symbolic links (path components) read as their target
@@ -157,6 +172,13 @@ wim	split	Split WIMs (.swm parts) read through a VolumeResolver from the first p
 squashfs	compressors	gzip, LZMA, LZO, xz, LZ4 and zstd
 squashfs	fragments	Fragments and sparse blocks
 squashfs	special-files	Symbolic links, devices and FIFOs
+squashfs	xattrs	Extended attributes in the user., trusted. and security. namespaces
+squashfs	write-compressors	Write gzip, LZMA, LZO, xz, LZ4 and zstd with mksquashfs's compressor options
+squashfs	write-fragments	Write fragments, holes and duplicate files stored once
+squashfs	write-special-files	Write symbolic and hard links, devices, FIFOs, sockets and owners
+squashfs	write-xattrs	Write extended attributes through the xattr table
+squashfs	write-directory-index	Write directory indexes for directories across metadata blocks
+squashfs	write-reproducible	The same entries give the same image, listed as mksquashfs -reproducible's
 xar	toc	The zlib table of contents and its SHA-1, SHA-256 or MD5 checksum
 xar	encodings	Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members
 xar	checksums	Archived and extracted SHA-1, SHA-256 and MD5 checksums

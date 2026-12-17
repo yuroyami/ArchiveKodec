@@ -58,6 +58,7 @@ public abstract class io/github/yuroyami/archivekodec/codec/lzma/FilterSink : io
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/FilterSink$Companion {
+	public final fun encoderOf (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/lzma/FilterSink;
 	public final fun of (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/lzma/FilterSink;
 	public final fun streams (Ljava/lang/String;)Z
 }
@@ -123,11 +124,17 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaCodecs {
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaMethods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzma/LzmaMethods;
 	public final fun getSEVEN_ZIP_BRANCH ()Ljava/util/Map;
+	public final fun getSEVEN_ZIP_BRANCH_ENCODERS ()Ljava/util/Map;
 	public final fun getSEVEN_ZIP_DELTA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_DELTA_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getSEVEN_ZIP_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getSEVEN_ZIP_LZMA2 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_LZMA2_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
+	public final fun getSEVEN_ZIP_LZMA_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getSQUASHFS_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSQUASHFS_LZMA_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getSQUASHFS_XZ ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSQUASHFS_XZ_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getZIP_LZMA ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getZIP_LZMA_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
@@ -190,7 +197,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/githu
 	public fun getLevels ()Lkotlin/ranges/IntRange;
 }
 
-public abstract class io/github/yuroyami/archivekodec/codec/lzma/XzFilter {
+public abstract class io/github/yuroyami/archivekodec/codec/lzma/XzFilter : io/github/yuroyami/archivekodec/codec/CodecOptions {
 }
 
 public final class io/github/yuroyami/archivekodec/codec/lzma/XzFilter$Branch : io/github/yuroyami/archivekodec/codec/lzma/XzFilter {

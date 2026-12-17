@@ -41,13 +41,13 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | --- | --- | --- |
 | ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees); zstd as method 20 (deprecated) or 93; split archives (`zip -s`: `.z01` ... `.zip`, opened on `.zip`) and byte splits (`.zip.001`, ...) through `ArchiveOpenOptions.volumes` | STORE, DEFLATE and Deflate64; bzip2, LZMA (with the end marker), zstd (93), xz and PPMd through the writer's codec registry |
 | TAR (v7, ustar, GNU, pax) | Yes | ustar; from `EntrySpec`, pax records for long names and links, sizes past 8 GiB, nanosecond times, large ids, owner names and `SCHILY.xattr`, symbolic and hard links, devices, FIFOs and pax GNU sparse 1.0 files |
-| 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once; multi-volume archives (`.7z.001`, ...) through `ArchiveOpenOptions.volumes` | No |
+| 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once; multi-volume archives (`.7z.001`, ...) through `ArchiveOpenOptions.volumes` | Copy, LZMA and LZMA2; PPMd, bzip2, Deflate and Deflate64 through the writer's codec registry; delta and the branch filters (up to three) and BCJ2; solid folders by size and file count (`-ms`), compressed headers (`-mhc`), AES-256 data and header encryption (`-mhe`); empty files and directories, symbolic links, times and attributes, from `EntrySpec` |
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU and BSD, with a symbol index from the symbols you give; GNU thin |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc; from `EntrySpec`, links, devices and FIFOs with inodes and link counts assigned |
-| ISO 9660 (Joliet, Rock Ridge, zisofs) and UDF 1.02 to 2.60 | Multi-extent files; zisofs versions 1 and 2 decompressed; UDF file entries and extended file entries, short, long and extended allocation descriptors, embedded data, physical, sparable, VAT and metadata partitions; bridge images list Rock Ridge, else UDF, else Joliet (`IsoReader(..., udf = false)` lists ISO 9660); symbolic links read as their target | No |
+| ISO 9660 (Joliet, Rock Ridge, zisofs) and UDF 1.02 to 2.60 | Multi-extent files; zisofs versions 1 and 2 decompressed; UDF file entries and extended file entries, short, long and extended allocation descriptors, embedded data, physical, sparable, VAT and metadata partitions; bridge images list Rock Ridge, else UDF, else Joliet (`IsoReader(..., udf = false)` lists ISO 9660); symbolic links read as their target | `IsoWriter`: ISO 9660 levels 1 to 3 (names mapped, made unique and sorted), Rock Ridge 1.10 (long names, modes, ids, times, symbolic and hard links, devices, FIFOs and sockets), Joliet, files of 4 GiB or more in several extents (level 3), an El Torito no-emulation boot entry with an optional boot information table, zisofs version 1 |
 | CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once; cabinet sets (files and folders that span cabinets, data blocks split between them) through `ArchiveOpenOptions.volumes`, from any cabinet of the set | No |
 | WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries; split WIMs (`name.swm`, `name2.swm`, ..., opened on the first part) through `ArchiveOpenOptions.volumes` | No |
-| SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
+| SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed; extended attributes | From `EntrySpec`: gzip, LZMA, LZO, xz (with branch filters), LZ4 (and HC) and zstd with their compressor options, 4 KiB to 1 MiB blocks, fragments, holes, duplicate files stored once, hard and symbolic links, devices, FIFOs, sockets, owners, `user.`, `trusted.` and `security.` extended attributes, directory indexes and the export table; the same entries give the same bytes |
 | XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
 | LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh2-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`, `-pm1-` and `-pm2-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
 | RPM (`.rpm`, `.src.rpm`) | Package formats 3 and 4: the file list from the main header (compressed or old file names, 64-bit sizes), with the header's SHA-256 or SHA-1 checked; cpio payloads (newc, crc and rpm 4.12's stripped `07070X`) compressed with gzip, bzip2, xz, LZMA or zstd, or stored; MD5, SHA-1 and SHA-256 file digests; symbolic and hard links, devices listed; `readEach` reads in one decode | No |
@@ -81,6 +81,8 @@ Refused on read:
   images. Encrypted images, sparse images and bundles, and images without an XML property list
   (before Mac OS X 10.2) are refused. An image whose first chunk is raw data starting with none
   of the bytes the sniffer looks for is not sniffed; name the format `dmg` to open it.
+- SquashFS: extended attributes outside the `user.`, `trusted.` and `security.` namespaces are
+  not listed.
 - HFS+: the journal is not replayed, and the journal files and private folders are not listed.
   `decmpfs` types other than 1, 3, 4, 7, 8, 11 and 12 are listed, but a read fails. Extended
   attributes stored in extents are not read. HFS (Mac OS Standard) volumes are refused.
@@ -188,6 +190,22 @@ Sniffing does not close the source. `open` adds the ZIP footer search, ZIP's fal
 - A BSD `#1/n` name takes the first `n` bytes of the member, and the reader removes them from
   the payload. The BSD symbol index (`__.SYMDEF` and its variants) is skipped when it comes
   first.
+
+### ISO 9660 writing
+
+- `IsoWriter` writes the volume descriptors, path tables and directories first, then each file's
+  data in entry order, to a `RandomAccessSink` or to a `ByteArray`. Volume times come from
+  `IsoWriter.Options.time` (unset: "not specified"), never from a clock.
+- Without Rock Ridge, modes, ids, access and change times, links, devices, FIFOs and sockets are
+  dropped (refused when `strict`), as are names the plain or Joliet tree cannot keep. Owner
+  names, extended attributes, comments and Windows attributes other than hidden are dropped
+  (refused when `strict`) with or without it.
+- Refused: files of 4 GiB or more below level 3, methods other than STORE and zisofs (ZLIB,
+  which needs Rock Ridge), duplicate or invalid names, and a missing or unusable boot image.
+- Directories deeper than eight levels are written in place, not moved to `RR_MOVED`. One boot
+  entry is written. zisofs version 2 is not written. Device numbers with a major or minor of
+  256 or more are recorded as RRIP's high and low words, which Linux, libarchive and xorriso
+  read as one number.
 
 ### LZ4 frames
 

@@ -59,6 +59,10 @@ public class CryptographyKotlinProvider public constructor(
         provider.get(AES.CBC).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)
             .cipher(padding = false).decryptWithIvBlocking(iv, data)
 
+    override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
+        provider.get(AES.CBC).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)
+            .cipher(padding = false).encryptWithIvBlocking(iv, data)
+
     override fun randomBytes(count: Int): ByteArray = CryptographySystem.getDefaultRandom().nextBytes(count)
 
     /** Name the underlying provider. */

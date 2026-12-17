@@ -439,10 +439,15 @@ internal object Xz {
      * One stream with a CRC-64 check, as `xz` writes by default: one block of everything, or
      * blocks of [blockSize] bytes when it is above 0, each with [filters] before LZMA2.
      */
-    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT, filters: List<XzFilter> = emptyList(), blockSize: Int = 0): ByteArray {
+    fun compress(
+        data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT, filters: List<XzFilter> = emptyList(), blockSize: Int = 0,
+        /** Check each block with CRC-32 rather than CRC-64, as SquashFS and the Linux kernel's decoder need. */
+        crc32: Boolean = false,
+    ): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         fun u32(v: Long) { for (i in 0 until 4) out.append((v ushr (8 * i)).toByte()) }
-        val flags = byteArrayOf(0, CHECK_CRC64.toByte())
+        val checkId = if (crc32) CHECK_CRC32 else CHECK_CRC64
+        val flags = byteArrayOf(0, checkId.toByte())
         out.append(MAGIC); out.append(flags); u32(Crc32.of(flags))
 
         // Empty input gets no block at all, as xz writes it.
@@ -451,10 +456,10 @@ internal object Xz {
         var at = 0
         while (at < data.size) {
             val end = minOf(data.size, at + step)
-            records += writeBlock(if (at == 0 && end == data.size) data else data.copyOfRange(at, end), preset, filters, out)
+            records += writeBlock(if (at == 0 && end == data.size) data else data.copyOfRange(at, end), preset, filters, out, crc32)
             at = end
         }
-        out.append(indexAndFooter(records))
+        out.append(indexAndFooter(records, checkId))
         return out.takeByteArray()
     }
 
@@ -480,7 +485,7 @@ internal object Xz {
     }
 
     /** Append one block of [data] to [out]; its index record (unpadded size, uncompressed size). */
-    private fun writeBlock(data: ByteArray, preset: LzmaPreset, filters: List<XzFilter>, out: ByteArrayBuilder): LongArray {
+    private fun writeBlock(data: ByteArray, preset: LzmaPreset, filters: List<XzFilter>, out: ByteArrayBuilder, crc32: Boolean = false): LongArray {
         val dictionary = writerDictionarySize(data.size, preset)
         val header = blockHeader(filters, dictionary)
         out.append(header)
@@ -496,6 +501,11 @@ internal object Xz {
         Lzma2.encode(filtered, dictionary, out, preset = preset)
         val compressed = out.size - dataStart
         while ((out.size - dataStart) % 4 != 0) out.append(0)
+        if (crc32) {
+            val check = Crc32.of(data)
+            for (i in 0 until 4) out.append((check ushr (8 * i)).toByte())
+            return longArrayOf(header.size.toLong() + compressed + 4, data.size.toLong())
+        }
         val check = Crc64.of(data)
         for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
         return longArrayOf(header.size.toLong() + compressed + 8, data.size.toLong())
@@ -515,7 +525,7 @@ internal object Xz {
     }
 
     /** The index of [records], its CRC-32, and the stream footer. */
-    private fun indexAndFooter(records: List<LongArray>): ByteArray {
+    private fun indexAndFooter(records: List<LongArray>, checkId: Int = CHECK_CRC64): ByteArray {
         val index = ByteArrayBuilder(16 + records.size * 8)
         fun varint(v: Long) { var x = v; while (x >= 0x80) { index.append((x or 0x80).toByte()); x = x ushr 7 }; index.append(x.toByte()) }
         index.append(0)
@@ -523,7 +533,7 @@ internal object Xz {
         for (record in records) { varint(record[0]); varint(record[1]) }
         while (index.size % 4 != 0) index.append(0)
         val indexBytes = index.takeByteArray()
-        val backward = byteArrayOf(0, 0, 0, 0, 0, CHECK_CRC64.toByte())
+        val backward = byteArrayOf(0, 0, 0, 0, 0, checkId.toByte())
         val backwardSize = (indexBytes.size + 4) / 4 - 1
         for (i in 0 until 4) backward[i] = (backwardSize ushr (8 * i)).toByte()
         fun le32(v: Long) = ByteArray(4) { (v ushr (8 * it)).toByte() }

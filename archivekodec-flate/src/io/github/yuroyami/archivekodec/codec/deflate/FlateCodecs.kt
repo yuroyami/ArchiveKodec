@@ -35,7 +35,7 @@ public object FlateCodecs {
 
     /**
      * [registry] with this module's codecs and bindings added: DEFLATE and Deflate64 as ZIP methods
-     * 8 and 9 and 7z coders 040108 and 040109, gzip, zlib, and SquashFS's zlib compressor (1). Pass
+     * 8 and 9 and 7z coders 040108 and 040109, gzip, zlib, and SquashFS's zlib compressor (1), for reading and writing. Pass
      * the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`, to read those
      * methods without the core.
      */
@@ -44,5 +44,8 @@ public object FlateCodecs {
         registry.with(DEFLATE, zipMethod = 8).with(DEFLATE64, zipMethod = 9).with(GZIP).with(ZLIB)
             .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
             .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
+            .withMethodEncoder("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE_ENCODER)
+            .withMethodEncoder("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64_ENCODER)
             .withMethod("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB)
+            .withMethodEncoder("squashfs", "1", DeflateMethods.SQUASHFS_ZLIB_ENCODER)
 }

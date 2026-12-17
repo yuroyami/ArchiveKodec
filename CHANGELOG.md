@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `IsoWriter` writes ISO 9660 images (design/stage-6-symmetry.md, step 9) from
+  `EntrySpec` lists: levels 1 to 3, Rock Ridge 1.10 (PX, PN, SL, NM, TF, ZF; SUSP SP, CE and ER),
+  Joliet, files of 4 GiB or more in several extents, an El Torito no-emulation boot entry with
+  an optional boot information table, and zisofs version 1 (`Options.zisofs`, or a ZLIB
+  method per entry). The same entries and options give the same bytes. xorriso 1.5.6, bsdtar
+  3.7.2 and 7-Zip extract what `IsoReader` reads, and isovfy finds no errors.
 - Added: the groundwork of complete writing (design/stage-6-symmetry.md, D1, D2, D4). `MethodEncoder`
   and `CodecRegistry.withMethodEncoder` bind encoders to archive methods, as `MethodDecoder` does
   for decoders. `ZipWriter` and `ZipStreamWriter` write Deflate64 (9) with any registry, and
@@ -18,8 +24,30 @@
   1.0, which GNU tar 1.35 and bsdtar 3.7.2 extract. `ArWriter` writes GNU and BSD symbol indexes
   from `FileSpec.symbols` and GNU thin archives (`writeThin`), which `ar t` and
   `nm --print-armap` read. The 7z module has a BCJ2 encoder, after the LZMA SDK's `Bcj2Enc.c`,
-  byte-identical to the SDK's C encoder; no 7z writer uses it yet. The same input gives the same
+  byte-identical to the SDK's C encoder, which `SevenZipWriter` uses. The same input gives the same
   bytes: no writer reads a clock.
+- Added: a 7z writer (design/stage-6-symmetry.md, step 5). `SevenZipWriter.writeEntries` writes
+  `EntrySpec`s to a `ByteArray` or a `RandomAccessSink`, and `SevenZipStreamWriter` one at a time,
+  as `SevenZipWriteOptions` sets: Copy, LZMA and LZMA2, and PPMd, bzip2, Deflate and Deflate64
+  through the codec registry (`MethodEncoder`s bound with `withMethodEncoder`, D1); up to three
+  delta and branch filters, or BCJ2 laid out as `7z -mf=BCJ2` writes it; solid folders limited by
+  size and file count, or one per file; LZMA-compressed headers; AES-256 for the data and the
+  header (`-mhe`), with the salt and IVs from the `CryptoProvider`, which gains
+  `aesCbcEncrypt`; empty files and directories, symbolic links, times to 100 ns, Windows
+  attributes and Unix modes. 7-Zip 23.01 tests and extracts every combination to the same files
+  (RISC-V needs 7-Zip 24), and libarchive 3.7.2 all but AES, Deflate64 and stacked filters. The
+  same entries and options give the same bytes, encryption aside.
+- Added: a SquashFS writer (design/stage-6-symmetry.md, step 10). `SquashfsWriter.writeEntries`
+  writes SquashFS 4.0 images from `EntrySpec`s, to a `RandomAccessSink` a block at a time or as
+  a `ByteArray`, with gzip, LZMA, LZO, xz (with branch filters), LZ4 (and HC) or zstd and their
+  compressor options as `mksquashfs` writes them, blocks of 4 KiB to 1 MiB, fragments, holes,
+  duplicate files stored once, hard and symbolic links, devices, FIFOs, sockets, owners, `user.`,
+  `trusted.` and `security.` extended attributes, directory indexes and the export table. The
+  encoders are bound as `MethodEncoder`s for `squashfs` 1 to 6 in the flate, lzma, fast and zstd
+  modules (`SquashfsWriter.METHODS`). The same entries give the same bytes, and
+  `unsquashfs -lln` lists an image as it lists `mksquashfs -reproducible`'s of the same tree;
+  `unsquashfs` 4.6.1 and the Linux kernel read every compressor, 7-Zip all but LZ4 and zstd.
+  `SquashfsReader` now lists extended attributes as `ArchiveEntry.xattrs`.
 - Added: two modules, registered in the core's `Formats.REGISTRY` and the sniffer.
   `archivekodec-rpm` reads RPM packages (`RpmReader`, `ArchiveFormat.RPM`): the file list from
   the header, cpio payloads (newc and rpm 4.12's stripped cpio) compressed with gzip, bzip2, xz,

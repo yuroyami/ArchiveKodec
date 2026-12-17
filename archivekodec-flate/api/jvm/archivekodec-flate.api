@@ -89,7 +89,10 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateMethods 
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/DeflateMethods;
 	public final fun getSEVEN_ZIP_DEFLATE ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getSEVEN_ZIP_DEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_DEFLATE64_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
+	public final fun getSEVEN_ZIP_DEFLATE_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getSQUASHFS_ZLIB ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSQUASHFS_ZLIB_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getZIP_DEFLATE64_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }
 

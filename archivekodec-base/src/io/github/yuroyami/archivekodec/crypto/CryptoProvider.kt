@@ -10,9 +10,9 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
  * AES instead, which is faster where the platform has hardware AES.
  *
  * WinZip AES uses [pbkdf2HmacSha1], [hmacSha1], [aesEcbEncrypt] (for its little-endian
- * counter mode) and, when writing, [randomBytes]. 7z AES uses [aesCbcDecrypt]; its key
- * derivation is iterated SHA-256, which the library computes itself. ZipCrypto needs no
- * provider.
+ * counter mode) and, when writing, [randomBytes]. 7z AES uses [aesCbcDecrypt] and, when
+ * writing, [aesCbcEncrypt] and [randomBytes] for its salt and IVs; its key derivation is
+ * iterated SHA-256, which the library computes itself. ZipCrypto needs no provider.
  *
  * Implementations must be thread-safe if shared between readers on different threads.
  * Calling is stable; implementing requires opting in to [ExperimentalArchiveImplementation],
@@ -38,4 +38,25 @@ public interface CryptoProvider {
     /** [count] bytes from a cryptographically secure random generator. */
     public fun randomBytes(count: Int): ByteArray
 
+    /**
+     * AES-CBC encryption of [data], a multiple of 16 bytes, without padding, under [key] (16, 24
+     * or 32 bytes) and the 16-byte [iv]. 7z AES writes with it. The default chains the blocks
+     * itself over [aesEcbEncrypt], one block per call; providers override it with their own CBC.
+     */
+    public fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+        require(iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv.size}" }
+        require(data.size % 16 == 0) { "AES-CBC input must be a multiple of 16 bytes, not ${data.size}" }
+        val out = ByteArray(data.size)
+        val block = iv.copyOf()
+        var offset = 0
+        while (offset < data.size) {
+            for (k in 0 until 16) block[k] = (block[k].toInt() xor data[offset + k].toInt()).toByte()
+            val cipher = aesEcbEncrypt(key, block)
+            cipher.copyInto(out, offset)
+            cipher.copyInto(block)
+            offset += 16
+        }
+        block.fill(0)
+        return out
+    }
 }

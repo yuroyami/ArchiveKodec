@@ -23,7 +23,7 @@ public object PpmdCodecs {
 
     /**
      * [registry] with this module's codecs and bindings added: PPMd as ZIP method 98 and 7z coder
-     * 030401. Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`,
+     * 030401 (for reading and writing). Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`,
      * to read those methods without the core.
      */
     @JvmStatic
@@ -31,4 +31,5 @@ public object PpmdCodecs {
         registry.with(PPMD, zipMethod = 98)
             .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
             .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
+            .withMethodEncoder("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD_ENCODER)
 }

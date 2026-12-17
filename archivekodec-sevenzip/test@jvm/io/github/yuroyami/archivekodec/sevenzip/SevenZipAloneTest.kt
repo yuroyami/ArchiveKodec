@@ -2,10 +2,19 @@ package io.github.yuroyami.archivekodec.sevenzip
 
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
+import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture
+import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -62,6 +71,28 @@ class SevenZipAloneTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun itsWriterRunsAlone() {
+        // LZMA2 under the x86 filter, AES and the header: all within this module and its dependencies.
+        val data = ByteArray(100_000) { (it % 97 + it / 1000).toByte() }
+        val options = SevenZipWriteOptions {
+            methods = listOf(SevenZipCoder.branch(BranchArchitecture.X86), SevenZipCoder.lzma2())
+            password = "pw".toCharArray()
+            encryptHeaders = true
+            keyDerivationPower = 4
+        }
+        val archive = SevenZipWriter.writeEntries(listOf(EntrySpec.directory("d"), EntrySpec.file("d/a", data)), sevenZip = options)
+        SevenZipReader(ByteArrayRandomAccessSource(archive), ArchiveOpenOptions { password = ArchivePasswordProvider.of("pw") }).use { reader ->
+            assertEquals(listOf("d", "d/a"), reader.entries().map { it.name })
+            assertContentEquals(data, reader.read(reader.entries()[1]))
+        }
+        // PPMd lives in another module, which the message names.
+        val missing = assertFailsWith<ArchiveUnsupportedException> {
+            SevenZipWriter.writeEntries(listOf(EntrySpec.file("a", data)), sevenZip = SevenZipWriteOptions { methods = listOf(SevenZipCoder.ppmd()) })
+        }
+        assertTrue("archivekodec-ppmd" in missing.message!!, missing.message)
     }
 
     @Test

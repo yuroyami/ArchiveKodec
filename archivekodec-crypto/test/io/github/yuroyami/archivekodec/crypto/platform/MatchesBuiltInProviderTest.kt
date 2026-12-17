@@ -20,6 +20,7 @@ class MatchesBuiltInProviderTest {
             val iv = random.nextBytes(16)
             assertContentEquals(platform.aesEcbEncrypt(key, data), builtIn.aesEcbEncrypt(key, data))
             assertContentEquals(platform.aesCbcDecrypt(key, iv, data), builtIn.aesCbcDecrypt(key, iv, data))
+            assertContentEquals(platform.aesCbcEncrypt(key, iv, data), builtIn.aesCbcEncrypt(key, iv, data))
         }
     }
 

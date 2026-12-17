@@ -163,6 +163,38 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         return out
     }
 
+    /**
+     * Encrypt [data], a multiple of 16 bytes, in CBC mode with no padding. Each block depends on
+     * the one before it, so blocks go through the rounds one at a time.
+     */
+    public fun encryptCbc(iv: ByteArray, data: ByteArray): ByteArray {
+        require(iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv.size}" }
+        require(data.size % 16 == 0) { "AES-CBC input must be a multiple of 16 bytes, not ${data.size}" }
+        val out = ByteArray(data.size)
+        val q = IntArray(8)
+        // The previous ciphertext block, starting with the IV.
+        var c0 = readLe(iv, 0)
+        var c1 = readLe(iv, 4)
+        var c2 = readLe(iv, 8)
+        var c3 = readLe(iv, 12)
+        var offset = 0
+        while (offset < data.size) {
+            q[0] = readLe(data, offset) xor c0
+            q[2] = readLe(data, offset + 4) xor c1
+            q[4] = readLe(data, offset + 8) xor c2
+            q[6] = readLe(data, offset + 12) xor c3
+            q[1] = 0; q[3] = 0; q[5] = 0; q[7] = 0
+            ortho(q)
+            encryptRounds(q)
+            ortho(q)
+            c0 = q[0]; c1 = q[2]; c2 = q[4]; c3 = q[6]
+            store(q, out, offset, false)
+            offset += 16
+        }
+        q.fill(0)
+        return out
+    }
+
     private fun encryptRounds(q: IntArray) {
         addRoundKey(q, 0)
         for (r in 1 until rounds) {

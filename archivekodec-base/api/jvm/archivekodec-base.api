@@ -549,10 +549,15 @@ public final class io/github/yuroyami/archivekodec/crypto/ArchivePasswordProvide
 
 public abstract interface class io/github/yuroyami/archivekodec/crypto/CryptoProvider {
 	public abstract fun aesCbcDecrypt ([B[B[B)[B
+	public fun aesCbcEncrypt ([B[B[B)[B
 	public abstract fun aesEcbEncrypt ([B[B)[B
 	public abstract fun hmacSha1 ([B[B)[B
 	public abstract fun pbkdf2HmacSha1 ([B[BII)[B
 	public abstract fun randomBytes (I)[B
+}
+
+public final class io/github/yuroyami/archivekodec/crypto/CryptoProvider$DefaultImpls {
+	public static fun aesCbcEncrypt (Lio/github/yuroyami/archivekodec/crypto/CryptoProvider;[B[B[B)[B
 }
 
 public final class io/github/yuroyami/archivekodec/security/ArchiveLimits {

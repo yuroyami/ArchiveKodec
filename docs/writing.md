@@ -1,9 +1,10 @@
 # Writing archives
 
-ArchiveKodec writes ZIP, TAR, ar and cpio. Each writer takes a list of `FileSpec` values, or
+ArchiveKodec writes ZIP, TAR, ar, cpio, [7z](#7z), ISO 9660 and SquashFS. Each writer takes a list of `FileSpec` values, or
 of the format-neutral [`EntrySpec`](#entryspec), and returns the whole archive as one `ByteArray`. For an archive too large for memory, each
-format also has a stream writer: [`ZipStreamWriter`](#large-zip-archives) here, and the TAR, ar
-and cpio ones in [Compression](compression.md#stream-both-sides). A writer is not reachable from the
+format also has a stream writer: [`ZipStreamWriter`](#large-zip-archives) and
+[`SevenZipStreamWriter`](#7z) here, and the TAR, ar and cpio ones in
+[Compression](compression.md#stream-both-sides). A writer is not reachable from the
 `ArchiveKodec` object, so import it directly.
 
 Every `FileSpec` keeps its own copy of the data, so a later change to your array or builder
@@ -34,9 +35,10 @@ val tar = TarWriter.writeEntries(
 )
 ```
 
-`ZipWriter.writeEntries`, `TarWriter.writeEntries`, `ArWriter.writeEntries` and
-`CpioWriter.writeEntries` take a list of them with `ArchiveWriteOptions`, and `ZipStreamWriter.put` and `TarStreamWriter.put` take one at
-a time, reading a source as they go. Each writer's documentation lists what its format cannot
+`ZipWriter.writeEntries`, `TarWriter.writeEntries`, `ArWriter.writeEntries`,
+`CpioWriter.writeEntries`, `SevenZipWriter.writeEntries`, `IsoWriter.writeEntries` and `SquashfsWriter.writeEntries` take a list of them with
+`ArchiveWriteOptions`, and `ZipStreamWriter.put`, `TarStreamWriter.put` and `SevenZipStreamWriter.put` take one at a time,
+reading a source as they go. Each writer's documentation lists what its format cannot
 hold. It drops that metadata, or with `strict = true` throws `ArchiveFormatException` naming
 it, and it refuses a type the format has no record for:
 
@@ -46,9 +48,59 @@ it, and it refuses a type the format has no record for:
 | TAR | all but sockets | Windows attributes, the method |
 | ar | files | owner and group names, access, change and creation times, extended attributes, Windows attributes, the comment, the method |
 | cpio | all | the same as ar |
+| 7z | files, directories, symbolic links | uid, gid, owner and group names, the change time, extended attributes, the comment; times are kept to 100 ns |
+| ISO 9660 | all | owner and group names, extended attributes, Windows attributes other than hidden, the comment; without Rock Ridge also modes, ids, access and change times, links, devices, FIFOs and sockets |
+| SquashFS | all | access, change and creation times, owner and group names, Windows attributes, the comment, the method and options, extended attributes outside `user.`, `trusted.` and `security.`; times are kept to the second |
 
-A sparse file's holes must hold zeros. TAR stores it as pax GNU sparse 1.0; the other formats
-store the zeros.
+A sparse file's holes must hold zeros. TAR stores it as pax GNU sparse 1.0, SquashFS stores
+every block of zeros as a hole whether or not it is listed, and the other formats store the
+zeros.
+
+## 7z
+
+```kotlin
+val archive = SevenZipWriter.writeEntries(
+    entries,
+    ArchiveWriteOptions { codecs = Codecs.REGISTRY },
+    SevenZipWriteOptions {
+        methods = listOf(SevenZipCoder.BCJ2, SevenZipCoder.lzma2())   // filters, then one method
+        solidBlockSize = 64L shl 20                                   // -ms=64m
+        password = secret                                             // AES-256 for the data
+        encryptHeaders = true                                         // and the names (-mhe=on)
+    },
+)
+```
+
+`SevenZipWriter` writes what `7z a` writes: LZMA2 in one solid folder by default, with an
+LZMA-compressed header. `SevenZipWriteOptions` sets the rest:
+
+| Setting | Default | Rule |
+| --- | --- | --- |
+| `methods` | `listOf(SevenZipCoder.lzma2())` | Up to three filters (`delta`, `branch`), then one method: `COPY`, `lzma`, `lzma2`, `ppmd`, `bzip2`, `deflate` or `deflate64`, each with its codec options. `BCJ2` goes first, with one method; its call and jump streams take LZMA and its range coder stream is stored, as `7z -mf=BCJ2` writes them |
+| `solid` | `true` | `false` gives each file its own folder (`-ms=off`) |
+| `solidBlockFiles`, `solidBlockSize` | no limit | A solid folder takes at most this many files, and a file that would take it past this many bytes starts a new one (`-ms=Nf`, `-ms=Nb`) |
+| `compressHeaders` | `true` | `-mhc` |
+| `password`, `encryptHeaders` | none, `false` | AES-256 for every folder, and for the header too with `encryptHeaders` (`-mhe=on`) |
+| `keyDerivationPower` | 19 | 2^19 SHA-256 rounds, as 7-Zip; at most 24 |
+| `crypto` | `BuiltInCryptoProvider` | AES and the random salt and IVs |
+
+LZMA, LZMA2, delta and the branch filters need no registry (`SevenZipWriter.METHODS`). PPMd,
+bzip2, Deflate and Deflate64 need their modules: pass `Codecs.REGISTRY`, or
+`PpmdCodecs.register(SevenZipWriter.METHODS)` and the like, as `ArchiveWriteOptions.codecs`.
+An entry whose `method` is set is written with that method and no filter; consecutive files
+with the same coders share a solid folder, and others never do.
+
+Each entry keeps its name, its modification, creation and access times, its Windows attributes
+and its Unix mode in the high half of the attributes, as p7zip and 7-Zip on Unix store it. A
+symbolic link's data is its target. An empty file or directory has no data stream, and an
+archive with no entries is the 32-byte start header alone, as 7-Zip writes them. A RISC-V
+filter is read by 7-Zip 24 and later. libarchive (`bsdtar`) reads no AES, no Deflate64 and no
+folder with more than one filter before its method.
+
+`SevenZipWriter.writeEntries(entries, sink, ...)` and `SevenZipStreamWriter` write to a
+`RandomAccessSink`: each folder's packed data as it is encoded, then the header, then the
+start header at offset 0, so only the coders' buffers are held. A BCJ2 folder is held whole.
+Encryption aside, the same entries and options give the same bytes.
 
 ## ZIP
 
@@ -233,3 +285,42 @@ regular file with mode octal `0100644`, one link and zero for the rest.
 - Hard links share a device and inode number with `linkCount` above 1. You choose which member
   carries the data, and a group with mixed file types is rejected.
 - Empty names, NUL, malformed Unicode and the name `TRAILER!!!` are rejected.
+
+## SquashFS
+
+`SquashfsWriter` (in `archivekodec-squashfs`) writes a SquashFS 4.0 image from `EntrySpec`s, as
+`mksquashfs -reproducible` would, which `unsquashfs`, the Linux kernel and `SquashfsReader` read.
+It streams to a `RandomAccessSink` (`writeEntries(entries, sink, settings, options)`, returning
+the image size) or returns a `ByteArray`:
+
+```kotlin
+val image = SquashfsWriter.writeEntries(
+    listOf(
+        EntrySpec.directory("./") { mode = 0x1ED },
+        EntrySpec.file("bin/tool", tool) { mode = 0x1ED },
+        EntrySpec.symbolicLink("tool", "bin/tool"),
+        EntrySpec("dev/null") { type = EntryType.CHARACTER_DEVICE; deviceMajor = 1; deviceMinor = 3 },
+    ),
+    SquashfsWriter.Settings {
+        compression = SquashfsWriter.Compression.ZSTD
+        compressorOptions = ZstdOptions { level = 19 }
+        blockSize = 1 shl 20
+    },
+)
+```
+
+`Settings` chooses the compressor (gzip by default; LZMA, LZO, xz, LZ4 and zstd) and its options
+(`DeflateOptions` level, window and strategy; `LzmaOptions` preset and xz branch filters, each
+tried per block as `mksquashfs -Xbcj` does; `Lz4Options` level 3 and up for LZ4 HC;
+`ZstdOptions` level), the block size (a power of two from 4 KiB to 1 MiB, 128 KiB by default),
+the image time (`modificationTime`, 0 by default), and switches for fragments, always-fragments,
+duplicate removal, holes, the export table, compression of data, fragments and metadata, and the
+4 KiB padding a loop device needs. The compressor's encoder comes from the codec registry,
+`ArchiveWriteOptions.codecs` or `SquashfsWriter.METHODS`; a missing one fails with
+`ArchiveUnsupportedException` naming its module. LZO is written as `lzo1x_1` blocks.
+
+Directories are sorted by name and the root takes the metadata of an entry named `./`; parent
+directories that no entry names get mode 0755, owner 0 and time 0. A hard link shares its
+target's inode. Names must be relative, without empty, `.` or `..` components, and each
+component at most 256 bytes.
+

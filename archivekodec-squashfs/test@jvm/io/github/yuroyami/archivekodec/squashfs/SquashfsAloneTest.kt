@@ -2,10 +2,13 @@ package io.github.yuroyami.archivekodec.squashfs
 
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
@@ -58,6 +61,25 @@ class SquashfsAloneTest {
                 } finally {
                     reader.close()
                 }
+            }
+        }
+    }
+
+    @Test
+    fun itsWriterRunsAloneWithEveryCompressor() {
+        // SquashfsWriter.METHODS binds the encoders of the modules this one depends on.
+        val text = (0 until 2000).joinToString("") { "line $it\n" }.encodeToByteArray()
+        for (compression in SquashfsWriter.Compression.entries) {
+            val image = SquashfsWriter.writeEntries(
+                listOf(EntrySpec.file("dir/text.txt", text), EntrySpec.symbolicLink("link", "dir/text.txt")),
+                SquashfsWriter.Settings { this.compression = compression; blockSize = 4096 },
+            )
+            val reader = SquashfsReader(ByteArrayRandomAccessSource(image))
+            try {
+                assertEquals(listOf("dir/", "dir/text.txt", "link"), reader.entries().map { it.name }, compression.name)
+                assertContentEquals(text, reader.read(reader.entries().single { it.name == "dir/text.txt" }), compression.name)
+            } finally {
+                reader.close()
             }
         }
     }

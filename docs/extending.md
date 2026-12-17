@@ -47,7 +47,10 @@ val reader = SevenZipReader(source, ArchiveOpenOptions { this.codecs = codecs })
 ```
 
 A `SevenZipReader` made without a registry decodes 7z's own coders only: Copy, LZMA, LZMA2, the
-branch filters, Delta and AES (`SevenZipReader.METHODS`).
+branch filters, Delta and AES (`SevenZipReader.METHODS`). Writers bind encoders the same way,
+with `withMethodEncoder` and a `MethodEncoder`: `SevenZipWriter` looks a coder up in
+`ArchiveWriteOptions.codecs` and then in `SevenZipWriter.METHODS` (LZMA, LZMA2, Delta and the
+branch filters).
 
 A custom codec must follow the payload framing of its ZIP method, keep its id stable and
 apply the limits that it is given. The reader decrypts and authenticates an encrypted entry

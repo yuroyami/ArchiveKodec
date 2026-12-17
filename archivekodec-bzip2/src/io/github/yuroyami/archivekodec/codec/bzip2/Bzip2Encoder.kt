@@ -56,6 +56,103 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         return out.finish()
     }
 
+    /**
+     * [compress] as a stream, with the same output: one bzip2 stream whatever the input's size,
+     * as 7z's bzip2 coder must be (its decoder reads one stream). The run-length stage looks up
+     * to 254 bytes ahead, so that much input waits for the next write; whole bytes of output are
+     * written to [sink] as blocks finish. Memory is one block and its sort.
+     */
+    internal class SingleStreamSession(private val level: Int, private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) :
+        io.github.yuroyami.archivekodec.codec.EncoderSession {
+        private val maxBlock = level * 100_000 - 19
+        private val block = ByteArray(maxBlock)
+        private var n = 0
+        private var crc = Bzip2Crc()
+        private var combined = 0
+        private val out = BitWriter(64 * 1024)
+        private var pending = ByteArray(64 * 1024)
+        private var filled = 0
+        private var finished = false
+
+        init {
+            require(level in 1..9) { "bzip2 block size level must be in 1..9" }
+            out.bits(8, 'B'.code); out.bits(8, 'Z'.code); out.bits(8, 'h'.code); out.bits(8, '0'.code + level)
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            check(!finished) { "the session is finished" }
+            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
+            var at = offset
+            val end = offset + length
+            while (at < end) {
+                if (filled == pending.size) pending = pending.copyOf(pending.size * 2)
+                val k = minOf(end - at, pending.size - filled)
+                bytes.copyInto(pending, filled, at, at + k)
+                filled += k
+                at += k
+                if (filled >= 32 * 1024) consume(false)
+            }
+        }
+
+        /** Run the run-length stage over the pending input, keeping 254 bytes of lookahead unless [final]. */
+        private fun consume(final: Boolean) {
+            val data = pending
+            val size = filled
+            var pos = 0
+            while (pos < size) {
+                if (!final && size - pos < 255) break
+                if (n >= maxBlock) { endBlock(); continue }
+                val value = data[pos]
+                var run = 1
+                while (run < 255 && pos + run < size && data[pos + run] == value) run++
+                if (run >= 4) {
+                    if (n + 5 > maxBlock) { endBlock(); continue }
+                    block.fill(value, n, n + 4)
+                    block[n + 4] = (run - 4).toByte()
+                    n += 5
+                } else {
+                    run = minOf(run, maxBlock - n)
+                    block.fill(value, n, n + run)
+                    n += run
+                }
+                repeat(run) { crc.update(value.toInt()) }
+                pos += run
+            }
+            data.copyInto(data, 0, pos, size)
+            filled = size - pos
+        }
+
+        private fun endBlock() {
+            val blockCrc = crc.value()
+            combined = (combined shl 1 or (combined ushr 31)) xor blockCrc
+            writeBlock(out, block, n, blockCrc, false)
+            n = 0
+            crc = Bzip2Crc()
+            drain()
+        }
+
+        private fun drain() {
+            val bytes = out.takeWhole()
+            if (bytes.isNotEmpty()) sink.write(bytes, 0, bytes.size)
+        }
+
+        /** bzip2 cannot end a block early without changing the output, so this writes nothing. */
+        override fun flush() {
+            check(!finished) { "the session is finished" }
+        }
+
+        override fun finish() {
+            if (finished) return
+            finished = true
+            consume(true)
+            if (n > 0) endBlock()
+            out.bits(24, 0x177245); out.bits(24, 0x385090)
+            out.bits(32, combined)
+            val bytes = out.finish()
+            sink.write(bytes, 0, bytes.size)
+        }
+    }
+
     private fun writeBlock(out: BitWriter, block: ByteArray, n: Int, crc: Int, randomised: Boolean) {
         val sorted = sortRotations(block, n)
         var origPtr = -1
@@ -262,6 +359,9 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                 out.append((buffer ushr count).toByte())
             }
         }
+
+        /** The whole bytes written so far, leaving the bits of a partial byte. */
+        fun takeWhole(): ByteArray = out.takeByteArray()
 
         fun finish(): ByteArray {
             if (count > 0) out.append((buffer shl (8 - count)).toByte())

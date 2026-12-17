@@ -124,6 +124,8 @@ internal object LzmaAlone {
         preset: LzmaPreset = LzmaPreset.STREAMING,
         /** Write ZIP's LZMA header (method 14) in place of the `.lzma` one. */
         zip: Boolean = false,
+        /** Write no header at all: 7z's LZMA coder, whose properties go in the 7z header. */
+        raw: Boolean = false,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         private val dictionary = preset.dictionarySize
         private val capacity = 2 * dictionary + 2 * STEP + 1024
@@ -139,7 +141,7 @@ internal object LzmaAlone {
                 header[0] = DEFAULT_PROPERTIES.byte.toByte()
                 for (i in 0 until 4) header[1 + i] = (dictionary ushr (8 * i)).toByte()
             }
-            sink.write(header, 0, header.size)
+            if (!raw) sink.write(header, 0, header.size)
         }
 
         override fun write(bytes: ByteArray, offset: Int, length: Int) {

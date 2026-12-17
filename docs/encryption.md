@@ -1,8 +1,7 @@
 # Encrypted archives
 
-The core reads encrypted ZIP, 7z and RAR archives and writes encrypted ZIP archives on every
-platform, with no extra artifact. It has no 7z writer, so it cannot write encrypted 7z. Give
-the reader a password. AES comes from `BuiltInCryptoProvider`, the built-in provider.
+The core reads encrypted ZIP, 7z and RAR archives and writes encrypted ZIP and 7z archives on
+every platform, with no extra artifact. Give the reader a password. AES comes from `BuiltInCryptoProvider`, the built-in provider.
 
 ## Read
 
@@ -52,13 +51,29 @@ val zip = ZipWriter.write(files, ZipEncryption.insecureZipCrypto(password))
 
 Python's `zipfile`, Info-ZIP `unzip` and 7-Zip read the result.
 
+`SevenZipWriter` writes 7z AES-256, as `7z a -p` does, for every folder and, with
+`encryptHeaders`, for the header and so the names (`-mhe=on`):
+
+```kotlin
+val archive = SevenZipWriter.writeEntries(entries, sevenZip = SevenZipWriteOptions {
+    password = "correct horse".toCharArray()
+    encryptHeaders = true
+})
+```
+
+The key is SHA-256 iterated 2^`keyDerivationPower` times (19 by default, as 7-Zip) over a
+16-byte salt and the UTF-16LE password, and each folder gets its own 16-byte IV, all from the
+provider's `randomBytes`. A provider with fixed random bytes makes the output reproducible for
+tests; never ship one. 7z AES has no authentication code, so a wrong password shows only as
+data that fails to decode or to match its CRC.
+
 ## Schemes
 
 | Scheme | Read | Write | Notes |
 | --- | --- | --- | --- |
 | WinZip AES (AE-1 and AE-2; 128, 192 and 256 bits) | Yes | AE-2 | The HMAC-SHA1 tag is checked before decompression. A mismatch throws `ArchiveAuthenticationException` |
 | ZipCrypto | Yes | With `ZipEncryption.insecureZipCrypto` | Broken. `entry.encryption` reports `ZIP_CRYPTO_INSECURE` |
-| 7z AES-256 | Yes, with encrypted headers | No | No authentication, so a wrong password shows as data that fails to decode or to match its CRC |
+| 7z AES-256 | Yes, with encrypted headers | Yes, with encrypted headers | No authentication, so a wrong password shows as data that fails to decode or to match its CRC |
 | PKWARE strong encryption | No | No | Throws `ArchiveUnsupportedException` before any ciphertext is read |
 | RAR 3.x and 4.x AES-128 | Yes, with encrypted headers | No | No password check, so a wrong password shows as data that fails to decode or to match its CRC: `ArchivePasswordException` |
 | RAR5 AES-256 | Yes, with encrypted headers | No | The password check value tells a wrong password from damaged data. Members with RAR5's tweaked checksums have their CRC-32 checked through the HMAC as RAR stores it |

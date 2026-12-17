@@ -22,7 +22,7 @@ the Brotli Authors), and its log2 follows ARM's optimized-routines (MIT, Copyrig
 2018-2024 Arm Limited), whose fused multiply-add build is glibc's log2 on x86-64, the libm
 the reference brotli tool links; the LZMA optimal parser,
 the PPMd var.H encoder and the BCJ2 encoder follow Igor Pavlov's LZMA SDK and 7-Zip, which
-are public domain.
+are public domain; the 7z writer lays out folders and headers as 7-Zip writes them.
 
 The built-in AES (ConstantTimeAes.kt) is an altered Kotlin translation of the
 constant-time AES of BearSSL by Thomas Pornin (aes_ct.c and related files,
@@ -77,6 +77,11 @@ Lh2Decoder.kt.
 The XAR reader (archivekodec-xar) is written from the XAR format as libarchive's
 archive_read_support_format_xar.c (BSD-2-Clause) and Apple's xar describe it, read as a
 description only; no code was taken. Its MD5 is written from RFC 1321.
+
+The SquashFS writer and the reader's extended attributes (archivekodec-squashfs) are written from
+the SquashFS 4.0 layout as the Linux kernel's squashfs documentation and squashfs_fs.h (GPL-2.0)
+describe it, read as a description only, and from images mksquashfs 4.6.1 (squashfs-tools,
+GPL-2.0) writes, inspected as data; no code was taken.
 
 The RPM reader (archivekodec-rpm) is written from the RPM file format and header tags as rpm's
 documentation describes them (rpm is GPL-2.0-or-later), read as a description only; no code was

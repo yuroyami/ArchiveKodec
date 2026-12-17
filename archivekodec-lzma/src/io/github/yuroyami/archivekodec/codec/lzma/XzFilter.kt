@@ -1,12 +1,18 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+
 /**
  * A filter the xz encoder applies before LZMA2, in [LzmaOptions.filters]: [Delta] for samples
  * of a fixed width (audio, images), or [Branch] for executable code, whose relative branch
  * targets it makes absolute so repeated calls look alike. `xz -d` and every xz reader decode
  * them; LZMA, LZMA2 and lzip streams cannot carry them.
+ *
+ * A filter is also the [CodecOptions] of the matching 7z filter coder: the 7z writer's delta
+ * coder takes a [Delta] for its distance, and each branch coder a [Branch] of its architecture
+ * for its start offset.
  */
-public sealed class XzFilter {
+public sealed class XzFilter : CodecOptions {
     /** `xz --delta=dist=N`: each byte stored as its difference from the byte [distance] earlier, 1 to 256. */
     public class Delta(public val distance: Int) : XzFilter() {
         init {

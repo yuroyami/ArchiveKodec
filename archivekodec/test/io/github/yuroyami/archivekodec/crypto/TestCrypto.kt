@@ -63,8 +63,8 @@ internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
         (seed ushr 56).toByte()
     }
 
-    /** AES encryption under a CBC IV, for building test vectors; not part of the provider. */
-    fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+    /** AES-CBC encryption with the table-driven cipher, the reference for the providers' own. */
+    override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
         val schedule = expand(key)
         val out = data.copyOf()
         var previous = iv.copyOf()

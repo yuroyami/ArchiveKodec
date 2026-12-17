@@ -137,7 +137,7 @@ packages = ["archive.zip"]
 dir = "archivekodec-sevenzip"
 pom = "ArchiveKodec 7z"
 jvm = "io.github.yuroyami.archivekodec.sevenzip"
-description = "The 7z reader for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch and delta filters, other coders through a codec registry, and AES-256. kotlin-stdlib only."
+description = "The 7z reader and writer for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch, delta and BCJ2 filters, other coders through a codec registry, and AES-256. kotlin-stdlib only."
 depends = ["archive-api", "lzma", "crypto-builtin"]
 packages = ["archive.sevenzip"]
 
@@ -154,7 +154,7 @@ packages = ["archive.rar", "codec.rar"]
 dir = "archivekodec-iso"
 pom = "ArchiveKodec ISO 9660"
 jvm = "io.github.yuroyami.archivekodec.iso"
-description = "The ISO 9660 and UDF reader for ArchiveKodec, with Joliet and Rock Ridge names and zisofs files. kotlin-stdlib only."
+description = "The ISO 9660 and UDF reader and the ISO 9660 writer for ArchiveKodec, with Joliet and Rock Ridge names, El Torito and zisofs files. kotlin-stdlib only."
 depends = ["archive-api", "flate"]
 packages = ["archive.iso"]
 
@@ -170,7 +170,7 @@ packages = ["archive.cab", "archive.wim", "codec.lzms", "codec.lzx", "codec.quan
 dir = "archivekodec-squashfs"
 pom = "ArchiveKodec SquashFS"
 jvm = "io.github.yuroyami.archivekodec.squashfs"
-description = "The SquashFS 4 reader for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only."
+description = "The SquashFS 4 reader and writer for ArchiveKodec, with gzip, LZMA, xz, LZO, LZ4 and zstd blocks. kotlin-stdlib only."
 depends = ["archive-api", "flate", "lzma", "fast", "zstd"]
 packages = ["archive.squashfs"]
 

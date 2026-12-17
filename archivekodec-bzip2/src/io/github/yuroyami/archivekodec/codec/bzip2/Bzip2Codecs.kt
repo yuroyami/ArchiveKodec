@@ -20,11 +20,12 @@ public object Bzip2Codecs {
 
     /**
      * [registry] with this module's codecs and bindings added: bzip2 as ZIP method 12 and 7z coder
-     * 040202. Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`,
+     * 040202 (for reading and writing). Pass the result as `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`,
      * to read those methods without the core.
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
         registry.with(BZIP2, zipMethod = 12)
             .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
+            .withMethodEncoder("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2_ENCODER)
 }

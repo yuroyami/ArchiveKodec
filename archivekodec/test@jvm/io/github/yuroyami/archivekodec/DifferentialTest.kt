@@ -6,12 +6,20 @@ import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipStreamWriter
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
+import io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -63,6 +71,38 @@ class DifferentialTest {
             "dir/b.bin" to inputs.getValue("random").copyOf(30_000),
             "dir/sub/c.txt" to inputs.getValue("runs").copyOf(70_000),
             "empty.txt" to ByteArray(0),
+        )
+    }
+
+    /** A 7z writer setting for the archivers' matrix, with the gaps of 7-Zip and of libarchive. */
+    private class SevenZipCase(val options: () -> SevenZipWriteOptions, val known7z: String? = null, val knownBsdtar: String? = null)
+
+    private val sevenZipWriters: Map<String, SevenZipCase> by lazy {
+        val noAes = "libarchive reads no 7z AES"
+        fun case(known7z: String? = null, knownBsdtar: String? = null, configure: SevenZipWriteOptions.Builder.() -> Unit) =
+            SevenZipCase({ SevenZipWriteOptions(configure) }, known7z, knownBsdtar)
+        mapOf(
+            "7z lzma2" to case { },
+            "7z copy" to case { methods = listOf(SevenZipCoder.COPY); solid = false; compressHeaders = false },
+            "7z lzma" to case { methods = listOf(SevenZipCoder.lzma()) },
+            "7z ppmd" to case { methods = listOf(SevenZipCoder.ppmd()) },
+            "7z bzip2" to case { methods = listOf(SevenZipCoder.bzip2()) },
+            "7z deflate" to case { methods = listOf(SevenZipCoder.deflate()) },
+            "7z deflate64" to case(knownBsdtar = "libarchive has no Deflate64") { methods = listOf(SevenZipCoder.deflate64()) },
+            "7z delta" to case { methods = listOf(SevenZipCoder.delta(4), SevenZipCoder.lzma2()) },
+            "7z x86" to case { methods = listOf(SevenZipCoder.branch(BranchArchitecture.X86), SevenZipCoder.lzma2()) },
+            "7z arm64" to case { methods = listOf(SevenZipCoder.branch(BranchArchitecture.ARM64), SevenZipCoder.lzma2()) },
+            "7z risc-v" to case(known7z = "7-Zip before 24 has no RISC-V filter", knownBsdtar = "libarchive has no RISC-V filter in 7z") {
+                methods = listOf(SevenZipCoder.branch(BranchArchitecture.RISC_V), SevenZipCoder.lzma2())
+            },
+            "7z x86 delta" to case(knownBsdtar = "libarchive takes at most one filter before the compressor") {
+                methods = listOf(SevenZipCoder.branch(BranchArchitecture.X86), SevenZipCoder.delta(2), SevenZipCoder.lzma2())
+            },
+            "7z bcj2" to case { methods = listOf(SevenZipCoder.BCJ2, SevenZipCoder.lzma2()) },
+            "7z solid by count" to case { solidBlockFiles = 2 },
+            "7z solid by size" to case { solidBlockSize = 60_000 },
+            "7z aes" to case(knownBsdtar = noAes) { password = SEVEN_ZIP_PASSWORD.toCharArray(); keyDerivationPower = 10 },
+            "7z aes headers" to case(knownBsdtar = noAes) { password = SEVEN_ZIP_PASSWORD.toCharArray(); encryptHeaders = true; keyDerivationPower = 10 },
         )
     }
 
@@ -201,7 +241,14 @@ class DifferentialTest {
             "ar with index" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) { symbols = listOf("s_$name") } }) },
             "tar pax" to { TarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "cpio entries" to { CpioWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-        ) + zipMethods.associate { method ->
+            "iso" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "iso joliet level 1" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { level = 1; rockRidge = false }) },
+            "iso zisofs" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { zisofs = true }) },
+        ) + SquashfsWriter.Compression.entries.associate { compression ->
+            "squashfs ${compression.name.lowercase()}" to {
+                SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
+            }
+        } + zipMethods.associate { method ->
             "zip ${method.name.lowercase()}" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data, method) }, Codecs.REGISTRY) }
         } + zipMethods.associate { method ->
             "zip stream ${method.name.lowercase()}" to {
@@ -212,8 +259,20 @@ class DifferentialTest {
                 }
                 out.toByteArray()
             }
-        }
+        } + sevenZipWriters.mapValues { (_, writer) ->
+            { SevenZipWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, ArchiveWriteOptions { codecs = Codecs.REGISTRY }, writer.options()) }
+        } + mapOf(
+            "7z stream" to {
+                val sink = ByteArrayRandomAccessSink()
+                SevenZipStreamWriter(sink, ArchiveWriteOptions { codecs = Codecs.REGISTRY }, SevenZipWriteOptions { solidBlockFiles = 2 }).apply {
+                    for ((name, data) in tree) put(EntrySpec(name) { data(ByteSource.of(data), data.size.toLong()) })
+                    finish()
+                }
+                sink.toByteArray()
+            },
+        )
         val bsdtar = case("bsdtar", "bsdtar -x -f {in} -C {dir}")
+        val xorriso = case("xorriso", "xorriso -osirrox on -indev {in} -extract / {dir}")
         val extractors = mapOf(
             "tar" to listOf(case("GNU tar", "tar -x -f {in} -C {dir}"), bsdtar),
             "cpio" to listOf(script("GNU cpio", "cpio", "cd {dir} && cpio --quiet -i -d < {in}"), bsdtar),
@@ -227,12 +286,28 @@ class DifferentialTest {
             ),
             "tar pax" to listOf(case("GNU tar", "tar -x -f {in} -C {dir}"), bsdtar),
             "cpio entries" to listOf(script("GNU cpio", "cpio", "cd {dir} && cpio --quiet -i -d < {in}"), bsdtar),
-        ) + zipMethods.flatMap { method -> listOf("zip ${method.name.lowercase()}", "zip stream ${method.name.lowercase()}").map { format ->
+            "iso" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}")),
+            "iso joliet level 1" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}")),
+            "iso zisofs" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}", known = "7-Zip lists zisofs files and extracts them compressed")),
+        ) + SquashfsWriter.Compression.entries.associate { compression ->
+            "squashfs ${compression.name.lowercase()}" to listOf(
+                case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),
+                case("7z", "7z x -bd -y -o{dir} {in}", known = when (compression) {
+                    SquashfsWriter.Compression.LZ4, SquashfsWriter.Compression.ZSTD -> "7-Zip 23.01 has no LZ4 or zstd in SquashFS"
+                    else -> null
+                }),
+            )
+        } + zipMethods.flatMap { method -> listOf("zip ${method.name.lowercase()}", "zip stream ${method.name.lowercase()}").map { format ->
             format to listOf(
                 case("7z", "7z x -bd -y -o{dir} {in}", known = if (method == ZipMethod.ZSTD) "7-Zip before 24.05 has no zstd in ZIP" else null),
                 if (method == ZipMethod.DEFLATE64) case("bsdtar", "bsdtar -x -f {in} -C {dir}", known = "libarchive has no Deflate64") else bsdtar,
             )
-        } }
+        } } + sevenZipWriters.mapValues { (_, writer) ->
+            listOf(
+                case("7z", "7z x -bd -y -p$SEVEN_ZIP_PASSWORD -o{dir} {in}", known = writer.known7z),
+                case("bsdtar", "bsdtar -x -f {in} -C {dir}", known = writer.knownBsdtar),
+            )
+        } + mapOf("7z stream" to listOf(case("7z", "7z x -bd -y -o{dir} {in}"), bsdtar))
         for ((format, write) in writers) for (extractor in extractors.getValue(format)) {
             val scratch = createTempDirectory("differential").toFile()
             try {
@@ -419,3 +494,6 @@ class DifferentialTest {
         if (failures.isNotEmpty()) fail("${failures.size} differential cases failed:\n" + failures.joinToString("\n"))
     }
 }
+
+/** The password of the 7z writer's encrypted cases in DifferentialTest. */
+private const val SEVEN_ZIP_PASSWORD = "secret"
