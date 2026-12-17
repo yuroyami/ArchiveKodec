@@ -249,3 +249,7 @@ pipe. Large windows (`lgwin` over 24) stay out, as in issue #154's codec gaps.
   ArchiveKodec / `zstd -N`: -7 0.996, -5 0.990, -3 0.992, -1 0.999, 1 to 15 0.993 to 0.9995,
   16 1.008, 17 1.009, 18 to 22 1.003. Every output decodes with `zstd -d`, frames over 8 MiB
   with `--memory=8MB`. Integer costs only, so the golden table holds on every platform.
+  The speed gate's `zstd.decode` rows on 100 B and 1 KiB of text are 10.9 and 2.8 times the
+  baseline: those blocks now carry Huffman literals and, at 1 KiB, FSE tables, the same layout
+  `zstd -3` gives them (checked block by block), where the old encoder wrote raw literals. The
+  baseline is re-recorded once, in step 8, after every encoder of this stage has landed.
