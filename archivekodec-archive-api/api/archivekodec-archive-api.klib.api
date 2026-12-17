@@ -72,6 +72,12 @@ abstract fun interface io.github.yuroyami.archivekodec.archive/HeaderMatcher { /
     abstract fun matches(kotlin/ByteArray, io.github.yuroyami.archivekodec.archive/RandomAccessSource): kotlin/Boolean // io.github.yuroyami.archivekodec.archive/HeaderMatcher.matches|matches(kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
 }
 
+abstract fun interface io.github.yuroyami.archivekodec.archive/VolumeResolver { // io.github.yuroyami.archivekodec.archive/VolumeResolver|null[0]
+    abstract fun volume(kotlin/Int): io.github.yuroyami.archivekodec.archive/RandomAccessSource? // io.github.yuroyami.archivekodec.archive/VolumeResolver.volume|volume(kotlin.Int){}[0]
+    open fun name(kotlin/Int): kotlin/String // io.github.yuroyami.archivekodec.archive/VolumeResolver.name|name(kotlin.Int){}[0]
+    open fun volumeNamed(kotlin/String): io.github.yuroyami.archivekodec.archive/RandomAccessSource? // io.github.yuroyami.archivekodec.archive/VolumeResolver.volumeNamed|volumeNamed(kotlin.String){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive/ArchiveReader|null[0]
     abstract val format // io.github.yuroyami.archivekodec.archive/ArchiveReader.format|{}format[0]
         abstract fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveReader.format.<get-format>|<get-format>(){}[0]
@@ -116,6 +122,7 @@ final class <#A: kotlin/Any> io.github.yuroyami.archivekodec.archive/ReaderSourc
 
     final fun close() // io.github.yuroyami.archivekodec.archive/ReaderSource.close|close(){}[0]
     final fun metadata(kotlin/Function0<#A>): #A // io.github.yuroyami.archivekodec.archive/ReaderSource.metadata|metadata(kotlin.Function0<1:0>){}[0]
+    final fun replace(kotlin/Function1<io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/RandomAccessSource>) // io.github.yuroyami.archivekodec.archive/ReaderSource.replace|replace(kotlin.Function1<io.github.yuroyami.archivekodec.archive.RandomAccessSource,io.github.yuroyami.archivekodec.archive.RandomAccessSource>){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/ReaderSource.toString|toString(){}[0]
 }
 
@@ -317,6 +324,8 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveFormat { // io.github
             final fun <get-GZIP>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.GZIP.<get-GZIP>|<get-GZIP>(){}[0]
         final val ISO9660 // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.ISO9660|{}ISO9660[0]
             final fun <get-ISO9660>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.ISO9660.<get-ISO9660>|<get-ISO9660>(){}[0]
+        final val LHA // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.LHA|{}LHA[0]
+            final fun <get-LHA>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.LHA.<get-LHA>|<get-LHA>(){}[0]
         final val LZ4 // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.LZ4|{}LZ4[0]
             final fun <get-LZ4>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.LZ4.<get-LZ4>|<get-LZ4>(){}[0]
         final val LZIP // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.LZIP|{}LZIP[0]
@@ -339,6 +348,8 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveFormat { // io.github
             final fun <get-UNKNOWN>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.UNKNOWN.<get-UNKNOWN>|<get-UNKNOWN>(){}[0]
         final val WIM // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.WIM|{}WIM[0]
             final fun <get-WIM>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.WIM.<get-WIM>|<get-WIM>(){}[0]
+        final val XAR // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.XAR|{}XAR[0]
+            final fun <get-XAR>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.XAR.<get-XAR>|<get-XAR>(){}[0]
         final val XZ // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.XZ|{}XZ[0]
             final fun <get-XZ>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.XZ.<get-XZ>|<get-XZ>(){}[0]
         final val ZIP // io.github.yuroyami.archivekodec.archive/ArchiveFormat.Companion.ZIP|{}ZIP[0]
@@ -367,6 +378,8 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions { // io.g
         final fun <get-nameDecoder>(): io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.nameDecoder.<get-nameDecoder>|<get-nameDecoder>(){}[0]
     final val password // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.password|{}password[0]
         final fun <get-password>(): io.github.yuroyami.archivekodec.crypto/ArchivePasswordProvider? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.password.<get-password>|<get-password>(){}[0]
+    final val volumes // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.volumes|{}volumes[0]
+        final fun <get-volumes>(): io.github.yuroyami.archivekodec.archive/VolumeResolver? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.volumes.<get-volumes>|<get-volumes>(){}[0]
 
     final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions.Builder,kotlin.Unit>){}[0]
 
@@ -397,6 +410,9 @@ final class io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions { // io.g
         final var password // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.password|{}password[0]
             final fun <get-password>(): io.github.yuroyami.archivekodec.crypto/ArchivePasswordProvider? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.password.<get-password>|<get-password>(){}[0]
             final fun <set-password>(io.github.yuroyami.archivekodec.crypto/ArchivePasswordProvider?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.password.<set-password>|<set-password>(io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider?){}[0]
+        final var volumes // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.volumes|{}volumes[0]
+            final fun <get-volumes>(): io.github.yuroyami.archivekodec.archive/VolumeResolver? // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.volumes.<get-volumes>|<get-volumes>(){}[0]
+            final fun <set-volumes>(io.github.yuroyami.archivekodec.archive/VolumeResolver?) // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.volumes.<set-volumes>|<set-volumes>(io.github.yuroyami.archivekodec.archive.VolumeResolver?){}[0]
 
         final fun build(): io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions // io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions.Builder.build|build(){}[0]
     }
@@ -447,6 +463,30 @@ final class io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource 
 
     final fun read(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource.read|read(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSource.toString|toString(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive/ConcatenatedSource : io.github.yuroyami.archivekodec.archive/RandomAccessSource { // io.github.yuroyami.archivekodec.archive/ConcatenatedSource|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/VolumeResolver, kotlin/Int = ...) // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.VolumeResolver;kotlin.Int){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/VolumeResolver, kotlin/IntArray) // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.VolumeResolver;kotlin.IntArray){}[0]
+
+    final val size // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.size.<get-size>|<get-size>(){}[0]
+    final val volumeCount // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.volumeCount|{}volumeCount[0]
+        final fun <get-volumeCount>(): kotlin/Int // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.volumeCount.<get-volumeCount>|<get-volumeCount>(){}[0]
+
+    final fun close() // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.close|close(){}[0]
+    final fun read(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.read|read(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.toString|toString(){}[0]
+    final fun volumeIndex(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.volumeIndex|volumeIndex(kotlin.Int){}[0]
+    final fun volumeSize(kotlin/Int): kotlin/Long // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.volumeSize|volumeSize(kotlin.Int){}[0]
+    final fun volumeStart(kotlin/Int): kotlin/Long // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.volumeStart|volumeStart(kotlin.Int){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.Companion|null[0]
+        final const val DEFAULT_MAX_VOLUMES // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.Companion.DEFAULT_MAX_VOLUMES|{}DEFAULT_MAX_VOLUMES[0]
+            final fun <get-DEFAULT_MAX_VOLUMES>(): kotlin/Int // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.Companion.DEFAULT_MAX_VOLUMES.<get-DEFAULT_MAX_VOLUMES>|<get-DEFAULT_MAX_VOLUMES>(){}[0]
+        final const val MAX_OPEN // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.Companion.MAX_OPEN|{}MAX_OPEN[0]
+            final fun <get-MAX_OPEN>(): kotlin/Int // io.github.yuroyami.archivekodec.archive/ConcatenatedSource.Companion.MAX_OPEN.<get-MAX_OPEN>|<get-MAX_OPEN>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.archive/DuplicateNames { // io.github.yuroyami.archivekodec.archive/DuplicateNames|null[0]

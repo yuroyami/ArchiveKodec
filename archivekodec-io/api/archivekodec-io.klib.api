@@ -34,6 +34,16 @@ final class io.github.yuroyami.archivekodec.io/PromptedPasswords : io.github.yur
     final fun password(kotlin/String?): kotlin/CharArray? // io.github.yuroyami.archivekodec.io/PromptedPasswords.password|password(kotlin.String?){}[0]
 }
 
+final class io.github.yuroyami.archivekodec.io/SiblingVolumes : io.github.yuroyami.archivekodec.archive/VolumeResolver { // io.github.yuroyami.archivekodec.io/SiblingVolumes|null[0]
+    constructor <init>(kotlin/String) // io.github.yuroyami.archivekodec.io/SiblingVolumes.<init>|<init>(kotlin.String){}[0]
+
+    final fun name(kotlin/Int): kotlin/String // io.github.yuroyami.archivekodec.io/SiblingVolumes.name|name(kotlin.Int){}[0]
+    final fun path(kotlin/Int): kotlin/String? // io.github.yuroyami.archivekodec.io/SiblingVolumes.path|path(kotlin.Int){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.io/SiblingVolumes.toString|toString(){}[0]
+    final fun volume(kotlin/Int): io.github.yuroyami.archivekodec.archive/RandomAccessSource? // io.github.yuroyami.archivekodec.io/SiblingVolumes.volume|volume(kotlin.Int){}[0]
+    final fun volumeNamed(kotlin/String): io.github.yuroyami.archivekodec.archive/RandomAccessSource? // io.github.yuroyami.archivekodec.io/SiblingVolumes.volumeNamed|volumeNamed(kotlin.String){}[0]
+}
+
 final fun (io.github.yuroyami.archivekodec.codec/Codec).io.github.yuroyami.archivekodec.io/compress(kotlinx.io/RawSource): kotlin/ByteArray // io.github.yuroyami.archivekodec.io/compress|compress@io.github.yuroyami.archivekodec.codec.Codec(kotlinx.io.RawSource){}[0]
 final fun (io.github.yuroyami.archivekodec.codec/Codec).io.github.yuroyami.archivekodec.io/compress(kotlinx.io/RawSource, kotlinx.io/RawSink): kotlin/Long // io.github.yuroyami.archivekodec.io/compress|compress@io.github.yuroyami.archivekodec.codec.Codec(kotlinx.io.RawSource;kotlinx.io.RawSink){}[0]
 final fun (io.github.yuroyami.archivekodec.codec/Codec).io.github.yuroyami.archivekodec.io/decompress(kotlinx.io/RawSource, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.io/decompress|decompress@io.github.yuroyami.archivekodec.codec.Codec(kotlinx.io.RawSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
