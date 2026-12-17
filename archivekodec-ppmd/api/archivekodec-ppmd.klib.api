@@ -6,11 +6,66 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-ppmd>
+final enum class io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore : kotlin/Enum<io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore> { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore|null[0]
+    enum entry CUT_OFF // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.CUT_OFF|null[0]
+    enum entry RESTART // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.RESTART|null[0]
+
+    final val entries // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore> // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore> // io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore.values|values#static(){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats|null[0]
     abstract val cutOffs // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.cutOffs|{}cutOffs[0]
         abstract fun <get-cutOffs>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.cutOffs.<get-cutOffs>|<get-cutOffs>(){}[0]
     abstract val restarts // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.restarts|{}restarts[0]
         abstract fun <get-restarts>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats.restarts.<get-restarts>|<get-restarts>(){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions|null[0]
+    final val level // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.level.<get-level>|<get-level>(){}[0]
+    final val memoryMiB // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.memoryMiB|{}memoryMiB[0]
+        final fun <get-memoryMiB>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.memoryMiB.<get-memoryMiB>|<get-memoryMiB>(){}[0]
+    final val order // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.order|{}order[0]
+        final fun <get-order>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.order.<get-order>|<get-order>(){}[0]
+    final val restore // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.restore|{}restore[0]
+        final fun <get-restore>(): io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.restore.<get-restore>|<get-restore>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.<init>|<init>(){}[0]
+
+        final var level // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
+        final var memoryMiB // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.memoryMiB|{}memoryMiB[0]
+            final fun <get-memoryMiB>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.memoryMiB.<get-memoryMiB>|<get-memoryMiB>(){}[0]
+            final fun <set-memoryMiB>(kotlin/Int?) // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.memoryMiB.<set-memoryMiB>|<set-memoryMiB>(kotlin.Int?){}[0]
+        final var order // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.order|{}order[0]
+            final fun <get-order>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.order.<get-order>|<get-order>(){}[0]
+            final fun <set-order>(kotlin/Int?) // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.order.<set-order>|<set-order>(kotlin.Int?){}[0]
+        final var restore // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.restore|{}restore[0]
+            final fun <get-restore>(): io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore? // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.restore.<get-restore>|<get-restore>(){}[0]
+            final fun <set-restore>(io.github.yuroyami.archivekodec.codec.ppmd/PpmdRestore?) // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.restore.<set-restore>|<set-restore>(io.github.yuroyami.archivekodec.codec.ppmd.PpmdRestore?){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val LEVELS // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion.LEVELS|{}LEVELS[0]
+            final fun <get-LEVELS>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion.LEVELS.<get-LEVELS>|<get-LEVELS>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions // io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions.Builder,kotlin.Unit>){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.codec.ppmd/RarPpmd { // io.github.yuroyami.archivekodec.codec.ppmd/RarPpmd|null[0]
@@ -24,7 +79,9 @@ final class io.github.yuroyami.archivekodec.codec.ppmd/RarPpmdCoder { // io.gith
 }
 
 final object io.github.yuroyami.archivekodec.codec.ppmd/Ppmd7z { // io.github.yuroyami.archivekodec.codec.ppmd/Ppmd7z|null[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/Ppmd7z.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions){}[0]
     final fun decompress(kotlin/ByteArray, kotlin/ByteArray, kotlin/Long, io.github.yuroyami.archivekodec.security/ArchiveLimits, kotlin/Function1<io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats, kotlin/Unit>? = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/Ppmd7z.decompress|decompress(kotlin.ByteArray;kotlin.ByteArray;kotlin.Long;io.github.yuroyami.archivekodec.security.ArchiveLimits;kotlin.Function1<io.github.yuroyami.archivekodec.codec.ppmd.PpmdModelStats,kotlin.Unit>?){}[0]
+    final fun properties(io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions, kotlin/Long): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/Ppmd7z.properties|properties(io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions;kotlin.Long){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdCodec|null[0]
@@ -65,6 +122,7 @@ final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdMethods { // io.gith
 
 final object io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip { // io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip|null[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec.ppmd/PpmdOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits, kotlin/Long? = ...): kotlin/Long // io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits;kotlin.Long?){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits, kotlin/Long? = ..., kotlin/Function1<io.github.yuroyami.archivekodec.codec.ppmd/PpmdModelStats, kotlin/Unit>? = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.ppmd/PpmdZip.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits;kotlin.Long?;kotlin.Function1<io.github.yuroyami.archivekodec.codec.ppmd.PpmdModelStats,kotlin.Unit>?){}[0]
 
