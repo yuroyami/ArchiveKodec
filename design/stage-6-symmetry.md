@@ -345,4 +345,16 @@ and D5 (the reference tool reads it in the differential lane).
   `fsck.hfsplus -n -f` accepts every option at block sizes of 512 bytes to 64 KiB and a
   20 000-file catalog of three levels; 7-Zip extracts the files (but for hard links, which it
   leaves empty) in the interop test and the differential lane.
-- Left: step 13f (the DMG writer) and step 14, close.
+- Step 13f is done: `DmgWriter.writeVolume(entries)` and `writeImage(bytes)`, to a `ByteArray`
+  or a `ByteSink`, streaming one chunk at a time through the HFS+ writer's sink. The GPT layout
+  is the protective MBR, the primary GPT header and table, free sectors to 40, the volume, and
+  the backup table and header, each a `blkx` partition named as `hdiutil` names them; GUIDs and
+  the `koly` segment ID are derived from the content. Chunks are zlib, bzip2, LZFSE or raw, zero
+  fill for zeros (and `ignore` for the free sectors). LZMA (`ULMO`) was dropped from the plan's
+  list in effect: no reference describes its stream, 7-Zip 23.01 refuses chunk type 0x80000008
+  and `dmg2img` 1.6.7 skips it silently, so nothing could check it. `dmg2img` converts zlib,
+  bzip2 and raw images to disks whose GPT 7-Zip lists and whose volume `fsck.hfsplus` accepts
+  (the packaged `dmg2img` skips LZFSE chunks as it does `lzfse`-made ones); 7-Zip extracts the
+  files of every compression, in the interop test and the differential lane. No `hdiutil` was
+  available, so the layout follows the format notes, not a macOS-made image.
+- Left: step 14, close.

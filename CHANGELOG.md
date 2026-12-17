@@ -2,6 +2,15 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `DmgWriter` writes Apple disk images (design/stage-6-symmetry.md, step 13f) as
+  `hdiutil create` lays them out: `writeVolume` puts an `HfsWriter` volume in a GUID partition
+  table (protective MBR, both GPTs, the volume from sector 40) or alone, and `writeImage` wraps
+  raw bytes as one partition. Chunks of 1 MiB (512 B to 16 MiB) are compressed with zlib (the
+  default), bzip2 or LZFSE, or stored, raw when compression does not shrink them and zero fill
+  when they are zeros; each partition's `mish` block carries its CRC-32 and the `koly` trailer
+  the data fork's and the master CRC-32. It streams, holding one chunk, and derives GUIDs and
+  the segment ID from the content. `dmg2img` and 7-Zip read the images, and `fsck.hfsplus`
+  accepts the volume `dmg2img` unpacks.
 - Added: `HfsWriter` writes HFS+ and HFSX volume images (design/stage-6-symmetry.md, step 13e)
   from `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, in one pass that reads each entry's
   data once: the volume header and its alternate, the allocation file, the catalog B-tree (of

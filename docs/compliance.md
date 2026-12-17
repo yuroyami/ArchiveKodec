@@ -45,7 +45,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [xar](#xar) | 6 | 0 | 0 |
 | [lha](#lha) | 9 | 1 | 0 |
 | [rpm](#rpm) | 6 | 1 | 0 |
-| [dmg](#dmg) | 3 | 1 | 0 |
+| [dmg](#dmg) | 4 | 1 | 0 |
 | [hfs](#hfs) | 8 | 2 | 0 |
 | [rar](#rar) | 7 | 0 | 0 |
 | [sniff](#sniff) | 6 | 0 | 0 |
@@ -468,6 +468,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Partitions listed as raw images, with their CRC-32 | Accepted | `DmgInteropTest.imagesConvertAsDmg2imgAndExtractAs7z`, `DmgReaderTest.apfsPartitionsAreOnlyListedAsImages`, `DmgReaderTest.imagesWithoutHfsListTheirPartitions` |
 | The files of an HFS+ or HFSX partition | Accepted | `DmgInteropTest.imagesConvertAsDmg2imgAndExtractAs7z`, `DmgReaderTest.everyChunkTypeReadsTheSameVolume` |
 | Images without an XML property list | Refused | `DmgReaderTest.imagesWithoutAPropertyListAreRefused` |
+| Write disk images: an HFS+ volume in a GUID partition table or alone, or raw bytes; zlib, bzip2, LZFSE or uncompressed chunks with CRC-32s | Accepted | `DmgWriterInteropTest.dmg2imgConvertsAndTheDiskChecks`, `DmgWriterInteropTest.sevenZipExtractsTheFiles`, `DmgWriterTest.eachCompressionAndLayoutReadsBack`, and 3 more |
 
 ## hfs
 

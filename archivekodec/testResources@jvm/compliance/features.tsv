@@ -227,6 +227,7 @@ dmg	chunks	Zero, raw, ADC, zlib, bzip2, LZFSE and LZMA (xz) chunks
 dmg	partitions	Partitions listed as raw images, with their CRC-32
 dmg	hfs	The files of an HFS+ or HFSX partition
 dmg	legacy	Images without an XML property list
+dmg	write	Write disk images: an HFS+ volume in a GUID partition table or alone, or raw bytes; zlib, bzip2, LZFSE or uncompressed chunks with CRC-32s
 hfs	catalog	The catalog B-tree: folders, files, Unix modes, owners and dates
 hfs	extents	Forks of more than eight extents (extents overflow file)
 hfs	links	Hard links (iNode files), symbolic links

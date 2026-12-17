@@ -7,6 +7,8 @@ import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
+import io.github.yuroyami.archivekodec.archive.dmg.DmgWriter
+import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
 import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
@@ -276,6 +278,9 @@ class DifferentialTest {
             "rpm zstd" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.ZSTD; level = 3 }) },
             "hfs+" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "hfsx" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, HfsWriter.Options { caseSensitive = true; blockSize = 512 }) },
+            "dmg zlib" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "dmg bzip2" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, dmgOptions = DmgWriter.Options { compression = CodecId.BZIP2 }) },
+            "dmg lzfse" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, dmgOptions = DmgWriter.Options { compression = Lzfse.ID; layout = DmgWriter.Layout.NONE }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -332,7 +337,7 @@ class DifferentialTest {
             listOf(script("lhasa", "lha", "cd {dir} && lha xq {in}"), bsdtar, case("7z", "7z x -bd -y -o{dir} {in}"))
         } + listOf("rpm gzip", "rpm xz", "rpm zstd").associateWith {
             listOf(script("rpm2cpio", "rpm2cpio", "cd {dir} && rpm2cpio {in} | cpio -idm --quiet"), bsdtar)
-        } + listOf("hfs+", "hfsx").associateWith {
+        } + listOf("hfs+", "hfsx", "dmg zlib", "dmg bzip2", "dmg lzfse").associateWith {
             // 7-Zip extracts into a folder named after the volume.
             listOf(script("7z", "7z", "cd {dir} && 7z x -bd -y -o.volume {in} > /dev/null && mv .volume/Untitled/* . && rm -r .volume"))
         } + SquashfsWriter.Compression.entries.associate { compression ->

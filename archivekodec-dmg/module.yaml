@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The Apple disk image (UDIF .dmg) reader for ArchiveKodec: zero, raw, ADC, zlib, bzip2, LZFSE and LZMA chunks, the partition images, and the files of HFS+ partitions and plain HFS+ images; and the HFS+ and HFSX volume writer. kotlin-stdlib only.
+  The Apple disk image (UDIF .dmg) reader for ArchiveKodec: zero, raw, ADC, zlib, bzip2, LZFSE and LZMA chunks, the partition images, and the files of HFS+ partitions and plain HFS+ images; and the HFS+ and HFSX volume and DMG writers. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

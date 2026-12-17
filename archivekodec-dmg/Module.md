@@ -11,3 +11,5 @@ read. It needs `archivekodec-archive-api`, `archivekodec-flate`, `archivekodec-b
 `HfsWriter` writes HFS+ and HFSX volume images: folders, files, resource forks, hard and
 symbolic links, devices, modes, owners, dates and inline extended attributes, with names
 decomposed and ordered as macOS does. `fsck.hfsplus` accepts them and 7-Zip extracts them.
+`DmgWriter` puts such a volume, or any raw image, in a UDIF disk image of zlib, bzip2, LZFSE or
+uncompressed chunks, in a GUID partition table or alone, as `hdiutil create` does.
