@@ -6,7 +6,34 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-zstd>
+final class io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary { // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary|null[0]
+    final val contentSize // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.contentSize|{}contentSize[0]
+        final fun <get-contentSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.contentSize.<get-contentSize>|<get-contentSize>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.id|{}id[0]
+        final fun <get-id>(): kotlin/Long // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.id.<get-id>|<get-id>(){}[0]
+    final val isRawContent // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.isRawContent|{}isRawContent[0]
+        final fun <get-isRawContent>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.isRawContent.<get-isRawContent>|<get-isRawContent>(){}[0]
+    final val size // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.size|{}size[0]
+        final fun <get-size>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.size.<get-size>|<get-size>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.hashCode|hashCode(){}[0]
+    final fun toByteArray(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.toByteArray|toByteArray(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion|null[0]
+        final const val DEFAULT_CAPACITY // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion.DEFAULT_CAPACITY|{}DEFAULT_CAPACITY[0]
+            final fun <get-DEFAULT_CAPACITY>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion.DEFAULT_CAPACITY.<get-DEFAULT_CAPACITY>|<get-DEFAULT_CAPACITY>(){}[0]
+
+        final fun of(kotlin/ByteArray): io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion.of|of(kotlin.ByteArray){}[0]
+        final fun raw(kotlin/ByteArray): io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion.raw|raw(kotlin.ByteArray){}[0]
+        final fun train(kotlin.collections/List<kotlin/ByteArray>, kotlin/Int = ...): io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary // io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary.Companion.train|train(kotlin.collections.List<kotlin.ByteArray>;kotlin.Int){}[0]
+    }
+}
+
 final class io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions|null[0]
+    final val dictionary // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.dictionary|{}dictionary[0]
+        final fun <get-dictionary>(): io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary? // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.dictionary.<get-dictionary>|<get-dictionary>(){}[0]
     final val level // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.level|{}level[0]
         final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.level.<get-level>|<get-level>(){}[0]
     final val longDistance // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.longDistance|{}longDistance[0]
@@ -20,6 +47,9 @@ final class io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions : io.github.y
     final class Builder { // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder|null[0]
         constructor <init>() // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.<init>|<init>(){}[0]
 
+        final var dictionary // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.dictionary|{}dictionary[0]
+            final fun <get-dictionary>(): io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary? // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.dictionary.<get-dictionary>|<get-dictionary>(){}[0]
+            final fun <set-dictionary>(io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary?) // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.dictionary.<set-dictionary>|<set-dictionary>(io.github.yuroyami.archivekodec.codec.zstd.ZstdDictionary?){}[0]
         final var level // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level|{}level[0]
             final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level.<get-level>|<get-level>(){}[0]
             final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.zstd/ZstdOptions.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
@@ -66,6 +96,7 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.githu
     final val ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD|{}ZSTD[0]
         final fun <get-ZSTD>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.ZSTD.<get-ZSTD>|<get-ZSTD>(){}[0]
 
+    final fun decoder(kotlin/Array<out io.github.yuroyami.archivekodec.codec.zstd/ZstdDictionary>...): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.decoder|decoder(kotlin.Array<out|io.github.yuroyami.archivekodec.codec.zstd.ZstdDictionary>...){}[0]
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 

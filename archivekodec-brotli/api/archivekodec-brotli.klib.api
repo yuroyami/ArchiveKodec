@@ -6,6 +6,25 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-brotli>
+final class io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter { // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter|null[0]
+    constructor <init>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.<init>|<init>(kotlin.Int){}[0]
+
+    final var pos // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.pos|{}pos[0]
+        final fun <get-pos>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.pos.<get-pos>|<get-pos>(){}[0]
+        final fun <set-pos>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.pos.<set-pos>|<set-pos>(kotlin.Int){}[0]
+    final var storage // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.storage|{}storage[0]
+        final fun <get-storage>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.storage.<get-storage>|<get-storage>(){}[0]
+
+    final fun byteAt(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.byteAt|byteAt(kotlin.Int){}[0]
+    final fun copyBytes(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.copyBytes|copyBytes(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final fun jumpToByteBoundary() // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.jumpToByteBoundary|jumpToByteBoundary(){}[0]
+    final fun prepareStorage() // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.prepareStorage|prepareStorage(){}[0]
+    final fun rewind(kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.rewind|rewind(kotlin.Int){}[0]
+    final fun updateBits(kotlin/Int, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.updateBits|updateBits(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun writeBits(kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.writeBits|writeBits(kotlin.Int;kotlin.Int){}[0]
+    final fun writeBits(kotlin/Int, kotlin/Long) // io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter.writeBits|writeBits(kotlin.Int;kotlin.Long){}[0]
+}
+
 final class io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions|null[0]
     final val quality // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.quality|{}quality[0]
         final fun <get-quality>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.quality.<get-quality>|<get-quality>(){}[0]
@@ -42,6 +61,26 @@ final class io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions : io.gith
     }
 }
 
+final class io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool { // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool|null[0]
+    constructor <init>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.<init>|<init>(kotlin.Int){}[0]
+
+    final val count // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.count|{}count[0]
+        final fun <get-count>(): kotlin/LongArray // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.count.<get-count>|<get-count>(){}[0]
+    final val left // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.left|{}left[0]
+        final fun <get-left>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.left.<get-left>|<get-left>(){}[0]
+    final val rightOrValue // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.rightOrValue|{}rightOrValue[0]
+        final fun <get-rightOrValue>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.rightOrValue.<get-rightOrValue>|<get-rightOrValue>(){}[0]
+
+    final fun copy(kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.copy|copy(kotlin.Int;kotlin.Int){}[0]
+    final fun init(kotlin/Int, kotlin/Long, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool.init|init(kotlin.Int;kotlin.Long;kotlin.Int;kotlin.Int){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliBytes { // io.github.yuroyami.archivekodec.codec.brotli/BrotliBytes|null[0]
+    final fun findMatchLengthWithLimit(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliBytes.findMatchLengthWithLimit|findMatchLengthWithLimit(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun load32(kotlin/ByteArray, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliBytes.load32|load32(kotlin.ByteArray;kotlin.Int){}[0]
+    final fun load64(kotlin/ByteArray, kotlin/Int): kotlin/Long // io.github.yuroyami.archivekodec.codec.brotli/BrotliBytes.load64|load64(kotlin.ByteArray;kotlin.Int){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec|null[0]
     final val decoding // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decoding|{}decoding[0]
         final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
@@ -69,4 +108,129 @@ final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs { // io.g
         final fun <get-BROTLI>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.BROTLI.<get-BROTLI>|<get-BROTLI>(){}[0]
 
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor { // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor|null[0]
+    final const val FILE_BUFFER_SIZE // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FILE_BUFFER_SIZE|{}FILE_BUFFER_SIZE[0]
+        final fun <get-FILE_BUFFER_SIZE>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FILE_BUFFER_SIZE.<get-FILE_BUFFER_SIZE>|<get-FILE_BUFFER_SIZE>(){}[0]
+    final const val FINISH // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FINISH|{}FINISH[0]
+        final fun <get-FINISH>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FINISH.<get-FINISH>|<get-FINISH>(){}[0]
+    final const val FLUSH // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FLUSH|{}FLUSH[0]
+        final fun <get-FLUSH>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.FLUSH.<get-FLUSH>|<get-FLUSH>(){}[0]
+    final const val PROCESS // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.PROCESS|{}PROCESS[0]
+        final fun <get-PROCESS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.PROCESS.<get-PROCESS>|<get-PROCESS>(){}[0]
+    final const val SESSION_WINDOW // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.SESSION_WINDOW|{}SESSION_WINDOW[0]
+        final fun <get-SESSION_WINDOW>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.SESSION_WINDOW.<get-SESSION_WINDOW>|<get-SESSION_WINDOW>(){}[0]
+
+    final fun compress(kotlin/ByteArray, kotlin/Int, kotlin/Int? = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.compress|compress(kotlin.ByteArray;kotlin.Int;kotlin.Int?){}[0]
+    final fun windowBitsFor(kotlin/Long): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.windowBitsFor|windowBitsFor(kotlin.Long){}[0]
+
+    final class Session : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.Session|null[0]
+        constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.Session.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink;kotlin.Int;kotlin.Int){}[0]
+
+        final fun finish() // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.Session.finish|finish(){}[0]
+        final fun flush() // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.Session.flush|flush(){}[0]
+        final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliCompressor.Session.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    }
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants { // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants|null[0]
+    final const val CODE_LENGTH_CODES // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CODE_LENGTH_CODES|{}CODE_LENGTH_CODES[0]
+        final fun <get-CODE_LENGTH_CODES>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CODE_LENGTH_CODES.<get-CODE_LENGTH_CODES>|<get-CODE_LENGTH_CODES>(){}[0]
+    final const val CONTEXT_LSB6 // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_LSB6|{}CONTEXT_LSB6[0]
+        final fun <get-CONTEXT_LSB6>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_LSB6.<get-CONTEXT_LSB6>|<get-CONTEXT_LSB6>(){}[0]
+    final const val CONTEXT_MSB6 // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_MSB6|{}CONTEXT_MSB6[0]
+        final fun <get-CONTEXT_MSB6>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_MSB6.<get-CONTEXT_MSB6>|<get-CONTEXT_MSB6>(){}[0]
+    final const val CONTEXT_SIGNED // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_SIGNED|{}CONTEXT_SIGNED[0]
+        final fun <get-CONTEXT_SIGNED>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_SIGNED.<get-CONTEXT_SIGNED>|<get-CONTEXT_SIGNED>(){}[0]
+    final const val CONTEXT_UTF8 // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_UTF8|{}CONTEXT_UTF8[0]
+        final fun <get-CONTEXT_UTF8>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.CONTEXT_UTF8.<get-CONTEXT_UTF8>|<get-CONTEXT_UTF8>(){}[0]
+    final const val DISTANCE_CONTEXT_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.DISTANCE_CONTEXT_BITS|{}DISTANCE_CONTEXT_BITS[0]
+        final fun <get-DISTANCE_CONTEXT_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.DISTANCE_CONTEXT_BITS.<get-DISTANCE_CONTEXT_BITS>|<get-DISTANCE_CONTEXT_BITS>(){}[0]
+    final const val INITIAL_REPEATED_CODE_LENGTH // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.INITIAL_REPEATED_CODE_LENGTH|{}INITIAL_REPEATED_CODE_LENGTH[0]
+        final fun <get-INITIAL_REPEATED_CODE_LENGTH>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.INITIAL_REPEATED_CODE_LENGTH.<get-INITIAL_REPEATED_CODE_LENGTH>|<get-INITIAL_REPEATED_CODE_LENGTH>(){}[0]
+    final const val LARGE_MAX_DISTANCE_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.LARGE_MAX_DISTANCE_BITS|{}LARGE_MAX_DISTANCE_BITS[0]
+        final fun <get-LARGE_MAX_DISTANCE_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.LARGE_MAX_DISTANCE_BITS.<get-LARGE_MAX_DISTANCE_BITS>|<get-LARGE_MAX_DISTANCE_BITS>(){}[0]
+    final const val LITERAL_CONTEXT_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.LITERAL_CONTEXT_BITS|{}LITERAL_CONTEXT_BITS[0]
+        final fun <get-LITERAL_CONTEXT_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.LITERAL_CONTEXT_BITS.<get-LITERAL_CONTEXT_BITS>|<get-LITERAL_CONTEXT_BITS>(){}[0]
+    final const val MAX_BLOCK_TYPE_SYMBOLS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_BLOCK_TYPE_SYMBOLS|{}MAX_BLOCK_TYPE_SYMBOLS[0]
+        final fun <get-MAX_BLOCK_TYPE_SYMBOLS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_BLOCK_TYPE_SYMBOLS.<get-MAX_BLOCK_TYPE_SYMBOLS>|<get-MAX_BLOCK_TYPE_SYMBOLS>(){}[0]
+    final const val MAX_CONTEXT_MAP_SYMBOLS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_CONTEXT_MAP_SYMBOLS|{}MAX_CONTEXT_MAP_SYMBOLS[0]
+        final fun <get-MAX_CONTEXT_MAP_SYMBOLS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_CONTEXT_MAP_SYMBOLS.<get-MAX_CONTEXT_MAP_SYMBOLS>|<get-MAX_CONTEXT_MAP_SYMBOLS>(){}[0]
+    final const val MAX_DISTANCE // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_DISTANCE|{}MAX_DISTANCE[0]
+        final fun <get-MAX_DISTANCE>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_DISTANCE.<get-MAX_DISTANCE>|<get-MAX_DISTANCE>(){}[0]
+    final const val MAX_DISTANCE_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_DISTANCE_BITS|{}MAX_DISTANCE_BITS[0]
+        final fun <get-MAX_DISTANCE_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_DISTANCE_BITS.<get-MAX_DISTANCE_BITS>|<get-MAX_DISTANCE_BITS>(){}[0]
+    final const val MAX_NDIRECT // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NDIRECT|{}MAX_NDIRECT[0]
+        final fun <get-MAX_NDIRECT>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NDIRECT.<get-MAX_NDIRECT>|<get-MAX_NDIRECT>(){}[0]
+    final const val MAX_NPOSTFIX // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NPOSTFIX|{}MAX_NPOSTFIX[0]
+        final fun <get-MAX_NPOSTFIX>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NPOSTFIX.<get-MAX_NPOSTFIX>|<get-MAX_NPOSTFIX>(){}[0]
+    final const val MAX_NUMBER_OF_BLOCK_TYPES // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NUMBER_OF_BLOCK_TYPES|{}MAX_NUMBER_OF_BLOCK_TYPES[0]
+        final fun <get-MAX_NUMBER_OF_BLOCK_TYPES>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_NUMBER_OF_BLOCK_TYPES.<get-MAX_NUMBER_OF_BLOCK_TYPES>|<get-MAX_NUMBER_OF_BLOCK_TYPES>(){}[0]
+    final const val MAX_WINDOW_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_WINDOW_BITS|{}MAX_WINDOW_BITS[0]
+        final fun <get-MAX_WINDOW_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MAX_WINDOW_BITS.<get-MAX_WINDOW_BITS>|<get-MAX_WINDOW_BITS>(){}[0]
+    final const val MIN_WINDOW_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MIN_WINDOW_BITS|{}MIN_WINDOW_BITS[0]
+        final fun <get-MIN_WINDOW_BITS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.MIN_WINDOW_BITS.<get-MIN_WINDOW_BITS>|<get-MIN_WINDOW_BITS>(){}[0]
+    final const val NUM_BLOCK_LEN_SYMBOLS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_BLOCK_LEN_SYMBOLS|{}NUM_BLOCK_LEN_SYMBOLS[0]
+        final fun <get-NUM_BLOCK_LEN_SYMBOLS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_BLOCK_LEN_SYMBOLS.<get-NUM_BLOCK_LEN_SYMBOLS>|<get-NUM_BLOCK_LEN_SYMBOLS>(){}[0]
+    final const val NUM_COMMAND_SYMBOLS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_COMMAND_SYMBOLS|{}NUM_COMMAND_SYMBOLS[0]
+        final fun <get-NUM_COMMAND_SYMBOLS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_COMMAND_SYMBOLS.<get-NUM_COMMAND_SYMBOLS>|<get-NUM_COMMAND_SYMBOLS>(){}[0]
+    final const val NUM_DISTANCE_SHORT_CODES // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_DISTANCE_SHORT_CODES|{}NUM_DISTANCE_SHORT_CODES[0]
+        final fun <get-NUM_DISTANCE_SHORT_CODES>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_DISTANCE_SHORT_CODES.<get-NUM_DISTANCE_SHORT_CODES>|<get-NUM_DISTANCE_SHORT_CODES>(){}[0]
+    final const val NUM_LITERAL_SYMBOLS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_LITERAL_SYMBOLS|{}NUM_LITERAL_SYMBOLS[0]
+        final fun <get-NUM_LITERAL_SYMBOLS>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.NUM_LITERAL_SYMBOLS.<get-NUM_LITERAL_SYMBOLS>|<get-NUM_LITERAL_SYMBOLS>(){}[0]
+    final const val REPEAT_PREVIOUS_CODE_LENGTH // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.REPEAT_PREVIOUS_CODE_LENGTH|{}REPEAT_PREVIOUS_CODE_LENGTH[0]
+        final fun <get-REPEAT_PREVIOUS_CODE_LENGTH>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.REPEAT_PREVIOUS_CODE_LENGTH.<get-REPEAT_PREVIOUS_CODE_LENGTH>|<get-REPEAT_PREVIOUS_CODE_LENGTH>(){}[0]
+    final const val REPEAT_ZERO_CODE_LENGTH // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.REPEAT_ZERO_CODE_LENGTH|{}REPEAT_ZERO_CODE_LENGTH[0]
+        final fun <get-REPEAT_ZERO_CODE_LENGTH>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.REPEAT_ZERO_CODE_LENGTH.<get-REPEAT_ZERO_CODE_LENGTH>|<get-REPEAT_ZERO_CODE_LENGTH>(){}[0]
+    final const val WINDOW_GAP // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.WINDOW_GAP|{}WINDOW_GAP[0]
+        final fun <get-WINDOW_GAP>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.WINDOW_GAP.<get-WINDOW_GAP>|<get-WINDOW_GAP>(){}[0]
+
+    final val BLOCK_LENGTH_NBITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.BLOCK_LENGTH_NBITS|{}BLOCK_LENGTH_NBITS[0]
+        final fun <get-BLOCK_LENGTH_NBITS>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.BLOCK_LENGTH_NBITS.<get-BLOCK_LENGTH_NBITS>|<get-BLOCK_LENGTH_NBITS>(){}[0]
+    final val BLOCK_LENGTH_OFFSET // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.BLOCK_LENGTH_OFFSET|{}BLOCK_LENGTH_OFFSET[0]
+        final fun <get-BLOCK_LENGTH_OFFSET>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.BLOCK_LENGTH_OFFSET.<get-BLOCK_LENGTH_OFFSET>|<get-BLOCK_LENGTH_OFFSET>(){}[0]
+
+    final fun distanceAlphabetSize(kotlin/Int, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.distanceAlphabetSize|distanceAlphabetSize(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun maxBackwardLimit(kotlin/Int): kotlin/Long // io.github.yuroyami.archivekodec.codec.brotli/BrotliConstants.maxBackwardLimit|maxBackwardLimit(kotlin.Int){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary { // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary|null[0]
+    final const val SIZE // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.SIZE|{}SIZE[0]
+        final fun <get-SIZE>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.SIZE.<get-SIZE>|<get-SIZE>(){}[0]
+
+    final val OFFSETS // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.OFFSETS|{}OFFSETS[0]
+        final fun <get-OFFSETS>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.OFFSETS.<get-OFFSETS>|<get-OFFSETS>(){}[0]
+    final val SIZE_BITS // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.SIZE_BITS|{}SIZE_BITS[0]
+        final fun <get-SIZE_BITS>(): kotlin/IntArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.SIZE_BITS.<get-SIZE_BITS>|<get-SIZE_BITS>(){}[0]
+    final val data // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.data|{}data[0]
+        final fun <get-data>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliDictionary.data.<get-data>|<get-data>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode { // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode|null[0]
+    final fun convertBitDepthsToSymbols(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/IntArray, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.convertBitDepthsToSymbols|convertBitDepthsToSymbols(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.IntArray;kotlin.Int){}[0]
+    final fun createHuffmanTree(kotlin/IntArray, kotlin/Int, kotlin/Int, kotlin/Int, io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/ByteArray, kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.createHuffmanTree|createHuffmanTree(kotlin.IntArray;kotlin.Int;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.ByteArray;kotlin.Int){}[0]
+    final fun createHuffmanTreeFast(kotlin/IntArray, kotlin/Int, kotlin/Long, io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/ByteArray): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.createHuffmanTreeFast|createHuffmanTreeFast(kotlin.IntArray;kotlin.Int;kotlin.Long;io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.ByteArray){}[0]
+    final fun optimizeHuffmanCountsForRle(kotlin/Int, kotlin/IntArray, kotlin/Int, kotlin/ByteArray) // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.optimizeHuffmanCountsForRle|optimizeHuffmanCountsForRle(kotlin.Int;kotlin.IntArray;kotlin.Int;kotlin.ByteArray){}[0]
+    final fun setDepth(kotlin/Int, io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.setDepth|setDepth(kotlin.Int;io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    final fun sortItems(io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/Int, kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.sortItems|sortItems(io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.Int;kotlin.Boolean){}[0]
+    final fun writeHuffmanTree(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/ByteArray, kotlin/ByteArray): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliEntropyEncode.writeHuffmanTree|writeHuffmanTree(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.ByteArray;kotlin.ByteArray){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog { // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog|null[0]
+    final fun bitsEntropy(kotlin/IntArray, kotlin/Int, kotlin/Int): kotlin/Double // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.bitsEntropy|bitsEntropy(kotlin.IntArray;kotlin.Int;kotlin.Int){}[0]
+    final fun fastLog2(kotlin/Int): kotlin/Double // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.fastLog2|fastLog2(kotlin.Int){}[0]
+    final fun fastLog2(kotlin/Long): kotlin/Double // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.fastLog2|fastLog2(kotlin.Long){}[0]
+    final fun log2(kotlin/Long): kotlin/Double // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.log2|log2(kotlin.Long){}[0]
+    final fun log2FloorNonZero(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.log2FloorNonZero|log2FloorNonZero(kotlin.Int){}[0]
+    final fun log2FloorNonZero(kotlin/Long): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.log2FloorNonZero|log2FloorNonZero(kotlin.Long){}[0]
+    final fun shannonEntropy(kotlin/IntArray, kotlin/Int, kotlin/Int, kotlin/LongArray?): kotlin/Double // io.github.yuroyami.archivekodec.codec.brotli/BrotliFastLog.shannonEntropy|shannonEntropy(kotlin.IntArray;kotlin.Int;kotlin.Int;kotlin.LongArray?){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter { // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter|null[0]
+    final fun buildAndStoreHuffmanTree(kotlin/IntArray, kotlin/Int, kotlin/Int, kotlin/Int, io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/ByteArray, kotlin/Int, kotlin/IntArray, kotlin/Int, io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter) // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter.buildAndStoreHuffmanTree|buildAndStoreHuffmanTree(kotlin.IntArray;kotlin.Int;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.ByteArray;kotlin.Int;kotlin.IntArray;kotlin.Int;io.github.yuroyami.archivekodec.codec.brotli.BrotliBitWriter){}[0]
+    final fun buildAndStoreHuffmanTreeFast(io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, kotlin/IntArray, kotlin/Long, kotlin/Int, kotlin/ByteArray, kotlin/IntArray, io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter) // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter.buildAndStoreHuffmanTreeFast|buildAndStoreHuffmanTreeFast(io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;kotlin.IntArray;kotlin.Long;kotlin.Int;kotlin.ByteArray;kotlin.IntArray;io.github.yuroyami.archivekodec.codec.brotli.BrotliBitWriter){}[0]
+    final fun encodeWindowBits(kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter.encodeWindowBits|encodeWindowBits(kotlin.Int){}[0]
+    final fun newTree(): io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter.newTree|newTree(){}[0]
+    final fun storeHuffmanTree(kotlin/ByteArray, kotlin/Int, kotlin/Int, io.github.yuroyami.archivekodec.codec.brotli/HuffmanTreePool, io.github.yuroyami.archivekodec.codec.brotli/BrotliBitWriter) // io.github.yuroyami.archivekodec.codec.brotli/BrotliTreeWriter.storeHuffmanTree|storeHuffmanTree(kotlin.ByteArray;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.brotli.HuffmanTreePool;io.github.yuroyami.archivekodec.codec.brotli.BrotliBitWriter){}[0]
 }
