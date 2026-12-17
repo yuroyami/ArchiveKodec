@@ -103,6 +103,8 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.githu
 final object io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods { // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods|null[0]
     final val SQUASHFS_ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD|{}SQUASHFS_ZSTD[0]
         final fun <get-SQUASHFS_ZSTD>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD.<get-SQUASHFS_ZSTD>|<get-SQUASHFS_ZSTD>(){}[0]
+    final val SQUASHFS_ZSTD_ENCODER // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD_ENCODER|{}SQUASHFS_ZSTD_ENCODER[0]
+        final fun <get-SQUASHFS_ZSTD_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD_ENCODER.<get-SQUASHFS_ZSTD_ENCODER>|<get-SQUASHFS_ZSTD_ENCODER>(){}[0]
 }
 
 final const val io.github.yuroyami.archivekodec.codec.zstd/ZSTD_WRITER_MAX_WINDOW // io.github.yuroyami.archivekodec.codec.zstd/ZSTD_WRITER_MAX_WINDOW|{}ZSTD_WRITER_MAX_WINDOW[0]

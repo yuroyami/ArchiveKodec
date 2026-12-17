@@ -6,6 +6,37 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-sevenzip>
+final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder|null[0]
+    final val codec // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.codec|{}codec[0]
+        final fun <get-codec>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.codec.<get-codec>|<get-codec>(){}[0]
+    final val isFilter // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.isFilter|{}isFilter[0]
+        final fun <get-isFilter>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.isFilter.<get-isFilter>|<get-isFilter>(){}[0]
+    final val method // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.method|{}method[0]
+        final fun <get-method>(): kotlin/String // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.method.<get-method>|<get-method>(){}[0]
+    final val options // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.options|{}options[0]
+        final fun <get-options>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.options.<get-options>|<get-options>(){}[0]
+
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.toString|toString(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion|null[0]
+        final val BCJ2 // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.BCJ2|{}BCJ2[0]
+            final fun <get-BCJ2>(): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.BCJ2.<get-BCJ2>|<get-BCJ2>(){}[0]
+        final val COPY // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.COPY|{}COPY[0]
+            final fun <get-COPY>(): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.COPY.<get-COPY>|<get-COPY>(){}[0]
+
+        final fun branch(io.github.yuroyami.archivekodec.codec.lzma/BranchArchitecture, kotlin/Int = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.branch|branch(io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture;kotlin.Int){}[0]
+        final fun bzip2(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.bzip2|bzip2(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final fun deflate(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.deflate|deflate(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final fun deflate64(): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.deflate64|deflate64(){}[0]
+        final fun delta(kotlin/Int = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.delta|delta(kotlin.Int){}[0]
+        final fun lzma(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.lzma|lzma(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final fun lzma2(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.lzma2|lzma2(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final fun ppmd(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.ppmd|ppmd(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+    }
+}
+
 final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
@@ -34,10 +65,82 @@ final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipReader : io
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipStreamWriter { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipStreamWriter|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ..., io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions = ...) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipStreamWriter.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions;io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions){}[0]
+
+    final fun finish(): kotlin/Long // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipStreamWriter.finish|finish(){}[0]
+    final fun put(io.github.yuroyami.archivekodec.archive/EntrySpec) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipStreamWriter.put|put(io.github.yuroyami.archivekodec.archive.EntrySpec){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions|null[0]
+    final val compressHeaders // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.compressHeaders|{}compressHeaders[0]
+        final fun <get-compressHeaders>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.compressHeaders.<get-compressHeaders>|<get-compressHeaders>(){}[0]
+    final val crypto // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.crypto|{}crypto[0]
+        final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider? // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.crypto.<get-crypto>|<get-crypto>(){}[0]
+    final val encryptHeaders // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.encryptHeaders|{}encryptHeaders[0]
+        final fun <get-encryptHeaders>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.encryptHeaders.<get-encryptHeaders>|<get-encryptHeaders>(){}[0]
+    final val keyDerivationPower // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.keyDerivationPower|{}keyDerivationPower[0]
+        final fun <get-keyDerivationPower>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.keyDerivationPower.<get-keyDerivationPower>|<get-keyDerivationPower>(){}[0]
+    final val methods // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.methods|{}methods[0]
+        final fun <get-methods>(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder> // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.methods.<get-methods>|<get-methods>(){}[0]
+    final val password // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.password|{}password[0]
+        final fun <get-password>(): kotlin/CharArray? // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.password.<get-password>|<get-password>(){}[0]
+    final val solid // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solid|{}solid[0]
+        final fun <get-solid>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solid.<get-solid>|<get-solid>(){}[0]
+    final val solidBlockFiles // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solidBlockFiles|{}solidBlockFiles[0]
+        final fun <get-solidBlockFiles>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solidBlockFiles.<get-solidBlockFiles>|<get-solidBlockFiles>(){}[0]
+    final val solidBlockSize // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solidBlockSize|{}solidBlockSize[0]
+        final fun <get-solidBlockSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.solidBlockSize.<get-solidBlockSize>|<get-solidBlockSize>(){}[0]
+
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var compressHeaders // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.compressHeaders|{}compressHeaders[0]
+            final fun <get-compressHeaders>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.compressHeaders.<get-compressHeaders>|<get-compressHeaders>(){}[0]
+            final fun <set-compressHeaders>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.compressHeaders.<set-compressHeaders>|<set-compressHeaders>(kotlin.Boolean){}[0]
+        final var crypto // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.crypto|{}crypto[0]
+            final fun <get-crypto>(): io.github.yuroyami.archivekodec.crypto/CryptoProvider? // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.crypto.<get-crypto>|<get-crypto>(){}[0]
+            final fun <set-crypto>(io.github.yuroyami.archivekodec.crypto/CryptoProvider?) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.crypto.<set-crypto>|<set-crypto>(io.github.yuroyami.archivekodec.crypto.CryptoProvider?){}[0]
+        final var encryptHeaders // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.encryptHeaders|{}encryptHeaders[0]
+            final fun <get-encryptHeaders>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.encryptHeaders.<get-encryptHeaders>|<get-encryptHeaders>(){}[0]
+            final fun <set-encryptHeaders>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.encryptHeaders.<set-encryptHeaders>|<set-encryptHeaders>(kotlin.Boolean){}[0]
+        final var keyDerivationPower // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.keyDerivationPower|{}keyDerivationPower[0]
+            final fun <get-keyDerivationPower>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.keyDerivationPower.<get-keyDerivationPower>|<get-keyDerivationPower>(){}[0]
+            final fun <set-keyDerivationPower>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.keyDerivationPower.<set-keyDerivationPower>|<set-keyDerivationPower>(kotlin.Int){}[0]
+        final var methods // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.methods|{}methods[0]
+            final fun <get-methods>(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder> // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.methods.<get-methods>|<get-methods>(){}[0]
+            final fun <set-methods>(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder>) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.methods.<set-methods>|<set-methods>(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder>){}[0]
+        final var password // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.password|{}password[0]
+            final fun <get-password>(): kotlin/CharArray? // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.password.<get-password>|<get-password>(){}[0]
+            final fun <set-password>(kotlin/CharArray?) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.password.<set-password>|<set-password>(kotlin.CharArray?){}[0]
+        final var solid // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solid|{}solid[0]
+            final fun <get-solid>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solid.<get-solid>|<get-solid>(){}[0]
+            final fun <set-solid>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solid.<set-solid>|<set-solid>(kotlin.Boolean){}[0]
+        final var solidBlockFiles // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockFiles|{}solidBlockFiles[0]
+            final fun <get-solidBlockFiles>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockFiles.<get-solidBlockFiles>|<get-solidBlockFiles>(){}[0]
+            final fun <set-solidBlockFiles>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockFiles.<set-solidBlockFiles>|<set-solidBlockFiles>(kotlin.Int){}[0]
+        final var solidBlockSize // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockSize|{}solidBlockSize[0]
+            final fun <get-solidBlockSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockSize.<get-solidBlockSize>|<get-solidBlockSize>(){}[0]
+            final fun <set-solidBlockSize>(kotlin/Long) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.solidBlockSize.<set-solidBlockSize>|<set-solidBlockSize>(kotlin.Long){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes|null[0]
     final fun decrypt(io.github.yuroyami.archivekodec.crypto/CryptoProvider, kotlin/CharArray, kotlin/ByteArray, kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.decrypt|decrypt(io.github.yuroyami.archivekodec.crypto.CryptoProvider;kotlin.CharArray;kotlin.ByteArray;kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes.KeyCache){}[0]
     final fun deriveKey(kotlin/CharArray, kotlin/ByteArray, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.deriveKey|deriveKey(kotlin.CharArray;kotlin.ByteArray;kotlin.Int){}[0]
     final fun keyAndIv(kotlin/CharArray, kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache): kotlin/Pair<kotlin/ByteArray, kotlin/ByteArray> // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.keyAndIv|keyAndIv(kotlin.CharArray;kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes.KeyCache){}[0]
+    final fun properties(kotlin/Int, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.properties|properties(kotlin.Int;kotlin.ByteArray;kotlin.ByteArray){}[0]
 
     final class Decrypting : io.github.yuroyami.archivekodec.codec/ByteSource { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Decrypting|null[0]
         constructor <init>(io.github.yuroyami.archivekodec.crypto/CryptoProvider, kotlin/ByteArray, kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/Long) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Decrypting.<init>|<init>(io.github.yuroyami.archivekodec.crypto.CryptoProvider;kotlin.ByteArray;kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.Long){}[0]
@@ -46,10 +149,25 @@ final object io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes { // i
         final fun read(kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Decrypting.read|read(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     }
 
+    final class Encrypting : io.github.yuroyami.archivekodec.codec/ByteSink { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Encrypting|null[0]
+        constructor <init>(io.github.yuroyami.archivekodec.crypto/CryptoProvider, kotlin/ByteArray, kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Encrypting.<init>|<init>(io.github.yuroyami.archivekodec.crypto.CryptoProvider;kotlin.ByteArray;kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+
+        final fun finish() // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Encrypting.finish|finish(){}[0]
+        final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.Encrypting.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+    }
+
     final class KeyCache { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache|null[0]
         constructor <init>() // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache.<init>|<init>(){}[0]
 
         final fun clear() // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache.clear|clear(){}[0]
         final fun get(kotlin/CharArray, kotlin/ByteArray, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipAes.KeyCache.get|get(kotlin.CharArray;kotlin.ByteArray;kotlin.Int){}[0]
     }
+}
+
+final object io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter { // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter|null[0]
+    final val METHODS // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter.METHODS|{}METHODS[0]
+        final fun <get-METHODS>(): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter.METHODS.<get-METHODS>|<get-METHODS>(){}[0]
+
+    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ..., io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions;io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions){}[0]
+    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ..., io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions;io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions){}[0]
 }

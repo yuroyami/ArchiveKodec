@@ -37,6 +37,7 @@ abstract class io.github.yuroyami.archivekodec.codec.lzma/FilterSink : io.github
         final const val PIECE // io.github.yuroyami.archivekodec.codec.lzma/FilterSink.Companion.PIECE|{}PIECE[0]
             final fun <get-PIECE>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.lzma/FilterSink.Companion.PIECE.<get-PIECE>|<get-PIECE>(){}[0]
 
+        final fun encoderOf(kotlin/String, kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec.lzma/FilterSink? // io.github.yuroyami.archivekodec.codec.lzma/FilterSink.Companion.encoderOf|encoderOf(kotlin.String;kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
         final fun of(kotlin/String, kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec.lzma/FilterSink? // io.github.yuroyami.archivekodec.codec.lzma/FilterSink.Companion.of|of(kotlin.String;kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
         final fun streams(kotlin/String): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.lzma/FilterSink.Companion.streams|streams(kotlin.String){}[0]
     }
@@ -86,7 +87,7 @@ final class io.github.yuroyami.archivekodec.codec.lzma/LzmaOptions : io.github.y
     }
 }
 
-sealed class io.github.yuroyami.archivekodec.codec.lzma/XzFilter { // io.github.yuroyami.archivekodec.codec.lzma/XzFilter|null[0]
+sealed class io.github.yuroyami.archivekodec.codec.lzma/XzFilter : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.lzma/XzFilter|null[0]
     final class Branch : io.github.yuroyami.archivekodec.codec.lzma/XzFilter { // io.github.yuroyami.archivekodec.codec.lzma/XzFilter.Branch|null[0]
         constructor <init>(io.github.yuroyami.archivekodec.codec.lzma/BranchArchitecture, kotlin/Int = ...) // io.github.yuroyami.archivekodec.codec.lzma/XzFilter.Branch.<init>|<init>(io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture;kotlin.Int){}[0]
 
@@ -209,16 +210,28 @@ final object io.github.yuroyami.archivekodec.codec.lzma/LzmaCodecs { // io.githu
 final object io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods { // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods|null[0]
     final val SEVEN_ZIP_BRANCH // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_BRANCH|{}SEVEN_ZIP_BRANCH[0]
         final fun <get-SEVEN_ZIP_BRANCH>(): kotlin.collections/Map<kotlin/String, io.github.yuroyami.archivekodec.codec/MethodDecoder> // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_BRANCH.<get-SEVEN_ZIP_BRANCH>|<get-SEVEN_ZIP_BRANCH>(){}[0]
+    final val SEVEN_ZIP_BRANCH_ENCODERS // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_BRANCH_ENCODERS|{}SEVEN_ZIP_BRANCH_ENCODERS[0]
+        final fun <get-SEVEN_ZIP_BRANCH_ENCODERS>(): kotlin.collections/Map<kotlin/String, io.github.yuroyami.archivekodec.codec/MethodEncoder> // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_BRANCH_ENCODERS.<get-SEVEN_ZIP_BRANCH_ENCODERS>|<get-SEVEN_ZIP_BRANCH_ENCODERS>(){}[0]
     final val SEVEN_ZIP_DELTA // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_DELTA|{}SEVEN_ZIP_DELTA[0]
         final fun <get-SEVEN_ZIP_DELTA>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_DELTA.<get-SEVEN_ZIP_DELTA>|<get-SEVEN_ZIP_DELTA>(){}[0]
+    final val SEVEN_ZIP_DELTA_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_DELTA_ENCODER|{}SEVEN_ZIP_DELTA_ENCODER[0]
+        final fun <get-SEVEN_ZIP_DELTA_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_DELTA_ENCODER.<get-SEVEN_ZIP_DELTA_ENCODER>|<get-SEVEN_ZIP_DELTA_ENCODER>(){}[0]
     final val SEVEN_ZIP_LZMA // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA|{}SEVEN_ZIP_LZMA[0]
         final fun <get-SEVEN_ZIP_LZMA>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA.<get-SEVEN_ZIP_LZMA>|<get-SEVEN_ZIP_LZMA>(){}[0]
     final val SEVEN_ZIP_LZMA2 // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA2|{}SEVEN_ZIP_LZMA2[0]
         final fun <get-SEVEN_ZIP_LZMA2>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA2.<get-SEVEN_ZIP_LZMA2>|<get-SEVEN_ZIP_LZMA2>(){}[0]
+    final val SEVEN_ZIP_LZMA2_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA2_ENCODER|{}SEVEN_ZIP_LZMA2_ENCODER[0]
+        final fun <get-SEVEN_ZIP_LZMA2_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA2_ENCODER.<get-SEVEN_ZIP_LZMA2_ENCODER>|<get-SEVEN_ZIP_LZMA2_ENCODER>(){}[0]
+    final val SEVEN_ZIP_LZMA_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA_ENCODER|{}SEVEN_ZIP_LZMA_ENCODER[0]
+        final fun <get-SEVEN_ZIP_LZMA_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SEVEN_ZIP_LZMA_ENCODER.<get-SEVEN_ZIP_LZMA_ENCODER>|<get-SEVEN_ZIP_LZMA_ENCODER>(){}[0]
     final val SQUASHFS_LZMA // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_LZMA|{}SQUASHFS_LZMA[0]
         final fun <get-SQUASHFS_LZMA>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_LZMA.<get-SQUASHFS_LZMA>|<get-SQUASHFS_LZMA>(){}[0]
+    final val SQUASHFS_LZMA_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_LZMA_ENCODER|{}SQUASHFS_LZMA_ENCODER[0]
+        final fun <get-SQUASHFS_LZMA_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_LZMA_ENCODER.<get-SQUASHFS_LZMA_ENCODER>|<get-SQUASHFS_LZMA_ENCODER>(){}[0]
     final val SQUASHFS_XZ // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_XZ|{}SQUASHFS_XZ[0]
         final fun <get-SQUASHFS_XZ>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_XZ.<get-SQUASHFS_XZ>|<get-SQUASHFS_XZ>(){}[0]
+    final val SQUASHFS_XZ_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_XZ_ENCODER|{}SQUASHFS_XZ_ENCODER[0]
+        final fun <get-SQUASHFS_XZ_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.SQUASHFS_XZ_ENCODER.<get-SQUASHFS_XZ_ENCODER>|<get-SQUASHFS_XZ_ENCODER>(){}[0]
     final val ZIP_LZMA // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA|{}ZIP_LZMA[0]
         final fun <get-ZIP_LZMA>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA.<get-ZIP_LZMA>|<get-ZIP_LZMA>(){}[0]
     final val ZIP_LZMA_ENCODER // io.github.yuroyami.archivekodec.codec.lzma/LzmaMethods.ZIP_LZMA_ENCODER|{}ZIP_LZMA_ENCODER[0]

@@ -207,6 +207,10 @@ final class io.github.yuroyami.archivekodec.codec.deflate/Mszip { // io.github.y
 
     final fun block(kotlin/ByteArray, kotlin/Int): kotlin/Int // io.github.yuroyami.archivekodec.codec.deflate/Mszip.block|block(kotlin.ByteArray;kotlin.Int){}[0]
     final fun take(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Mszip.take|take(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.deflate/Mszip.Companion|null[0]
+        final fun encodeBlock(kotlin/ByteArray, kotlin/ByteArray?, io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Mszip.Companion.encodeBlock|encodeBlock(kotlin.ByteArray;kotlin.ByteArray?;io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.codec.deflate/PlatformInflated { // io.github.yuroyami.archivekodec.codec.deflate/PlatformInflated|null[0]
@@ -376,8 +380,14 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods { // i
         final fun <get-SEVEN_ZIP_DEFLATE>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE.<get-SEVEN_ZIP_DEFLATE>|<get-SEVEN_ZIP_DEFLATE>(){}[0]
     final val SEVEN_ZIP_DEFLATE64 // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE64|{}SEVEN_ZIP_DEFLATE64[0]
         final fun <get-SEVEN_ZIP_DEFLATE64>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE64.<get-SEVEN_ZIP_DEFLATE64>|<get-SEVEN_ZIP_DEFLATE64>(){}[0]
+    final val SEVEN_ZIP_DEFLATE64_ENCODER // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE64_ENCODER|{}SEVEN_ZIP_DEFLATE64_ENCODER[0]
+        final fun <get-SEVEN_ZIP_DEFLATE64_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE64_ENCODER.<get-SEVEN_ZIP_DEFLATE64_ENCODER>|<get-SEVEN_ZIP_DEFLATE64_ENCODER>(){}[0]
+    final val SEVEN_ZIP_DEFLATE_ENCODER // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE_ENCODER|{}SEVEN_ZIP_DEFLATE_ENCODER[0]
+        final fun <get-SEVEN_ZIP_DEFLATE_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SEVEN_ZIP_DEFLATE_ENCODER.<get-SEVEN_ZIP_DEFLATE_ENCODER>|<get-SEVEN_ZIP_DEFLATE_ENCODER>(){}[0]
     final val SQUASHFS_ZLIB // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB|{}SQUASHFS_ZLIB[0]
         final fun <get-SQUASHFS_ZLIB>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB.<get-SQUASHFS_ZLIB>|<get-SQUASHFS_ZLIB>(){}[0]
+    final val SQUASHFS_ZLIB_ENCODER // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB_ENCODER|{}SQUASHFS_ZLIB_ENCODER[0]
+        final fun <get-SQUASHFS_ZLIB_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.SQUASHFS_ZLIB_ENCODER.<get-SQUASHFS_ZLIB_ENCODER>|<get-SQUASHFS_ZLIB_ENCODER>(){}[0]
     final val ZIP_DEFLATE64_ENCODER // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.ZIP_DEFLATE64_ENCODER|{}ZIP_DEFLATE64_ENCODER[0]
         final fun <get-ZIP_DEFLATE64_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.deflate/DeflateMethods.ZIP_DEFLATE64_ENCODER.<get-ZIP_DEFLATE64_ENCODER>|<get-ZIP_DEFLATE64_ENCODER>(){}[0]
 }

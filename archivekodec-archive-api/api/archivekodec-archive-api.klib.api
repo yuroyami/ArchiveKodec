@@ -102,6 +102,7 @@ abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSink { //
 
     abstract fun write(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive/RandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
     open fun close() // io.github.yuroyami.archivekodec.archive/RandomAccessSink.close|close(){}[0]
+    open fun truncate(kotlin/Long) // io.github.yuroyami.archivekodec.archive/RandomAccessSink.truncate|truncate(kotlin.Long){}[0]
     open fun write(kotlin/Long, kotlin/ByteArray) // io.github.yuroyami.archivekodec.archive/RandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray){}[0]
 }
 
@@ -492,6 +493,7 @@ final class io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink : 
     final fun close() // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.close|close(){}[0]
     final fun toByteArray(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.toByteArray|toByteArray(){}[0]
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.toString|toString(){}[0]
+    final fun truncate(kotlin/Long) // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.truncate|truncate(kotlin.Long){}[0]
     final fun write(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.archive/ByteArrayRandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 

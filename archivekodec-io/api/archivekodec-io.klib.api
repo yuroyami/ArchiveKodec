@@ -6,8 +6,33 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-io>
+final enum class io.github.yuroyami.archivekodec.io/FolderLinks : kotlin/Enum<io.github.yuroyami.archivekodec.io/FolderLinks> { // io.github.yuroyami.archivekodec.io/FolderLinks|null[0]
+    enum entry FOLLOW // io.github.yuroyami.archivekodec.io/FolderLinks.FOLLOW|null[0]
+    enum entry FOLLOW_OUTSIDE // io.github.yuroyami.archivekodec.io/FolderLinks.FOLLOW_OUTSIDE|null[0]
+    enum entry RECORD // io.github.yuroyami.archivekodec.io/FolderLinks.RECORD|null[0]
+    enum entry SKIP // io.github.yuroyami.archivekodec.io/FolderLinks.SKIP|null[0]
+
+    final val entries // io.github.yuroyami.archivekodec.io/FolderLinks.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.io/FolderLinks> // io.github.yuroyami.archivekodec.io/FolderLinks.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.io/FolderLinks // io.github.yuroyami.archivekodec.io/FolderLinks.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.io/FolderLinks> // io.github.yuroyami.archivekodec.io/FolderLinks.values|values#static(){}[0]
+}
+
 abstract fun interface io.github.yuroyami.archivekodec.io/ProgressSink { // io.github.yuroyami.archivekodec.io/ProgressSink|null[0]
     abstract fun progress(kotlin/Long, kotlin/Long) // io.github.yuroyami.archivekodec.io/ProgressSink.progress|progress(kotlin.Long;kotlin.Long){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.io/FileRandomAccessSink : io.github.yuroyami.archivekodec.archive/RandomAccessSink { // io.github.yuroyami.archivekodec.io/FileRandomAccessSink|null[0]
+    constructor <init>(kotlin/String, kotlin/Boolean = ...) // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
+
+    final var size // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.size|{}size[0]
+        final fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.size.<get-size>|<get-size>(){}[0]
+
+    final fun close() // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.close|close(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.toString|toString(){}[0]
+    final fun truncate(kotlin/Long) // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.truncate|truncate(kotlin.Long){}[0]
+    final fun write(kotlin/Long, kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.io/FileRandomAccessSink.write|write(kotlin.Long;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.io/FileRandomAccessSource : io.github.yuroyami.archivekodec.archive/RandomAccessSource { // io.github.yuroyami.archivekodec.io/FileRandomAccessSource|null[0]
@@ -25,6 +50,53 @@ final class io.github.yuroyami.archivekodec.io/FileRandomAccessSource : io.githu
             final fun <get-CACHE_PAGES>(): kotlin/Int // io.github.yuroyami.archivekodec.io/FileRandomAccessSource.Companion.CACHE_PAGES.<get-CACHE_PAGES>|<get-CACHE_PAGES>(){}[0]
         final const val PAGE_SIZE // io.github.yuroyami.archivekodec.io/FileRandomAccessSource.Companion.PAGE_SIZE|{}PAGE_SIZE[0]
             final fun <get-PAGE_SIZE>(): kotlin/Int // io.github.yuroyami.archivekodec.io/FileRandomAccessSource.Companion.PAGE_SIZE.<get-PAGE_SIZE>|<get-PAGE_SIZE>(){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.io/FolderArchiveOptions { // io.github.yuroyami.archivekodec.io/FolderArchiveOptions|null[0]
+    final val compression // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.compression|{}compression[0]
+        final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/Encoder? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.compression.<get-compression>|<get-compression>(){}[0]
+    final val compressionOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.compressionOptions|{}compressionOptions[0]
+        final fun <get-compressionOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.compressionOptions.<get-compressionOptions>|<get-compressionOptions>(){}[0]
+    final val cpioDialect // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.cpioDialect|{}cpioDialect[0]
+        final fun <get-cpioDialect>(): io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.cpioDialect.<get-cpioDialect>|<get-cpioDialect>(){}[0]
+    final val customize // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.customize|{}customize[0]
+        final fun <get-customize>(): kotlin/Function2<kotlinx.io.files/Path, io.github.yuroyami.archivekodec.archive/EntrySpec.Builder, kotlin/Unit>? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.customize.<get-customize>|<get-customize>(){}[0]
+    final val links // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.links|{}links[0]
+        final fun <get-links>(): io.github.yuroyami.archivekodec.io/FolderLinks // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.links.<get-links>|<get-links>(){}[0]
+    final val writeOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.writeOptions|{}writeOptions[0]
+        final fun <get-writeOptions>(): io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.writeOptions.<get-writeOptions>|<get-writeOptions>(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.<init>|<init>(){}[0]
+
+        final var compression // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compression|{}compression[0]
+            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/Encoder? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compression.<get-compression>|<get-compression>(){}[0]
+            final fun <set-compression>(io.github.yuroyami.archivekodec.codec/Encoder?) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.Encoder?){}[0]
+        final var compressionOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compressionOptions|{}compressionOptions[0]
+            final fun <get-compressionOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compressionOptions.<get-compressionOptions>|<get-compressionOptions>(){}[0]
+            final fun <set-compressionOptions>(io.github.yuroyami.archivekodec.codec/CodecOptions?) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.compressionOptions.<set-compressionOptions>|<set-compressionOptions>(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final var cpioDialect // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.cpioDialect|{}cpioDialect[0]
+            final fun <get-cpioDialect>(): io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.cpioDialect.<get-cpioDialect>|<get-cpioDialect>(){}[0]
+            final fun <set-cpioDialect>(io.github.yuroyami.archivekodec.archive.cpio/CpioWriter.Dialect) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.cpioDialect.<set-cpioDialect>|<set-cpioDialect>(io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.Dialect){}[0]
+        final var customize // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.customize|{}customize[0]
+            final fun <get-customize>(): kotlin/Function2<kotlinx.io.files/Path, io.github.yuroyami.archivekodec.archive/EntrySpec.Builder, kotlin/Unit>? // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.customize.<get-customize>|<get-customize>(){}[0]
+            final fun <set-customize>(kotlin/Function2<kotlinx.io.files/Path, io.github.yuroyami.archivekodec.archive/EntrySpec.Builder, kotlin/Unit>?) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.customize.<set-customize>|<set-customize>(kotlin.Function2<kotlinx.io.files.Path,io.github.yuroyami.archivekodec.archive.EntrySpec.Builder,kotlin.Unit>?){}[0]
+        final var links // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.links|{}links[0]
+            final fun <get-links>(): io.github.yuroyami.archivekodec.io/FolderLinks // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.links.<get-links>|<get-links>(){}[0]
+            final fun <set-links>(io.github.yuroyami.archivekodec.io/FolderLinks) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.links.<set-links>|<set-links>(io.github.yuroyami.archivekodec.io.FolderLinks){}[0]
+        final var writeOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.writeOptions|{}writeOptions[0]
+            final fun <get-writeOptions>(): io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.writeOptions.<get-writeOptions>|<get-writeOptions>(){}[0]
+            final fun <set-writeOptions>(io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions) // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.writeOptions.<set-writeOptions>|<set-writeOptions>(io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.io/FolderArchiveOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.io/FolderArchiveOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.io/FolderArchiveOptions // io.github.yuroyami.archivekodec.io/FolderArchiveOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.io.FolderArchiveOptions.Builder,kotlin.Unit>){}[0]
     }
 }
 
@@ -50,4 +122,6 @@ final fun (io.github.yuroyami.archivekodec.codec/Codec).io.github.yuroyami.archi
 final fun (io.github.yuroyami.archivekodec.codec/Codec).io.github.yuroyami.archivekodec.io/decompress(kotlinx.io/RawSource, kotlinx.io/RawSink, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/Long // io.github.yuroyami.archivekodec.io/decompress|decompress@io.github.yuroyami.archivekodec.codec.Codec(kotlinx.io.RawSource;kotlinx.io.RawSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 final fun (kotlinx.io/RawSource).io.github.yuroyami.archivekodec.io/readAllBytes(): kotlin/ByteArray // io.github.yuroyami.archivekodec.io/readAllBytes|readAllBytes@kotlinx.io.RawSource(){}[0]
 final fun (kotlinx.io/RawSource).io.github.yuroyami.archivekodec.io/toRandomAccessSource(): io.github.yuroyami.archivekodec.archive/RandomAccessSource // io.github.yuroyami.archivekodec.io/toRandomAccessSource|toRandomAccessSource@kotlinx.io.RawSource(){}[0]
+final fun io.github.yuroyami.archivekodec.io/folderEntries(kotlinx.io.files/Path, io.github.yuroyami.archivekodec.io/FolderArchiveOptions = ..., kotlinx.io.files/FileSystem = ...): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec> // io.github.yuroyami.archivekodec.io/folderEntries|folderEntries(kotlinx.io.files.Path;io.github.yuroyami.archivekodec.io.FolderArchiveOptions;kotlinx.io.files.FileSystem){}[0]
 final suspend fun (io.github.yuroyami.archivekodec.archive/ArchiveReader).io.github.yuroyami.archivekodec.io/extract(kotlin.collections/Collection<io.github.yuroyami.archivekodec.archive/ArchiveEntry>, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.io/ProgressSink? = ..., io.github.yuroyami.archivekodec.io/PromptedPasswords? = ..., kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/String, kotlin/Unit>? = ..., kotlin/Long = ..., kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Throwable, kotlin/Unit>? = ..., kotlin/Function1<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlinx.io/RawSink>) // io.github.yuroyami.archivekodec.io/extract|extract@io.github.yuroyami.archivekodec.archive.ArchiveReader(kotlin.collections.Collection<io.github.yuroyami.archivekodec.archive.ArchiveEntry>;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.io.ProgressSink?;io.github.yuroyami.archivekodec.io.PromptedPasswords?;kotlin.Function2<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlin.String,kotlin.Unit>?;kotlin.Long;kotlin.Function2<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlin.Throwable,kotlin.Unit>?;kotlin.Function1<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlinx.io.RawSink>){}[0]
+final suspend fun io.github.yuroyami.archivekodec.io/archive(kotlinx.io.files/Path, kotlinx.io.files/Path, io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.io/FolderArchiveOptions = ..., io.github.yuroyami.archivekodec.io/ProgressSink? = ..., kotlinx.io.files/FileSystem = ...): kotlin/Int // io.github.yuroyami.archivekodec.io/archive|archive(kotlinx.io.files.Path;kotlinx.io.files.Path;io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.io.FolderArchiveOptions;io.github.yuroyami.archivekodec.io.ProgressSink?;kotlinx.io.files.FileSystem){}[0]

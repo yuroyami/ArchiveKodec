@@ -109,6 +109,8 @@ final object io.github.yuroyami.archivekodec.codec.fast/FastCodecs { // io.githu
         final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
     final val LZ4 // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZ4|{}LZ4[0]
         final fun <get-LZ4>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZ4.<get-LZ4>|<get-LZ4>(){}[0]
+    final val LZO1X // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZO1X|{}LZO1X[0]
+        final fun <get-LZO1X>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZO1X.<get-LZO1X>|<get-LZO1X>(){}[0]
     final val LZOP // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZOP|{}LZOP[0]
         final fun <get-LZOP>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.LZOP.<get-LZOP>|<get-LZOP>(){}[0]
     final val SNAPPY // io.github.yuroyami.archivekodec.codec.fast/FastCodecs.SNAPPY|{}SNAPPY[0]
@@ -156,15 +158,40 @@ final object io.github.yuroyami.archivekodec.codec.lz4/Lz4Codec : io.github.yuro
 final object io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods { // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods|null[0]
     final val SQUASHFS_LZ4 // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4|{}SQUASHFS_LZ4[0]
         final fun <get-SQUASHFS_LZ4>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4.<get-SQUASHFS_LZ4>|<get-SQUASHFS_LZ4>(){}[0]
+    final val SQUASHFS_LZ4_ENCODER // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4_ENCODER|{}SQUASHFS_LZ4_ENCODER[0]
+        final fun <get-SQUASHFS_LZ4_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lz4/Lz4Methods.SQUASHFS_LZ4_ENCODER.<get-SQUASHFS_LZ4_ENCODER>|<get-SQUASHFS_LZ4_ENCODER>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec|null[0]
+    final val decoding // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decoding|{}decoding[0]
+        final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decoding.<get-decoding>|<get-decoding>(){}[0]
+    final val encoding // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.encoding|{}encoding[0]
+        final fun <get-encoding>(): io.github.yuroyami.archivekodec.codec/Encoder // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.encoding.<get-encoding>|<get-encoding>(){}[0]
+    final val id // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.id|{}id[0]
+        final fun <get-id>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.id.<get-id>|<get-id>(){}[0]
+    final val levels // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.levels|{}levels[0]
+        final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.levels.<get-levels>|<get-levels>(){}[0]
+
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decompress|decompress(kotlin.ByteArray){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+    final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.lzo/Lzo1xCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.lzo/LzoMethods { // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods|null[0]
     final val SQUASHFS_LZO // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO|{}SQUASHFS_LZO[0]
         final fun <get-SQUASHFS_LZO>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO.<get-SQUASHFS_LZO>|<get-SQUASHFS_LZO>(){}[0]
+    final val SQUASHFS_LZO_ENCODER // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO_ENCODER|{}SQUASHFS_LZO_ENCODER[0]
+        final fun <get-SQUASHFS_LZO_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.lzo/LzoMethods.SQUASHFS_LZO_ENCODER.<get-SQUASHFS_LZO_ENCODER>|<get-SQUASHFS_LZO_ENCODER>(){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.lzo/Lzop { // io.github.yuroyami.archivekodec.codec.lzo/Lzop|null[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzop.compress|compress(kotlin.ByteArray){}[0]
+    final fun compress(kotlin/ByteArray, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzop.compress|compress(kotlin.ByteArray;kotlin.Int){}[0]
     final fun decodeMember(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decodeMember|decodeMember(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzo/Lzop.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -172,6 +199,7 @@ final object io.github.yuroyami.archivekodec.codec.lzo/Lzop { // io.github.yuroy
 
     final class Session : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session|null[0]
         constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
+        constructor <init>(io.github.yuroyami.archivekodec.codec/ByteSink, kotlin/Int) // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.<init>|<init>(io.github.yuroyami.archivekodec.codec.ByteSink;kotlin.Int){}[0]
 
         final fun finish() // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.finish|finish(){}[0]
         final fun flush() // io.github.yuroyami.archivekodec.codec.lzo/Lzop.Session.flush|flush(){}[0]

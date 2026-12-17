@@ -69,4 +69,6 @@ final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Encoder { // io.gi
 final object io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods { // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods|null[0]
     final val SEVEN_ZIP_BZIP2 // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2|{}SEVEN_ZIP_BZIP2[0]
         final fun <get-SEVEN_ZIP_BZIP2>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2.<get-SEVEN_ZIP_BZIP2>|<get-SEVEN_ZIP_BZIP2>(){}[0]
+    final val SEVEN_ZIP_BZIP2_ENCODER // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2_ENCODER|{}SEVEN_ZIP_BZIP2_ENCODER[0]
+        final fun <get-SEVEN_ZIP_BZIP2_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.bzip2/Bzip2Methods.SEVEN_ZIP_BZIP2_ENCODER.<get-SEVEN_ZIP_BZIP2_ENCODER>|<get-SEVEN_ZIP_BZIP2_ENCODER>(){}[0]
 }

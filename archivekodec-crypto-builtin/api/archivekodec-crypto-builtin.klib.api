@@ -10,12 +10,14 @@ final class io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes { // 
     constructor <init>(kotlin/ByteArray) // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.<init>|<init>(kotlin.ByteArray){}[0]
 
     final fun decryptCbc(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.decryptCbc|decryptCbc(kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun encryptCbc(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.encryptCbc|encryptCbc(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun encryptEcb(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.encryptEcb|encryptEcb(kotlin.ByteArray){}[0]
     final fun xorCounterKeystream(kotlin/ByteArray, kotlin/Long) // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.xorCounterKeystream|xorCounterKeystream(kotlin.ByteArray;kotlin.Long){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider : io.github.yuroyami.archivekodec.crypto/CryptoProvider { // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider|null[0]
     final fun aesCbcDecrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.aesCbcDecrypt|aesCbcDecrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun aesCbcEncrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.aesCbcEncrypt|aesCbcEncrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun aesEcbEncrypt(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.aesEcbEncrypt|aesEcbEncrypt(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun hmacSha1(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.hmacSha1|hmacSha1(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun pbkdf2HmacSha1(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/BuiltInCryptoProvider.pbkdf2HmacSha1|pbkdf2HmacSha1(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]

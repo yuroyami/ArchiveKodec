@@ -12,6 +12,8 @@ final object io.github.yuroyami.archivekodec.codec.lzfse/Lzfse { // io.github.yu
     final val LZVN_ID // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.LZVN_ID|{}LZVN_ID[0]
         final fun <get-LZVN_ID>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.LZVN_ID.<get-LZVN_ID>|<get-LZVN_ID>(){}[0]
 
+    final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.compress|compress(kotlin.ByteArray){}[0]
+    final fun compressLzvn(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.compressLzvn|compressLzvn(kotlin.ByteArray){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompressLzvn(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.lzfse/Lzfse.decompressLzvn|decompressLzvn(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -19,11 +21,11 @@ final object io.github.yuroyami.archivekodec.codec.lzfse/Lzfse { // io.github.yu
 
 final object io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs { // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs|null[0]
     final val ALL // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.ALL|{}ALL[0]
-        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Decoder> // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
+        final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
     final val LZFSE // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZFSE|{}LZFSE[0]
-        final fun <get-LZFSE>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZFSE.<get-LZFSE>|<get-LZFSE>(){}[0]
+        final fun <get-LZFSE>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZFSE.<get-LZFSE>|<get-LZFSE>(){}[0]
     final val LZVN // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZVN|{}LZVN[0]
-        final fun <get-LZVN>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZVN.<get-LZVN>|<get-LZVN>(){}[0]
+        final fun <get-LZVN>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.LZVN.<get-LZVN>|<get-LZVN>(){}[0]
 
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.lzfse/LzfseCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }

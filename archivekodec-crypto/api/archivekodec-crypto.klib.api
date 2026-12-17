@@ -11,6 +11,7 @@ final class io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinPr
     constructor <init>(dev.whyoleg.cryptography/CryptographyProvider) // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.<init>|<init>(dev.whyoleg.cryptography.CryptographyProvider){}[0]
 
     final fun aesCbcDecrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.aesCbcDecrypt|aesCbcDecrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
+    final fun aesCbcEncrypt(kotlin/ByteArray, kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.aesCbcEncrypt|aesCbcEncrypt(kotlin.ByteArray;kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun aesEcbEncrypt(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.aesEcbEncrypt|aesEcbEncrypt(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun hmacSha1(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.hmacSha1|hmacSha1(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun pbkdf2HmacSha1(kotlin/ByteArray, kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.platform/CryptographyKotlinProvider.pbkdf2HmacSha1|pbkdf2HmacSha1(kotlin.ByteArray;kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
