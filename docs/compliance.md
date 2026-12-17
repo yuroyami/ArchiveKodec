@@ -40,7 +40,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
 | [lha](#lha) | 8 | 1 | 0 |
-| [rar](#rar) | 4 | 2 | 1 |
+| [rar](#rar) | 7 | 0 | 0 |
 | [sniff](#sniff) | 4 | 0 | 0 |
 
 ## deflate
@@ -371,12 +371,12 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | RAR4 stored members | Accepted | `RarReaderTest.rar4StoredMembersLinksAndDirectories` |
-| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 2 more |
-| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarReaderTest.rar5Refusals`, `RarReaderTest.rar5SolidStreamsAndFilters`, `RarReaderTest.rar5StreamsThroughItsWindowAndHeldBackFilters` |
-| Solid archives | Accepted | `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters`, `RarReaderTest.rar5StreamsThroughItsWindowAndHeldBackFilters` |
-| RAR 1.5 and 2.0 compression | Untested |  |
-| Encrypted members and headers | Refused | `RarReaderTest.rar4UnicodeNamesCompressedMembersAndRefusals`, `RarReaderTest.rar5Refusals` |
-| Multi-volume members | Refused | `RarReaderTest.rar5Refusals` |
+| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 3 more |
+| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarReaderTest.rar5PasswordsAndVolumes`, `RarReaderTest.rar5SolidStreamsAndFilters`, and 1 more |
+| Solid archives | Accepted | `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters`, and 1 more |
+| RAR 1.5 and 2.0 compression | Accepted | `Rar20AudioInteropTest.unarAndSevenZipExtractTheWritersAudioBlocks`, `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `Rar20AudioTest.audioBlocksSwitchWithLzBlocks`, and 3 more |
+| Encrypted members and headers | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarFixturesTest.passwordsAreAskedForAndChecked`, `RarFixturesTest.theSameFilesInEveryVersion`, and 2 more |
+| Multi-volume members | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarFixturesTest.theSameFilesInEveryVersion`, `RarFixturesTest.volumesThatCannotBeFollowed`, and 1 more |
 
 ## sniff
 

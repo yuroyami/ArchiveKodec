@@ -39,6 +39,19 @@ class SiblingVolumesTest {
         assertEquals("dir/install2.swm", wim.path(1))
         assertEquals("dir/install12.swm", wim.path(11))
         assertEquals("BOOT3.SWM", SiblingVolumes("BOOT.SWM").path(2))
+        // RAR: a part number in the name, or the old .rar, .r00, .r01 names.
+        val parts = SiblingVolumes("dir/set.part1.rar")
+        assertEquals("dir/set.part2.rar", parts.path(1))
+        assertEquals("dir/set.part10.rar", parts.path(9))
+        assertEquals("set.part04.rar", SiblingVolumes("set.part01.rar").name(3))
+        assertEquals("a.b.part003.RAR", SiblingVolumes("a.b.part002.RAR").path(1))
+        val old = SiblingVolumes("dir/name.rar")
+        assertEquals("dir/name.r00", old.path(1))
+        assertEquals("dir/name.r99", old.path(100))
+        assertEquals("dir/name.s00", old.path(101))
+        assertEquals("NAME.R05", SiblingVolumes("NAME.RAR").path(6))
+        assertNull(old.path(901)) // past name.z99
+        assertEquals("dir/part1.r00", SiblingVolumes("dir/part1.rar").path(1))
         // Other names have no further volumes.
         assertNull(SiblingVolumes("plain.7z").path(1))
         assertNull(SiblingVolumes("archive.tar").volume(1))

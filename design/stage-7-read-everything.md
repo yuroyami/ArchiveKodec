@@ -198,3 +198,13 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   clean-room from a description); lhasa cannot read it, so UNLHA32's `lh2.lzh` is checked by its
   CRC-16 and text. `-lh3-` stays refused: no permissively licensed decoder or description of it
   was found (lhasa lacks it, compcol has only `-lh2-`).
+- Step 9 is done: RAR4 and RAR5 volume sets through D1 (`name.partN.rar` and `name.rar`,
+  `name.r00`, ... in `SiblingVolumes`), members split across volumes streamed across them with
+  each part's CRC checked; RAR5 encryption of data and headers with the password check, from
+  the technote; RAR 3.x encryption, RAR 1.5 and RAR 2.0 compression (with multimedia) ported
+  from XADMaster. No RAR program is used: 151 members of third-party archives from libarchive,
+  SharpCompress and rarfile (checked in where permissively licensed) match `unar` or `7z x`,
+  and a test-only RAR 2.0 multimedia writer covers the audio blocks no archive has, which unar
+  and 7-Zip both extract. About 15,000 damaged archives raised nothing but `ArchiveException`.
+  Left: RAR 1.5 and 2.0 encryption, the RGB and Itanium filters on real archives (they run
+  through the VM, but no fixture uses them), and RAR5 encrypted volume sets (no fixture).

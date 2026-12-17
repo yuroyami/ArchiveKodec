@@ -177,8 +177,9 @@ licensed code. The inflate path is an altered Kotlin translation of Mark Adler's
 the public-domain `Ppmd7.c` and `Ppmd8.c` of Igor Pavlov's LZMA SDK. [NOTICE](NOTICE) and
 [reference/REFERENCES.md](reference/REFERENCES.md) record the origins and licenses.
 
-RAR archives are read from RARLAB's published format description, not from UnRAR source, and
-ArchiveKodec will never create RAR archives.
+RAR archives are read from RARLAB's published format description and, for RAR 1.5 to 2.9
+compression and RAR 3.x encryption, from The Unarchiver's XADMaster (used with its copyright
+holders' permission), not from UnRAR source. ArchiveKodec will never create RAR archives.
 
 Part of the Kite family: [KiteCore](https://github.com/yuroyami/KiteCore),
 [KitePDF](https://github.com/yuroyami/KitePDF),

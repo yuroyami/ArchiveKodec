@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, stored members, RAR 2.9 compression with PPMd and the filter VM, and RAR5 compression. kotlin-stdlib only.
+  The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, and RAR 3.x and RAR5 AES encryption. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml
@@ -32,6 +32,7 @@ apply:
 dependencies:
   - ../archivekodec-archive-api: exported
   - ../archivekodec-ppmd: exported
+  - ../archivekodec-crypto-builtin: exported
 
 settings:
   kotlin:
@@ -205,7 +206,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec.rar
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.ppmd ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.archive.api, io.github.yuroyami.archivekodec.ppmd, io.github.yuroyami.archivekodec.crypto.builtin ]
   abi-check:
     enabled: true
     klibPlatforms: [ androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]

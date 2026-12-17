@@ -473,8 +473,9 @@ pieces. The ZIP rows count the member data only.
   command-line tool on the machine, so brotli's 63,476,553 bytes have no comparison; its encoder
   writes no context modeling and no dictionary references.
 - **No encoder at all (decode only):** HUFF/CDIC, and the methods that only appear inside
-  archives the library reads but does not write: LZX (CAB, WIM), XPRESS (WIM), RAR 2.9 and RAR5
-  compression, PPMd var.H (7z) and the branch filters. [Format support](formats.md) lists them.
+  archives the library reads but does not write: LZX (CAB, WIM), XPRESS (WIM), RAR 1.5, 2.0,
+  2.9 and RAR5 compression, PPMd var.H (7z) and the branch filters. [Format support](formats.md)
+  lists them.
 
 Each tool decoded ArchiveKodec's output of every row of its codec, and ArchiveKodec decoded each
 tool's output, for every file: 768 decodes, and 233 again for the five codecs the window bound

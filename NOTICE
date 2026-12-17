@@ -39,12 +39,15 @@ from UnRAR source, whose license forbids using it to build a RAR-compatible
 compressor; ArchiveKodec will never create RAR archives. RAR5 decompression was
 written without a recorded reference; reference/REFERENCES.md records what is known,
 and records the approved RAR4 references: libarchive's BSD-2 reader, and XADMaster's
-RAR decoders, ported to Kotlin with the permission of their copyright holders. ACE / StuffIt are excluded:
+RAR decoders and RAR 3.x encryption, ported to Kotlin with the permission of their copyright
+holders. RAR5 encryption is written from RARLAB's technote. ACE / StuffIt are excluded:
 no clean open reference exists for them.
 
 Some test fixtures are third-party data, used unmodified: RAR test
 archives and the ISO image test_read_format_iso_zisofs.iso from libarchive's test suite (BSD-2-Clause, Copyright (c) 2003-2018 Tim
-Kientzle and the libarchive contributors); ZIP Shrink and Implode archives from Apache
+Kientzle and the libarchive contributors); RAR test archives from SharpCompress's test
+resources (MIT, Copyright (c) 2014 Adam Hathcock) and from the Python rarfile module's tests
+(ISC, Copyright (c) 2005-2026 Marko Kreen); ZIP Shrink and Implode archives from Apache
 Commons Compress's test resources (Apache-2.0, Copyright The Apache Software Foundation);
 and ZIP Shrink, Reduce and Implode archives and streams from the Rust zip crate's test data
 (MIT, Copyright (c) 2014 Mathijs van de Nes).

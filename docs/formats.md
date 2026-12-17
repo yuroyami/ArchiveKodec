@@ -50,7 +50,7 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
 | XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
 | LHA/LZH (`.lzh`, `.lha`, LArc `.lzs`) | `-lh0-`, `-lh1-`, `-lh2-`, `-lh4-` to `-lh7-`, `-lhx-`, `-lk7-`, `-lzs-`, `-lz4-`, `-lz5-`, PMarc's `-pm0-`, `-pm1-` and `-pm2-`; header levels 0 to 3; directories and symbolic links; CRC-16 checks | No |
-| RAR4 and RAR5 | Stored members of both; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid RAR5 archives, and solid RAR4 archives, which are not yet tested against archives that RAR wrote; CRC checks | No |
+| RAR4 and RAR5 | Stored members of both; RAR 1.5 and 2.0 compressed members, with RAR 2.0's multimedia (audio) compression; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid archives; RAR 3.x AES-128 and RAR5 AES-256 encryption of members and of headers (`-hp`), with RAR5's password check; volume sets (`name.part1.rar`, ... or `name.rar`, `name.r00`, ...), members split across volumes read through `ArchiveOpenOptions.volumes`; CRC checks | No |
 
 Refused on read:
 
@@ -62,16 +62,20 @@ Refused on read:
 - ISO 9660: interleaved files, and zisofs2 files compressed with anything but zlib. They are
   listed, but a read fails.
 - UDF: named streams and extended attributes are not read (device numbers included).
-- RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.
+- RAR: encryption from RAR 1.5 and 2.0 (before RAR 3.x's AES), RAR 7's dictionaries over 4 GiB,
+  and archives whose RAR5 key derivation asks for more than 2^24 rounds (RAR writes 2^15).
+  BLAKE2sp checksums of RAR5 members are not checked (CRC-32 is). A member that continues in a
+  missing volume, or began in a volume before the one opened, is listed, but a read fails.
 - XAR: signatures are not verified, and SHA-512 and other checksum styles go unchecked.
 - LHA: `-lh3-` members are listed, but a read fails (no permissively licensed description or
   decoder of it was found). Self-extracting archives are not found. MacLHA's MacBinary-wrapped members read as stored,
   with their MacBinary header.
 - LZFSE: decode only; there is no encoder.
 
-ArchiveKodec reads RAR from RARLAB's published format description and will never create RAR
-archives. ACE, StuffIt and ALZ are proprietary with no clean reference, so they are out of
-scope.
+ArchiveKodec reads RAR from RARLAB's published format description, and RAR 1.5 to 2.9
+compression and RAR 3.x encryption from The Unarchiver's XADMaster (used with its copyright
+holders' permission), not from UnRAR source. It will never create RAR archives. ACE, StuffIt
+and ALZ are proprietary with no clean reference, so they are out of scope.
 
 ## Sniffing
 

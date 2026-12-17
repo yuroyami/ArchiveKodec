@@ -15,6 +15,10 @@ import io.github.yuroyami.archivekodec.base.ArchiveIOException
  *   (`name.z100` past 99), in the same letter case as `.zip`;
  * - a split WIM's first part, `name.swm`: index `i` from 1 is part `i + 1`, `name2.swm`,
  *   `name3.swm`, ..., as `wimlib-imagex split` and DISM name them;
+ * - a RAR volume numbered in its name, `name.part1.rar` (or `part01`, `part001`, ...): index `i`
+ *   is the part numbered `i` past [path]'s, written with at least as many digits;
+ * - another RAR archive, `name.rar`: index `i` from 1 is `name.r00`, `name.r01`, ... `name.r99`,
+ *   then `name.s00`, ..., in the same letter case as `.rar`, as RAR names old-style volumes;
  * - anything else has no other volumes.
  *
  * Each volume is a new [FileRandomAccessSource]. A volume that cannot be opened, because it
@@ -35,6 +39,14 @@ public class SiblingVolumes(private val path: String) : VolumeResolver {
     private val numbered = extension.length in 2..9 && extension.all { it in '0'..'9' }
     private val splitZip = extension.equals("zip", ignoreCase = true)
     private val splitWim = extension.equals("swm", ignoreCase = true)
+    private val rar = extension.equals("rar", ignoreCase = true)
+
+    /** For `name.partN.rar`: the digits of N in [stem]. */
+    private val partDigits: IntRange? = if (!rar) null else {
+        val marker = stem.lastIndexOf(".part", ignoreCase = true)
+        val digits = if (marker >= 0) stem.substring(marker + 5) else ""
+        if (marker > 0 && digits.length in 1..9 && digits.all { it in '0'..'9' }) (marker + 5) until stem.length else null
+    }
 
     /**
      * The path of volume [index] by this naming, or null when [path] has no volume [index].
@@ -53,6 +65,17 @@ public class SiblingVolumes(private val path: String) : VolumeResolver {
                 folder + stem + "." + z + index.toString().padStart(2, '0')
             }
             splitWim -> folder + stem + (index + 1L) + "." + extension
+            partDigits != null -> {
+                val digits = stem.substring(partDigits.first)
+                val number = digits.toLong() + index
+                folder + stem.substring(0, partDigits.first) + number.toString().padStart(digits.length, '0') + "." + extension
+            }
+            rar -> {
+                // name.r00 to name.r99, then name.s00 and on through the alphabet.
+                val letter = extension[0] + (index - 1) / 100
+                if (letter > (if (extension[0].isUpperCase()) 'Z' else 'z')) return null
+                folder + stem + "." + letter + ((index - 1) % 100).toString().padStart(2, '0')
+            }
             else -> null
         }
     }

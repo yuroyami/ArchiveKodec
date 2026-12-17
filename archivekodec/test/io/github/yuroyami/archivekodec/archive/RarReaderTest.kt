@@ -3,6 +3,9 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
+import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
@@ -20,7 +23,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 /**
  * RAR (#126) and RAR5 decompression. The RAR4 archives and `unicode5` come from libarchive's test suite
@@ -377,6 +379,9 @@ class RarReaderTest {
 
     private fun reader(bytes: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT) = RarReader(ByteArrayRandomAccessSource(bytes), limits)
 
+    private fun withPassword(bytes: ByteArray, password: String) =
+        RarReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { this.password = ArchivePasswordProvider.of(password) })
+
     private fun listing(bytes: ByteArray) = reader(bytes).use { it.entries().associateBy { e -> e.name } }
 
     private val text = "compressible line of text\n".repeat(60).encodeToByteArray()
@@ -407,9 +412,9 @@ class RarReaderTest {
     }
 
     @Feature("rar", "rar29")
-    @Feature("rar", "encryption", Support.Refused)
+    @Feature("rar", "encryption")
     @Test
-    fun rar4UnicodeNamesCompressedMembersAndRefusals() {
+    fun rar4UnicodeNamesCompressedAndEncryptedMembers() {
         reader(unicode4).use {
             val byName = it.entries().associateBy { e -> e.name }
             val kanji = "\u8868\u3060\u3088/\u6f22\u5b57\u9577\u3044\u30d5\u30a1\u30a4\u30eb\u540dlong-filename-in-\u6f22\u5b57.txt"
@@ -423,8 +428,18 @@ class RarReaderTest {
             val byName = it.entries().associateBy { e -> e.name }
             assertTrue(byName.getValue("foo.txt").isEncrypted)
             assertFalse(byName.getValue("bar.txt").isEncrypted)
-            assertTrue("encrypted" in assertFailsWith<ArchiveUnsupportedException> { it.read(byName.getValue("foo.txt")) }.message!!)
+            assertTrue("no password" in assertFailsWith<ArchivePasswordException> { it.read(byName.getValue("foo.txt")) }.message!!)
             assertEquals(16, it.read(byName.getValue("bar.txt")).size)
+        }
+        // RAR 3.x AES-128; the read checks the CRC-32 of the decrypted, decompressed data.
+        withPassword(partly4, "12345678").use {
+            val foo = it.entries().single { e -> e.name == "foo.txt" }
+            assertEquals(ArchiveEncryption("rar-aes-128"), foo.encryption)
+            assertEquals(16, it.read(foo).size)
+        }
+        withPassword(partly4, "wrong").use {
+            val foo = it.entries().single { e -> e.name == "foo.txt" }
+            assertFailsWith<ArchivePasswordException> { it.read(foo) }
         }
     }
 
@@ -456,10 +471,10 @@ class RarReaderTest {
     }
 
     @Feature("rar", "rar5")
-    @Feature("rar", "encryption", Support.Refused)
-    @Feature("rar", "multi-volume", Support.Refused)
+    @Feature("rar", "encryption")
+    @Feature("rar", "multi-volume")
     @Test
-    fun rar5Refusals() {
+    fun rar5PasswordsAndVolumes() {
         reader(compressed5).use {
             val byName = it.entries().associateBy { e -> e.name }
             assertEquals(CodecId("rar5"), byName.getValue("t/text.txt").codec)
@@ -469,12 +484,25 @@ class RarReaderTest {
         reader(encrypted5).use {
             val file = it.entries().single { e -> e.name == "t/text.txt" }
             assertTrue(file.isEncrypted)
-            assertFailsWith<ArchiveUnsupportedException> { it.read(file) }
+            assertEquals(ArchiveEncryption("rar5-aes-256"), file.encryption)
+            assertFailsWith<ArchivePasswordException> { it.read(file) }
         }
-        assertTrue("encrypted" in assertFailsWith<ArchiveUnsupportedException> { reader(headers5).entries() }.message!!)
+        // RAR5's password check value tells a wrong password from damaged data, for file data and headers.
+        withPassword(encrypted5, "not the password").use {
+            val error = assertFailsWith<ArchivePasswordException> { it.read(it.entries().single { e -> e.name == "t/text.txt" }) }
+            assertTrue(error.message!!.startsWith("RAR: wrong password") && "damaged" !in error.message!!, error.message)
+        }
+        assertTrue("no password" in assertFailsWith<ArchivePasswordException> { reader(headers5).entries() }.message!!)
+        assertFailsWith<ArchivePasswordException> { withPassword(headers5, "not the password").entries() }
+        // The first of two volumes, without a resolver for the second.
         reader(volume5).use {
             val error = assertFailsWith<ArchiveUnsupportedException> { it.read(it.entries().single()) }
-            assertTrue("volume" in error.message!!, error.message)
+            assertTrue("VolumeResolver" in error.message!!, error.message)
+        }
+        // With the resolver, but no second volume.
+        RarReader(ByteArrayRandomAccessSource(volume5), ArchiveOpenOptions { volumes = VolumeResolver { null } }).use {
+            val error = assertFailsWith<ArchiveUnsupportedException> { it.read(it.entries().single()) }
+            assertTrue("missing" in error.message!!, error.message)
         }
     }
 

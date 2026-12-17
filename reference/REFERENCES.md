@@ -85,8 +85,8 @@ Why later revisions are excluded:
   author described the code as moved from unarr, which is LGPL and derived from The
   Unarchiver. The VM part was removed before the merge, but nothing records where the
   remaining filter code came from.
-- **What that leaves out:** RAR4 filters (x86, delta, audio, RGB and Itanium) have no approved
-  reference yet. Until they do, RAR4 members that use a filter are refused.
+- **What that leaves out:** RAR4 filters (x86, delta, audio, RGB and Itanium). They come from
+  XADMaster instead, below.
 
 ### XADMaster's RAR decoders, ported with permission
 
@@ -101,6 +101,41 @@ The files are `XADRAR15Handle.m`, `XADRAR20Handle.m`, `XADRAR30Handle.m`, `XADRA
 `RARVirtualMachine.c`, `XADRARVirtualMachine.m`, `RARAudioDecoder.c` and the RAR range coder
 of its PPMd variant H, at XADMaster commit `7cb9ee0` (2026-09-21). It is not kept under
 `reference/`; read it from a separate clone. libarchive's 2011 reader drew on the same code.
+
+Stage 7 step 9 ported, at the same commit and under the same permission:
+- `codec/rar/Rar15Unpacker.kt` from `XADRAR15Handle.m`;
+- `codec/rar/Rar20Unpacker.kt` from `XADRAR20Handle.m`, with RAR 2.0's audio predictor from
+  `RARAudioDecoder.c`;
+- `codec/rar/RarBitInput.kt`: the canonical prefix codes as `XADPrefixCode.m` builds them, and
+  the LZ window the handles above use (`LZSS.h`, `LZSS.c`);
+- `archive/rar/RarCrypto.kt`, RAR 3.x encryption (`Rar4Crypto`, `RarSha1`): the AES-128 key and
+  IV derivation from `XADRARAESHandle.m` and the SHA-1 variant of early RAR 3 versions from
+  `RARBug.c`.
+
+`XADRARParser.m` and `XADRARInputHandle.m` were read for how RAR 2.x and 3.x volumes and
+encrypted headers are laid out (a split member's per-part CRC, encrypted header padding, the
+RAR 1.5 solid flag); `RarReader.kt` is written from that and RARLAB's technote, not ported.
+`XADRAR5Parser.m` and `XADRAR50Handle.m` were not read.
+
+### RAR5 encryption
+
+`archive/rar/RarCrypto.kt` (`Rar5Crypto`) is written from RARLAB's technote, which gives the
+records (AES-256-CBC, PBKDF2-HMAC-SHA256 with a 16-byte salt and 2^n rounds, a password check
+value, IVs per file and per header, tweaked checksums) but refers to UnRAR source for how the
+check value and the checksum key are derived. Those were found by testing candidates against
+archives with known passwords (see `archivekodec/testResources@jvm/rar`): the key is PBKDF2's
+output after 2^n rounds, the checksum key after 2^n + 16 and the check value after 2^n + 32,
+each 32-byte value XOR-folded (to 8 bytes for the check value, whose last 4 bytes of the
+record are the first 4 of its SHA-256; to 4 bytes of HMAC-SHA256 over the CRC-32 for a
+tweaked checksum). No UnRAR, 7-Zip or libarchive RAR5 source was read.
+
+### RAR test archives
+
+Third-party archives in `archivekodec/testResources@jvm/rar`, used unmodified as data (its
+README lists each): libarchive's test suite at commit `677358b49bbf` (BSD-2-Clause),
+SharpCompress's `tests/TestArchives/Archives` at commit `70fef85ce055` (MIT), and the Python
+rarfile module's `test/files` at commit `d2f7df6fc843` (ISC). No RAR program was used to make
+or check them; 7-Zip 23.01 and unar 1.10.1 extracted them for comparison.
 
 ### RAR5 decompression
 

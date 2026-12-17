@@ -1,60 +1,81 @@
 package io.github.yuroyami.archivekodec.archive.rar
 
-import io.github.yuroyami.archivekodec.archive.FormatSpec
-import kotlin.jvm.JvmField
-import io.github.yuroyami.archivekodec.archive.hasPrefix
-import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
-import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
+import io.github.yuroyami.archivekodec.archive.ConcatenatedSource
+import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
+import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
+import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.archive.issuedBy
-import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchivePasswordException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Crc32
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.rar.Rar15Unpacker
+import io.github.yuroyami.archivekodec.codec.rar.Rar20Unpacker
 import io.github.yuroyami.archivekodec.codec.rar.Rar29Unpacker
 import io.github.yuroyami.archivekodec.codec.rar.Rar5Unpacker
 import io.github.yuroyami.archivekodec.codec.rar.RarDecoder
-import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
+import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
+import io.github.yuroyami.archivekodec.crypto.CryptoProvider
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.archive.copyRangeTo
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
+import kotlin.jvm.JvmField
 
 /**
  * RAR reader for both container versions: RAR 1.5 to 4.x ("RAR4", signature
  * `Rar!\x1A\x07\x00`) and RAR 5.0 and later ("RAR5", `Rar!\x1A\x07\x01\x00`).
  *
  * It lists every file and directory, with sizes, modification times, Unix modes for
- * archives made on Unix, and encryption. Stored members, RAR 2.9 compressed members (what RAR
- * 3.x and 4.x write: LZ77 and PPMd blocks, and filters, run natively or in RAR's virtual
- * machine) and RAR5 compressed members (including the delta, x86 and ARM filters) are read and
- * checked against their CRC-32, solid archives too; a solid member decodes the members before
- * it, and reading in listing order decodes each once. Solid RAR4 archives are not yet tested
- * against archives that RAR wrote. RAR 1.5 and 2.0 compression, RAR 7
- * compression with dictionaries over 4 GB,
- * encrypted members and members split across volumes are listed but refused on read with an
- * [ArchiveUnsupportedException] that names the reason, as are archives whose headers are
- * encrypted. The RAR5 window is refused above [ArchiveLimits.maxDecoderMemory]. RAR5 symbolic links read as their target text, and
- * hard links and file copies read as the member they point to. RAR4 names use `/` for the
- * stored `\` separator; RAR4 names without a Unicode form are
- * decoded with [nameDecoder] (UTF-8 by default). DOS times are read as UTC.
+ * archives made on Unix, and encryption. Stored members, RAR 1.5, RAR 2.0 (with its multimedia
+ * blocks) and RAR 2.9 compressed members (what RAR 3.x and 4.x write: LZ77 and PPMd blocks, and
+ * filters, run natively or in RAR's virtual machine) and RAR5 compressed members (including the
+ * delta, x86 and ARM filters) are read and checked against their CRC-32, solid archives too; a
+ * solid member decodes the members before it, and reading in listing order decodes each once.
  *
- * Owns the supplied source; close this reader to release it, including after a failed
- * operation. This reader is not thread-safe.
+ * Multi-volume archives (`name.part1.rar`, `name.part2.rar`, ... or `name.rar`, `name.r00`,
+ * `name.r01`, ...) are read when the reader is opened on the first volume with
+ * [ArchiveOpenOptions.volumes]: the reader asks for the next volume while the one it reads says
+ * the set continues, and a member split across volumes streams from one part to the next, each
+ * part's CRC-32 checked. Without a resolver, a split member is listed but refused on read.
+ *
+ * Encrypted members and encrypted headers are read with a password from
+ * [ArchiveOpenOptions.password] (asked with a null name for headers): RAR5's AES-256 with its
+ * PBKDF2-HMAC-SHA256 key, whose password check value tells a wrong password before any data is
+ * read, and RAR 3.x and 4.x's AES-128 with its SHA-1 key. RAR4 has no check value, so a wrong
+ * password there shows as data that fails to decode or to match its CRC, reported as an
+ * [ArchivePasswordException]. AES comes from [ArchiveOpenOptions.crypto]. RAR 1.5 and 2.0
+ * encryption, RAR 7 compression with dictionaries over 4 GB, and BLAKE2 checksums are not
+ * supported: such members are listed, refused on read with an [ArchiveUnsupportedException]
+ * that names the reason, or (BLAKE2) read without a check.
+ *
+ * The RAR5 window is refused above [ArchiveLimits.maxDecoderMemory]. RAR5 symbolic links read as
+ * their target text, and hard links and file copies read as the member they point to. RAR4 names
+ * use `/` for the stored `\` separator; RAR4 names without a Unicode form are decoded with
+ * [nameDecoder] (UTF-8 by default). DOS times are read as UTC.
+ *
+ * Owns the supplied source, and the volumes it opens; close this reader to release them,
+ * including after a failed operation. This reader is not thread-safe.
  */
 public class RarReader(
     source: RandomAccessSource,
@@ -64,14 +85,48 @@ public class RarReader(
     public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
 
+    /**
+     * Read with [options]: its limits and name decoder, the other volumes of a multi-volume set,
+     * and the password and crypto provider encrypted members and headers need.
+     */
+    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
+        this(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) {
+        volumes = options.volumes
+        passwords = options.password
+        crypto = options.crypto ?: BuiltInCryptoProvider
+    }
+
+    private var volumes: VolumeResolver? = null
+    private var passwords: ArchivePasswordProvider? = null
+    private var crypto: CryptoProvider = BuiltInCryptoProvider
+
+    /** How a member's data is encrypted: RAR4's AES-128 from a salt, or RAR5's AES-256. */
+    private class Cipher(
+        val rar5: Boolean,
+        val salt: ByteArray?,
+        /** RAR5: the iteration logarithm, the IV of each part, and the stored check value or null. */
+        val count: Int = 0,
+        val ivs: List<ByteArray> = emptyList(),
+        val check: ByteArray? = null,
+        val tweakedChecksums: Boolean = false,
+        /** RAR4: whether the archive's RAR needs the SHA-1 flaw repeated. */
+        val brokenHash: Boolean = false,
+    )
+
     /** Where and how a listed member is stored, or why it cannot be read. */
     private class Item(
         val dataOffset: Long, val packed: Long, val crc: Long?,
         val refusal: String? = null, val target: ByteArray? = null, val linkTo: String? = null,
         /** RAR5 compression information when the member is compressed, else -1; for RAR4, only the solid flag. */
         val compression: Long = -1, val size: Long = 0,
-        /** Whether the member is RAR 2.9 compressed, which RAR 3.x and 4.x write. */
-        val rar29: Boolean = false,
+        /** The RAR4 unpack version of a compressed member (15, 20, 26, 29 or 36), or 0 for RAR5. */
+        val version: Int = 0,
+        /** The member's data as (offset, length) pairs, one for each volume it spans. */
+        val parts: LongArray = longArrayOf(dataOffset, packed),
+        /** The CRC-32 of each part's packed data but the last, or null where a part has none. */
+        val partCrcs: Array<Long?> = emptyArray(),
+        val cipher: Cipher? = null,
+        val name: String = "",
     )
 
     private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
@@ -92,6 +147,9 @@ public class RarReader(
     @Throws(ArchiveException::class)
     override fun close() {
         unpacker = null
+        keys.clear()
+        lastCipher = null
+        lastKey = null
         ownedSource.close()
     }
 
@@ -106,38 +164,23 @@ public class RarReader(
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "RAR")
-        var item = directory.items[listed.slotIn(this)]
+        val item = target(directory, listed, limits)
         return withEntryContext(listed.name, listed.dataOffset) {
-            limits.checkOutputSize(listed.size)
-            if (item.linkTo != null) {
-                val index = directory.entries.indices.firstOrNull { directory.entries[it].name == item.linkTo && directory.items[it].linkTo == null } ?: -1
-                if (index < 0) throw ArchiveFormatException("RAR: link target '${item.linkTo}' is not in the archive")
-                item = directory.items[index]
-                // A link produces its target's data, so the limits apply to the target's size.
-                limits.checkOutputSize(item.size)
-            }
             when {
-                item.target != null -> item.target!!.copyOf()
+                item.target != null -> item.target.copyOf()
                 item.refusal != null -> throw ArchiveUnsupportedException("RAR: ${item.refusal}", item.dataOffset)
                 listed.isDirectory -> ByteArray(0)
-                item.compression >= 0 -> {
+                else -> {
+                    limits.checkOutputSize(item.size)
                     // A member without data has no bytes to measure against: count one.
                     limits.checkRatio(maxOf(item.packed, 1L), item.size)
                     requireByteArraySize(item.size, item.dataOffset)
                     val data = ByteArray(item.size.toInt())
                     var at = 0
-                    unpack(directory.items, directory.items.indexOf(item), limits) { bytes, offset, length ->
+                    stream(directory.items, item, limits) { bytes, offset, length ->
                         bytes.copyInto(data, at, offset, offset + length)
                         at += length
                     }
-                    if (item.crc != null && Crc32.of(data) != item.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
-                    data
-                }
-                else -> {
-                    limits.checkOutputSize(item.packed)
-                    limits.checkRatio(item.packed, item.packed)
-                    val data = source.readEntryChecked(item.dataOffset, item.packed)
-                    if (item.crc != null && Crc32.of(data) != item.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
                     data
                 }
             }
@@ -146,7 +189,7 @@ public class RarReader(
 
     /**
      * Stream a member, or a link to one, to [sink], its CRC-32 checked at the end: stored data
-     * in pieces of at most a MiB, compressed data from the unpacker's window as it decodes, so
+     * in pieces of at most 64 KiB, compressed data from the unpacker's window as it decodes, so
      * memory is the window (and for RAR5 a filter block) rather than the member.
      */
     @Throws(ArchiveException::class)
@@ -154,40 +197,203 @@ public class RarReader(
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "RAR")
-        var item = directory.items[listed.slotIn(this)]
-        if (item.linkTo != null) {
-            val index = directory.entries.indices.firstOrNull { directory.entries[it].name == item.linkTo && directory.items[it].linkTo == null }
-                ?: return super.read(listed, sink, limits)
-            item = directory.items[index]
+        val item = try {
+            target(directory, listed, limits)
+        } catch (_: ArchiveFormatException) {
+            return super.read(listed, sink, limits)
         }
         if (item.target != null || item.refusal != null || listed.isDirectory) return super.read(listed, sink, limits)
-        if (item.compression >= 0) {
-            val member = item
-            return withEntryContext(listed.name, listed.dataOffset) {
-                limits.checkOutputSize(listed.size)
-                limits.checkOutputSize(member.size)
-                limits.checkRatio(maxOf(member.packed, 1L), member.size)
-                val crc = Crc32()
-                unpack(directory.items, directory.items.indexOf(member), limits) { bytes, offset, length ->
-                    crc.update(bytes, offset, length)
-                    sink.write(bytes, offset, length)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            limits.checkOutputSize(item.size)
+            limits.checkRatio(maxOf(item.packed, 1L), item.size)
+            stream(directory.items, item, limits, sink)
+            item.size
+        }
+    }
+
+    /** The item [listed] reads: itself, or for a hard link or file copy, its target. */
+    private fun target(directory: Directory, listed: ArchiveEntry, limits: ArchiveLimits): Item {
+        limits.checkOutputSize(listed.size)
+        val item = directory.items[listed.slotIn(this)]
+        if (item.linkTo == null) return item
+        val index = directory.entries.indices.firstOrNull { directory.entries[it].name == item.linkTo && directory.items[it].linkTo == null } ?: -1
+        if (index < 0) throw ArchiveFormatException("RAR: link target '${item.linkTo}' is not in the archive", listed.dataOffset, listed.name)
+        // A link produces its target's data, so the limits apply to the target's size.
+        limits.checkOutputSize(directory.items[index].size)
+        return directory.items[index]
+    }
+
+    /** Write [item]'s bytes to [sink], checking its CRC-32: stored data as it is, compressed data decoded. */
+    private fun stream(items: List<Item>, item: Item, limits: ArchiveLimits, sink: ByteSink) {
+        val crc = Crc32()
+        val checked = ByteSink { bytes, offset, length ->
+            crc.update(bytes, offset, length)
+            sink.write(bytes, offset, length)
+        }
+        lastCipher = null
+        lastKey = null
+        val cipher = item.cipher
+        // Without a check value, a wrong password shows as undecodable data.
+        val wrongPassword = cipher != null && (!cipher.rar5 || cipher.check == null || !Rar5Crypto.checkIsIntact(cipher.check))
+        try {
+            if (item.compression >= 0) {
+                unpack(items, items.indexOf(item), limits, checked)
+            } else {
+                var left = item.size
+                val pieces = pieces(item)
+                while (left > 0) {
+                    val piece = pieces() ?: throw ArchiveFormatException("RAR: stored data ends early", item.dataOffset)
+                    val n = minOf(left, piece.size.toLong()).toInt()
+                    checked.write(piece, 0, n)
+                    left -= n
                 }
-                if (member.crc != null && crc.value() != member.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", member.dataOffset)
-                member.size
+            }
+            checkCrc(item, crc.value())
+        } catch (error: ArchiveFormatException) {
+            // RAR4's AES has no password check: a wrong password shows as undecodable data.
+            if (wrongPassword) throw ArchivePasswordException("RAR: wrong password or damaged data", item.dataOffset, item.name, error)
+            throw error
+        }
+    }
+
+    private fun checkCrc(item: Item, actual: Long) {
+        val expected = item.crc ?: return
+        val cipher = item.cipher
+        val value = if (cipher != null && cipher.rar5 && cipher.tweakedChecksums) rar5Key(cipher, item.name).tweakCrc(actual) else actual
+        if (value != expected) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
+    }
+
+    /**
+     * The member's packed data in pieces of at most 64 KiB, from each part in turn, each part's
+     * CRC-32 checked where it has one, and decrypted when the member is encrypted.
+     */
+    private fun pieces(item: Item): () -> ByteArray? {
+        val parts = item.parts
+        for (i in parts.indices step 2) source.requireRange(parts[i], parts[i + 1])
+        val cipher = item.cipher
+        // RAR5 starts each part's encryption again from that part's IV; RAR4 runs on across parts.
+        if (cipher != null && cipher.rar5 && parts.size > 2) {
+            var part = -1
+            var current: () -> ByteArray? = { null }
+            return {
+                var piece: ByteArray? = current()
+                while (piece == null && (part + 1) * 2 < parts.size) {
+                    part++
+                    current = decrypt(item, rawPieces(item, part, part + 1), part)
+                    piece = current()
+                }
+                piece
             }
         }
-        return withEntryContext(listed.name, listed.dataOffset) {
-            limits.checkOutputSize(listed.size)
-            limits.checkOutputSize(item.packed)
-            limits.checkRatio(item.packed, item.packed)
-            val crc = Crc32()
-            ownedSource.source.copyRangeTo(item.dataOffset, item.packed, ByteSink { bytes, offset, length ->
-                crc.update(bytes, offset, length)
-                sink.write(bytes, offset, length)
-            }, null)
-            if (item.crc != null && crc.value() != item.crc) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
-            item.packed
+        val raw = rawPieces(item, 0, parts.size / 2)
+        return if (cipher == null) raw else decrypt(item, raw, 0)
+    }
+
+    private fun decrypt(item: Item, raw: () -> ByteArray?, part: Int): () -> ByteArray? {
+        val cipher = item.cipher!!
+        return if (cipher.rar5) {
+            val key = rar5Key(cipher, item.name)
+            CbcPieces(crypto, key.key, cipher.ivs.getOrElse(part) { cipher.ivs.last() }, raw)::next
+        } else {
+            val keyAndIv = rar4Key(cipher, item.name)
+            CbcPieces(crypto, keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), raw)::next
         }
+    }
+
+    /** Parts [from] until [to] of [item], read in pieces, each checked against its part CRC-32. */
+    private fun rawPieces(item: Item, from: Int, to: Int): () -> ByteArray? {
+        var part = from
+        var at = 0L
+        var crc = Crc32()
+        return fun(): ByteArray? {
+            while (part < to) {
+                val offset = item.parts[2 * part]
+                val length = item.parts[2 * part + 1]
+                if (at < length) {
+                    val piece = source.readFully(offset + at, minOf(PIECE, length - at).toInt())
+                    at += piece.size
+                    crc.update(piece, 0, piece.size)
+                    return piece
+                }
+                val expected = item.partCrcs.getOrNull(part)
+                if (expected != null && part < item.partCrcs.size && crc.value() != expected) {
+                    throw ArchiveFormatException("RAR: CRC-32 mismatch in the part of the member in volume ${part + 1}", offset)
+                }
+                part++
+                at = 0
+                crc = Crc32()
+            }
+            return null
+        }
+    }
+
+    // ---- Keys ----
+
+    private class Key(val password: CharArray, val salt: ByteArray?, val count: Int, val rar5: Rar5Crypto?, val rar4: ByteArray?) {
+        fun clear() {
+            password.fill('\u0000'); rar5?.clear(); rar4?.fill(0)
+        }
+    }
+
+    /** Keys derived so far, by password and salt: deriving one costs thousands of hash rounds. */
+    private val keys = object {
+        private val cached = ArrayList<Key>()
+        fun find(password: CharArray, salt: ByteArray?, count: Int, rar5: Boolean) = cached.firstOrNull {
+            it.count == count && (it.rar5 != null) == rar5 && (it.salt?.contentEquals(salt) ?: (salt == null)) && it.password.contentEquals(password)
+        }
+        fun add(key: Key) {
+            if (cached.size >= MAX_KEYS) cached.removeAt(0).clear()
+            cached += key
+        }
+        fun clear() {
+            for (key in cached) key.clear()
+            cached.clear()
+        }
+    }
+
+    private fun password(name: String?, offset: Long?): CharArray =
+        passwords?.password(name)
+            ?: throw ArchivePasswordException(
+                if (name == null) "RAR: the headers are encrypted and no password was supplied"
+                else "RAR: the member is encrypted and no password was supplied", offset, name)
+
+    /**
+     * The key of the member being read, so that one read asks the password provider once
+     * however many volumes the member spans; each read starts without it.
+     */
+    private var lastCipher: Cipher? = null
+    private var lastKey: Any? = null
+
+    /** The RAR5 key for [cipher], checked against its check value when it has one. */
+    private fun rar5Key(cipher: Cipher, name: String?, offset: Long? = null): Rar5Crypto {
+        if (cipher === lastCipher) return lastKey as Rar5Crypto
+        if (cipher.count > Rar5Crypto.MAX_COUNT) {
+            throw ArchiveUnsupportedException("RAR: 2^${cipher.count} key derivation rounds exceed the 2^${Rar5Crypto.MAX_COUNT} supported", offset, name)
+        }
+        val password = password(name, offset)
+        val key = keys.find(password, cipher.salt, cipher.count, true)?.rar5
+            ?: Rar5Crypto.derive(password, cipher.salt!!, cipher.count).also { keys.add(Key(password.copyOf(), cipher.salt, cipher.count, it, null)) }
+        password.fill('\u0000')
+        val check = cipher.check
+        if (check != null && Rar5Crypto.checkIsIntact(check) && !key.matches(check)) {
+            throw ArchivePasswordException("RAR: wrong password", offset, name)
+        }
+        lastCipher = cipher
+        lastKey = key
+        return key
+    }
+
+    /** The RAR4 IV and key for [cipher]. */
+    private fun rar4Key(cipher: Cipher, name: String?): ByteArray {
+        if (cipher === lastCipher) return lastKey as ByteArray
+        val password = password(name, null)
+        val count = if (cipher.brokenHash) 1 else 0
+        val key = keys.find(password, cipher.salt, count, false)?.rar4
+            ?: Rar4Crypto.keyAndIv(password, cipher.salt, cipher.brokenHash).also { keys.add(Key(password.copyOf(), cipher.salt, count, null, it)) }
+        password.fill('\u0000')
+        lastCipher = cipher
+        lastKey = key
+        return key
     }
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("RAR: $message", offset)
@@ -212,6 +418,7 @@ public class RarReader(
                 j--
             }
         }
+        val version = items[start].version
         // A kept window is reused only while this call's limits would allow it too: its window,
         // and for RAR 2.9 the PPMd model it already holds. A resumed RAR 2.9 unpacker then
         // answers to this call's limit for any model a later block starts. No local holds the
@@ -228,29 +435,42 @@ public class RarReader(
             unpackerLast = -1
         }
         limits.checkOutputSize(items[index].size)
-        val worker = if (resume) unpacker!! else if (items[start].rar29) {
-            // RAR 2.9 always uses a 4 MiB window; its PPMd model is checked when a block starts one.
-            if (RAR29_WINDOW > limits.maxDecoderMemory) {
-                throw DecompressionBombException("RAR: a $RAR29_WINDOW B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+        val worker = if (resume) unpacker!! else when (version) {
+            0 -> {
+                var total = 0L
+                var j = start
+                while (j < items.size && (j == start || items[j].compression < 0 || solid(j))) {
+                    if (items[j].compression >= 0) total += items[j].size
+                    j++
+                }
+                val dictionary = DICTIONARY_UNIT shl ((items[start].compression ushr 10) and 15).toInt()
+                val needed = maxOf(1L, minOf(dictionary, total))
+                var window = 1L
+                while (window < needed) window = window shl 1
+                if (window > limits.maxDecoderMemory || window > MAX_WINDOW) {
+                    throw DecompressionBombException(
+                        "RAR: a $window B window exceeds the decoder memory limit ${minOf(limits.maxDecoderMemory, MAX_WINDOW)} B")
+                }
+                Rar5Unpacker(window.toInt(), dictionary).also { unpackerWindow = window }
             }
-            unpackerWindow = RAR29_WINDOW
-            Rar29Unpacker(limits.maxDecoderMemory)
-        } else {
-            var total = 0L
-            var j = start
-            while (j < items.size && (j == start || items[j].compression < 0 || solid(j))) {
-                if (items[j].compression >= 0) total += items[j].size
-                j++
+            else -> {
+                // RAR 1.5 uses a 64 KiB window, RAR 2.0 1 MiB and RAR 2.9 4 MiB; RAR 2.9's PPMd
+                // model is checked when a block starts one.
+                val window = when (version) {
+                    15 -> RAR15_WINDOW
+                    20, 26 -> RAR20_WINDOW
+                    else -> RAR29_WINDOW
+                }
+                if (window > limits.maxDecoderMemory) {
+                    throw DecompressionBombException("RAR: a $window B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
+                }
+                unpackerWindow = window
+                when (version) {
+                    15 -> Rar15Unpacker()
+                    20, 26 -> Rar20Unpacker()
+                    else -> Rar29Unpacker(limits.maxDecoderMemory)
+                }
             }
-            val dictionary = DICTIONARY_UNIT shl ((items[start].compression ushr 10) and 15).toInt()
-            val needed = maxOf(1L, minOf(dictionary, total))
-            var window = 1L
-            while (window < needed) window = window shl 1
-            if (window > limits.maxDecoderMemory || window > MAX_WINDOW) {
-                throw DecompressionBombException(
-                    "RAR: a $window B window exceeds the decoder memory limit ${minOf(limits.maxDecoderMemory, MAX_WINDOW)} B")
-            }
-            Rar5Unpacker(window.toInt(), dictionary).also { unpackerWindow = window }
         }
         unpacker = worker
         unpackerStart = start
@@ -262,18 +482,13 @@ public class RarReader(
             for (j in first..index) {
                 val item = items[j]
                 if (item.compression < 0) continue
-                // An empty RAR 2.9 member has no data and leaves the stream untouched, as RAR writes it.
-                if (item.rar29 && item.size == 0L) {
+                // An empty RAR4 member has no data and leaves the stream untouched, as RAR writes it.
+                if (item.version != 0 && item.size == 0L) {
                     unpackerLast = j
                     continue
                 }
-                source.requireRange(item.dataOffset, item.packed)
-                var at = 0L
-                val pieces = {
-                    if (at >= item.packed) null
-                    else source.readFully(item.dataOffset + at, minOf(PIECE, item.packed - at).toInt()).also { at += it.size }
-                }
-                worker.unpack(pieces, item.packed, item.size, if (j == index) sink else null)
+                val length = if (item.cipher != null) item.packed and 15L.inv() else item.packed
+                worker.unpack(pieces(item), length, item.size, if (j == index) sink else null)
                 unpackerLast = j
             }
         } catch (error: Throwable) {
@@ -284,77 +499,236 @@ public class RarReader(
         }
     }
 
-    private fun parse(): Directory {
-        val start = source.readFully(0, minOf(source.size, 8L).toInt())
+    // ---- Listing, across volumes ----
+
+    /** A member's part in one volume, before the parts are joined. */
+    private class Part(
+        val entry: ArchiveEntry, val item: Item, val nameBytes: ByteArray,
+        val splitBefore: Boolean, val splitAfter: Boolean, val partCrc: Long?,
+    )
+
+    private inner class Listing {
         val entries = ArrayList<ArchiveEntry>()
         val items = ArrayList<Item>()
-        when {
-            start.size >= 8 && start.copyOf(8).contentEquals(RAR5_SIGNATURE) -> Rar5(entries, items).parse()
-            start.size >= 7 && start.copyOf(7).contentEquals(RAR4_SIGNATURE) -> Rar4(entries, items).parse()
-            else -> fail("missing Rar! signature", 0)
+        private var pending = ArrayList<Part>()
+
+        fun add(entry: ArchiveEntry, item: Item) {
+            limits.checkEntryCount(entries.size + 1)
+            entries.add(entry)
+            items.add(item)
         }
-        return Directory(entries.issuedBy(this, limits), items)
+
+        /** Take one volume's part of a member, joining it to the parts before it. */
+        fun accept(part: Part) {
+            if (pending.isNotEmpty() && (!part.splitBefore || !part.nameBytes.contentEquals(pending[0].nameBytes))) {
+                flushPending("the member continues in a volume that is missing")
+            }
+            if (part.splitBefore && pending.isEmpty()) {
+                add(part.entry, refused(part.item, "the member begins in an earlier volume; open the first volume"))
+                return
+            }
+            if (part.splitAfter) {
+                pending.add(part)
+                return
+            }
+            if (pending.isEmpty()) {
+                add(part.entry, part.item)
+                return
+            }
+            pending.add(part)
+            join()
+        }
+
+        /** Join the pending parts, the last of which ends the member. */
+        private fun join() {
+            val parts = pending
+            pending = ArrayList()
+            val last = parts.last()
+            val first = parts.first()
+            val offsets = LongArray(parts.size * 2)
+            var packed = 0L
+            for ((i, part) in parts.withIndex()) {
+                offsets[2 * i] = part.item.dataOffset
+                offsets[2 * i + 1] = part.item.packed
+                packed += part.item.packed
+            }
+            val lastItem = last.item
+            val refusal = parts.firstNotNullOfOrNull { it.item.refusal }
+                ?: if (lastItem.compression < 0 && !last.entry.isDirectory && lastItem.target == null && lastItem.linkTo == null &&
+                    lastItem.cipher == null && packed != lastItem.size) "a stored member holds $packed bytes for ${lastItem.size}" else null
+            val cipher = lastItem.cipher?.let { c ->
+                if (c.rar5) Cipher(true, c.salt, c.count, parts.map { it.item.cipher?.ivs?.firstOrNull() ?: c.ivs.first() }, c.check, c.tweakedChecksums)
+                else c
+            }
+            val item = Item(
+                first.item.dataOffset, packed, lastItem.crc, refusal, lastItem.target, lastItem.linkTo,
+                lastItem.compression, lastItem.size, lastItem.version, offsets,
+                Array(parts.size - 1) { parts[it].partCrc }, cipher, lastItem.name,
+            )
+            add(last.entry.copy { compressedSize = if (last.entry.isDirectory) 0 else packed }.locatedAt(first.item.dataOffset), item)
+        }
+
+        /** A member whose next part never came: listed, refused on read. */
+        fun flushPending(reason: String) {
+            if (pending.isEmpty()) return
+            val first = pending.first()
+            pending = ArrayList()
+            add(first.entry, refused(first.item, reason))
+        }
+
+        fun refused(item: Item, reason: String) = Item(item.dataOffset, item.packed, item.crc, reason, name = item.name)
     }
 
-    private fun add(entries: MutableList<ArchiveEntry>, items: MutableList<Item>, entry: ArchiveEntry, item: Item) {
-        limits.checkEntryCount(entries.size + 1)
-        entries.add(entry)
-        items.add(item)
+    private fun parse(): Directory {
+        val start = source.readFully(0, minOf(source.size, 8L).toInt())
+        val listing = Listing()
+        val rar5 = when {
+            start.size >= 8 && start.copyOf(8).contentEquals(RAR5_SIGNATURE) -> true
+            start.size >= 7 && start.copyOf(7).contentEquals(RAR4_SIGNATURE) -> false
+            else -> fail("missing Rar! signature", 0)
+        }
+        val rar4Parser = if (rar5) null else Rar4(listing)
+        val rar5Parser = if (rar5) Rar5(listing) else null
+        var volume = 0
+        var begin = 0L
+        var end = source.size
+        while (true) {
+            val more: Boolean? = rar5Parser?.parse(begin, end) ?: rar4Parser!!.parse(begin, end)
+            if (more == false) break
+            val resolver = volumes
+            if (resolver == null) {
+                listing.flushPending("the member continues in the next volume; give a VolumeResolver (ArchiveOpenOptions.volumes) to read it")
+                break
+            }
+            if (source !is ConcatenatedSource) ownedSource.replace { ConcatenatedSource(it, resolver, limits.maxSegments) }
+            val joined = source as ConcatenatedSource
+            volume++
+            if (volume >= joined.volumeCount) {
+                // Without an end block saying so (more == null) a set may simply end here; a member split after this volume may not.
+                listing.flushPending("the member continues in ${resolver.name(volume)}, which is missing (volume $volume)")
+                break
+            }
+            begin = joined.volumeStart(volume)
+            end = begin + joined.volumeSize(volume)
+            val signature = source.readFully(begin, minOf(end - begin, 8L).toInt())
+            val matches = if (rar5) signature.size >= 8 && signature.copyOf(8).contentEquals(RAR5_SIGNATURE)
+                else signature.size >= 7 && signature.copyOf(7).contentEquals(RAR4_SIGNATURE)
+            if (!matches) fail("${resolver.name(volume)} is not a volume of this RAR archive", begin)
+        }
+        listing.flushPending("the member continues in a volume that is missing")
+        return Directory(listing.entries.issuedBy(this, limits), listing.items)
     }
 
     // ---- RAR 1.5 to 4.x ----
 
-    private inner class Rar4(private val entries: MutableList<ArchiveEntry>, private val items: MutableList<Item>) {
-        fun parse() {
-            var position = RAR4_SIGNATURE.size.toLong()
-            val size = source.size
-            while (position + 7 <= size) {
-                val base = source.readFully(position, 7)
-                val crc = readU16Le(base, 0)
-                val type = base[2].toInt() and 0xFF
-                val flags = readU16Le(base, 3)
-                val headerSize = readU16Le(base, 5)
-                if (headerSize < 7 || position + headerSize > size) fail("block header at $position has size $headerSize", position)
-                val header = source.readFully(position, headerSize)
-                if (type in CHECKED_BLOCKS && (Crc32().apply { update(header, 2, headerSize - 2) }.value() and 0xFFFF) != crc.toLong()) {
+    private inner class Rar4(private val listing: Listing) {
+        private var archiveFlags = 0
+        private var encryptVersion = 0
+        private var sawFile = false
+
+        /**
+         * List one volume, from [begin] to [end]. Returns true when the set continues in a next
+         * volume, null when it may (an old volume without an end block), and false when it ends.
+         */
+        fun parse(begin: Long, end: Long): Boolean? {
+            var position = begin + RAR4_SIGNATURE.size
+            var volume = false
+            // Each volume starts with its main header, never encrypted.
+            archiveFlags = 0
+            while (position + 7 <= end) {
+                val encrypted = archiveFlags and MAIN_ENCRYPTED_HEADERS != 0
+                val header: ByteArray
+                val stored: Long // the header's size on disk
+                if (encrypted) {
+                    if (position + 8 + 16 > end) break
+                    val salt = source.readFully(position, 8)
+                    val keyAndIv = rar4Key(Cipher(false, salt, brokenHash = encryptVersion < 36), null)
+                    val first = crypto.aesCbcDecrypt(keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, 16))
+                    val headerSize = readU16Le(first, 5)
+                    if (headerSize < 7) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
+                    val padded = (headerSize + 15) and 15.inv()
+                    if (position + 8 + padded > end) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
+                    header = crypto.aesCbcDecrypt(keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, padded)).copyOf(headerSize)
+                    stored = 8L + padded
+                } else {
+                    val base = source.readFully(position, 7)
+                    val headerSize = readU16Le(base, 5)
+                    if (headerSize < 7 || position + headerSize > end) fail("block header at $position has size $headerSize", position)
+                    header = source.readFully(position, headerSize)
+                    stored = headerSize.toLong()
+                }
+                val crc = readU16Le(header, 0)
+                val type = header[2].toInt() and 0xFF
+                if (encrypted && type !in MAIN_HEADER..END_HEADER) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
+                val flags = readU16Le(header, 3)
+                val headerSize = header.size
+                if (type in CHECKED_BLOCKS && crc16(header, headerSize) != crc && crc16(header, commentlessSize(type, flags, header)) != crc) {
+                    if (encrypted) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
                     fail("block header CRC mismatch", position)
                 }
-                var dataSize = if (flags and LONG_BLOCK != 0 && headerSize >= 11) readU32Le(header, 7) else 0L
+                var dataSize = if ((flags and LONG_BLOCK != 0 || type == FILE_HEADER) && headerSize >= 11) readU32Le(header, 7) else 0L
                 when (type) {
-                    MAIN_HEADER -> if (flags and MAIN_ENCRYPTED_HEADERS != 0) {
-                        throw ArchiveUnsupportedException("RAR: the headers are encrypted", position)
+                    MAIN_HEADER -> {
+                        archiveFlags = flags
+                        volume = flags and MAIN_VOLUME != 0
+                        encryptVersion = if (flags and MAIN_ENCRYPT_VERSION != 0 && headerSize >= 14) header[13].toInt() and 0xFF else 0
                     }
-                    FILE_HEADER -> dataSize = file(header, flags, position + headerSize)
-                    END_HEADER -> return
+                    FILE_HEADER -> dataSize = file(header, flags, position + stored, position + stored + dataSize > end)
+                    END_HEADER -> return flags and END_NEXT_VOLUME != 0
                 }
-                position += headerSize + dataSize
+                position += stored + dataSize
             }
+            // A volume without an end block, as RAR 2.x wrote: the set goes on if a next volume exists.
+            return if (volume) null else false
+        }
+
+        private fun crc16(header: ByteArray, size: Int): Int =
+            if (size < 3 || size > header.size) -1 else (Crc32().apply { update(header, 2, size - 2) }.value() and 0xFFFF).toInt()
+
+        /**
+         * RAR 1.5 and 2.0 kept comments inside the main and file headers, and the header CRC
+         * covers only what comes before the comment: the main header's fixed fields, or a file
+         * header up to the end of its name. The size so covered, or -1.
+         */
+        private fun commentlessSize(type: Int, flags: Int, header: ByteArray): Int = when {
+            type == MAIN_HEADER && flags and MAIN_COMMENT != 0 -> 13 + (if (flags and MAIN_ENCRYPT_VERSION != 0) 1 else 0)
+            type == FILE_HEADER && flags and FILE_COMMENT != 0 && header.size >= 32 ->
+                (if (flags and LARGE != 0) 40 else 32) + readU16Le(header, 26)
+            else -> -1
         }
 
         /** Read one file header; return its data size. */
-        private fun file(h: ByteArray, flags: Int, dataOffset: Long): Long {
-            if (h.size < 32) fail("file header is too short", dataOffset - h.size)
+        private fun file(h: ByteArray, flags: Int, dataOffset: Long, truncated: Boolean): Long {
+            val headerOffset = dataOffset - h.size
+            if (h.size < 32) fail("file header is too short", headerOffset)
             val large = flags and LARGE != 0
             var packed = readU32Le(h, 7)
             var unpacked = readU32Le(h, 11)
             val host = h[15].toInt() and 0xFF
             val crc = readU32Le(h, 16)
             val time = readU32Le(h, 20).toInt()
+            val version = h[24].toInt() and 0xFF
             val method = h[25].toInt() and 0xFF
             val nameSize = readU16Le(h, 26)
             val attributes = readU32Le(h, 28).toInt()
             var at = 32
             if (large) {
-                if (h.size < 40) fail("file header is too short for its 64-bit sizes", dataOffset - h.size)
+                if (h.size < 40) fail("file header is too short for its 64-bit sizes", headerOffset)
                 packed = packed or (readU32Le(h, 32) shl 32)
                 unpacked = unpacked or (readU32Le(h, 36) shl 32)
                 at = 40
             }
-            if (packed < 0 || unpacked < 0) fail("file sizes exceed the supported range", dataOffset - h.size)
-            if (at + nameSize > h.size) fail("file name runs past its header", dataOffset - h.size)
+            if (packed < 0 || unpacked < 0) fail("file sizes exceed the supported range", headerOffset)
+            if (truncated) fail("file data at $dataOffset runs past the end of its volume", headerOffset)
+            if (at + nameSize > h.size) fail("file name runs past its header", headerOffset)
             val raw = h.copyOfRange(at, at + nameSize)
             at += nameSize
-            if (flags and SALT != 0) at += 8
+            var salt: ByteArray? = null
+            if (flags and SALT != 0) {
+                if (at + 8 > h.size) fail("file salt runs past its header", headerOffset)
+                salt = h.copyOfRange(at, at + 8)
+                at += 8
+            }
             var modified = DosTime.toEpochSeconds(time ushr 16, time and 0xFFFF)
             if (flags and EXT_TIME != 0 && at + 2 <= h.size && modified != null) {
                 val timeFlags = readU16Le(h, at)
@@ -362,33 +736,47 @@ public class RarReader(
                 if ((timeFlags ushr 12) and 8 != 0 && (timeFlags ushr 12) and 4 != 0) modified += 1
             }
             // RAR4 separates directories with '\\' whatever system made the archive.
-            val name = name(raw, flags, dataOffset - h.size).replace('\\', '/')
-            val isDirectory = flags and DIRECTORY_MASK == DIRECTORY_MASK
+            val name = name(raw, flags, headerOffset).replace('\\', '/')
+            // RAR 1.5 marks DOS directories by their attribute; later versions by the flags.
+            val isDirectory = flags and DIRECTORY_MASK == DIRECTORY_MASK ||
+                (version == 15 && host == HOST_MSDOS && attributes and 0x10 != 0 && flags and DIRECTORY_MASK != 0)
             val unix = host == HOST_UNIX || host == HOST_BEOS
+            val encrypted = flags and ENCRYPTED != 0
+            val splitBefore = flags and SPLIT_BEFORE != 0
+            val splitAfter = flags and SPLIT_AFTER != 0
             val refusal = when {
-                flags and (SPLIT_BEFORE or SPLIT_AFTER) != 0 -> "the member continues in another volume; multi-volume archives are not supported"
-                flags and ENCRYPTED != 0 -> "the member is encrypted; RAR encryption is not supported"
-                !isDirectory && method != METHOD_STORE && h[24].toInt() != UNPACK_29 && h[24].toInt() != UNPACK_36 ->
+                encrypted && version < 29 -> "the member uses RAR ${version / 10}.${version % 10} encryption; only RAR 3.x and later AES encryption is supported"
+                !isDirectory && method != METHOD_STORE && version !in SUPPORTED_VERSIONS ->
                     "compression method ${method - METHOD_STORE} (${METHOD_NAMES.getOrElse(method - METHOD_STORE) { "unknown" }}) " +
-                        "of RAR ${h[24] / 10}.${h[24] % 10} is not supported; RAR 2.9 compression and stored members are read"
+                        "of RAR ${version / 10}.${version % 10} is not supported; RAR 1.5, 2.0 and 2.9 compression and stored members are read"
                 !isDirectory && method != METHOD_STORE && method > METHOD_STORE + 5 -> "unknown compression method $method"
-                !isDirectory && method == METHOD_STORE && packed != unpacked -> "a stored member holds $packed bytes for $unpacked"
+                !isDirectory && method == METHOD_STORE && !splitBefore && !splitAfter && !encrypted && packed != unpacked ->
+                    "a stored member holds $packed bytes for $unpacked"
                 else -> null
             }
             val entry = ArchiveEntry(if (isDirectory) "$name/" else name, if (isDirectory) 0 else unpacked, isDirectory) {
                 lastModifiedEpochSeconds = modified
                 compressedSize = if (isDirectory) 0 else packed
                 codec = if (method == METHOD_STORE || isDirectory) CodecId.STORE else CodecId("rar")
-                isEncrypted = flags and ENCRYPTED != 0
+                isEncrypted = encrypted
+                encryption = if (encrypted) (if (version >= 29) RAR4_AES_128 else ArchiveEncryption.UNSUPPORTED) else null
                 unixMode = if (unix) attributes and 0xFFFF else null
                 // MS-DOS, OS/2 and Win32 hosts store Windows attributes.
                 windowsAttributes = if (host == HOST_MSDOS || host == HOST_OS2 || host == HOST_WIN32) attributes else null
             }.withNameBytes(raw).locatedAt(dataOffset)
             val compressed = !isDirectory && method != METHOD_STORE && refusal == null
-            add(entries, items, entry, Item(
-                dataOffset, packed, crc, refusal,
-                compression = if (compressed) (if (flags and SOLID4 != 0) SOLID_FLAG else 0L) else -1,
-                size = unpacked, rar29 = compressed,
+            // RAR 1.5 is solid by the archive's flag, after the first file; later versions by the file's.
+            val solid = if (version < 20) archiveFlags and MAIN_SOLID != 0 && sawFile else flags and SOLID4 != 0
+            sawFile = true
+            val cipher = if (encrypted && refusal == null) Cipher(false, salt, brokenHash = encryptVersion < 36) else null
+            listing.accept(Part(
+                entry,
+                Item(
+                    dataOffset, packed, if (splitAfter) null else crc, refusal,
+                    compression = if (compressed) (if (solid) SOLID_FLAG else 0L) else -1,
+                    size = unpacked, version = if (compressed) version else 0, cipher = cipher, name = entry.name,
+                ),
+                raw, splitBefore, splitAfter, if (splitAfter) crc else null,
             ))
             return packed
         }
@@ -404,9 +792,11 @@ public class RarReader(
 
     // ---- RAR 5.0 and later ----
 
-    private inner class Rar5(private val entries: MutableList<ArchiveEntry>, private val items: MutableList<Item>) {
+    private inner class Rar5(private val listing: Listing) {
         private lateinit var h: ByteArray
         private var p = 0
+        /** The cipher of the headers after an archive encryption header, or null. */
+        private var headerCipher: Cipher? = null
 
         private fun vint(): Long {
             var value = 0L
@@ -426,35 +816,78 @@ public class RarReader(
             return readU32Le(h, p).also { p += 4 }
         }
 
-        fun parse() {
-            var position = RAR5_SIGNATURE.size.toLong()
-            val size = source.size
-            while (position < size) {
+        private fun bytes(count: Int): ByteArray {
+            if (p + count > h.size) fail("header field runs past its header")
+            return h.copyOfRange(p, p + count).also { p += count }
+        }
+
+        /** Read the header at [position]: its bytes into [h], returning the offset just past it on disk. */
+        private fun header(position: Long, end: Long): Long {
+            val cipher = headerCipher
+            if (cipher == null) {
                 // CRC-32, then the header size as a variable-length number, then the header.
-                val head = source.readFully(position, minOf(size - position, 7L).toInt())
+                val head = source.readFully(position, minOf(end - position, 7L).toInt())
                 h = head; p = 4
                 if (head.size < 5) fail("block header at $position is truncated", position)
                 val headerSize = vint()
                 val sizeBytes = p - 4
-                if (headerSize < 2 || headerSize > MAX_HEADER || position + 4 + sizeBytes + headerSize > size) {
+                if (headerSize < 2 || headerSize > MAX_HEADER || position + 4 + sizeBytes + headerSize > end) {
                     fail("block header at $position has size $headerSize", position)
                 }
-                val block = source.readFully(position, (4 + sizeBytes + headerSize).toInt())
-                if (Crc32().apply { update(block, 4, block.size - 4) }.value() != readU32Le(block, 0)) fail("block header CRC mismatch", position)
-                h = block; p = 4 + sizeBytes
+                h = source.readFully(position, (4 + sizeBytes + headerSize).toInt())
+                if (Crc32().apply { update(h, 4, h.size - 4) }.value() != readU32Le(h, 0)) fail("block header CRC mismatch", position)
+                p = 4 + sizeBytes
+                return position + h.size
+            }
+            // An IV, then the header encrypted and padded to whole blocks.
+            if (position + 32 > end) fail("encrypted block header at $position is truncated", position)
+            val key = rar5Key(cipher, null, position)
+            val iv = source.readFully(position, 16)
+            val first = crypto.aesCbcDecrypt(key.key, iv, source.readFully(position + 16, 16))
+            h = first; p = 4
+            val headerSize = vint()
+            val sizeBytes = p - 4
+            val total = 4 + sizeBytes + headerSize
+            val padded = (total + 15) and 15L.inv()
+            if (headerSize < 2 || headerSize > MAX_HEADER || position + 16 + padded > end) {
+                fail("block header at $position has size $headerSize", position)
+            }
+            h = crypto.aesCbcDecrypt(key.key, iv, source.readFully(position + 16, padded.toInt())).copyOf(total.toInt())
+            if (Crc32().apply { update(h, 4, h.size - 4) }.value() != readU32Le(h, 0)) {
+                // A check value caught a wrong password already; without one this is how it shows.
+                throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
+            }
+            p = 4 + sizeBytes
+            return position + 16 + padded
+        }
+
+        /** List one volume, from [begin] to [end]; returns whether the set continues in a next volume. */
+        fun parse(begin: Long, end: Long): Boolean {
+            var position = begin + RAR5_SIGNATURE.size
+            var volume = false
+            while (position < end) {
+                val after = header(position, end)
                 val type = vint().toInt()
                 val flags = vint().toInt()
                 val extraSize = if (flags and HAS_EXTRA != 0) vint() else 0
                 val dataSize = if (flags and HAS_DATA != 0) vint() else 0
-                val end = position + block.size
-                if (dataSize < 0 || dataSize > size - end) fail("block data at $end runs past the end of the archive", position)
+                if (dataSize < 0 || dataSize > end - after) fail("block data at $after runs past the end of its volume", position)
                 when (type) {
-                    TYPE_FILE -> file(flags, extraSize, end, dataSize)
-                    TYPE_ENCRYPTION -> throw ArchiveUnsupportedException("RAR: the headers are encrypted", position)
-                    TYPE_END -> return
+                    TYPE_MAIN -> volume = vint().toInt() and MAIN5_VOLUME != 0
+                    TYPE_FILE -> file(flags, extraSize, after, dataSize)
+                    TYPE_ENCRYPTION -> {
+                        if (vint() != 0L) throw ArchiveUnsupportedException("RAR: an unknown header encryption version", position)
+                        val encryptionFlags = vint().toInt()
+                        val count = bytes(1)[0].toInt() and 0xFF
+                        val salt = bytes(16)
+                        val check = if (encryptionFlags and 1 != 0) bytes(12) else null
+                        headerCipher = Cipher(true, salt, count, check = check)
+                    }
+                    TYPE_END -> return volume && vint().toInt() and END5_NOT_LAST != 0
                 }
-                position = end + dataSize
+                position = after + dataSize
             }
+            return false
         }
 
         private fun file(flags: Int, extraSize: Long, dataOffset: Long, dataSize: Long) {
@@ -474,7 +907,8 @@ public class RarReader(
             p += nameLength.toInt()
             val name = ArchiveNameDecoder.UTF8.decodeStoredName(raw, headerStart)
 
-            var encrypted = false
+            var cipher: Cipher? = null
+            var unknownEncryption = false
             var target: ByteArray? = null
             var linkTo: String? = null
             if (extraSize > 0) {
@@ -487,7 +921,19 @@ public class RarReader(
                     if (recordSize > h.size - recordStart) fail("extra record runs past its header", headerStart)
                     val recordEnd = recordStart + recordSize.toInt()
                     when (vint().toInt()) {
-                        EXTRA_ENCRYPTION -> encrypted = true
+                        EXTRA_ENCRYPTION -> {
+                            if (vint() != 0L) {
+                                unknownEncryption = true
+                            } else {
+                                val encryptionFlags = vint().toInt()
+                                if (recordEnd - p < 33) fail("encryption record runs past its record", headerStart)
+                                val count = bytes(1)[0].toInt() and 0xFF
+                                val salt = bytes(16)
+                                val iv = bytes(16)
+                                val check = if (encryptionFlags and 1 != 0 && recordEnd - p >= 12) bytes(12) else null
+                                cipher = Cipher(true, salt, count, listOf(iv), check, encryptionFlags and 2 != 0)
+                            }
+                        }
                         EXTRA_TIME -> {
                             // Modified, created and accessed, each when flagged, as Unix seconds or FILETIME;
                             // Unix times may be followed by their nanoseconds, in the same order.
@@ -523,17 +969,21 @@ public class RarReader(
                     at = recordEnd
                 }
             }
+            val encrypted = cipher != null || unknownEncryption
             val isDirectory = fileFlags and FILE_DIRECTORY != 0
             val method = ((compression ushr 7) and 7).toInt()
-            if (fileFlags and FILE_UNKNOWN_SIZE != 0) unpacked = if (method == 0) dataSize else 0
+            val splitBefore = flags and SPLIT_BEFORE5 != 0
+            val splitAfter = flags and SPLIT_AFTER5 != 0
+            if (fileFlags and FILE_UNKNOWN_SIZE != 0) unpacked = if (method == 0 && cipher == null) dataSize else 0
             if (target != null) unpacked = target.size.toLong()
             val refusal = when {
-                flags and (SPLIT_BEFORE5 or SPLIT_AFTER5) != 0 -> "the member continues in another volume; multi-volume archives are not supported"
-                encrypted -> "the member is encrypted; RAR encryption is not supported"
+                unknownEncryption -> "the member uses an unknown RAR5 encryption version"
                 isDirectory || target != null || linkTo != null -> null
                 method != 0 && compression and 0x3F != 0L -> "RAR 7 compression (algorithm version ${compression and 0x3F}) is not supported"
                 method != 0 -> null
-                dataSize != unpacked -> "a stored member holds $dataSize bytes for $unpacked"
+                !splitBefore && !splitAfter && cipher == null && dataSize != unpacked -> "a stored member holds $dataSize bytes for $unpacked"
+                !splitBefore && !splitAfter && cipher != null && (dataSize < unpacked || dataSize - unpacked >= 16) ->
+                    "an encrypted stored member holds $dataSize bytes for $unpacked"
                 else -> null
             }
             val entry = ArchiveEntry(if (isDirectory) "$name/" else name, if (isDirectory) 0 else unpacked, isDirectory) {
@@ -544,13 +994,23 @@ public class RarReader(
                 compressedSize = if (isDirectory) 0 else dataSize
                 codec = if (method == 0 || isDirectory) CodecId.STORE else CodecId("rar5")
                 isEncrypted = encrypted
+                encryption = if (cipher != null) RAR5_AES_256 else if (encrypted) ArchiveEncryption.UNSUPPORTED else null
                 unixMode = if (host == HOST5_UNIX) attributes.toInt() and 0xFFFF else null
                 isSymbolicLink = target != null
                 isHardLink = linkTo != null
                 linkTarget = target?.decodeToString() ?: linkTo
             }.withNameBytes(raw).locatedAt(dataOffset)
             val compressed = refusal == null && method != 0 && !isDirectory && target == null && linkTo == null
-            add(entries, items, entry, Item(dataOffset, dataSize, crc, refusal, target, linkTo, if (compressed) compression else -1, unpacked))
+            listing.accept(Part(
+                entry,
+                Item(
+                    dataOffset, dataSize, if (splitAfter) null else crc, refusal, target, linkTo,
+                    if (compressed) compression else -1, unpacked, cipher = if (refusal == null) cipher else null, name = entry.name,
+                ),
+                raw, splitBefore, splitAfter,
+                // A non-last part's CRC-32 covers its packed data; RAR may tweak it when encrypted.
+                if (splitAfter && cipher?.tweakedChecksums != true) crc else null,
+            ))
         }
     }
 
@@ -559,7 +1019,7 @@ public class RarReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.RAR, { header, _ ->
             header.hasPrefix(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07)
-        }) { source, options -> RarReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        }) { source, options -> RarReader(source, options) }
         private val RAR4_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x00)
         private val RAR5_SIGNATURE = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00)
 
@@ -570,7 +1030,13 @@ public class RarReader(
         private const val END_HEADER = 0x7B
         private val CHECKED_BLOCKS = setOf(MAIN_HEADER, FILE_HEADER, SERVICE_HEADER)
         private const val LONG_BLOCK = 0x8000
+        private const val MAIN_VOLUME = 0x0001
+        private const val MAIN_SOLID = 0x0008
+        private const val MAIN_COMMENT = 0x0002
+        private const val FILE_COMMENT = 0x0008
         private const val MAIN_ENCRYPTED_HEADERS = 0x0080
+        private const val MAIN_ENCRYPT_VERSION = 0x0200
+        private const val END_NEXT_VOLUME = 0x0001
         private const val SPLIT_BEFORE = 0x0001
         private const val SPLIT_AFTER = 0x0002
         private const val ENCRYPTED = 0x0004
@@ -581,12 +1047,18 @@ public class RarReader(
         private const val EXT_TIME = 0x1000
         private const val METHOD_STORE = 0x30
         private const val SOLID4 = 0x0010
+        private const val RAR15_WINDOW = 0x10000L
+        private const val RAR20_WINDOW = 0x100000L
         private const val RAR29_WINDOW = 0x400000L
+        private val SUPPORTED_VERSIONS = setOf(15, 20, 26, 29, 36)
+
+        /** Keys kept for reuse: one per salt, and RAR uses one salt for a whole archive or volume. */
+        private const val MAX_KEYS = 8
+        private val RAR4_AES_128 = ArchiveEncryption("rar-aes-128")
+        private val RAR5_AES_256 = ArchiveEncryption("rar5-aes-256")
 
         /** The pieces packed data is read in. */
         private const val PIECE = 1L shl 16
-        private const val UNPACK_29 = 29
-        private const val UNPACK_36 = 36
         private val METHOD_NAMES = listOf("store", "fastest", "fast", "normal", "good", "best")
         private const val HOST_MSDOS = 0
         private const val HOST_OS2 = 1
@@ -596,9 +1068,12 @@ public class RarReader(
 
         // RAR5 blocks and flags
         private const val MAX_HEADER = 2L * 1024 * 1024
+        private const val TYPE_MAIN = 1
         private const val TYPE_FILE = 2
         private const val TYPE_ENCRYPTION = 4
         private const val TYPE_END = 5
+        private const val MAIN5_VOLUME = 0x0001
+        private const val END5_NOT_LAST = 0x0001
         private const val HAS_EXTRA = 0x0001
         private const val HAS_DATA = 0x0002
         private const val SPLIT_BEFORE5 = 0x0008

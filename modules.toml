@@ -141,13 +141,13 @@ description = "The 7z reader for ArchiveKodec: solid folders, LZMA and LZMA2 wit
 depends = ["archive-api", "lzma", "crypto-builtin"]
 packages = ["archive.sevenzip"]
 
-# RAR 2.9 blocks may be PPMd var.H.
+# RAR 2.9 blocks may be PPMd var.H; encrypted members use the built-in AES.
 [rar]
 dir = "archivekodec-rar"
 pom = "ArchiveKodec RAR"
 jvm = "io.github.yuroyami.archivekodec.rar"
-description = "The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, stored members, RAR 2.9 compression with PPMd and the filter VM, and RAR5 compression. kotlin-stdlib only."
-depends = ["archive-api", "ppmd"]
+description = "The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, and RAR 3.x and RAR5 AES encryption. kotlin-stdlib only."
+depends = ["archive-api", "ppmd", "crypto-builtin"]
 packages = ["archive.rar", "codec.rar"]
 
 [iso]

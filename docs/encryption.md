@@ -1,6 +1,6 @@
 # Encrypted archives
 
-The core reads encrypted ZIP and 7z archives and writes encrypted ZIP archives on every
+The core reads encrypted ZIP, 7z and RAR archives and writes encrypted ZIP archives on every
 platform, with no extra artifact. It has no 7z writer, so it cannot write encrypted 7z. Give
 the reader a password. AES comes from `BuiltInCryptoProvider`, the built-in provider.
 
@@ -17,13 +17,17 @@ ArchiveKodec.open(bytes, null, options).use { reader ->
 ```
 
 `ArchivePasswordProvider.of` takes a `String` or a `CharArray`. A callback gets the entry
-name, or `null` for the encrypted header of a 7z archive, which is needed to list it at all.
+name, or `null` for the encrypted header of a 7z or RAR archive, which is needed to list it at all.
 A missing, empty or wrong password throws `ArchivePasswordException`.
 
 ZIP hashes the password as UTF-8 and 7z as UTF-16LE, as 7-Zip does. The 7z key derivation is
 capped at 2^24 SHA-256 rounds, and 7-Zip writes 2^19. A 7z reader derives the key once for
 each password and salt, and reuses it for the header and every folder. `close()` wipes the
 stored key.
+
+RAR 3.x and 4.x hash the password as UTF-16LE with SHA-1 (2^18 rounds), and RAR5 as UTF-8 with
+PBKDF2-HMAC-SHA256, capped at 2^24 rounds (RAR writes 2^15). A RAR reader keeps the keys of the
+last eight passwords and salts, and `close()` wipes them.
 
 ## Write
 
@@ -56,9 +60,9 @@ Python's `zipfile`, Info-ZIP `unzip` and 7-Zip read the result.
 | ZipCrypto | Yes | With `ZipEncryption.insecureZipCrypto` | Broken. `entry.encryption` reports `ZIP_CRYPTO_INSECURE` |
 | 7z AES-256 | Yes, with encrypted headers | No | No authentication, so a wrong password shows as data that fails to decode or to match its CRC |
 | PKWARE strong encryption | No | No | Throws `ArchiveUnsupportedException` before any ciphertext is read |
-
-RAR archives with encrypted members or headers are refused, as
-[Format support](formats.md#archives) lists.
+| RAR 3.x and 4.x AES-128 | Yes, with encrypted headers | No | No password check, so a wrong password shows as data that fails to decode or to match its CRC: `ArchivePasswordException` |
+| RAR5 AES-256 | Yes, with encrypted headers | No | The password check value tells a wrong password from damaged data. Members with RAR5's tweaked checksums have their CRC-32 checked through the HMAC as RAR stores it |
+| RAR 1.5 and 2.0 encryption | No | No | Throws `ArchiveUnsupportedException` |
 
 ## The built-in provider
 

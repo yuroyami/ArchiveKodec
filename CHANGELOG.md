@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Added: the RAR reader reads RAR 1.5 and 2.0 compression (with RAR 2.0's multimedia
+  compression), RAR 3.x AES-128 and RAR5 AES-256 encryption of members and headers (with the
+  password from `ArchiveOpenOptions.password`; RAR5's password check tells a wrong password
+  from damaged data), and volume sets through `ArchiveOpenOptions.volumes`, with members split
+  across volumes streamed across them. The new `RarReader(source, options)` takes the options;
+  `SiblingVolumes` finds `name.part1.rar`, `name.part2.rar`, ... and `name.rar`, `name.r00`,
+  `name.r01`, .... RAR 1.5 and 2.0 and RAR 3.x encryption are ported from XADMaster with its
+  copyright holders' permission; RAR5 encryption follows RARLAB's technote. Checked against unar
+  and 7-Zip on archives from libarchive, SharpCompress and rarfile. archivekodec-rar now depends
+  on archivekodec-crypto-builtin.
 - Added: three modules, registered in the core's `Formats.REGISTRY` and the sniffer.
   `archivekodec-lzfse` decodes Apple's LZFSE and LZVN (`Lzfse`, `LzfseCodecs`), whole or
   streamed, ported from Apple's lzfse (BSD-3-Clause) and checked against `lzfse -encode`; it

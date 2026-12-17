@@ -37,7 +37,6 @@ class RarAloneTest {
             "io.github.yuroyami.archivekodec.codec.lzma.Xz",
             "io.github.yuroyami.archivekodec.codec.lzw.Lzw",
             "io.github.yuroyami.archivekodec.codec.zstd.ZstdDecoder",
-            "io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider",
         )) {
             try {
                 Class.forName(name, false, loader)
@@ -73,5 +72,6 @@ class RarAloneTest {
             ?: fail("no module-info.class for io.github.yuroyami.archivekodec.rar")
         assertEquals(setOf("io.github.yuroyami.archivekodec.archive.rar", "io.github.yuroyami.archivekodec.codec.rar"), descriptor.exports().map { it.source() }.toSet())
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.ppmd" })
+        assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.crypto.builtin" })
     }
 }
