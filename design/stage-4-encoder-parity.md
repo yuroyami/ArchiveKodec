@@ -218,6 +218,38 @@ pipe. Large windows (`lgwin` over 24) stay out, as in issue #154's codec gaps.
    qualities 2 to 11 move to an add-on artifact, `archivekodec-brotli-encoder`, that the
    umbrella depends on.
 
+### Step 6 in detail: DEFLATE
+
+Today's levels 1 to 9 are zlib's (greedy and lazy hash chains) and match `gzip -N` within 1%.
+On Canterbury `gzip -9` gives 731,667 bytes; `libdeflate-gzip` (1.19, the reference CI installs)
+gives 679,192, 676,000 and 675,348 at `-10`, `-11` and `-12`, and `zopfli` (1.0.3, 15
+iterations) 670,392.
+
+1. **Levels 10 to 12**, ported from libdeflate's `deflate_compress_near_optimal` (MIT): the
+   binary-tree match finder (`bt_matchfinder.h`) caching every match per position over a block,
+   costs in fixed-point bits from the previous pass's Huffman codes (the first pass from
+   libdeflate's default literal and match costs), the minimum-cost path, up to 2, 4 and 10
+   passes with libdeflate's stop rule, block boundaries chosen by its block-split statistics,
+   and each block written dynamic, static or stored, whichever is smallest. Search depth and
+   nice length 35/75, 100/150 and 300/258 as libdeflate. Integer costs, so the output is the
+   same on every platform. Levels 1 to 9 keep today's output.
+2. **Zopfli** (`DeflateOptions.iterations`: 0, the default, is off; Zopfli's own default is
+   15), ported from Zopfli 1.0.3 (Apache 2.0, its notice kept with the
+   file): the longest-match cache, the squeeze's iterated cost model with its random
+   perturbation (Zopfli's own deterministic generator), the block splitter over LZ77 costs,
+   and the length-limited Huffman of `katajainen.c`. Zopfli's entropy uses `log`; ours is a
+   log of our own built from + - * / so the output is the same on every platform. `iterations`
+   applies to DEFLATE, zlib and gzip, and to ZIP entries written with these options.
+3. **Options**: `DeflateOptions.level` takes 0 to 12; `Deflate.levels` and `LevelOptions` reach
+   12 for DEFLATE, zlib and gzip (ZIP's own level field keeps its 0 to 9 meaning for the
+   general-purpose flags, and maps 10 to 12 to "maximum"). The platform deflater is never used
+   for 10 to 12 or Zopfli. Sessions: levels 10 to 12 and Zopfli buffer the input in blocks of
+   libdeflate's size (Zopfli: its 1 MB master blocks) and keep the 32 KiB window.
+4. **Done when** levels 10 to 12 are each within 1% of `libdeflate-gzip -N` and Zopfli at 15
+   iterations within 1% of `zopfli` on Canterbury; every output decodes with `gzip -d`; the golden
+   table holds on every platform; and the ratio gate and CI's differential job have
+   `libdeflate-tools` and `zopfli` installed.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
