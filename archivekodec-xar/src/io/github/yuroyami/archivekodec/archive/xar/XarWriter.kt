@@ -54,7 +54,7 @@ public object XarWriter {
         /** The encoding of member data that names none: STORE, ZLIB (the default), BZIP2, XZ or LZFSE. */
         public val compression: CodecId = builder.compression
 
-        /** The checksum of the table and the data: `sha1` (the default, as `xar`), `sha256` or `md5`. */
+        /** The checksum of the table and the data: `sha1` (the default, as `xar`), `sha256`, `sha512` or `md5`. */
         public val checksum: String = builder.checksum
 
         init {
@@ -275,10 +275,11 @@ public object XarWriter {
             val algorithm = when (xarOptions.checksum) {
                 "sha1" -> 1
                 "md5" -> 2
+                "sha512" -> 4
                 else -> 3
             }
-            // SHA-256 is algorithm 3 in the plain header, as Apple's xar numbers it today and 7-Zip
-            // reads it; xar 1.6's form, 3 with the name after a longer header, 7-Zip refuses.
+            // SHA-256 is algorithm 3 and SHA-512 algorithm 4 in the plain header, as Apple's xar
+            // numbers them today and 7-Zip reads them; xar 1.6's form, 3 with the name after a longer header, 7-Zip refuses.
             val header = ByteArray(HEADER)
             put32(header, 0, 0x78617221)
             put16(header, 4, HEADER)
@@ -431,7 +432,7 @@ public object XarWriter {
     }
 
     private const val HEADER = 28
-    private val CHECKSUMS = listOf("sha1", "sha256", "md5")
+    private val CHECKSUMS = listOf("sha1", "sha256", "sha512", "md5")
     private val ENCODINGS = mapOf(
         CodecId.STORE to "application/octet-stream",
         CodecId.ZLIB to "application/x-gzip",
@@ -456,6 +457,7 @@ public object XarWriter {
     private fun digestSize(style: String): Int = when (style) {
         "md5" -> 16
         "sha256" -> 32
+        "sha512" -> 64
         else -> 20
     }
 

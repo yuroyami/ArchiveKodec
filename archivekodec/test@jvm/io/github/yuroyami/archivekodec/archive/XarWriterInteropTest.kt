@@ -111,7 +111,8 @@ class XarWriterInteropTest {
     fun sevenZipTestsAndExtractsWhatTheWriterWrites() {
         if (!onPath("7z")) return println("Skipped the XAR writer check: 7z is not installed")
         // 7-Zip decodes stored, gzip and bzip2 data alone (not xz or LZFSE), but every checksum.
-        val readable = variants - "lzfse" - "xz-sha256" + ("sha256" to XarWriter.Options { checksum = "sha256" })
+        val readable = variants - "lzfse" - "xz-sha256" + ("sha256" to XarWriter.Options { checksum = "sha256" }) +
+            ("sha512" to XarWriter.Options { checksum = "sha512" })
         for ((label, options) in readable) {
             val dir = Files.createTempDirectory("archivekodec-xar").toFile()
             try {

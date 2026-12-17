@@ -81,7 +81,7 @@ class RpmInteropTest {
             val specFile = File(work, "akinterop.spec").apply { writeText(spec(canterbury)) }
             val packages = ArrayList<File>()
             val payloads = listOf("w9.gzdio", "w9.bzdio", "w6.xzdio", "w6.lzdio", "w19.zstdio", "w.ufdio")
-            for ((k, payload) in (payloads.map { it to 8 } + ("w9.gzdio" to 1)).withIndex()) {
+            for ((k, payload) in (payloads.map { it to 8 } + listOf(1, 9, 10, 11).map { "w9.gzdio" to it }).withIndex()) {
                 val top = File(work, "top$k")
                 run(work, "rpmbuild", "--define", "_topdir ${top.path}", "--define", "_binary_payload ${payload.first}",
                     "--define", "_binary_filedigest_algorithm ${payload.second}", "-bb", specFile.path)

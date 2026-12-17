@@ -149,6 +149,9 @@ internal class Rar5Crypto private constructor(val key: ByteArray, val hashKey: B
         return result
     }
 
+    /** RAR's tweaked BLAKE2sp digest of data whose plain digest is [digest]: its HMAC-SHA256 under the hash key. */
+    fun tweakHash(digest: ByteArray): ByteArray = hmacSha256(hashKey, digest)
+
     fun clear() {
         key.fill(0); hashKey.fill(0)
     }

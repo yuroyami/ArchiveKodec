@@ -65,9 +65,9 @@ import kotlin.jvm.JvmField
  * read, and RAR 3.x and 4.x's AES-128 with its SHA-1 key. RAR4 has no check value, so a wrong
  * password there shows as data that fails to decode or to match its CRC, reported as an
  * [ArchivePasswordException]. AES comes from [ArchiveOpenOptions.crypto]. RAR 1.5 and 2.0
- * encryption, RAR 7 compression with dictionaries over 4 GB, and BLAKE2 checksums are not
- * supported: such members are listed, refused on read with an [ArchiveUnsupportedException]
- * that names the reason, or (BLAKE2) read without a check.
+ * encryption and RAR 7 compression with dictionaries over 4 GB are not supported: such members
+ * are listed, and refused on read with an [ArchiveUnsupportedException] that names the reason.
+ * A RAR5 member's BLAKE2sp hash is checked as its CRC-32 is, tweaked by the key when encrypted.
  *
  * The RAR5 window is refused above [ArchiveLimits.maxDecoderMemory]. RAR5 symbolic links read as
  * their target text, and hard links and file copies read as the member they point to. RAR4 names
@@ -127,6 +127,8 @@ public class RarReader(
         val partCrcs: Array<Long?> = emptyArray(),
         val cipher: Cipher? = null,
         val name: String = "",
+        /** RAR5: the BLAKE2sp digest of the member's data, from its hash record, or null. */
+        val blake: ByteArray? = null,
     )
 
     private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
@@ -226,8 +228,10 @@ public class RarReader(
     /** Write [item]'s bytes to [sink], checking its CRC-32: stored data as it is, compressed data decoded. */
     private fun stream(items: List<Item>, item: Item, limits: ArchiveLimits, sink: ByteSink) {
         val crc = Crc32()
+        val blake = if (item.blake != null) Blake2sp() else null
         val checked = ByteSink { bytes, offset, length ->
             crc.update(bytes, offset, length)
+            blake?.update(bytes, offset, length)
             sink.write(bytes, offset, length)
         }
         lastCipher = null
@@ -249,6 +253,7 @@ public class RarReader(
                 }
             }
             checkCrc(item, crc.value())
+            if (blake != null) checkBlake(item, blake.digest())
         } catch (error: ArchiveFormatException) {
             // RAR4's AES has no password check: a wrong password shows as undecodable data.
             if (wrongPassword) throw ArchivePasswordException("RAR: wrong password or damaged data", item.dataOffset, item.name, error)
@@ -261,6 +266,13 @@ public class RarReader(
         val cipher = item.cipher
         val value = if (cipher != null && cipher.rar5 && cipher.tweakedChecksums) rar5Key(cipher, item.name).tweakCrc(actual) else actual
         if (value != expected) throw ArchiveFormatException("RAR: CRC-32 mismatch", item.dataOffset)
+    }
+
+    private fun checkBlake(item: Item, actual: ByteArray) {
+        val expected = item.blake ?: return
+        val cipher = item.cipher
+        val value = if (cipher != null && cipher.rar5 && cipher.tweakedChecksums) rar5Key(cipher, item.name).tweakHash(actual) else actual
+        if (!value.contentEquals(expected)) throw ArchiveFormatException("RAR: BLAKE2sp mismatch", item.dataOffset)
     }
 
     /**
@@ -563,7 +575,7 @@ public class RarReader(
             val item = Item(
                 first.item.dataOffset, packed, lastItem.crc, refusal, lastItem.target, lastItem.linkTo,
                 lastItem.compression, lastItem.size, lastItem.version, offsets,
-                Array(parts.size - 1) { parts[it].partCrc }, cipher, lastItem.name,
+                Array(parts.size - 1) { parts[it].partCrc }, cipher, lastItem.name, lastItem.blake,
             )
             add(last.entry.copy { compressedSize = if (last.entry.isDirectory) 0 else packed }.locatedAt(first.item.dataOffset), item)
         }
@@ -911,6 +923,7 @@ public class RarReader(
             var unknownEncryption = false
             var target: ByteArray? = null
             var linkTo: String? = null
+            var blake: ByteArray? = null
             if (extraSize > 0) {
                 if (extraSize > h.size) fail("extra area is larger than its header", headerStart)
                 var at = h.size - extraSize.toInt()
@@ -933,6 +946,10 @@ public class RarReader(
                                 val check = if (encryptionFlags and 1 != 0 && recordEnd - p >= 12) bytes(12) else null
                                 cipher = Cipher(true, salt, count, listOf(iv), check, encryptionFlags and 2 != 0)
                             }
+                        }
+                        EXTRA_HASH -> {
+                            // Type 0, BLAKE2sp, is the only hash RAR5 defines; others go unchecked.
+                            if (vint() == 0L && recordEnd - p >= 32) blake = bytes(32)
                         }
                         EXTRA_TIME -> {
                             // Modified, created and accessed, each when flagged, as Unix seconds or FILETIME;
@@ -1006,6 +1023,8 @@ public class RarReader(
                 Item(
                     dataOffset, dataSize, if (splitAfter) null else crc, refusal, target, linkTo,
                     if (compressed) compression else -1, unpacked, cipher = if (refusal == null) cipher else null, name = entry.name,
+                    // The last part's hash covers the whole member, as its CRC-32 does.
+                    blake = if (splitAfter) null else blake,
                 ),
                 raw, splitBefore, splitAfter,
                 // A non-last part's CRC-32 covers its packed data; RAR may tweak it when encrypted.
@@ -1085,6 +1104,7 @@ public class RarReader(
         private const val HOST5_WINDOWS = 0
         private const val HOST5_UNIX = 1
         private const val EXTRA_ENCRYPTION = 1
+        private const val EXTRA_HASH = 2
         private const val EXTRA_TIME = 3
         private const val EXTRA_REDIRECTION = 5
         private const val TIME_UNIX = 0x0001

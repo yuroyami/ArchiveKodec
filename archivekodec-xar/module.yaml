@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The XAR reader and writer for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-256 and MD5 checksums. kotlin-stdlib only.
+  The XAR reader and writer for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-2 and MD5 checksums. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

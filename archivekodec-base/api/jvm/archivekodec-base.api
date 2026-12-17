@@ -170,9 +170,20 @@ public final class io/github/yuroyami/archivekodec/checksum/Sha1$Companion {
 
 public final class io/github/yuroyami/archivekodec/checksum/Sha256 {
 	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun digest ()[B
 	public final fun update ([BII)V
 	public static synthetic fun update$default (Lio/github/yuroyami/archivekodec/checksum/Sha256;[BIIILjava/lang/Object;)V
+}
+
+public final class io/github/yuroyami/archivekodec/checksum/Sha512 {
+	public fun <init> ()V
+	public fun <init> (I)V
+	public synthetic fun <init> (IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun digest ()[B
+	public final fun update ([BII)V
+	public static synthetic fun update$default (Lio/github/yuroyami/archivekodec/checksum/Sha512;[BIIILjava/lang/Object;)V
 }
 
 public final class io/github/yuroyami/archivekodec/checksum/XxHash32 {

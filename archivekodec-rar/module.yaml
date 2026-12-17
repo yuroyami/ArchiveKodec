@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, and RAR 3.x and RAR5 AES encryption. kotlin-stdlib only.
+  The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, RAR 3.x and RAR5 AES encryption, and RAR5 BLAKE2sp checks. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

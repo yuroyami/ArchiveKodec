@@ -35,12 +35,14 @@ import kotlin.jvm.JvmField
 /**
  * XAR reader, for `.xar` archives and macOS installer packages (`.pkg`). A 28-byte header
  * gives the size of a zlib-compressed XML table of contents; member data lies in the heap that
- * follows it. The table's checksum is verified when the header names SHA-1, MD5 or SHA-256.
+ * follows it. The table's checksum is verified when the header names SHA-1, MD5, SHA-224,
+ * SHA-256, SHA-384 or SHA-512.
  *
  * Member data may be stored or encoded as `application/x-gzip` (zlib, or gzip), `x-bzip2`,
  * `x-lzma` (xz, as Apple's xar writes it, or `.lzma`, as libarchive does), `x-xz` and
  * `x-lzfse`. Each read checks the size and the archived (encoded) and extracted checksums
- * where they are SHA-1, MD5 or SHA-256; other checksum styles go unchecked. A checksum
+ * where they are SHA-1, MD5, SHA-224, SHA-256, SHA-384 or SHA-512; other checksum styles
+ * (none that Apple's xar or libarchive write) go unchecked. A checksum
  * mismatch is always an error.
  *
  * Directories are listed with a trailing slash before their contents. A symbolic link is listed

@@ -52,7 +52,7 @@ import kotlin.jvm.JvmField
  * Reads decode the payload from its start and parse it as cpio: newc (`070701`) and crc
  * (`070702`) through the cpio module's [CpioStreamSink], and rpm 4.12's stripped headers
  * (`07070X`, which name a header file index and hold no metadata) here. A member is checked
- * against its header size and, for MD5, SHA-1 and SHA-256 file digests, its digest. A symbolic
+ * against its header size and, for MD5, SHA-1 and SHA-2 (224 to 512 bits) file digests, its digest. A symbolic
  * link reads as its target, a directory, device or FIFO as empty. Each [read] decodes the
  * payload up to its member; [readEach] reads the wanted members in one decode, in payload order.
  * Memory stays near the decoder's window and one cpio header.

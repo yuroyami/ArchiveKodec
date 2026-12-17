@@ -14,7 +14,7 @@ packages = [""]
 dir = "archivekodec-base"
 pom = "ArchiveKodec base"
 jvm = "io.github.yuroyami.archivekodec.base"
-description = "Shared core of ArchiveKodec: the Codec, Decoder and Encoder contracts, codec and method registries, byte sources and sinks, checksums (CRC-32, CRC-32C, CRC-64, Adler-32, xxHash, SHA-1, SHA-256), limits, path checks, the exceptions and the crypto provider API. kotlin-stdlib only."
+description = "Shared core of ArchiveKodec: the Codec, Decoder and Encoder contracts, codec and method registries, byte sources and sinks, checksums (CRC-32, CRC-32C, CRC-64, Adler-32, xxHash, SHA-1, SHA-2), limits, path checks, the exceptions and the crypto provider API. kotlin-stdlib only."
 depends = []
 packages = ["base", "codec", "codec.huffman", "checksum", "security", "util", "crypto"]
 
@@ -146,7 +146,7 @@ packages = ["archive.sevenzip"]
 dir = "archivekodec-rar"
 pom = "ArchiveKodec RAR"
 jvm = "io.github.yuroyami.archivekodec.rar"
-description = "The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, and RAR 3.x and RAR5 AES encryption. kotlin-stdlib only."
+description = "The RAR reader for ArchiveKodec: RAR4 and RAR5 containers, volume sets, stored members, RAR 1.5, 2.0 and 2.9 compression with PPMd and the filter VM, RAR5 compression, RAR 3.x and RAR5 AES encryption, and RAR5 BLAKE2sp checks. kotlin-stdlib only."
 depends = ["archive-api", "ppmd", "crypto-builtin"]
 packages = ["archive.rar", "codec.rar"]
 
@@ -178,7 +178,7 @@ packages = ["archive.squashfs"]
 dir = "archivekodec-xar"
 pom = "ArchiveKodec XAR"
 jvm = "io.github.yuroyami.archivekodec.xar"
-description = "The XAR reader and writer for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-256 and MD5 checksums. kotlin-stdlib only."
+description = "The XAR reader and writer for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-2 and MD5 checksums. kotlin-stdlib only."
 depends = ["archive-api", "flate", "bzip2", "lzma", "lzfse"]
 packages = ["archive.xar"]
 

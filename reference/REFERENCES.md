@@ -149,6 +149,18 @@ each 32-byte value XOR-folded (to 8 bytes for the check value, whose last 4 byte
 record are the first 4 of its SHA-256; to 4 bytes of HMAC-SHA256 over the CRC-32 for a
 tweaked checksum). No UnRAR, 7-Zip or libarchive RAR5 source was read.
 
+### RAR5 BLAKE2sp
+
+`archive/rar/Blake2sp.kt` is written from RFC 7693 (BLAKE2s) and the BLAKE2 paper's parallel
+mode (Aumasson, Neves, Wilcox-O'Hearn and Winnerlein, *BLAKE2: simpler, smaller, fast as MD5*,
+2013: eight leaves with fanout 8, depth 2 and inner length 32, the input's 64-byte blocks taken
+in turn, the last leaf and the root marked as last nodes). The message schedule table was
+checked against BouncyCastle's `Blake2sDigest` (MIT, a jar on this machine, constants only). The
+digests match Python's `hashlib.blake2s` with BLAKE2sp's tree parameters, which gives the
+reference's published empty-input value. The technote names BLAKE2sp for the hash record. The
+tweak for an encrypted member (HMAC-SHA256 of the digest under the checksum key, the CRC-32
+tweak's key) was found by testing against rarfile's `rar5-psw-blake.rar`.
+
 ### RAR test archives
 
 Third-party archives in `archivekodec/testResources@jvm/rar`, used unmodified as data (its

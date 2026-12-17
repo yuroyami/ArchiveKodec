@@ -2,11 +2,20 @@ package io.github.yuroyami.archivekodec.checksum
 
 import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
-/** SHA-256 (FIPS 180-4), for xz's type-10 integrity check. */
-@InternalArchiveKodecApi public class Sha256 {
-    private val h = intArrayOf(
-        0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19,
-    )
+/**
+ * SHA-256 (FIPS 180-4), for xz's type-10 integrity check, or SHA-224 when [bits] is 224 (its own
+ * initial values, the digest cut to 28 bytes), for XAR and RPM digests.
+ */
+@InternalArchiveKodecApi public class Sha256(private val bits: Int = 256) {
+    init {
+        require(bits == 256 || bits == 224) { "SHA-2 with 32-bit words is SHA-256 or SHA-224, not $bits bits" }
+    }
+
+    private val h = if (bits == 256) {
+        intArrayOf(0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19)
+    } else {
+        intArrayOf(0xc1059ed8.toInt(), 0x367cd507, 0x3070dd17, 0xf70e5939.toInt(), 0xffc00b31.toInt(), 0x68581511, 0x64f98fa7, 0xbefa4fa4.toInt())
+    }
     private val block = ByteArray(64)
     private var blockSize = 0
     private var total = 0L
@@ -40,7 +49,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         while (blockSize != 56) update(byteArrayOf(0))
         val length = ByteArray(8) { (bits ushr (56 - 8 * it)).toByte() }
         update(length)
-        return ByteArray(32) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
+        return ByteArray(this.bits / 8) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
     }
 
     private fun compress(source: ByteArray, at: Int) {

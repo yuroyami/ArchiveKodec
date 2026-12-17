@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  Shared core of ArchiveKodec: the Codec, Decoder and Encoder contracts, codec and method registries, byte sources and sinks, checksums (CRC-32, CRC-32C, CRC-64, Adler-32, xxHash, SHA-1, SHA-256), limits, path checks, the exceptions and the crypto provider API. kotlin-stdlib only.
+  Shared core of ArchiveKodec: the Codec, Decoder and Encoder contracts, codec and method registries, byte sources and sinks, checksums (CRC-32, CRC-32C, CRC-64, Adler-32, xxHash, SHA-1, SHA-2), limits, path checks, the exceptions and the crypto provider API. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

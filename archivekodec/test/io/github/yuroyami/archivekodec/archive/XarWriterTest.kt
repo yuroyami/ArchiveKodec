@@ -63,6 +63,7 @@ class XarWriterTest {
         "bzip2" to XarWriter.Options { compression = CodecId.BZIP2 },
         "xz-sha256" to XarWriter.Options { compression = CodecId.XZ; checksum = "sha256" },
         "lzfse-md5" to XarWriter.Options { compression = Lzfse.ID; checksum = "md5" },
+        "bzip2-sha512" to XarWriter.Options { compression = CodecId.BZIP2; checksum = "sha512" },
     )
 
     @Feature("xar", "write")
@@ -165,6 +166,7 @@ class XarWriterTest {
             "bzip2" to "10491:716f84f4",
             "xz-sha256" to "13961:faa28d3d",
             "lzfse-md5" to "16681:3e0f5634",
+            "bzip2-sha512" to "11208:38d5fd88",
         )
     }
 }

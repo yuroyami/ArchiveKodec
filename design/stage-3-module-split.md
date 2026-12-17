@@ -54,8 +54,13 @@ not model, but their dependency lists come from the manifest too.
 | `archivekodec-sevenzip` | `archive.sevenzip` | archive-api, lzma, crypto-builtin |
 | `archivekodec-rar` | `archive.rar`, `codec.rar` | archive-api, ppmd, crypto-builtin |
 | `archivekodec-iso` | `archive.iso` | archive-api, flate |
-| `archivekodec-cab-wim` | `archive.cab`, `archive.wim`, `codec.lzms`, `codec.lzx`, `codec.quantum`, `codec.xpress` | archive-api, flate |
+| `archivekodec-cab-wim` | `archive.cab`, `archive.wim`, `codec.cabwim`, `codec.lzms`, `codec.lznt1` (Stage 6), `codec.lzx`, `codec.quantum`, `codec.xpress` | archive-api, flate |
 | `archivekodec-squashfs` | `archive.squashfs` | archive-api, flate, lzma, fast, zstd |
+| `archivekodec-lzfse` (Stage 7, step 10) | `codec.lzfse` | base |
+| `archivekodec-xar` (Stage 7, step 10) | `archive.xar` | archive-api, flate, bzip2, lzma, lzfse |
+| `archivekodec-lha` (Stage 7, step 10) | `archive.lha` | archive-api |
+| `archivekodec-rpm` (Stage 7, step 10) | `archive.rpm` | archive-api, unix (the cpio stream parser), flate, bzip2, lzma, zstd |
+| `archivekodec-dmg` (Stage 7, step 10) | `archive.dmg` (UDIF and HFS+) | archive-api, flate, bzip2, lzma, lzfse |
 | `archivekodec` (umbrella) | root package: `ArchiveKodec`, `Codecs`, `Formats`, `Magic`, layers | all of the above, exported |
 
 The umbrella keeps its coordinates and exports every module, so today's consumers see no

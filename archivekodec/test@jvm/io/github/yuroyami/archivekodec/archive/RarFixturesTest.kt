@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Crc32
@@ -166,5 +167,61 @@ class RarFixturesTest {
             assertEquals(18, it.read(entry, limits).size)
             assertTrue(asked == listOf<String?>(entry.name), "$asked")
         }
+    }
+
+    @Feature("rar", "rar5")
+    @Feature("rar", "encryption")
+    @Test
+    fun aDamagedBlake2spHashIsCaught() {
+        val bytes = fixture("rarfile/rar5-psw-blake.rar").readBytes()
+        val name = open(fixture("rarfile/rar5-psw-blake.rar"), "password").use { r -> r.entries().first { !it.isDirectory }.name }
+        // Flip a byte of the first file header's BLAKE2sp hash, and give the header its CRC-32 again.
+        assertTrue(damageFirstHash(bytes), "the fixture has a hash record")
+        RarReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { limits = this@RarFixturesTest.limits; password = ArchivePasswordProvider.of("password") }).use { r ->
+            val entry = r.entries().single { it.name == name }
+            val error = assertFailsWith<ArchiveFormatException> { r.read(entry, limits) }
+            assertTrue("BLAKE2sp" in (error.message ?: ""), "${error.message}")
+        }
+    }
+
+    /** Walk the RAR5 blocks to the first file header with a hash record, flip its first hash byte and fix the header CRC-32. */
+    private fun damageFirstHash(rar: ByteArray): Boolean {
+        var pos = 8
+        while (pos + 7 <= rar.size) {
+            var at = pos + 4
+            fun vint(): Long {
+                var value = 0L
+                var shift = 0
+                while (true) {
+                    val b = rar[at++].toInt() and 0xFF
+                    value = value or ((b and 0x7F).toLong() shl shift)
+                    if (b < 0x80) return value
+                    shift += 7
+                }
+            }
+            val size = vint().toInt()
+            val start = at
+            val end = start + size
+            val type = vint().toInt()
+            val flags = vint().toInt()
+            val extra = if (flags and 1 != 0) vint().toInt() else 0
+            val data = if (flags and 2 != 0) vint() else 0L
+            if (type == 2 && extra > 0) {
+                at = end - extra
+                while (at < end) {
+                    val recordSize = vint().toInt()
+                    val recordEnd = at + recordSize
+                    if (vint() == 2L && vint() == 0L) {
+                        rar[at] = (rar[at].toInt() xor 1).toByte()
+                        val crc = Crc32().apply { update(rar, pos + 4, end - pos - 4) }.value()
+                        for (i in 0 until 4) rar[pos + i] = (crc ushr (8 * i)).toByte()
+                        return true
+                    }
+                    at = recordEnd
+                }
+            }
+            pos = end + data.toInt()
+        }
+        return false
     }
 }

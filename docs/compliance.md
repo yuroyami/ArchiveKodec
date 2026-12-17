@@ -491,10 +491,10 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | RAR4 stored members | Accepted | `RarReaderTest.rar4StoredMembersLinksAndDirectories` |
 | RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 3 more |
-| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarReaderTest.rar5PasswordsAndVolumes`, `RarReaderTest.rar5SolidStreamsAndFilters`, and 1 more |
+| RAR5 compression, delta, x86 and ARM filters | Accepted | `RarFixturesTest.aDamagedBlake2spHashIsCaught`, `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarReaderTest.rar5PasswordsAndVolumes`, and 2 more |
 | Solid archives | Accepted | `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters`, and 1 more |
 | RAR 1.5 and 2.0 compression | Accepted | `Rar20AudioInteropTest.unarAndSevenZipExtractTheWritersAudioBlocks`, `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `Rar20AudioTest.audioBlocksSwitchWithLzBlocks`, and 3 more |
-| Encrypted members and headers | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarFixturesTest.passwordsAreAskedForAndChecked`, `RarFixturesTest.theSameFilesInEveryVersion`, and 2 more |
+| Encrypted members and headers | Accepted | `RarFixturesTest.aDamagedBlake2spHashIsCaught`, `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarFixturesTest.passwordsAreAskedForAndChecked`, and 3 more |
 | Multi-volume members | Accepted | `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarFixturesTest.theSameFilesInEveryVersion`, `RarFixturesTest.volumesThatCannotBeFollowed`, and 1 more |
 
 ## sniff

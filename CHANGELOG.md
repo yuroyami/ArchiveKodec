@@ -2,6 +2,13 @@
 
 ## 0.2.1 - unreleased
 
+- Added: RAR5 members' BLAKE2sp hashes are checked, as their CRC-32 is, tweaked by the key when
+  the member is encrypted. A mismatch is an `ArchiveFormatException`. Before, they were read
+  without a check.
+- Added: XAR reads SHA-224, SHA-384 and SHA-512 checksums, and `XarWriter` writes SHA-512
+  (`checksum = "sha512"`, header algorithm 4, which 7-Zip checks). RPM checks SHA-224, SHA-384
+  and SHA-512 file digests (`_binary_filedigest_algorithm` 9 to 11). Before, these went
+  unchecked.
 - Changed: Stage 6 is closed (design/stage-6-symmetry.md, step 14). Every format and codec the
   library reads is now written too, except RAR. The CI differential job runs every writer's
   interop test against the reference tools. The size-probe baseline was recorded again: the
