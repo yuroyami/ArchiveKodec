@@ -205,6 +205,7 @@ xar	encodings	Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members
 xar	checksums	Archived and extracted SHA-1, SHA-256 and MD5 checksums
 xar	links	Directories, symbolic links and hard links
 xar	xattrs	Extended attributes
+xar	write	Write stored, zlib, bzip2, xz and LZFSE members with SHA-1, SHA-256 or MD5 checksums, links, devices, owners, times and extended attributes
 lha	headers	Header levels 0 to 3, extended headers, CRC-16 checks
 lha	lh4-lh7	-lh4- to -lh7- members
 lha	lh1	-lh1- members (adaptive Huffman)

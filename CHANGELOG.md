@@ -2,6 +2,15 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `XarWriter` writes XAR archives (design/stage-6-symmetry.md, step 13b) from
+  `EntrySpec` lists, to a `ByteArray` or a `ByteSink`: member data stored, zlib
+  (`application/x-gzip`, the default, as `xar -c`), bzip2, xz or LZFSE, per archive or per
+  entry; SHA-1, SHA-256 or MD5 table and data checksums; directories (missing parents added),
+  symbolic and hard links (`<type link="original">` as xar and libarchive write them), devices,
+  FIFOs and sockets, modes, owners and their names, the three times (to the second) and
+  extended attributes. No clock is read. bsdtar 3.7.2 lists and extracts the archives (all but
+  LZFSE and SHA-256, which it does not read), and 7-Zip 23.01 tests and extracts those it reads
+  (stored, gzip and bzip2 data, no links or devices).
 - Added: LZFSE and LZVN encoders (design/stage-6-symmetry.md, step 13a), ported from Apple's
   lzfse 1.0 (BSD-3-Clause): `Lzfse.compress` writes the bytes `lzfse -encode` writes (a raw
   block under 8 bytes, one LZVN block under 4 KiB when smaller, LZFSE v2 blocks above), checked

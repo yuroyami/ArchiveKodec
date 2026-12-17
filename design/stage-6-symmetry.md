@@ -139,11 +139,13 @@ and D5 (the reference tool reads it in the differential lane).
   stored fallbacks the reference picks by size) and raw LZVN. Target: the reference tool's bytes
   exactly, pinned by fixtures from `lzfse -encode`; `lzfse -decode` reads ours.
 - **XAR writer** (`archivekodec-xar`): the heap and a TOC of the XML the reader parses, zlib
-  compressed, with its SHA-1 (or SHA-256) checksum; per file the data encoded as gzip (zlib,
-  `application/x-gzip`), bzip2, xz, LZFSE or stored, with archived and extracted checksums;
-  directories, symbolic and hard links, devices and FIFOs, mode, owners and names, the three
-  times in ISO 8601, and extended attributes as `<ea>` entries. No signatures. Read back by
-  bsdtar and 7-Zip (no `xar` tool is packaged for Linux).
+  compressed, with its SHA-1 (or SHA-256 or MD5) checksum; per file the data encoded as gzip
+  (zlib, `application/x-gzip`), bzip2, xz, LZFSE or stored, with archived and extracted
+  checksums; directories, symbolic and hard links, devices and FIFOs, mode, owners and names, the
+  three times in ISO 8601, and extended attributes as `<ea>` entries. No signatures. Read back by
+  bsdtar and 7-Zip (no `xar` tool is packaged for Linux). The TOC precedes the heap and gives
+  every offset in it, so, unlike D3, the heap is built in memory and the archive goes to a
+  `ByteSink` in one pass (libarchive's writer spends a temporary file on the same).
 - **LHA writer** (`archivekodec-lha`): header level 2 by default (0 and 1 on request), methods
   `-lh0-`, `-lh5-`, `-lh6-` and `-lh7-` (LZSS with blocks of static Huffman codes, the dictionary
   8, 32 or 64 KiB), CRC-16 of the data and of the level 2 header, the Unix extension headers
@@ -295,5 +297,14 @@ and D5 (the reference tool reads it in the differential lane).
   wrote, come out of the encoder unchanged. The tool sizes its output buffer to the input and
   doubles it until the encoder fits, so its bytes are those of an unbounded buffer, which is what
   the port writes.
-- Left: step 13b to 13f (writers for XAR, LHA, RPM, HFS+ and DMG, the remaining "No" cells of
-  `docs/formats.md` now that WIM is written) and step 14, close.
+- Step 13b is done: `XarWriter.writeEntries`, to a `ByteArray` or a `ByteSink`. The markup follows
+  what libarchive's own writer emits (checked side by side): `<type link="original">hardlink`
+  for the first of a hard-link set and `link="id"` for the rest, `<device><major>`/`<minor>`,
+  `<link type="broken">`, empty files without `<data>`. SHA-256 is header algorithm 3 in the
+  28-byte header, as current xar numbers it; 7-Zip refuses xar 1.6's longer header with the name.
+  bsdtar 3.7.2 lists and extracts stored, zlib, bzip2 and xz archives with SHA-1 or MD5 (it reads
+  no LZFSE and no SHA-256 table checksum, nor `<device>` numbers, even its own); 7-Zip 23.01
+  tests and extracts stored, gzip and bzip2 archives with every checksum, but refuses any entry
+  that is not a file or directory and does not decode XML entities in names, whoever wrote the
+  archive. LZFSE members are read back by `XarReader` alone.
+- Left: step 13c to 13f (writers for LHA, RPM, HFS+ and DMG) and step 14, close.

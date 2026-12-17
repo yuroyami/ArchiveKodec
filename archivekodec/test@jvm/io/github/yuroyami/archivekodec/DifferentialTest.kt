@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
+import io.github.yuroyami.archivekodec.archive.xar.XarWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
@@ -261,6 +262,9 @@ class DifferentialTest {
             "wim lzx" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "wim xpress" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN }) },
             "wim stored" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.STORE }) },
+            "xar zlib" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "xar bzip2" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriter.Options { compression = CodecId.BZIP2 }) },
+            "xar xz" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriter.Options { compression = CodecId.XZ }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -310,6 +314,9 @@ class DifferentialTest {
             listOf(case("cabextract", "cabextract -q -d {dir} {in}"), case("gcab", "gcab -x -C {dir} {in}"), bsdtar)
         } + listOf("wim lzx", "wim xpress", "wim stored").associateWith {
             listOf(case("wimlib", "wimlib-imagex apply {in} 1 {dir}"), case("7z", "7z x -bd -y -o{dir} {in}"))
+        } + listOf("xar zlib", "xar bzip2", "xar xz").associateWith {
+            // 7-Zip lists the table of contents as a file, [TOC].xml.
+            listOf(bsdtar, case("7z", "7z x -bd -y -o{dir} {in} -x![TOC].xml", known = if (it == "xar xz") "7-Zip 23.01 has no xz in XAR" else null))
         } + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to listOf(
                 case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),

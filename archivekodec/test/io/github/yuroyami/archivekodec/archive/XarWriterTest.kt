@@ -1,0 +1,170 @@
+package io.github.yuroyami.archivekodec.archive
+
+import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.archive.xar.XarReader
+import io.github.yuroyami.archivekodec.archive.xar.XarWriter
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.checksum.Crc32
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+/**
+ * The XAR writer (design/stage-6-symmetry.md, step 13b and D9) read back by [XarReader]: each
+ * encoding and checksum, the tree with its implicit directories, links, devices, owners, modes,
+ * times and extended attributes, determinism and what it refuses. XarWriterInteropTest has
+ * bsdtar and 7-Zip extract the same archives.
+ */
+class XarWriterTest {
+    private val files = listOf(
+        "readme.txt" to LzxCabinet.sample(40_000, 1),
+        "bin/tool.dat" to ByteArray(20_000) { (it * 7 / 3 + it / 900).toByte() },
+        "docs/ünïcode <&>.txt" to LzxCabinet.sample(30_000, 3),
+        "empty" to ByteArray(0),
+        "noise.bin" to ByteArray(9_000) { (it * 2654435761L ushr 13).toByte() },
+    )
+
+    private fun entries(streamed: Boolean = false): List<EntrySpec> = files.mapIndexed { i, (name, data) ->
+        EntrySpec(name) {
+            if (streamed) data(ByteSource.of(data), data.size.toLong()) else data(data)
+            lastModified = ArchiveTime(1_600_000_000L + 3602L * i)
+            lastAccessed = ArchiveTime(1_600_000_100L + i)
+            statusChanged = ArchiveTime(1_600_000_200L + i)
+            mode = 0x1A4 + i
+            uid = 501L + i
+            gid = 20
+            ownerName = "user$i"
+            groupName = "staff"
+            if (i == 0) xattrs = mapOf("com.example.note" to "hello".encodeToByteArray(), "user.big" to LzxCabinet.sample(5_000, 9))
+        }
+    } + listOf(
+        EntrySpec("link") { type = EntryType.SYMBOLIC_LINK; linkTarget = "readme.txt"; mode = 0x1ED },
+        EntrySpec("bin/hard") { type = EntryType.HARD_LINK; linkTarget = "bin/tool.dat" },
+        EntrySpec("dev/null") { type = EntryType.CHARACTER_DEVICE; deviceMajor = 1; deviceMinor = 3 },
+        EntrySpec("dev/disk") { type = EntryType.BLOCK_DEVICE; deviceMajor = 8; deviceMinor = 1 },
+        EntrySpec("pipe") { type = EntryType.FIFO },
+        EntrySpec("dir/") { type = EntryType.DIRECTORY; mode = 0x1C0 },
+    )
+
+    private fun read(xar: ByteArray): List<Pair<ArchiveEntry, ByteArray>> =
+        XarReader(ByteArrayRandomAccessSource(xar)).use { r -> r.entries().map { it to r.read(it, ArchiveLimits.DEFAULT) } }
+
+    private val variants = mapOf(
+        "zlib" to XarWriter.Options.DEFAULT,
+        "store" to XarWriter.Options { compression = CodecId.STORE },
+        "bzip2" to XarWriter.Options { compression = CodecId.BZIP2 },
+        "xz-sha256" to XarWriter.Options { compression = CodecId.XZ; checksum = "sha256" },
+        "lzfse-md5" to XarWriter.Options { compression = Lzfse.ID; checksum = "md5" },
+    )
+
+    @Feature("xar", "write")
+    @Test
+    fun eachEncodingReadsBack() {
+        for ((label, options) in variants) {
+            for (streamed in listOf(false, true)) {
+                val read = read(XarWriter.writeEntries(entries(streamed), options))
+                assertEquals(
+                    listOf(
+                        "readme.txt", "bin/", "bin/tool.dat", "bin/hard", "docs/", "docs/ünïcode <&>.txt", "empty", "noise.bin",
+                        "link", "dev/", "dev/null", "dev/disk", "pipe", "dir/",
+                    ),
+                    read.map { it.first.name }, "$label: depth first, children in the order given",
+                )
+                val byName = read.associate { it.first.name to it }
+                files.forEachIndexed { i, (name, data) ->
+                    val (entry, bytes) = byName.getValue(name)
+                    assertContentEquals(data, bytes, "$label: $name")
+                    assertEquals(ArchiveTime(1_600_000_000L + 3602L * i), entry.lastModified)
+                    assertEquals(ArchiveTime(1_600_000_100L + i), entry.lastAccessed)
+                    assertEquals(ArchiveTime(1_600_000_200L + i), entry.statusChanged)
+                    assertEquals(0x8000 or (0x1A4 + i), entry.unixMode, name)
+                    assertEquals(501L + i, entry.uid)
+                    assertEquals(20L, entry.gid)
+                    assertEquals("user$i", entry.ownerName)
+                    assertEquals("staff", entry.groupName)
+                }
+                val readme = byName.getValue("readme.txt").first
+                assertEquals(setOf("com.example.note", "user.big"), readme.xattrs.keys)
+                assertContentEquals("hello".encodeToByteArray(), readme.xattrs["com.example.note"])
+                assertContentEquals(LzxCabinet.sample(5_000, 9), readme.xattrs["user.big"])
+                val link = byName.getValue("link")
+                assertTrue(link.first.isSymbolicLink)
+                assertEquals("readme.txt", link.first.linkTarget)
+                assertEquals(0xA1ED, link.first.unixMode)
+                val hard = byName.getValue("bin/hard")
+                assertTrue(hard.first.isHardLink)
+                assertEquals("bin/tool.dat", hard.first.linkTarget)
+                assertContentEquals(files[1].second, hard.second)
+                val device = byName.getValue("dev/null").first
+                assertEquals(0x2000, device.unixMode)
+                assertEquals(1L to 3L, device.deviceMajor to device.deviceMinor)
+                assertEquals(0x6000, byName.getValue("dev/disk").first.unixMode)
+                assertEquals(0x1000, byName.getValue("pipe").first.unixMode)
+                assertEquals(0x41C0, byName.getValue("dir/").first.unixMode)
+                assertEquals(0x4000, byName.getValue("dev/").first.unixMode, "an added directory has no mode")
+            }
+        }
+    }
+
+    @Feature("xar", "write")
+    @Test
+    fun anEntryChoosesItsEncoding() {
+        val entries = listOf(
+            EntrySpec("a") { data(LzxCabinet.sample(10_000, 4)); method = CodecId.STORE },
+            EntrySpec("b") { data(LzxCabinet.sample(10_000, 5)); method = CodecId.BZIP2; options = LevelOptions(1) },
+            EntrySpec("c") { data(LzxCabinet.sample(10_000, 6)); method = Lzfse.ID },
+        )
+        val read = read(XarWriter.writeEntries(entries))
+        assertEquals(listOf(CodecId.STORE, CodecId.BZIP2, Lzfse.ID), read.map { it.first.codec })
+        for ((i, pair) in read.withIndex()) assertContentEquals(LzxCabinet.sample(10_000, 4 + i), pair.second)
+    }
+
+    @Feature("xar", "write")
+    @Test
+    fun outputIsDeterministic() {
+        val got = variants.mapValues { (_, options) ->
+            val xar = XarWriter.writeEntries(entries(), options)
+            assertContentEquals(xar, XarWriter.writeEntries(entries(streamed = true), options), "streamed")
+            "${xar.size}:${Crc32.of(xar).toString(16)}"
+        }
+        assertEquals(GOLDEN, got, "golden")
+    }
+
+    @Test
+    fun whatXarCannotHoldIsRefused() {
+        val strictly = ArchiveWriteOptions { strict = true }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { created = ArchiveTime(1) }), options = strictly) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { windowsAttributes = 1 }), options = strictly) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(emptyList(), options = ArchiveWriteOptions { strict = true; comment = "c" }) }
+        // Dropped quietly when not strict.
+        XarWriter.writeEntries(listOf(EntrySpec("a") { created = ArchiveTime(1) }))
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("../a") {})) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { type = EntryType.HARD_LINK; linkTarget = "b" })) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") {}, EntrySpec("a/b") {})) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { lastModified = ArchiveTime(-70_000_000_000L) })) }
+        assertFailsWith<ArchiveUnsupportedException> { XarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteArray(1)); method = CodecId.ZSTD })) }
+        assertFailsWith<IllegalArgumentException> { XarWriter.Options { compression = CodecId.ZSTD } }
+        assertFailsWith<IllegalArgumentException> { XarWriter.Options { checksum = "crc32" } }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(3)), 4) })) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
+    }
+
+    private companion object {
+        val GOLDEN = mapOf(
+            "zlib" to "14043:4e36387f",
+            "store" to "105121:7cece24a",
+            "bzip2" to "10491:716f84f4",
+            "xz-sha256" to "13961:faa28d3d",
+            "lzfse-md5" to "16681:3e0f5634",
+        )
+    }
+}

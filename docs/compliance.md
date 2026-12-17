@@ -42,7 +42,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [cab](#cab) | 6 | 0 | 0 |
 | [wim](#wim) | 10 | 0 | 0 |
 | [squashfs](#squashfs) | 10 | 0 | 0 |
-| [xar](#xar) | 5 | 0 | 0 |
+| [xar](#xar) | 6 | 0 | 0 |
 | [lha](#lha) | 8 | 1 | 0 |
 | [rpm](#rpm) | 5 | 1 | 0 |
 | [dmg](#dmg) | 3 | 1 | 0 |
@@ -431,6 +431,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Archived and extracted SHA-1, SHA-256 and MD5 checksums | Accepted | `XarInteropTest.everyCompressionAndChecksumReadsAsBsdtarExtracts`, `XarReaderTest.everyEncodingReadsTheSameTree`, `XarReaderTest.sha256ChecksumsAndExtendedAttributes` |
 | Directories, symbolic links and hard links | Accepted | `XarInteropTest.everyCompressionAndChecksumReadsAsBsdtarExtracts`, `XarReaderTest.everyEncodingReadsTheSameTree` |
 | Extended attributes | Accepted | `XarReaderTest.sha256ChecksumsAndExtendedAttributes` |
+| Write stored, zlib, bzip2, xz and LZFSE members with SHA-1, SHA-256 or MD5 checksums, links, devices, owners, times and extended attributes | Accepted | `XarWriterInteropTest.bsdtarListsAndExtractsWhatTheWriterWrites`, `XarWriterInteropTest.sevenZipTestsAndExtractsWhatTheWriterWrites`, `XarWriterTest.anEntryChoosesItsEncoding`, and 2 more |
 
 ## lha
 

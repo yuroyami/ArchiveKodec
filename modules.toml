@@ -178,7 +178,7 @@ packages = ["archive.squashfs"]
 dir = "archivekodec-xar"
 pom = "ArchiveKodec XAR"
 jvm = "io.github.yuroyami.archivekodec.xar"
-description = "The XAR reader for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-256 and MD5 checksums. kotlin-stdlib only."
+description = "The XAR reader and writer for ArchiveKodec (.xar, macOS .pkg), with gzip, bzip2, xz, LZMA and LZFSE heap data and SHA-1, SHA-256 and MD5 checksums. kotlin-stdlib only."
 depends = ["archive-api", "flate", "bzip2", "lzma", "lzfse"]
 packages = ["archive.xar"]
 
