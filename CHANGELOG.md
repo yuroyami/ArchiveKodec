@@ -2,6 +2,12 @@
 
 ## 0.2.1 - unreleased
 
+- Added: WIM symbolic links and junctions are listed as symbolic links, with
+  `ArchiveEntry.linkTarget` from their reparse data as `wimlib-imagex apply` gives it: '\'
+  becomes '/', and an absolute target loses its `\??\` prefix and drive letter. A link to a
+  directory is no longer listed as a directory. Listing reads each link's reparse data under the
+  reader's limits, so a link inside a solid resource needs that chunk's decoder memory. Before, a
+  link listed its (empty) data and its target was not exposed.
 - Added: RAR5 members' BLAKE2sp hashes are checked, as their CRC-32 is, tweaked by the key when
   the member is encrypted. A mismatch is an `ArchiveFormatException`. Before, they were read
   without a check.

@@ -187,6 +187,7 @@ wim	lzms	LZMS resources
 wim	solid	Solid resources (.esd), LZMS, LZX or XPRESS
 wim	streams	Alternate data streams as file:stream entries
 wim	split	Split WIMs (.swm parts) read through a VolumeResolver from the first part
+wim	links	Symbolic links and junctions listed as links with their targets
 wim	write	Write uncompressed, XPRESS and LZX WIMs, data stored once per SHA-1
 wim	write-images	Write several images with their names and descriptions
 wim	write-streams-links	Write alternate data streams and hard links

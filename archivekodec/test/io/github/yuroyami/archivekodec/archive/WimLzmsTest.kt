@@ -294,6 +294,7 @@ class WimLzmsTest {
             assertEquals(1714979290L, entry.lastModifiedEpochSeconds, entry.name)
         }
         for (name in directories) assertTrue(entries.getValue(prefix + name).isDirectory, name)
+        assertEquals("hello.txt", entries.getValue(prefix + "link-to-hello").linkTarget)
     }
 
     @Feature("sniff", "signatures")
@@ -380,10 +381,13 @@ class WimLzmsTest {
     }
 
     @Test
-    fun symbolicLinksListTheirDataNotTheirReparseData() {
-        // The reparse data of link-to-hello (its target) is not exposed; its unnamed data is empty.
+    fun symbolicLinksListTheirTargets() {
+        // link-to-hello's target comes from its reparse data; it has no data of its own.
         reader(wim(lzmsGz)).use {
             val link = it.entries().single { e -> e.name == "link-to-hello" }
+            assertTrue(link.isSymbolicLink)
+            assertEquals(EntryType.SYMBOLIC_LINK, link.type)
+            assertEquals("hello.txt", link.linkTarget)
             assertEquals(0L, link.size)
             assertContentEquals(ByteArray(0), it.read(link))
         }
@@ -391,12 +395,15 @@ class WimLzmsTest {
 
     @Test
     fun decoderMemoryIsDeclared() {
-        // Image 1's solid chunk is 64 MiB: listing needs no data, reading it needs 128 MiB.
-        reader(wim(solidGz), ArchiveLimits { maxDecoderMemory = 1L shl 20 }).use {
+        // Image 1's solid chunk is 64 MiB: reading it needs 128 MiB. Listing does too, since
+        // link-to-hello's target lies in that chunk.
+        val small = ArchiveLimits { maxDecoderMemory = 1L shl 20 }
+        reader(wim(solidGz), small).use { assertFailsWith<DecompressionBombException> { it.entries() } }
+        reader(wim(solidGz)).use {
             val entries = it.entries().associateBy { e -> e.name }
-            assertFailsWith<DecompressionBombException> { it.read(entries.getValue("1/hello.txt")) }
+            assertFailsWith<DecompressionBombException> { it.read(entries.getValue("1/hello.txt"), small) }
             // Image 2's chunks are 32 KiB.
-            assertEquals(0x29fea514L, Crc32.of(it.read(entries.getValue("2/calls.bin"))))
+            assertEquals(0x29fea514L, Crc32.of(it.read(entries.getValue("2/calls.bin"), small)))
         }
         reader(wim(lzmsGz), ArchiveLimits { maxDecoderMemory = 100_000 }).use {
             assertFailsWith<DecompressionBombException> { it.read(it.entries().single { e -> e.name == "text.txt" }) }

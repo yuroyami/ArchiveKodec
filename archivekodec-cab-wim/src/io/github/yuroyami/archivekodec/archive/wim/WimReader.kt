@@ -47,8 +47,12 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * its 1-based index (`1/Windows/...`, `2/...`), with a directory entry per image. Times are
  * the last-write times. Each named (alternate) data stream is listed after its file or
  * directory as a file entry of its own, `name:stream`, with [ArchiveEntry.streamOf] naming
- * its owner. A reparse point (such as a symbolic link) lists its unnamed data, usually empty;
- * its reparse data is not exposed. [limits] caps the listing count and supplies the default
+ * its owner. A symbolic link or junction is listed as a symbolic link, never a directory, of
+ * size 0, with [ArchiveEntry.linkTarget] from its reparse data: '\' becomes '/', and an absolute
+ * target loses its `\??\` prefix and drive letter, as `wimlib-imagex apply` gives it. Listing
+ * reads that data under [limits], so a link in a solid resource needs its chunk expanded. Other
+ * reparse points list their unnamed data, usually empty; their reparse data is not exposed.
+ * [limits] caps the listing count and supplies the default
  * policy for each read.
  *
  * A split WIM (`wimlib-imagex split`, `Dism /Split-Image`: `name.swm`, `name2.swm`, ...) is
@@ -648,6 +652,7 @@ public class WimReader(
             val next: Long, val attributes: Int, val subdirectory: Long,
             val created: ArchiveTime?, val accessed: ArchiveTime?, val modified: ArchiveTime?,
             val name: String, val dataHash: ByteArray?, val named: List<Pair<String, ByteArray?>>,
+            val reparseTag: Long, val reparseHash: ByteArray?,
         )
 
         private fun children(start: Long, path: String, depth: Int) {
@@ -659,14 +664,20 @@ public class WimReader(
                 at = dentry.next
                 if (dentry.name.isEmpty()) fail("unnamed directory entry at metadata offset $at")
                 if ('/' in dentry.name || dentry.name.any { it.code == 0 }) fail("directory entry name contains '/' or NUL")
-                val isDirectory = dentry.attributes and ATTRIBUTE_DIRECTORY != 0
+                val isLink = dentry.reparseTag == TAG_SYMLINK || dentry.reparseTag == TAG_JUNCTION
+                val isDirectory = dentry.attributes and ATTRIBUTE_DIRECTORY != 0 && !isLink
                 val fullName = path + dentry.name + if (isDirectory) "/" else ""
                 limits.checkEntryCount(entries.size + 1)
-                val hash = dentry.dataHash
+                val hash = if (isLink) null else dentry.dataHash
                 val resource = hash?.let { byHash[it.toKey()] }
                 if (hash != null && resource == null && !isDirectory) noResource("'$fullName'")
+                val target = if (isLink) linkTarget(dentry, fullName) else null
                 val size = if (isDirectory) 0 else resource?.size ?: 0
                 entries.add(ArchiveEntry(fullName, size, isDirectory) {
+                    if (target != null) {
+                        isSymbolicLink = true
+                        linkTarget = target
+                    }
                     lastModified = dentry.modified
                     lastAccessed = dentry.accessed
                     created = dentry.created
@@ -690,6 +701,42 @@ public class WimReader(
                 }
                 if (isDirectory && dentry.subdirectory != 0L) children(dentry.subdirectory, fullName, depth + 1)
             }
+        }
+
+        /**
+         * The target of a symbolic link or junction, from its reparse data. wimlib stores the data
+         * without the 8-byte reparse header: u16 substitute-name offset and length, u16 print-name
+         * offset and length, then for a symbolic link u32 flags (bit 0: relative), then the names,
+         * UTF-16LE. The target is the substitute name, else the print name, with '\' as '/'; an
+         * absolute one loses its `\??\` prefix and drive letter, as wimlib's apply does.
+         */
+        private fun linkTarget(dentry: Dentry, fullName: String): String {
+            val hash = dentry.reparseHash ?: fail("link '$fullName' has no reparse data")
+            val resource = byHash[hash.toKey()] ?: noResource("reparse data of '$fullName'")
+            if (resource.size > MAX_REPARSE) fail("reparse data of '$fullName' is ${resource.size} bytes, over $MAX_REPARSE")
+            val bytes = resourceBytes(resource, limits)
+            val symlink = dentry.reparseTag == TAG_SYMLINK
+            val namesAt = if (symlink) 12 else 8
+            if (bytes.size < namesAt) fail("reparse data of '$fullName' is too short")
+            val relative = symlink && readU32Le(bytes, 8) and 1L != 0L
+            fun name(offsetAt: Int): String? {
+                val offset = readU16Le(bytes, offsetAt)
+                val length = readU16Le(bytes, offsetAt + 2)
+                if (offset and 1 != 0 || length and 1 != 0) fail("reparse data of '$fullName' has an odd name offset or length")
+                if (namesAt + offset + length > bytes.size) fail("reparse data of '$fullName' names lie past its end")
+                if (length == 0) return null
+                return CharArray(length / 2) { readU16Le(bytes, namesAt + offset + 2 * it).toChar() }.concatToString()
+            }
+            val substitute = name(0)
+            val print = name(4)
+            var target = (substitute ?: print ?: fail("link '$fullName' has an empty target")).replace('\\', '/')
+            if (!relative) {
+                target = target.removePrefix("/??/")
+                if (target.length >= 2 && target[1] == ':' && target[0].let { it in 'A'..'Z' || it in 'a'..'z' }) target = target.substring(2)
+            }
+            if (target.isEmpty()) fail("link '$fullName' has an empty target")
+            if (target.any { it.code == 0 }) fail("link '$fullName' target contains NUL")
+            return target
         }
 
         /** The directory entry at [at], or null for an end-of-directory marker. */
@@ -737,8 +784,13 @@ public class WimReader(
             val encrypted = attributes and ATTRIBUTE_ENCRYPTED != 0
             val skip = if (attributes and ATTRIBUTE_REPARSE_POINT != 0 && !encrypted) 1 else 0
             val dataHash = unnamed.getOrNull(skip)?.takeIf { !it.isZero() }
+            val reparseTag = if (skip == 1) readU32Le(data, p + 88) else 0L
+            val reparseHash = if (skip == 1) unnamed.getOrNull(0)?.takeIf { !it.isZero() } else null
             // An encrypted file's unnamed stream is its raw EFS data; its names are not streams.
-            return Dentry(next, attributes, subdirectory, time(40), time(48), time(56), name, dataHash, if (encrypted) emptyList() else named)
+            return Dentry(
+                next, attributes, subdirectory, time(40), time(48), time(56), name, dataHash,
+                if (encrypted) emptyList() else named, reparseTag, reparseHash,
+            )
         }
     }
 
@@ -774,6 +826,10 @@ public class WimReader(
         private const val ATTRIBUTE_DIRECTORY = 0x10
         private const val ATTRIBUTE_REPARSE_POINT = 0x400
         private const val ATTRIBUTE_ENCRYPTED = 0x4000
+        private const val TAG_SYMLINK = 0xA000000CL
+        private const val TAG_JUNCTION = 0xA0000003L
+        /** The largest reparse data read for a link's target. */
+        private const val MAX_REPARSE = 16384L
         private const val VERSION_DEFAULT = 0x10D00L
         private const val SOLID_MARKER = 0x100000000L
         private const val SOLID_HEADER = 16L
