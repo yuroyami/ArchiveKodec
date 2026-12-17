@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
+import io.github.yuroyami.archivekodec.codec.lzx.LzxOptions
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
 import kotlin.test.Test
@@ -34,7 +35,7 @@ class EncoderLevelsTest {
             }
             levelled += encoder.id
             val decoder = Codecs.REGISTRY.decoder(encoder.id)!!
-            for (level in range) {
+            for (level in goldenLevels(range)) {
                 val packed = encoder.compress(data, LevelOptions(level))
                 assertContentEquals(data, decoder.decompress(packed), "${encoder.id} level $level")
                 val session = ByteArrayBuilderSink()
@@ -45,7 +46,8 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
         assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4, CodecId.LZMA, CodecId.LZMA2,
-            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.PPMD, CodecId.BROTLI), levelled)
+            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.PPMD, CodecId.BROTLI, CodecId.LZOP, CodecId.LZO1X, CodecId.LZX,
+            CodecId.XPRESS_HUFFMAN), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
@@ -68,7 +70,23 @@ class EncoderLevelsTest {
         for (level in 0..11) {
             assertContentEquals(Codecs.BROTLI.compress(data, BrotliOptions { quality = level }), Codecs.BROTLI.compress(data, LevelOptions(level)))
         }
+        for (level in goldenLevels(1..100)) {
+            assertContentEquals(Codecs.LZX.compress(data, LzxOptions { this.level = level }), Codecs.LZX.compress(data, LevelOptions(level)))
+        }
+        // The defaults: lzop's 3 (LZO1X-1, as lzop's 2 to 6), and wimlib's 50.
+        assertContentEquals(Codecs.LZO1X.compress(data, LevelOptions(3)), Codecs.LZO1X.compress(data))
+        assertContentEquals(Codecs.LZX.compress(data, LevelOptions(50)), Codecs.LZX.compress(data))
+        assertContentEquals(Codecs.XPRESS_HUFFMAN.compress(data, LevelOptions(50)), Codecs.XPRESS_HUFFMAN.compress(data))
     }
+
+    /**
+     * The levels the golden table pins: all of a short range; of wimlib's 1 to 100, the ends,
+     * every tenth and the levels where LZX and XPRESS change parser, which keeps the table quick
+     * on JS and Wasm.
+     */
+    private fun goldenLevels(range: IntRange): List<Int> =
+        if (range.last - range.first < 30) range.toList()
+        else range.filter { it == range.first || it == range.last || it % 10 == 0 || it in setOf(29, 34, 35, 59) }
 
     /** CRC-64 of each encoder's output at its default and at each level, on [sample]. */
     private fun outputs(): Map<String, String> {
@@ -76,7 +94,7 @@ class EncoderLevelsTest {
         val out = linkedMapOf<String, String>()
         for (encoder in encoders) {
             out["${encoder.id.name} default"] = crc(encoder.compress(data))
-            encoder.levels?.forEach { out["${encoder.id.name} $it"] = crc(encoder.compress(data, LevelOptions(it))) }
+            encoder.levels?.let(::goldenLevels)?.forEach { out["${encoder.id.name} $it"] = crc(encoder.compress(data, LevelOptions(it))) }
         }
         // The Zopfli mode, on a slice: it is slow, and only its determinism is checked here.
         out["DEFLATE zopfli 5"] = crc(Codecs.DEFLATE.compress(data.copyOf(1 shl 15), DeflateOptions { iterations = 5 }))
@@ -288,7 +306,59 @@ class EncoderLevelsTest {
             "lz4 12" to "2a21a7e06081b2b5",
             "snappy default" to "199a9bc497317fcf",
             "snappy-framed default" to "a7d95a93ce4cffde",
-            "lzop default" to "bc090834609997fc",
+        "lzop default" to "bc090834609997fc",
+        "lzop 1" to "bf6fd64f45aecfbf",
+        "lzop 2" to "5132b866048612c0",
+        "lzop 3" to "8d5083c9b6c925d2",
+        "lzop 4" to "3d89ef26765cec67",
+        "lzop 5" to "bc090834609997fc",
+        "lzop 6" to "c88832e0650cbd52",
+        "lzop 7" to "45275d3170d079e9",
+        "lzop 8" to "e90a8d550abd73d6",
+        "lzop 9" to "f3baef46ccc86d02",
+        "lzo1x default" to "49c71037e60074b5",
+        "lzo1x 1" to "c4724313503fa4d0",
+        "lzo1x 2" to "49c71037e60074b5",
+        "lzo1x 3" to "49c71037e60074b5",
+        "lzo1x 4" to "49c71037e60074b5",
+        "lzo1x 5" to "49c71037e60074b5",
+        "lzo1x 6" to "49c71037e60074b5",
+        "lzo1x 7" to "8ffd58848d8f9e89",
+        "lzo1x 8" to "f2952a34c114177a",
+        "lzo1x 9" to "f2952a34c114177a",
+        "lzx default" to "5f1bc6416b325f67",
+        "lzx 1" to "31645bc93ac5cccf",
+        "lzx 10" to "d7901abb82405805",
+        "lzx 20" to "b8ff5c49b7c3fea0",
+        "lzx 29" to "afcdbecb9b90b55b",
+        "lzx 30" to "aa8b9f69df6f9bee",
+        "lzx 34" to "dbfda133ffcc4f04",
+        "lzx 35" to "e80f6dc8bcafd570",
+        "lzx 40" to "4bfc4fa9660dd3e3",
+        "lzx 50" to "5f1bc6416b325f67",
+        "lzx 59" to "81d1c1a39e97ae08",
+        "lzx 60" to "c13ff2e761c39fbd",
+        "lzx 70" to "d8c860b56e35fd17",
+        "lzx 80" to "58c4e8c7eb03c375",
+        "lzx 90" to "016fb26eefecf2b1",
+        "lzx 100" to "69713e1f1985d725",
+        "xpress-huffman default" to "35a660e5bf84c06f",
+        "xpress-huffman 1" to "0b46b4bc5afcdecb",
+        "xpress-huffman 10" to "8481bd94c1ff49a7",
+        "xpress-huffman 20" to "eaf89b562edc1a7f",
+        "xpress-huffman 29" to "93c0e6912ebd3146",
+        "xpress-huffman 30" to "347531bdb2e47a94",
+        "xpress-huffman 34" to "31c6dafbe329b4f8",
+        "xpress-huffman 35" to "1cd6cfa5554f677b",
+        "xpress-huffman 40" to "96186ebacc4db4fa",
+        "xpress-huffman 50" to "35a660e5bf84c06f",
+        "xpress-huffman 59" to "c60ff0467cf7b6e0",
+        "xpress-huffman 60" to "39ade3b003242682",
+        "xpress-huffman 70" to "e1aebda55d38761a",
+        "xpress-huffman 80" to "910941bd40dd85aa",
+        "xpress-huffman 90" to "3205566e116f034c",
+        "xpress-huffman 100" to "e82e8cca9e33a112",
+        "lznt1 default" to "02a9e6776c005313",
             "lzw default" to "554a0cf69937f392",
             "compress default" to "e6a4587beb9d05cd",
             "packbits default" to "f2c821b91fa61d47",

@@ -296,10 +296,15 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/InflateResult {
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/Mszip {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/deflate/Mszip$Companion;
 	public fun <init> (Lio/github/yuroyami/archivekodec/security/ArchiveLimits;IJ)V
 	public final fun block ([BI)I
 	public final fun getSize ()I
 	public final fun take ()[B
+}
+
+public final class io/github/yuroyami/archivekodec/codec/deflate/Mszip$Companion {
+	public final fun encodeBlock ([B[BLio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/PlatformFlate_jvmKt {

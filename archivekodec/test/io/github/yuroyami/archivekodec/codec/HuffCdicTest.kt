@@ -1,7 +1,10 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdic
+import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions
+import io.github.yuroyami.archivekodec.codec.palmdoc.PalmDoc
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.random.Random
@@ -9,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Feature
 
 class HuffCdicTest {
@@ -112,6 +116,156 @@ class HuffCdicTest {
         assertEquals(5000, decoder.decode(code(1)).size)
     }
 
+    @Feature("huffcdic", "encode")
+    @Test
+    fun encodedRecordsReadBackIncludingTheEdgeCases() {
+        val noise = Random(11)
+        readsBack(emptyList())
+        readsBack(listOf(ByteArray(0)))
+        readsBack(listOf(byteArrayOf(0x41)))
+        readsBack(listOf(byteArrayOf(0)))
+        readsBack(listOf(ByteArray(256) { it.toByte() }, ByteArray(512) { (255 - it % 256).toByte() }))
+        readsBack(listOf(ByteArray(0), byteArrayOf(-1), ByteArray(0), ByteArray(4096) { 'a'.code.toByte() }))
+        // One very long record: text, a long run and noise.
+        val long = text(Random(12), 120_000) + ByteArray(70_000) { 0 } + ByteArray(70_000) { noise.nextInt(256).toByte() }
+        readsBack(listOf(long))
+        // The same book with no phrases besides the single bytes, and with the shortest phrases.
+        val book = records(text(Random(13), 30_000))
+        readsBack(book, HuffCdicOptions { maxPhrases = 0 })
+        readsBack(book, HuffCdicOptions { maxPhraseLength = 2 })
+    }
+
+    @Feature("huffcdic", "encode")
+    @Test
+    fun randomRecordsAndOptionsReadBack() {
+        val random = Random(21)
+        repeat(40) {
+            val alphabet = random.nextInt(1, 257)
+            val book = List(random.nextInt(1, 6)) { ByteArray(random.nextInt(0, 3000)) { random.nextInt(alphabet).toByte() } }
+            readsBack(book, HuffCdicOptions {
+                maxPhrases = random.nextInt(0, 3000)
+                maxPhraseLength = random.nextInt(2, 100)
+                sampleSize = random.nextInt(1, 20_000)
+                compressPhrases = random.nextBoolean()
+            })
+        }
+    }
+
+    @Feature("huffcdic", "encode")
+    @Test
+    fun aBookOfTextCompressesBetterThanPalmDoc() {
+        val raw = text(Random(31), 200_000)
+        val book = records(raw)
+        val encoded = readsBack(book)
+        val huffCdic = encoded.huff.size + encoded.cdics.sumOf { it.size } + encoded.records.sumOf { it.size }
+        val palmDoc = book.sumOf { PalmDoc.encode(it).size }
+        assertTrue(huffCdic * 4 < palmDoc * 3, "HUFF/CDIC $huffCdic bytes, PalmDOC $palmDoc bytes")
+        assertTrue(encoded.records.sumOf { it.size } * 2 < raw.size, "records ${encoded.records.sumOf { it.size }} of ${raw.size} bytes")
+    }
+
+    @Feature("huffcdic", "encode-compressed-phrases")
+    @Test
+    fun phrasesAreStoredAsCodesWhenThatIsSmaller() {
+        val book = records(text(Random(41), 100_000))
+        val packed = readsBack(book)
+        val plain = readsBack(book, HuffCdicOptions { compressPhrases = false })
+        assertTrue(packed.cdics.sumOf { codedPhrases(it) } > 0)
+        assertEquals(0, plain.cdics.sumOf { codedPhrases(it) })
+        assertTrue(packed.cdics.sumOf { it.size } < plain.cdics.sumOf { it.size })
+        // The phrases are the same; only how they are stored differs.
+        assertContentEquals(plain.records.flatMap { it.toList() }, packed.records.flatMap { it.toList() })
+    }
+
+    @Feature("huffcdic", "encode")
+    @Test
+    fun theRecordsHaveTheLayoutReadersExpect() {
+        val encoded = HuffCdic.encode(records(text(Random(51), 20_000)))
+        val huff = encoded.huff
+        assertEquals(24 + 2 * (1024 + 256), huff.size)
+        assertEquals("HUFF", huff.copyOf(4).decodeToString())
+        assertEquals(listOf(24, 24, 24 + 1024, 24 + 1280, 24 + 2304), (1..5).map { s32(huff, it * 4) })
+        // The little-endian tables repeat the big-endian ones.
+        for (i in 0 until 320) assertEquals(s32(huff, 24 + i * 4), s32le(huff, 1304 + i * 4))
+        var phrases = 0
+        for (cdic in encoded.cdics) {
+            assertEquals("CDIC", cdic.copyOf(4).decodeToString())
+            assertEquals(16, s32(cdic, 4))
+            assertTrue(cdic.size <= 0xFFFF)
+            phrases += minOf(1 shl s32(cdic, 12), s32(cdic, 8) - phrases)
+        }
+        assertEquals(HuffCdic(huff, encoded.cdics).phraseCount, phrases)
+    }
+
+    @Feature("huffcdic", "encode")
+    @Test
+    fun theOutputIsDeterministic() {
+        val book = records(text(Random(61), 60_000)) + listOf(ByteArray(0), ByteArray(300) { (it * 7).toByte() })
+        val first = HuffCdic.encode(book)
+        val sha = Sha256()
+        sha.update(first.huff)
+        for (c in first.cdics) sha.update(c)
+        for (r in first.records) sha.update(r)
+        assertEquals(ENCODE_GOLDEN, sha.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') })
+        val second = HuffCdic.encode(book)
+        assertContentEquals(first.huff, second.huff)
+        assertEquals(first.records.map { it.toList() }, second.records.map { it.toList() })
+    }
+
+    @Test
+    fun encodeOptionsAreChecked() {
+        assertFailsWith<IllegalArgumentException> { HuffCdicOptions { maxPhraseLength = 1 } }
+        assertFailsWith<IllegalArgumentException> { HuffCdicOptions { maxPhraseLength = 1025 } }
+        assertFailsWith<IllegalArgumentException> { HuffCdicOptions { maxPhrases = -1 } }
+        assertFailsWith<IllegalArgumentException> { HuffCdicOptions { sampleSize = 0 } }
+        assertEquals(HuffCdicOptions.DEFAULT, HuffCdicOptions.DEFAULT.copy())
+        assertEquals(100, HuffCdicOptions.DEFAULT.copy { maxPhrases = 100 }.maxPhrases)
+    }
+
+    private fun readsBack(book: List<ByteArray>, options: HuffCdicOptions = HuffCdicOptions.DEFAULT): HuffCdic.Encoded {
+        val encoded = HuffCdic.encode(book, options)
+        assertEquals(book.size, encoded.records.size)
+        val decoder = HuffCdic(encoded.huff, encoded.cdics)
+        for ((i, record) in book.withIndex()) assertContentEquals(record, decoder.decode(encoded.records[i]), "record $i of ${book.size}, $options")
+        return encoded
+    }
+
+    /** The phrases of [cdic] stored as codes rather than bytes. */
+    private fun codedPhrases(cdic: ByteArray): Int {
+        val count = minOf(1 shl s32(cdic, 12), s32(cdic, 8))
+        var coded = 0
+        for (j in 0 until count) {
+            if (16 + j * 2 + 2 > cdic.size) break
+            val offset = 16 + (((cdic[16 + j * 2].toInt() and 0xFF) shl 8) or (cdic[17 + j * 2].toInt() and 0xFF))
+            if (cdic[offset].toInt() and 0x80 == 0) coded++
+        }
+        return coded
+    }
+
+    /** Text of [size] bytes from a vocabulary whose word frequencies fall off as in prose. */
+    private fun text(random: Random, size: Int): ByteArray {
+        val syllables = listOf("th", "e", "an", "d", "in", "g", "er", "o", "re", "s", "at", "ou", "t", "ha", "l", "ing", "on", "ed", "is", "it")
+        val vocabulary = List(2000) { w ->
+            val word = StringBuilder()
+            repeat(1 + w % 4 + random.nextInt(2)) { word.append(syllables[random.nextInt(syllables.size)]) }
+            if (w % 37 == 0) word.replaceRange(0, 1, word.substring(0, 1).uppercase()).toString() else word.toString()
+        }
+        val out = StringBuilder()
+        var sentence = 0
+        while (out.length < size) {
+            // A word's rank is roughly Zipf-distributed: low ranks are much more common.
+            val rank = (random.nextInt(1, 2000).toLong() * random.nextInt(1, 2000) / 2000).toInt()
+            out.append(vocabulary[rank])
+            sentence++
+            if (sentence % 13 == 0) out.append(". ") else if (sentence % 7 == 0) out.append(", ") else out.append(' ')
+            if (sentence % 120 == 0) out.append("\n\n")
+        }
+        return out.substring(0, size).encodeToByteArray()
+    }
+
+    /** [raw] cut into the 4096-byte text records of a MOBI book. */
+    private fun records(raw: ByteArray): List<ByteArray> =
+        (0 until (raw.size + 4095) / 4096).map { raw.copyOfRange(it * 4096, minOf(raw.size, it * 4096 + 4096)) }
+
     /** A HUFF record whose 256 codes are all eight bits long and terminal. */
     private fun flatHuff(): ByteArray {
         val table1 = ByteArray(1024)
@@ -185,6 +339,12 @@ class HuffCdicTest {
     }
 
     private companion object {
+        const val ENCODE_GOLDEN = "a553dc098f77de239fc12a1afb3087ea8671723c866a474f8902bf2772670dd8"
+
+        fun s32(b: ByteArray, o: Int): Int = ((b[o].toInt() and 0xFF) shl 24) or ((b[o + 1].toInt() and 0xFF) shl 16) or
+            ((b[o + 2].toInt() and 0xFF) shl 8) or (b[o + 3].toInt() and 0xFF)
+        fun s32le(b: ByteArray, o: Int): Int = ((b[o + 3].toInt() and 0xFF) shl 24) or ((b[o + 2].toInt() and 0xFF) shl 16) or
+            ((b[o + 1].toInt() and 0xFF) shl 8) or (b[o].toInt() and 0xFF)
         fun u32(v: Int) = byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte())
         fun u16(v: Int) = byteArrayOf((v ushr 8).toByte(), v.toByte())
     }

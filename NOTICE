@@ -60,6 +60,13 @@ The WIM reader's LZMS decoder is written from wimlib's sources read as a descrip
 wimlib's compress_common.c (MIT, Copyright 2022 Eric Biggers), whose notice is retained in
 LzmsCode.kt.
 
+The LZX and XPRESS Huffman encoders (archivekodec-cab-wim) are written from the formats, with
+wimlib 1.14.4's lzx_compress.c, xpress_compress.c and lzx_common.c (LGPL-3.0-or-later) read as
+a description only; no code was taken. LZNT1 and the XPRESS test vectors come from
+Microsoft's [MS-XCA] Open Specification. The LZO1X-1 and LZO1X-999 encoders (archivekodec-fast)
+are written from the LZO1X format, with the LZO library and lzop (GPL-2.0-or-later) read as a
+description only; no code was taken. One lzop 1.04 output block is a test fixture.
+
 The LZFSE and LZVN decoders (archivekodec-lzfse) are ported from Apple's lzfse reference
 implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice is retained in
 LzfseDecoder.kt and Lzvn.kt.

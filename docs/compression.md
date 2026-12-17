@@ -378,6 +378,7 @@ val tiff = PackBits.decode(strip, PackBitsOptions { expectedSize = rowBytes * ro
 val runLength = PackBits.decode(stream, PackBitsOptions.PDF_RUN_LENGTH).output
 val text = PalmDoc.decode(record)                                    // a PalmDOC or MOBI text record
 val mobi = HuffCdic(huffRecord, cdicRecords).decode(record, 0, record.size - trailingEntries)
+val book = HuffCdic.encode(textRecords)                              // book.huff, book.cdics, book.records
 ```
 
 - `LzwOptions` picks the bit order, the literal size and early change. The decoder accepts data
@@ -386,6 +387,14 @@ val mobi = HuffCdic(huffRecord, cdicRecords).decode(record, 0, record.size - tra
 - `PackBitsOptions.variant` decides what the length byte 128 means: nothing in TIFF, the end
   of the data in PDF.
 - A `HuffCdic` decoder keeps the phrases it has decoded, so use one from one thread at a time.
+- `HuffCdic.encode` takes all the text records of a book and builds one phrase dictionary for
+  them: the repeated substrings that save the most, found with a suffix array over
+  `HuffCdicOptions.sampleSize` bytes of the book (4 MiB by default, about 20 bytes of memory
+  each), kept or dropped by what they save in an optimal parse, plus the 256 single bytes. It
+  returns the HUFF record, the CDIC records and the encoded records; append each record's
+  trailing entries after it. On the four English Canterbury texts as one 1,185,883-byte book in
+  4096-byte records, the records and dictionary take 421,937 bytes (35.6%), against 676,366
+  (57.0%) for PalmDOC and 439,854 for `gzip -9` of the whole file. Calibre's reader decodes the output.
 - `HuffmanCode.lengths(frequencies, maxLength)` and `HuffmanCode.canonicalCodes(lengths)` build
   the length-limited canonical Huffman codes of DEFLATE and lossless WebP.
 
@@ -472,7 +481,7 @@ pieces. The ZIP rows count the member data only.
 - **No reference tool here:** brotli, Snappy, LZW, PackBits and PalmDOC. There is no brotli
   command-line tool on the machine, so brotli's 63,476,553 bytes have no comparison; its encoder
   writes no context modeling and no dictionary references.
-- **No encoder at all (decode only):** HUFF/CDIC, and the methods that only appear inside
+- **No encoder at all (decode only):** the methods that only appear inside
   archives the library reads but does not write: LZX (CAB, WIM), XPRESS (WIM), RAR 1.5, 2.0,
   2.9 and RAR5 compression, PPMd var.H (7z) and the branch filters. [Format support](formats.md)
   lists them.

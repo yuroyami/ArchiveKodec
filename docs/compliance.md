@@ -16,7 +16,11 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzma2](#lzma2) | 2 | 0 | 0 |
 | [xz](#xz) | 8 | 0 | 0 |
 | [compress](#compress) | 2 | 1 | 0 |
-| [lzop](#lzop) | 2 | 0 | 1 |
+| [lzop](#lzop) | 3 | 0 | 1 |
+| [lzo1x](#lzo1x) | 2 | 0 | 0 |
+| [lzx](#lzx) | 3 | 0 | 0 |
+| [xpress-huffman](#xpress-huffman) | 2 | 0 | 0 |
+| [lznt1](#lznt1) | 2 | 0 | 0 |
 | [lzip](#lzip) | 2 | 0 | 0 |
 | [zstd](#zstd) | 7 | 0 | 0 |
 | [brotli](#brotli) | 5 | 0 | 0 |
@@ -26,7 +30,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzw](#lzw) | 2 | 0 | 0 |
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
-| [huffcdic](#huffcdic) | 1 | 0 | 0 |
+| [huffcdic](#huffcdic) | 4 | 0 | 0 |
 | [lzfse](#lzfse) | 2 | 0 | 0 |
 | [zip](#zip) | 18 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
@@ -35,7 +39,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [cpio](#cpio) | 5 | 0 | 0 |
 | [iso9660](#iso9660) | 11 | 0 | 2 |
 | [udf](#udf) | 7 | 0 | 0 |
-| [cab](#cab) | 4 | 0 | 0 |
+| [cab](#cab) | 6 | 0 | 0 |
 | [wim](#wim) | 7 | 0 | 0 |
 | [squashfs](#squashfs) | 10 | 0 | 0 |
 | [xar](#xar) | 5 | 0 | 0 |
@@ -137,6 +141,36 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode LZO1X blocks with Adler-32 and CRC-32 checks | Accepted | `LzopStreamingTest.blocksStoredAndCompressedDecodeTheSame`, `LzopTest.readsTheReferenceToolsOutput` |
 | lzop filters and multi-part files | Untested |  |
 | Encode | Accepted | `LzopTest.roundTripsAndCompresses` |
+| Encode at lzop's levels 1 to 9: LZO1X-1(15), LZO1X-1 and LZO1X-999 | Accepted | `CabWriterInteropTest.lzopReadsEachLevel`, `MsCodecsTest.lzopWritesItsLevelsMethodAndLevel` |
+
+## lzo1x
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode a raw LZO1X stream up to its end marker | Accepted | `MsCodecsTest.lzo1xDecodesTheReferenceLibrarysBlock` |
+| Encode raw LZO1X at lzop's levels 1 to 9 | Accepted | `MsCodecsTest.lzo1xRoundTripsAtLzopsLevels` |
+
+## lzx
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode the cabinet form of LZX, windows of 2^15 to 2^21 bytes | Accepted | `MsCodecsTest.lzxDeclaresItsWindowAgainstTheLimits` |
+| Encode LZX at wimlib's levels 1 to 100, lazy and near-optimal parsing | Accepted | `MsCodecsTest.lzxRoundTripsAtEachWindow` |
+| Encode and decode with x86 E8 call translation | Accepted | `MsCodecsTest.lzxTranslatesE8Calls` |
+
+## xpress-huffman
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode MS-XCA LZ77+Huffman streams of 64 KiB blocks | Accepted | `MsCodecsTest.xpressDecodesTheSpecificationExamples` |
+| Encode XPRESS Huffman at wimlib's levels 1 to 100 | Accepted | `MsCodecsTest.xpressRoundTripsAtWimlibsLevels` |
+
+## lznt1
+
+| Feature | Status | Tests |
+| --- | --- | --- |
+| Decode LZNT1 (MS-XCA) chunks, compressed or stored | Accepted | `MsCodecsTest.lznt1DecodesTheSpecificationExample` |
+| Encode LZNT1 | Accepted | `MsCodecsTest.lznt1RoundTrips` |
 
 ## lzip
 
@@ -220,6 +254,9 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | Decode HUFF/CDIC MOBI text | Accepted | `HuffCdicTest.codesOfThreeNineAndTwelveBitsAcrossTwoCdicRecords`, `HuffCdicTest.eightBitCodesPickPhrasesAndAPhraseMadeOfPhrases` |
+| Encode a book's text records with one shared phrase dictionary (HUFF and CDIC records) | Accepted | `HuffCdicTest.aBookOfTextCompressesBetterThanPalmDoc`, `HuffCdicTest.encodedRecordsReadBackIncludingTheEdgeCases`, `HuffCdicTest.randomRecordsAndOptionsReadBack`, and 2 more |
+| Store dictionary phrases as HUFF/CDIC data of shorter phrases | Accepted | `HuffCdicTest.phrasesAreStoredAsCodesWhenThatIsSmaller` |
+| Calibre's MOBI reader decodes the encoded records | Accepted | `HuffCdicCalibreInteropTest.calibreReadsWhatTheEncoderWrites` |
 
 ## lzfse
 
@@ -349,6 +386,8 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | LZX folders | Accepted | `CabReaderTest.lzxFolder`, `CabReaderTest.lzxFolderLongerThanItsWindowSlides` |
 | Quantum folders, windows of 2^10 to 2^21 bytes | Accepted | `CabQuantumInteropTest.aLargeQuantumFolderStreams`, `CabQuantumInteropTest.everyWindowSizeMatchesCabextract`, `CabReaderTest.quantumEveryWindowSize`, and 1 more |
 | Files that span cabinets, read through a VolumeResolver | Accepted | `CabSetInteropTest.aLargeFolderStreamsAcrossCabinets`, `CabSetInteropTest.setsMatchCabextract`, `CabSetTest.aBlockSplitThroughSeveralCabinets`, and 1 more |
+| Write stored, MSZIP and LZX folders, files across folders | Accepted | `CabWriterInteropTest.cabextractAndGcabExtractEachMethod`, `CabWriterTest.eachMethodReadsBack`, `CabWriterTest.filesGoAcrossFolders`, and 2 more |
+| Write cabinet sets split at a size, folders continued across cabinets | Accepted | `CabWriterInteropTest.cabextractFollowsEachSet`, `CabWriterTest.aFolderWhoseFileListDoesNotFitIsRefused`, `CabWriterTest.setsSplitAtTheCabinetSize` |
 
 ## wim
 

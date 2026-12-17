@@ -17,7 +17,8 @@ The tables below say how much of each format ArchiveKodec implements. The
 | LZMA2 (raw chunks) | Yes | LZMA chunks, stored when incompressible |
 | xz | CRC-32, CRC-64 and SHA-256 checks, delta and branch filters (x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64, RISC-V), the index, concatenated streams | LZMA2 with CRC-64, in one block or blocks of a given size, after up to three delta and branch filters (all those it reads) |
 | Unix compress (`.Z`) | LZW with 10- to 16-bit codes; 9-bit streams are refused | 16-bit codes, block mode |
-| lzop (`.lzo`) | LZO1X blocks, Adler-32 and CRC-32 checks; filters and multi-part files are refused | Greedy LZO1X, 256 KiB blocks, Adler-32 |
+| lzop (`.lzo`) | LZO1X blocks, Adler-32 and CRC-32 checks; filters and multi-part files are refused | lzop's levels 1 to 9 (LZO1X-1(15) at 1, LZO1X-1 at 2 to 6, LZO1X-999 at 7 to 9; level 5 by default), 256 KiB blocks, Adler-32 |
+| LZO1X (raw block) | Yes | lzop's levels 1 to 9, as above (level 3 by default) |
 | lzip (`.lz`, version 1) | Concatenated members, CRC-32 and size trailers | One member with an end marker |
 | zstd (RFC 8878) | All block, literal and table modes, skippable and concatenated frames, xxHash64 checks, dictionaries (formatted or raw content, `ZstdCodecs.decoder`) | Levels -7 to 22 after zstd 1.5.5 (Huffman literals, FSE tables, every parser), long-distance matching, dictionaries and dictionary training |
 | brotli (RFC 7932) | Context modeling, block switching, the static dictionary with all 121 transforms; large-window streams (`brotli --large_window`, windows up to 1 GiB) with `BrotliCodecs.LARGE_WINDOW_DECODER` | One prefix code for each category, no dictionary references; large-window streams with `BrotliOptions.largeWindow` |
@@ -25,10 +26,13 @@ The tables below say how much of each format ArchiveKodec implements. The
 | LZ4 (frame and block) | Yes, also legacy frames and dictionaries (`FastCodecs.lz4Decoder`) | 64 KiB to 4 MiB blocks, block and content checksums, content size, linked blocks, dictionaries with or without an ID |
 | Snappy (raw block) | Yes | Greedy matching |
 | Snappy (framed `.sz`) | CRC-32C checks | Yes, with stored chunks when incompressible |
+| LZX (CAB and WIM) | Window sizes 2^15 to 2^21, E8 translation, verbatim, aligned and uncompressed blocks; WIM chunks (`CabWimCodecs.LZX`) and CAB folder streams (`CabWimCodecs.lzxDecoder`) | wimlib's levels 1 to 100 (50 by default) with `LzxOptions` (window, E8 translation); read by wimlib and cabextract |
+| XPRESS Huffman (MS-XCA) | Yes, in 64 KiB blocks | wimlib's levels 1 to 100 (50 by default); read by wimlib |
+| LZNT1 (MS-XCA) | Compressed and stored chunks | Lazy hash-chain matching in 4 KiB chunks, stored when incompressible |
 | LZW (PDF, TIFF, GIF) | 9- to 12-bit codes in either bit order, early change or not, 2- to 8-bit literals | Yes, in every form it decodes |
 | PackBits (TIFF, PDF `RunLengthDecode`) | Yes | Yes |
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
-| HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | No |
+| HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | A phrase dictionary shared by the book's records (suffix-array phrase search, optimal parse, codes up to 32 bits), phrases stored compressed where smaller (`HuffCdic.encode`) |
 | LZFSE (Apple, `lzfse`) | Raw, LZVN and LZFSE (v1 and v2) blocks, concatenated streams; whole or streamed (`Lzfse`, `LzfseCodecs.LZFSE`) | No |
 | LZVN (raw) | Yes (`Lzfse.decompressLzvn`, `LzfseCodecs.LZVN`) | No |
 
@@ -45,7 +49,7 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU and BSD, with a symbol index from the symbols you give; GNU thin |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc; from `EntrySpec`, links, devices and FIFOs with inodes and link counts assigned |
 | ISO 9660 (Joliet, Rock Ridge, zisofs) and UDF 1.02 to 2.60 | Multi-extent files; zisofs versions 1 and 2 decompressed; UDF file entries and extended file entries, short, long and extended allocation descriptors, embedded data, physical, sparable, VAT and metadata partitions; bridge images list Rock Ridge, else UDF, else Joliet (`IsoReader(..., udf = false)` lists ISO 9660); symbolic links read as their target | `IsoWriter`: ISO 9660 levels 1 to 3 (names mapped, made unique and sorted), Rock Ridge 1.10 (long names, modes, ids, times, symbolic and hard links, devices, FIFOs and sockets), Joliet, files of 4 GiB or more in several extents (level 3), an El Torito no-emulation boot entry with an optional boot information table, zisofs version 1 |
-| CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once; cabinet sets (files and folders that span cabinets, data blocks split between them) through `ArchiveOpenOptions.volumes`, from any cabinet of the set | No |
+| CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once; cabinet sets (files and folders that span cabinets, data blocks split between them) through `ArchiveOpenOptions.volumes`, from any cabinet of the set | Stored, MSZIP (levels 0 to 9) and LZX (any window) folders, files grouped into folders by method and size; cabinet sets split at a size, one sink per cabinet (`CabWriter.writeSet`), with files and data blocks continued across cabinets |
 | WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries; split WIMs (`name.swm`, `name2.swm`, ..., opened on the first part) through `ArchiveOpenOptions.volumes` | No |
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed; extended attributes | From `EntrySpec`: gzip, LZMA, LZO, xz (with branch filters), LZ4 (and HC) and zstd with their compressor options, 4 KiB to 1 MiB blocks, fragments, holes, duplicate files stored once, hard and symbolic links, devices, FIFOs, sockets, owners, `user.`, `trusted.` and `security.` extended attributes, directory indexes and the export table; the same entries give the same bytes |
 | XAR (`.xar`, `.pkg`) | Stored, gzip (zlib), bzip2, xz, LZMA and LZFSE members; SHA-1, SHA-256 and MD5 table of contents and member checksums; symbolic and hard links, devices and FIFOs listed; extended attributes | No |
@@ -87,6 +91,13 @@ Refused on read:
   `decmpfs` types other than 1, 3, 4, 7, 8, 11 and 12 are listed, but a read fails. Extended
   attributes stored in extents are not read. HFS (Mac OS Standard) volumes are refused.
   Directory hard links (Time Machine) are listed as empty folders.
+
+Refused on write:
+
+- CAB: Quantum folders, reserve areas and directories (CAB stores none; `strict` refuses them),
+  links, devices and FIFOs; names with `..` or a backslash, or of 256 bytes or more; files
+  over 0x7FFF8000 bytes and more than 65535 files. MSZIP refuses levels above 9 and preset
+  dictionaries.
 
 ArchiveKodec reads RAR from RARLAB's published format description, and RAR 1.5 to 2.9
 compression and RAR 3.x encryption from The Unarchiver's XADMaster (used with its copyright

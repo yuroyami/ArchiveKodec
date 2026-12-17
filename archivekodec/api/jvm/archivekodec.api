@@ -70,14 +70,18 @@ public final class io/github/yuroyami/archivekodec/Codecs {
 	public static final fun getLZIP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZMA ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZMA2 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZNT1 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZO1X ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZW ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZX ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getPACKBITS ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getPALMDOC ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getPPMD ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSTORE ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getXPRESS_HUFFMAN ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getXZ ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getZLIB ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getZSTD ()Lio/github/yuroyami/archivekodec/codec/Codec;

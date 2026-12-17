@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
+import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
@@ -23,6 +24,7 @@ import io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -210,6 +212,10 @@ class DifferentialTest {
                 check(failures, "${stream.codec} encoder $kind", null) {
                     run(stream.decode.substringBefore(' '), stream.decode.split(' '), encoder.compress(input)).contentEquals(input)
                 }
+                // lzop's levels: LZO1X-1(15), LZO1X-1 and the LZO1X-999 search.
+                if (stream.codec == "lzop") for (level in listOf(1, 3, 7, 9)) check(failures, "lzop encoder -$level $kind", null) {
+                    run(stream.decode.substringBefore(' '), stream.decode.split(' '), encoder.compress(input, LevelOptions(level))).contentEquals(input)
+                }
             }
         }
     }
@@ -244,6 +250,13 @@ class DifferentialTest {
             "iso" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "iso joliet level 1" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { level = 1; rockRidge = false }) },
             "iso zisofs" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { zisofs = true }) },
+            "cab mszip" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "cab stored" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriter.Options { method = CodecId.STORE }) },
+            "cab lzx" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriter.Options { method = CodecId.LZX }) },
+            "cab folders" to {
+                CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) { method = if ('/' in name) CodecId.LZX else CodecId.DEFLATE } },
+                    CabWriter.Options { folderSize = 40_000 })
+            },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -289,7 +302,9 @@ class DifferentialTest {
             "iso" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}")),
             "iso joliet level 1" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}")),
             "iso zisofs" to listOf(xorriso, bsdtar, case("7z", "7z x -bd -y -o{dir} {in}", known = "7-Zip lists zisofs files and extracts them compressed")),
-        ) + SquashfsWriter.Compression.entries.associate { compression ->
+        ) + listOf("cab mszip", "cab stored", "cab lzx", "cab folders").associateWith {
+            listOf(case("cabextract", "cabextract -q -d {dir} {in}"), case("gcab", "gcab -x -C {dir} {in}"), bsdtar)
+        } + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to listOf(
                 case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),
                 case("7z", "7z x -bd -y -o{dir} {in}", known = when (compression) {

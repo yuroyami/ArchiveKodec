@@ -18,7 +18,8 @@ import io.github.yuroyami.archivekodec.Formats
 
 internal val knownCodecIds = listOf(CodecId.STORE, CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP,
     CodecId.LZ4, CodecId.SNAPPY, CodecId.SNAPPY_FRAMED, CodecId.BZIP2, CodecId.LZMA,
-    CodecId.LZMA2, CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.BROTLI, CodecId.PPMD, CodecId.LZW, CodecId.PACKBITS, CodecId.PALMDOC, CodecId.COMPRESS, CodecId.LZOP)
+    CodecId.LZMA2, CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.BROTLI, CodecId.PPMD, CodecId.LZW, CodecId.PACKBITS, CodecId.PALMDOC, CodecId.COMPRESS, CodecId.LZOP,
+    CodecId.LZO1X, CodecId.LZX, CodecId.XPRESS_HUFFMAN, CodecId.LZNT1)
 
 class CodecRegistryTest {
     private val defaults = Codecs.REGISTRY
@@ -38,7 +39,7 @@ class CodecRegistryTest {
         assertEquals(custom.name, custom.toString())
         assertNotEquals(custom, CodecId("another"))
         assertEquals(CodecId.ZSTD, CodecId("ZSTD"))
-        assertEquals(20, knownCodecIds.toSet().size)
+        assertEquals(24, knownCodecIds.toSet().size)
     }
 
     @Test fun invalidIdentifiersAreRejectedAndInvalidLookupReturnsNull() {
@@ -54,7 +55,8 @@ class CodecRegistryTest {
         // STORE, then each module's codecs in the order the umbrella registers the modules.
         val expected = listOf(Codecs.STORE, Codecs.DEFLATE, Codecs.DEFLATE64, Codecs.GZIP, Codecs.ZLIB, Codecs.BZIP2,
             Codecs.LZMA, Codecs.LZMA2, Codecs.XZ, Codecs.LZIP, Codecs.ZSTD, Codecs.BROTLI, Codecs.PPMD,
-            Codecs.LZ4, Codecs.SNAPPY, Codecs.SNAPPY_FRAMED, Codecs.LZOP, Codecs.LZW, Codecs.COMPRESS, Codecs.PACKBITS, Codecs.PALMDOC)
+            Codecs.LZ4, Codecs.SNAPPY, Codecs.SNAPPY_FRAMED, Codecs.LZOP, Codecs.LZO1X, Codecs.LZW, Codecs.COMPRESS, Codecs.PACKBITS, Codecs.PALMDOC,
+            Codecs.LZX, Codecs.XPRESS_HUFFMAN, Codecs.LZNT1)
         assertEquals(expected.map { it.id }, defaults.implemented)
         assertEquals(defaults.implemented, Codecs.implemented)
         assertEquals(defaults.implemented, ArchiveKodec.codecs)

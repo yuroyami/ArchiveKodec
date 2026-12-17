@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The CAB and WIM readers for ArchiveKodec: stored, MSZIP, Quantum and LZX cabinets, and WIM images with XPRESS Huffman, LZX and LZMS resources, solid or not. kotlin-stdlib only.
+  CAB and WIM for ArchiveKodec: the readers (stored, MSZIP, Quantum and LZX cabinets; WIM images with XPRESS Huffman, LZX and LZMS resources, solid or not), the CAB writer with cabinet sets, and the LZX, XPRESS Huffman and LZNT1 codecs with encoders. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

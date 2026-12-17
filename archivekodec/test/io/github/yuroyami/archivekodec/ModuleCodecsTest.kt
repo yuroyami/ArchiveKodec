@@ -13,6 +13,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
 import io.github.yuroyami.archivekodec.codec.document.DocumentCodecs
 import io.github.yuroyami.archivekodec.codec.fast.FastCodecs
+import io.github.yuroyami.archivekodec.codec.cabwim.CabWimCodecs
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodecs
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
@@ -36,11 +37,12 @@ class ModuleCodecsTest {
             PpmdCodecs.PPMD to Codecs.PPMD,
             LzmaCodecs.LZMA to Codecs.LZMA, LzmaCodecs.LZMA2 to Codecs.LZMA2, LzmaCodecs.XZ to Codecs.XZ, LzmaCodecs.LZIP to Codecs.LZIP,
             FastCodecs.LZ4 to Codecs.LZ4, FastCodecs.SNAPPY to Codecs.SNAPPY, FastCodecs.SNAPPY_FRAMED to Codecs.SNAPPY_FRAMED,
-            FastCodecs.LZOP to Codecs.LZOP,
+            FastCodecs.LZOP to Codecs.LZOP, FastCodecs.LZO1X to Codecs.LZO1X,
+            CabWimCodecs.LZX to Codecs.LZX, CabWimCodecs.XPRESS_HUFFMAN to Codecs.XPRESS_HUFFMAN, CabWimCodecs.LZNT1 to Codecs.LZNT1,
         )
         for ((module, core) in pairs) assertSame(core, module, core.id.name)
         // Every codec of the core but STORE comes from one module.
-        val modules = listOf(FlateCodecs.ALL, DocumentCodecs.ALL, BrotliEncoderCodecs.ALL, ZstdCodecs.ALL, Bzip2Codecs.ALL, PpmdCodecs.ALL, LzmaCodecs.ALL, FastCodecs.ALL).flatten()
+        val modules = listOf(FlateCodecs.ALL, DocumentCodecs.ALL, BrotliEncoderCodecs.ALL, ZstdCodecs.ALL, Bzip2Codecs.ALL, PpmdCodecs.ALL, LzmaCodecs.ALL, FastCodecs.ALL, CabWimCodecs.ALL).flatten()
         assertEquals(pairs.map { it.first }.toSet(), modules.toSet())
     }
 
@@ -55,6 +57,7 @@ class ModuleCodecsTest {
             LzmaCodecs.ALL to LzmaCodecs::register, ZstdCodecs.ALL to ZstdCodecs::register,
             BrotliEncoderCodecs.ALL to BrotliEncoderCodecs::register, PpmdCodecs.ALL to PpmdCodecs::register,
             FastCodecs.ALL to FastCodecs::register, DocumentCodecs.ALL to DocumentCodecs::register,
+            CabWimCodecs.ALL to CabWimCodecs::register,
         )
         val wire = listOf("zip" to "14", "zip" to "98", "7z" to "030101", "7z" to "21", "7z" to "03",
             "7z" to "040108", "7z" to "040109", "7z" to "040202", "7z" to "030401") +

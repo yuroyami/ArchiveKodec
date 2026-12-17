@@ -109,19 +109,20 @@ internal object Lzo1x {
     /**
      * Encode [data] as one LZO1X stream that [decode] and liblzo read: greedy matches from a
      * hash of three bytes, written as M2 (up to 8 bytes within 2 KiB), M3 (within 16 KiB) or M4
-     * (within 48 KiB) instructions, never the short M1 forms, and the end marker.
+     * (within 48 KiB) instructions, never the short M1 forms, and the end marker. The hash table
+     * has 2^[hashBits] entries: 14 for LZO1X-1, 15 for LZO1X-1(15).
      */
-    fun encode(data: ByteArray): ByteArray {
+    fun encode(data: ByteArray, hashBits: Int = 14): ByteArray {
         val out = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(maxOf(64, data.size / 2 + 16))
         fun extendedLength(rest: Int) {
             var remaining = rest
             while (remaining > 255) { out.append(0); remaining -= 255 }
             out.append(remaining.toByte())
         }
-        val head = IntArray(1 shl 14) { -1 }
+        val head = IntArray(1 shl hashBits) { -1 }
         fun hash(i: Int): Int {
             val v = (data[i].toInt() and 0xFF) or ((data[i + 1].toInt() and 0xFF) shl 8) or ((data[i + 2].toInt() and 0xFF) shl 16)
-            return (v * -0x61c88647) ushr 18
+            return (v * -0x61c88647) ushr (32 - hashBits)
         }
         // A match waits until the literal count after it is known: its last bits carry 0 to 3.
         var pendingLength = 0

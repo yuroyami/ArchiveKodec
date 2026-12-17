@@ -107,6 +107,9 @@ public object Deflate {
  * instead of a final block, so the next chunk's output continues the same stream at a byte
  * boundary; prime that chunk with this one's last 32 KiB as its dictionary.
  */
+/** A final stream of [input] at levels 0 to 9 whose Huffman codes all have two symbols or more, for MSZIP. */
+internal fun deflateComplete(input: ByteArray, options: DeflateOptions): ByteArray = Deflater(input, options, completeCodes = true).encode()
+
 internal fun deflateChunk(input: ByteArray, options: DeflateOptions, final: Boolean, deflate64: Boolean = false): ByteArray =
     if (!deflate64 && (options.level > 9 || options.iterations > 0)) optimalDeflate(input, options, final)
     else Deflater(input, options, deflate64 = deflate64, final = final).encode()
@@ -130,6 +133,11 @@ private fun optimalDeflate(input: ByteArray, options: DeflateOptions, final: Boo
 private class Deflater(
     input: ByteArray, private val options: DeflateOptions = DeflateOptions.DEFAULT, private val deflate64: Boolean = false,
     private val final: Boolean = true,
+    /**
+     * Give every Huffman code of a dynamic block at least two symbols, as zlib does, so each is
+     * complete: decoders such as Microsoft's MSZIP and libmspack refuse a code of one symbol.
+     */
+    private val completeCodes: Boolean = false,
 ) {
 
     private val windowSize = if (deflate64) 1 shl 16 else 1 shl options.windowBits
@@ -209,14 +217,29 @@ private class Deflater(
         return out.toByteArray()
     }
 
+    /** [lengths], or a copy with a second (or first and second) symbol of length 1 when fewer than two are coded. */
+    private fun complete(lengths: IntArray): IntArray {
+        val used = lengths.indices.filter { lengths[it] > 0 }
+        if (used.size >= 2) return lengths
+        val out = lengths.copyOf()
+        val first = used.firstOrNull() ?: 0
+        out[first] = 1
+        out[if (first == 0) 1 else 0] = 1
+        return out
+    }
+
     /** Write the buffered tokens, covering input [blockStart] until [emitted], as the smallest block type. */
     private fun flushBlock(final: Boolean) {
         val end = emitted
         llFreq[END_OF_BLOCK]++           // every block ends with one EOB
         // Build dynamic tables.
-        val llLen = LengthLimitedHuffman.codeLengths(llFreq, MAX_BITS, workspace)
+        val llLen = LengthLimitedHuffman.codeLengths(llFreq, MAX_BITS, workspace).let { if (completeCodes) complete(it) else it }
         val dLenRaw = LengthLimitedHuffman.codeLengths(dFreq, MAX_BITS, workspace)
-        val dLen = if (dLenRaw.any { it > 0 }) dLenRaw else IntArray(32).also { it[0] = 1 }
+        val dLen = when {
+            completeCodes -> complete(dLenRaw)
+            dLenRaw.any { it > 0 } -> dLenRaw
+            else -> IntArray(32).also { it[0] = 1 }
+        }
 
         val hlit = maxIndex(llLen, minTop = END_OF_BLOCK) + 1   // >= 257
         val hdist = maxIndex(dLen, minTop = 0) + 1              // >= 1
@@ -225,7 +248,7 @@ private class Deflater(
         val clSeq = buildCodeLengthSequence(llLen, hlit, dLen, hdist)
         val clFreq = IntArray(19)
         for (i in clSeq.indices step 3) clFreq[clSeq[i]]++
-        val clLen = LengthLimitedHuffman.codeLengths(clFreq, MAX_CL_BITS, workspace)
+        val clLen = LengthLimitedHuffman.codeLengths(clFreq, MAX_CL_BITS, workspace).let { if (completeCodes) complete(it) else it }
         var numCl = 19
         while (numCl > 4 && clLen[ORDER[numCl - 1]] == 0) numCl--
 

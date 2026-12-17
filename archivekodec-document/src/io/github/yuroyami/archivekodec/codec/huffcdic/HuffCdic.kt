@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
 
 /**
  * The HUFF/CDIC decoder of MOBI text records (compression type 17480).
@@ -20,6 +21,14 @@ import kotlin.jvm.JvmOverloads
  * ```
  *
  * An instance keeps the phrases it has decoded, so use it from one thread at a time.
+ *
+ * [encode] writes the HUFF record, the CDIC records and the text records of a whole book:
+ *
+ * ```kotlin
+ * val encoded = HuffCdic.encode(textRecords)
+ * val decoder = HuffCdic(encoded.huff, encoded.cdics)
+ * check(decoder.decode(encoded.records[0]).contentEquals(textRecords[0]))
+ * ```
  *
  * @param huff the HUFF record, which starts with `HUFF`.
  * @param cdics the CDIC records in book order, each starting with `CDIC`.
@@ -177,12 +186,44 @@ public class HuffCdic @Throws(ArchiveFormatException::class) @JvmOverloads publi
         return out.toByteArray()
     }
 
-    private companion object {
-        const val MAX_DEPTH = 32
+    /**
+     * The records of a book that [encode] wrote: store [huff] and then [cdics] after the text, and
+     * each of [records] as the text record of the same index, followed by its trailing entries.
+     * The MOBI header names the compression 17480 and the HUFF record's index and the count of
+     * HUFF and CDIC records together.
+     */
+    public class Encoded internal constructor(
+        /** The HUFF record: the Huffman code of the phrases. */
+        public val huff: ByteArray,
+        /** The CDIC records in order: the phrases. */
+        public val cdics: List<ByteArray>,
+        /** The text records, encoded, in the order given. */
+        public val records: List<ByteArray>,
+    )
 
-        fun ByteArray.startsWith(tag: String): Boolean = tag.indices.all { this[it].toInt() == tag[it].code }
-        fun u16(b: ByteArray, o: Int): Int = ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
-        fun u32(b: ByteArray, o: Int): Long = ((u16(b, o).toLong()) shl 16) or u16(b, o + 2).toLong()
-        fun s32(b: ByteArray, o: Int): Int = u32(b, o).toInt()
+    /** The encoder. */
+    public companion object {
+        private const val MAX_DEPTH = 32
+
+        /**
+         * Encode the text records of a book with one phrase dictionary built for all of them.
+         *
+         * The phrases are the substrings that save the most, found in [HuffCdicOptions.sampleSize]
+         * bytes of the book, plus the 256 single bytes, so any bytes encode. Each record is parsed
+         * into phrases of the least total code length, with codes of at most 32 bits. The output
+         * depends only on the records and [options].
+         *
+         * @param records the text records, uncompressed, without trailing entries.
+         * @param options the dictionary size and sample.
+         */
+        @JvmStatic
+        @JvmOverloads
+        public fun encode(records: List<ByteArray>, options: HuffCdicOptions = HuffCdicOptions.DEFAULT): Encoded =
+            HuffCdicEncoder(records, options).encode()
     }
+
+    private fun ByteArray.startsWith(tag: String): Boolean = tag.indices.all { this[it].toInt() == tag[it].code }
+    private fun u16(b: ByteArray, o: Int): Int = ((b[o].toInt() and 0xFF) shl 8) or (b[o + 1].toInt() and 0xFF)
+    private fun u32(b: ByteArray, o: Int): Long = ((u16(b, o).toLong()) shl 16) or u16(b, o + 2).toLong()
+    private fun s32(b: ByteArray, o: Int): Int = u32(b, o).toInt()
 }

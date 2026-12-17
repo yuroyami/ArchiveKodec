@@ -45,6 +45,16 @@ compress	encode	Encode, block mode
 lzop	decode	Decode LZO1X blocks with Adler-32 and CRC-32 checks
 lzop	filters	lzop filters and multi-part files
 lzop	encode	Encode
+lzop	encode-levels	Encode at lzop's levels 1 to 9: LZO1X-1(15), LZO1X-1 and LZO1X-999
+lzo1x	decode	Decode a raw LZO1X stream up to its end marker
+lzo1x	encode	Encode raw LZO1X at lzop's levels 1 to 9
+lzx	decode	Decode the cabinet form of LZX, windows of 2^15 to 2^21 bytes
+lzx	encode	Encode LZX at wimlib's levels 1 to 100, lazy and near-optimal parsing
+lzx	e8-translation	Encode and decode with x86 E8 call translation
+xpress-huffman	decode	Decode MS-XCA LZ77+Huffman streams of 64 KiB blocks
+xpress-huffman	encode	Encode XPRESS Huffman at wimlib's levels 1 to 100
+lznt1	decode	Decode LZNT1 (MS-XCA) chunks, compressed or stored
+lznt1	encode	Encode LZNT1
 lzip	decode	Decode concatenated version 1 members with CRC-32 and size trailers
 lzip	encode	Encode
 zstd	decode	Decode all block, literal and table modes
@@ -78,6 +88,9 @@ lzw	encode	Encode in every form it decodes
 packbits	codec	Decode and encode PackBits
 palmdoc	codec	Decode and encode PalmDOC
 huffcdic	decode	Decode HUFF/CDIC MOBI text
+huffcdic	encode	Encode a book's text records with one shared phrase dictionary (HUFF and CDIC records)
+huffcdic	encode-compressed-phrases	Store dictionary phrases as HUFF/CDIC data of shorter phrases
+huffcdic	encode-calibre	Calibre's MOBI reader decodes the encoded records
 lzfse	decode	Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed
 lzfse	lzvn	Decode raw LZVN streams
 zip	stored-deflate	Read STORE and DEFLATE members
@@ -162,6 +175,8 @@ cab	stored-mszip	Stored and MSZIP folders
 cab	lzx	LZX folders
 cab	quantum	Quantum folders, windows of 2^10 to 2^21 bytes
 cab	spanning	Files that span cabinets, read through a VolumeResolver
+cab	write	Write stored, MSZIP and LZX folders, files across folders
+cab	write-spanning	Write cabinet sets split at a size, folders continued across cabinets
 wim	xpress-lzx	Uncompressed, XPRESS and LZX resources
 wim	dedup	Deduplicated resources with SHA-1 checks
 wim	images	Several images as 1/, 2/

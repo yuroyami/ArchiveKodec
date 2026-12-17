@@ -8,6 +8,15 @@
   an optional boot information table, and zisofs version 1 (`Options.zisofs`, or a ZLIB
   method per entry). The same entries and options give the same bytes. xorriso 1.5.6, bsdtar
   3.7.2 and 7-Zip extract what `IsoReader` reads, and isovfy finds no errors.
+- Added: a HUFF/CDIC encoder (MOBI compression 17480; design/stage-6-symmetry.md, step 11).
+  `HuffCdic.encode(records, HuffCdicOptions)` builds one phrase dictionary for all the text
+  records of a book (the repeated substrings of a suffix array over a sample of the book, kept
+  by what they save in an optimal parse, and the 256 single bytes), a canonical code of up to
+  32 bits, and returns the HUFF record, as many CDIC records as the phrases need and the
+  encoded records (`HuffCdic.Encoded`). Phrases are stored as HUFF/CDIC data of shorter phrases
+  where that is smaller. The output is deterministic. On the English Canterbury texts as one
+  book it takes 35.6% of the text against PalmDOC's 57.0%; our decoder and Calibre's read it
+  back (`HuffCdicCalibreInteropTest`, when `calibre-debug` is installed).
 - Added: the groundwork of complete writing (design/stage-6-symmetry.md, D1, D2, D4). `MethodEncoder`
   and `CodecRegistry.withMethodEncoder` bind encoders to archive methods, as `MethodDecoder` does
   for decoders. `ZipWriter` and `ZipStreamWriter` write Deflate64 (9) with any registry, and
@@ -48,6 +57,15 @@
   `unsquashfs -lln` lists an image as it lists `mksquashfs -reproducible`'s of the same tree;
   `unsquashfs` 4.6.1 and the Linux kernel read every compressor, 7-Zip all but LZ4 and zstd.
   `SquashfsReader` now lists extended attributes as `ArchiveEntry.xattrs`.
+- Added: LZX, XPRESS Huffman, LZNT1 and raw LZO1X as public codecs (`CodecId.LZX`,
+  `XPRESS_HUFFMAN`, `LZNT1`, `LZO1X`; `Codecs` and `CabWimCodecs`), each with an encoder:
+  LZX and XPRESS at wimlib's levels 1 to 100, which wimlib 1.14.4 decompresses; LZNT1 after
+  MS-XCA, whose examples it decodes; LZO1X and lzop at lzop's levels 1 to 9 (LZO1X-1(15),
+  LZO1X-1, LZO1X-999), which `lzop -t` checks. `CabWriter` writes CAB from `EntrySpec` lists:
+  stored, MSZIP (32 KiB `CK` blocks, each primed with the last) and LZX folders, files across
+  folders, and cabinet sets split at a size into one sink per cabinet (`writeSet`) with files
+  and data blocks continued across them. cabextract 1.11, `gcab -x` (single cabinets) and
+  bsdtar read it back; the same input gives the same bytes.
 - Added: two modules, registered in the core's `Formats.REGISTRY` and the sniffer.
   `archivekodec-rpm` reads RPM packages (`RpmReader`, `ArchiveFormat.RPM`): the file list from
   the header, cpio payloads (newc and rpm 4.12's stripped cpio) compressed with gzip, bzip2, xz,

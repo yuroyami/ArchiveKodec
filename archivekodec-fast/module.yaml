@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X with the lzop container. kotlin-stdlib only.
+  The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X, raw or in the lzop container, at lzop's levels 1 to 9. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

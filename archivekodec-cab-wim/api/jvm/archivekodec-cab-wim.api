@@ -24,6 +24,73 @@ public final class io/github/yuroyami/archivekodec/archive/cab/CabReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/cab/CabReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/cab/CabWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/cab/CabWriter;
+	public static final field MAX_CABINET_SIZE J
+	public static final field MAX_FOLDER_SIZE J
+	public static final field MIN_CABINET_SIZE J
+	public static final fun writeEntries (Ljava/util/List;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;)[B
+	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
+	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static final fun writeSet (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetSinks;)I
+	public static final fun writeSet (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetSinks;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;)I
+	public static final fun writeSet (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetSinks;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)I
+	public static final fun writeSet (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;)Ljava/util/List;
+	public static final fun writeSet (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)Ljava/util/List;
+	public static synthetic fun writeSet$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetSinks;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)I
+	public static synthetic fun writeSet$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetNames {
+	public abstract fun name (I)Ljava/lang/String;
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetSinks {
+	public abstract fun open (ILjava/lang/String;)Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cab/CabWriter$Options {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public final fun getCabinetNames ()Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetNames;
+	public final fun getCabinetSize ()J
+	public final fun getFolderSize ()J
+	public final fun getMethod ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun getMethodOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getSetId ()I
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cab/CabWriter$Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+	public final fun getCabinetNames ()Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetNames;
+	public final fun getCabinetSize ()J
+	public final fun getFolderSize ()J
+	public final fun getMethod ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun getMethodOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getSetId ()I
+	public final fun setCabinetNames (Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$CabinetNames;)V
+	public final fun setCabinetSize (J)V
+	public final fun setFolderSize (J)V
+	public final fun setMethod (Lio/github/yuroyami/archivekodec/codec/CodecId;)V
+	public final fun setMethodOptions (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
+	public final fun setSetId (I)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/cab/CabWriter$Options$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/cab/CabWriter$Options;
+}
+
 public final class io/github/yuroyami/archivekodec/archive/wim/WimReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/wim/WimReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
@@ -46,5 +113,96 @@ public final class io/github/yuroyami/archivekodec/archive/wim/WimReader : io/gi
 }
 
 public final class io/github/yuroyami/archivekodec/archive/wim/WimReader$Companion {
+}
+
+public final class io/github/yuroyami/archivekodec/codec/cabwim/CabWimCodecs {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/cabwim/CabWimCodecs;
+	public static final fun getALL ()Ljava/util/List;
+	public static final fun getLZNT1 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZX ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getXPRESS_HUFFMAN ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun lzxDecoder (I)Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/cabwim/Lznt1Codec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/cabwim/Lznt1Codec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/cabwim/LzxCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/cabwim/LzxCodec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/cabwim/XpressHuffmanCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/cabwim/XpressHuffmanCodec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzx/LzxOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getE8Translation ()Z
+	public final fun getLevel ()I
+	public final fun getWindowBits ()I
+	public fun hashCode ()I
+	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzx/LzxOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public final fun getE8Translation ()Z
+	public final fun getLevel ()I
+	public final fun getWindowBits ()I
+	public final fun setE8Translation (Z)V
+	public final fun setLevel (I)V
+	public final fun setWindowBits (I)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzx/LzxOptions$Companion {
+	public final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lzx/LzxOptions;
 }
 

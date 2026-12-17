@@ -36,6 +36,61 @@ final class io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic { // io.gith
 
     final fun decode(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.decode|decode(kotlin.ByteArray){}[0]
     final fun decode(kotlin/ByteArray, kotlin/Int, kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.decode|decode(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+
+    final class Encoded { // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded|null[0]
+        final val cdics // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.cdics|{}cdics[0]
+            final fun <get-cdics>(): kotlin.collections/List<kotlin/ByteArray> // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.cdics.<get-cdics>|<get-cdics>(){}[0]
+        final val huff // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.huff|{}huff[0]
+            final fun <get-huff>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.huff.<get-huff>|<get-huff>(){}[0]
+        final val records // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.records|{}records[0]
+            final fun <get-records>(): kotlin.collections/List<kotlin/ByteArray> // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded.records.<get-records>|<get-records>(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Companion|null[0]
+        final fun encode(kotlin.collections/List<kotlin/ByteArray>, io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions = ...): io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Encoded // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdic.Companion.encode|encode(kotlin.collections.List<kotlin.ByteArray>;io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions { // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions|null[0]
+    final val compressPhrases // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.compressPhrases|{}compressPhrases[0]
+        final fun <get-compressPhrases>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.compressPhrases.<get-compressPhrases>|<get-compressPhrases>(){}[0]
+    final val maxPhraseLength // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.maxPhraseLength|{}maxPhraseLength[0]
+        final fun <get-maxPhraseLength>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.maxPhraseLength.<get-maxPhraseLength>|<get-maxPhraseLength>(){}[0]
+    final val maxPhrases // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.maxPhrases|{}maxPhrases[0]
+        final fun <get-maxPhrases>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.maxPhrases.<get-maxPhrases>|<get-maxPhrases>(){}[0]
+    final val sampleSize // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.sampleSize|{}sampleSize[0]
+        final fun <get-sampleSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.sampleSize.<get-sampleSize>|<get-sampleSize>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.<init>|<init>(){}[0]
+
+        final var compressPhrases // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.compressPhrases|{}compressPhrases[0]
+            final fun <get-compressPhrases>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.compressPhrases.<get-compressPhrases>|<get-compressPhrases>(){}[0]
+            final fun <set-compressPhrases>(kotlin/Boolean) // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.compressPhrases.<set-compressPhrases>|<set-compressPhrases>(kotlin.Boolean){}[0]
+        final var maxPhraseLength // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhraseLength|{}maxPhraseLength[0]
+            final fun <get-maxPhraseLength>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhraseLength.<get-maxPhraseLength>|<get-maxPhraseLength>(){}[0]
+            final fun <set-maxPhraseLength>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhraseLength.<set-maxPhraseLength>|<set-maxPhraseLength>(kotlin.Int){}[0]
+        final var maxPhrases // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhrases|{}maxPhrases[0]
+            final fun <get-maxPhrases>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhrases.<get-maxPhrases>|<get-maxPhrases>(){}[0]
+            final fun <set-maxPhrases>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.maxPhrases.<set-maxPhrases>|<set-maxPhrases>(kotlin.Int){}[0]
+        final var sampleSize // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.sampleSize|{}sampleSize[0]
+            final fun <get-sampleSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.sampleSize.<get-sampleSize>|<get-sampleSize>(){}[0]
+            final fun <set-sampleSize>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.sampleSize.<set-sampleSize>|<set-sampleSize>(kotlin.Int){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions // io.github.yuroyami.archivekodec.codec.huffcdic/HuffCdicOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions.Builder,kotlin.Unit>){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.codec.lzw/LzwOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.lzw/LzwOptions|null[0]

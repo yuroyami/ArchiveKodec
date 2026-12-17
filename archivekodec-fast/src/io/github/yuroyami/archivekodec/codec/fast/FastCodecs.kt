@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.codec.lz4.Lz4Dictionary
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4DictionaryDecoding
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Codec
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Methods
+import io.github.yuroyami.archivekodec.codec.lzo.Lzo1xCodec
 import io.github.yuroyami.archivekodec.codec.lzo.LzoMethods
 import io.github.yuroyami.archivekodec.codec.lzo.LzopCodec
 import io.github.yuroyami.archivekodec.codec.snappy.SnappyCodec
@@ -45,23 +46,30 @@ public object FastCodecs {
     @JvmStatic
     public val SNAPPY_FRAMED: Codec get() = SnappyFramedCodec
 
-    /** lzop (`.lzo`). The core's `Codecs.LZOP` is this codec. */
+    /** lzop (`.lzo`), at lzop's levels 1 to 9. The core's `Codecs.LZOP` is this codec. */
     @JvmStatic
     public val LZOP: Codec get() = LzopCodec
 
-    /** Every codec of this module: LZ4, SNAPPY, SNAPPY_FRAMED, LZOP. */
+    /**
+     * A raw LZO1X stream, ending with its end marker, at lzop's levels 1 to 9 (LZO1X-1(15) at 1,
+     * LZO1X-1 at 2 to 6, LZO1X-999 at 7 to 9; 3 by default). The core's `Codecs.LZO1X` is this codec.
+     */
     @JvmStatic
-    public val ALL: List<Codec> get() = listOf(LZ4, SNAPPY, SNAPPY_FRAMED, LZOP)
+    public val LZO1X: Codec get() = Lzo1xCodec
+
+    /** Every codec of this module: LZ4, SNAPPY, SNAPPY_FRAMED, LZOP, LZO1X. */
+    @JvmStatic
+    public val ALL: List<Codec> get() = listOf(LZ4, SNAPPY, SNAPPY_FRAMED, LZOP, LZO1X)
 
     /**
-     * [registry] with this module's codecs and bindings added: LZ4, Snappy, framed Snappy and lzop,
+     * [registry] with this module's codecs and bindings added: LZ4, Snappy, framed Snappy, lzop and LZO1X,
      * and SquashFS's LZO (3) and LZ4 (5) compressors, for reading and writing. Pass the result as
      * `ArchiveOpenOptions.codecs`, starting from a reader's `METHODS`, to read those methods
      * without the core.
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(LZ4).with(SNAPPY).with(SNAPPY_FRAMED).with(LZOP)
+        registry.with(LZ4).with(SNAPPY).with(SNAPPY_FRAMED).with(LZOP).with(LZO1X)
             .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
             .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
             .withMethodEncoder("squashfs", "3", LzoMethods.SQUASHFS_LZO_ENCODER)

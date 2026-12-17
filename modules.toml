@@ -105,7 +105,7 @@ packages = ["codec.lzma"]
 dir = "archivekodec-fast"
 pom = "ArchiveKodec LZ4, Snappy and LZO"
 jvm = "io.github.yuroyami.archivekodec.fast"
-description = "The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X with the lzop container. kotlin-stdlib only."
+description = "The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X, raw or in the lzop container, at lzop's levels 1 to 9. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.fast", "codec.lz4", "codec.snappy", "codec.lzo"]
 
@@ -162,9 +162,9 @@ packages = ["archive.iso"]
 dir = "archivekodec-cab-wim"
 pom = "ArchiveKodec CAB and WIM"
 jvm = "io.github.yuroyami.archivekodec.cabwim"
-description = "The CAB and WIM readers for ArchiveKodec: stored, MSZIP, Quantum and LZX cabinets, and WIM images with XPRESS Huffman, LZX and LZMS resources, solid or not. kotlin-stdlib only."
+description = "CAB and WIM for ArchiveKodec: the readers (stored, MSZIP, Quantum and LZX cabinets; WIM images with XPRESS Huffman, LZX and LZMS resources, solid or not), the CAB writer with cabinet sets, and the LZX, XPRESS Huffman and LZNT1 codecs with encoders. kotlin-stdlib only."
 depends = ["archive-api", "flate"]
-packages = ["archive.cab", "archive.wim", "codec.lzms", "codec.lzx", "codec.quantum", "codec.xpress"]
+packages = ["archive.cab", "archive.wim", "codec.cabwim", "codec.lzms", "codec.lznt1", "codec.lzx", "codec.quantum", "codec.xpress"]
 
 [squashfs]
 dir = "archivekodec-squashfs"

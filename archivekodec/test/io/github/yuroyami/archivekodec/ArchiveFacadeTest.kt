@@ -160,6 +160,7 @@ class ArchiveFacadeTest {
             CodecId.LZ4 to Codecs.LZ4, CodecId.SNAPPY to Codecs.SNAPPY,
             CodecId.SNAPPY_FRAMED to Codecs.SNAPPY_FRAMED, CodecId.LZW to Codecs.LZW, CodecId.PACKBITS to Codecs.PACKBITS,
             CodecId.PALMDOC to Codecs.PALMDOC, CodecId.COMPRESS to Codecs.COMPRESS, CodecId.LZOP to Codecs.LZOP,
+            CodecId.LZO1X to Codecs.LZO1X, CodecId.LZX to Codecs.LZX, CodecId.XPRESS_HUFFMAN to Codecs.XPRESS_HUFFMAN, CodecId.LZNT1 to Codecs.LZNT1,
         )
         assertEquals(expected.size, ArchiveKodec.codecs.size)
         assertEquals(expected.keys, ArchiveKodec.codecs.toSet())

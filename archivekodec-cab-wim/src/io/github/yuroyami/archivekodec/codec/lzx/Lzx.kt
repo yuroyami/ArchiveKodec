@@ -204,6 +204,35 @@ internal class Lzx private constructor(
         }
     }
 
+    /**
+     * Whether the stream ends here, at a block boundary: no input is left past the pad byte of an
+     * odd uncompressed block, and the bits still loaded are the last word's zero padding.
+     */
+    private fun streamEnds(): Boolean {
+        val pad = if (blockType == UNCOMPRESSED && blockLength and 1 != 0) 1 else 0
+        while (end - position <= pad && refill()) Unit
+        if (end - position > pad) return false
+        return bitsLeft == 0 || peek(bitsLeft) == 0
+    }
+
+    /** [decodeFrame], stopping early where the stream ends at a block boundary; returns where it stopped. */
+    private fun decodeFrameOrEnd(out: ByteArray, start: Int, frameEnd: Int): Int {
+        var at = start
+        while (at < frameEnd) {
+            if (blockRemaining == 0) {
+                if (streamEnds()) return at
+                readBlockHeader()
+            }
+            val stop = at + minOf(blockRemaining, frameEnd - at)
+            val reached = decodeRun(out, at, stop)
+            if (reached > frameEnd) fail("match crosses the end of a frame")
+            if (reached - at > blockRemaining) fail("match crosses the end of a block")
+            blockRemaining -= reached - at
+            at = reached
+        }
+        return at
+    }
+
     companion object {
         private const val VERBATIM = 1
         private const val ALIGNED = 2
@@ -217,14 +246,14 @@ internal class Lzx private constructor(
         private const val WIM_E8_SIZE = 12_000_000
         private const val MATCH_SLACK = 512
 
-        private val EXTRA_BITS = IntArray(52).also {
+        internal val EXTRA_BITS = IntArray(52).also {
             var j = 0
             for (i in 0 until 52 step 2) {
                 it[i] = j; it[i + 1] = j
                 if (i != 0 && j < 17) j++
             }
         }
-        private val POSITION_BASE = IntArray(52).also {
+        internal val POSITION_BASE = IntArray(52).also {
             var j = 0
             for (i in 0 until 52) { it[i] = j; j += 1 shl EXTRA_BITS[i] }
         }
@@ -275,6 +304,62 @@ internal class Lzx private constructor(
                 at += frame
                 produced += frame
             }
+        }
+
+        /** The memory [decodeStream] needs for a 2^[windowBits] window. */
+        fun streamMemory(windowBits: Int): Long = (1L shl windowBits) + 2L * FRAME + MATCH_SLACK
+
+        /**
+         * Decode a whole cabinet-form stream whose size is not stored (the codec form): frames
+         * until the input ends at a block boundary, a short frame being the last. [next] gives
+         * the input in pieces, then null; [consumed] the compressed bytes read so far, for the
+         * ratio limit. Memory is [streamMemory], checked against [limits] first.
+         */
+        fun decodeStream(windowBits: Int, next: () -> ByteArray?, consumed: () -> Long, sink: ByteSink, limits: io.github.yuroyami.archivekodec.security.ArchiveLimits): Long {
+            positionSlots(windowBits)
+            val memory = streamMemory(windowBits)
+            if (memory > limits.maxDecoderMemory) {
+                throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                    "LZX: a window of 2^$windowBits bytes needs $memory B, above the decoder memory limit ${limits.maxDecoderMemory} B", null, null, null,
+                )
+            }
+            val lzx = Lzx(ByteArray(0), 0, 0, windowBits, wim = false)
+            lzx.next = next
+            if (!lzx.refill()) return 0
+            val e8Size = if (lzx.bits(1) == 1) (lzx.bits(16) shl 16) or lzx.bits(16) else 0
+            val window = 1 shl windowBits
+            val capacity = window + FRAME
+            val out = ByteArray(capacity + MATCH_SLACK)
+            val translated = if (e8Size != 0) ByteArray(FRAME) else null
+            var at = 0
+            var produced = 0L
+            while (true) {
+                if (lzx.blockRemaining == 0 && lzx.streamEnds()) break
+                if (at + FRAME > capacity) {
+                    out.copyInto(out, 0, at - window, at)
+                    lzx.base += at - window
+                    at = window
+                }
+                val reached = lzx.decodeFrameOrEnd(out, at, at + FRAME)
+                lzx.realign()
+                val frame = reached - at
+                limits.checkOutputSize(produced + frame)
+                limits.checkRatio(maxOf(1L, consumed()), produced + frame)
+                if (translated != null && produced / FRAME < 32768) {
+                    out.copyInto(translated, 0, at, reached)
+                    undoE8(translated, 0, frame, e8Size, produced.toInt())
+                    sink.write(translated, 0, frame)
+                } else if (frame > 0) {
+                    sink.write(out, at, frame)
+                }
+                at = reached
+                produced += frame
+                if (frame < FRAME) {
+                    if (lzx.blockRemaining != 0 || !lzx.streamEnds()) lzx.fail("data follows a short frame")
+                    break
+                }
+            }
+            return produced
         }
 
         /** Decode one WIM chunk of [size] bytes, compressed alone in a 2^[windowBits] window. */

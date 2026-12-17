@@ -82,5 +82,21 @@ public class CodecId @Throws(IllegalArgumentException::class) public constructor
         @JvmField public val PACKBITS: CodecId = CodecId("packbits")
         /** PalmDOC compression, the LZ77 variant of PalmDOC and MOBI text records. */
         @JvmField public val PALMDOC: CodecId = CodecId("palmdoc")
+        /**
+         * LZX as a Microsoft cabinet folder holds it: an E8 translation header, then verbatim,
+         * aligned-offset and uncompressed blocks over a 2^15 to 2^21 byte window, the output in
+         * 32 KiB frames. The stream does not name its window.
+         */
+        @JvmField public val LZX: CodecId = CodecId("lzx")
+        /**
+         * XPRESS Huffman (LZ77+Huffman, [MS-XCA] 2.1), Windows' `COMPRESSION_FORMAT_XPRESS_HUFF`
+         * and the chunks of WIM images: a code table and the coded data per 64 KiB, ending with
+         * the end-of-data symbol.
+         */
+        @JvmField public val XPRESS_HUFFMAN: CodecId = CodecId("xpress-huffman")
+        /** LZNT1 ([MS-XCA] 2.5), the compression of NTFS files: independent 4 KiB chunks. */
+        @JvmField public val LZNT1: CodecId = CodecId("lznt1")
+        /** A raw LZO1X stream, as liblzo's `lzo1x_*_compress` write it, ending with its end marker. */
+        @JvmField public val LZO1X: CodecId = CodecId("lzo1x")
     }
 }

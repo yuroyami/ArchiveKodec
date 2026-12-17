@@ -72,7 +72,7 @@ class CabWimAloneTest {
             .map { url -> url.openStream().use { java.lang.module.ModuleDescriptor.read(it) } }
             .firstOrNull { it.name() == "io.github.yuroyami.archivekodec.cabwim" }
             ?: fail("no module-info.class for io.github.yuroyami.archivekodec.cabwim")
-        assertEquals(setOf("io.github.yuroyami.archivekodec.archive.cab", "io.github.yuroyami.archivekodec.archive.wim", "io.github.yuroyami.archivekodec.codec.lzms", "io.github.yuroyami.archivekodec.codec.lzx", "io.github.yuroyami.archivekodec.codec.quantum", "io.github.yuroyami.archivekodec.codec.xpress"), descriptor.exports().map { it.source() }.toSet())
+        assertEquals(setOf("io.github.yuroyami.archivekodec.archive.cab", "io.github.yuroyami.archivekodec.archive.wim", "io.github.yuroyami.archivekodec.codec.cabwim", "io.github.yuroyami.archivekodec.codec.lzms", "io.github.yuroyami.archivekodec.codec.lznt1", "io.github.yuroyami.archivekodec.codec.lzx", "io.github.yuroyami.archivekodec.codec.quantum", "io.github.yuroyami.archivekodec.codec.xpress"), descriptor.exports().map { it.source() }.toSet())
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.flate" })
     }
 }

@@ -28,6 +28,12 @@ import io.github.yuroyami.archivekodec.codec.lzma.Lzma2Codec
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodec
 import io.github.yuroyami.archivekodec.codec.lzma.XzCodec
 import io.github.yuroyami.archivekodec.codec.lzo.LzopCodec
+import io.github.yuroyami.archivekodec.codec.lzo.Lzo1xCodec
+import io.github.yuroyami.archivekodec.codec.cabwim.CabWimCodecs
+import io.github.yuroyami.archivekodec.codec.cabwim.Lznt1Codec
+import io.github.yuroyami.archivekodec.codec.cabwim.LzxCodec
+import io.github.yuroyami.archivekodec.codec.cabwim.XpressHuffmanCodec
+import io.github.yuroyami.archivekodec.codec.lzx.LzxOptions
 import io.github.yuroyami.archivekodec.codec.lzw.CompressCodec
 import io.github.yuroyami.archivekodec.codec.lzw.LzwCodec
 import io.github.yuroyami.archivekodec.codec.packbits.PackbitsCodec
@@ -124,6 +130,34 @@ public object Codecs {
      */
     @JvmStatic
     public val LZOP: Codec get() = LzopCodec
+
+    /**
+     * Raw LZO1X, as lzop's blocks hold it and up to its end marker. Encoding takes lzop's levels
+     * 1 to 9 (LevelOptions, 3 by default): LZO1X-1 up to 6, an LZO1X-999 style search from 7.
+     */
+    @JvmStatic
+    public val LZO1X: Codec get() = Lzo1xCodec
+
+    /**
+     * LZX as a cabinet folder holds it: an E8 header, then 32 KiB frames of verbatim, aligned and
+     * uncompressed blocks. Decoding takes a 2 MiB window; `CabWimCodecs.lzxDecoder` takes others.
+     * Encoding takes [LzxOptions] or LevelOptions: wimlib's levels 1 to 100 (50 by default), the
+     * window and E8 translation.
+     */
+    @JvmStatic
+    public val LZX: Codec get() = LzxCodec
+
+    /**
+     * XPRESS Huffman (MS-XCA LZ77+Huffman) as a stream of 64 KiB blocks, each with its own
+     * table, ending with the end-of-data symbol. Encoding takes wimlib's levels 1 to 100
+     * (LevelOptions, 50 by default).
+     */
+    @JvmStatic
+    public val XPRESS_HUFFMAN: Codec get() = XpressHuffmanCodec
+
+    /** LZNT1 (MS-XCA), NTFS's compression: 4 KiB chunks, each compressed or stored. */
+    @JvmStatic
+    public val LZNT1: Codec get() = Lznt1Codec
 
     /**
      * Zstandard (RFC 8878). Decoding handles every block and table mode, repeat offsets,
@@ -225,6 +259,7 @@ public object Codecs {
     public val REGISTRY: CodecRegistry = listOf<(CodecRegistry) -> CodecRegistry>(
         FlateCodecs::register, Bzip2Codecs::register, LzmaCodecs::register, ZstdCodecs::register,
         BrotliEncoderCodecs::register, PpmdCodecs::register, FastCodecs::register, DocumentCodecs::register,
+        CabWimCodecs::register,
     ).fold(CodecRegistry.EMPTY.with(STORE, zipMethod = 0)) { registry, register -> register(registry) }
 
     /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */

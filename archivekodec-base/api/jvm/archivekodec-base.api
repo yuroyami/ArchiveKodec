@@ -268,14 +268,18 @@ public final class io/github/yuroyami/archivekodec/codec/CodecId {
 	public static final field LZIP Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field LZMA Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field LZMA2 Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field LZNT1 Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field LZO1X Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field LZOP Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field LZW Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field LZX Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field PACKBITS Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field PALMDOC Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field PPMD Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field SNAPPY Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field SNAPPY_FRAMED Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field STORE Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public static final field XPRESS_HUFFMAN Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field XZ Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field ZLIB Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public static final field ZSTD Lio/github/yuroyami/archivekodec/codec/CodecId;

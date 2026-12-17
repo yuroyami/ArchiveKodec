@@ -823,13 +823,16 @@ public class CabReader(
          * The cabinet checksum: little-endian words XORed together, with a final partial word
          * taken most significant byte first, as Microsoft's code does.
          */
-        private fun checksum(data: ByteArray, seed: Long): Long {
+        private fun checksum(data: ByteArray, seed: Long): Long = checksum(data, 0, data.size, seed)
+
+        /** The checksum of `data[from, from + length)`, which [CabWriter] gives its data blocks. */
+        internal fun checksum(data: ByteArray, from: Int, length: Int, seed: Long): Long {
             var sum = seed.toInt()
-            val words = data.size / 4
-            for (w in 0 until words) sum = sum xor readU32Le(data, 4 * w).toInt()
+            val words = length / 4
+            for (w in 0 until words) sum = sum xor readU32Le(data, from + 4 * w).toInt()
             var tail = 0
-            val rest = data.size and 3
-            var at = 4 * words
+            val rest = length and 3
+            var at = from + 4 * words
             if (rest == 3) tail = tail or ((data[at++].toInt() and 0xFF) shl 16)
             if (rest >= 2) tail = tail or ((data[at++].toInt() and 0xFF) shl 8)
             if (rest >= 1) tail = tail or (data[at].toInt() and 0xFF)

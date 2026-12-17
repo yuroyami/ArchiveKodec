@@ -2,6 +2,7 @@ public final class io/github/yuroyami/archivekodec/codec/fast/FastCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/fast/FastCodecs;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getLZ4 ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun getLZO1X ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getLZOP ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getSNAPPY_FRAMED ()Lio/github/yuroyami/archivekodec/codec/Codec;
@@ -129,6 +130,22 @@ public final class io/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Companio
 	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lz4/Lz4Options;
 }
 
+public final class io/github/yuroyami/archivekodec/codec/lzo/Lzo1xCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzo/Lzo1xCodec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/lzo/LzoMethods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzo/LzoMethods;
 	public final fun getSQUASHFS_LZO ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
@@ -138,6 +155,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzo/LzoMethods {
 public final class io/github/yuroyami/archivekodec/codec/lzo/Lzop {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzo/Lzop;
 	public final fun compress ([B)[B
+	public final fun compress ([BI)[B
 	public final fun decodeMember (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public final fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -146,6 +164,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzo/Lzop {
 
 public final class io/github/yuroyami/archivekodec/codec/lzo/Lzop$Session : io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;I)V
 	public fun finish ()V
 	public fun flush ()V
 	public fun fullFlush ()V

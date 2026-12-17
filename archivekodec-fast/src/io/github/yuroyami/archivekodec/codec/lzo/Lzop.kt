@@ -141,13 +141,20 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         return total
     }
 
-    public fun compress(data: ByteArray): ByteArray {
+    public fun compress(data: ByteArray): ByteArray = compress(data, DEFAULT_LEVEL)
+
+    /**
+     * Compress at lzop's [level], 1 to 9: LZO1X-1(15) at 1, LZO1X-1 at 2 to 6 and LZO1X-999 at 7
+     * to 9, the header naming the method and level as lzop does.
+     */
+    public fun compress(data: ByteArray, level: Int): ByteArray {
+        require(level in 1..9) { "lzop levels are 1 to 9, not $level" }
         val out = ByteArrayBuilder(maxOf(64, data.size / 2 + 64))
-        header(out)
+        header(out, level)
         var at = 0
         while (at < data.size) {
             val end = minOf(at + BLOCK, data.size)
-            block(data.copyOfRange(at, end), out)
+            block(data.copyOfRange(at, end), out, level)
             at = end
         }
         u32(out, 0)
@@ -157,14 +164,17 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     private fun u16(out: ByteArrayBuilder, v: Int) { out.append((v ushr 8).toByte()); out.append(v.toByte()) }
     private fun u32(out: ByteArrayBuilder, v: Long) { u16(out, (v ushr 16).toInt() and 0xFFFF); u16(out, v.toInt() and 0xFFFF) }
 
-    private fun header(out: ByteArrayBuilder) {
+    /** The level the plain [compress] writes: LZO1X-1, which levels 2 to 6 share. */
+    internal const val DEFAULT_LEVEL = 5
+
+    private fun header(out: ByteArrayBuilder, level: Int) {
         out.append(MAGIC)
         val headerStart = out.size
         u16(out, 0x1040) // lzop version
         u16(out, 0x20A0) // LZO library version
         u16(out, 0x0940) // version needed to extract
-        out.append(1) // LZO1X-1
-        out.append(5) // level
+        out.append(if (level == 1) 2 else if (level <= 6) 1 else 3) // LZO1X-1(15), LZO1X-1 or LZO1X-999
+        out.append(level.toByte())
         u32(out, (F_ADLER32_D or F_OS_UNIX).toLong())
         u32(out, 0x81A4) // mode 0100644
         u32(out, 0); u32(out, 0) // modification time
@@ -173,8 +183,8 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         u32(out, checksum(false, header, headerStart, header.size))
     }
 
-    private fun block(block: ByteArray, out: ByteArrayBuilder) {
-        val packed = Lzo1x.encode(block)
+    private fun block(block: ByteArray, out: ByteArrayBuilder, level: Int) {
+        val packed = Lzo1xLevels.compress(block, level)
         u32(out, block.size.toLong())
         val stored = packed.size >= block.size
         u32(out, if (stored) block.size.toLong() else packed.size.toLong())
@@ -183,13 +193,17 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     }
 
     /** Streaming [compress]: the same bytes, a 256 KiB block at a time; flushing ends a block early. */
-    public class Session(private val sink: ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+    public class Session(private val sink: ByteSink, private val level: Int) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        /** At the plain [compress]'s level. */
+        public constructor(sink: ByteSink) : this(sink, DEFAULT_LEVEL)
+
         private val pending = ByteArray(BLOCK)
         private var size = 0
         private var finished = false
 
         init {
-            write(ByteArrayBuilder(64).also { header(it) })
+            require(level in 1..9) { "lzop levels are 1 to 9, not $level" }
+            write(ByteArrayBuilder(64).also { header(it, level) })
         }
 
         override fun write(bytes: ByteArray, offset: Int, length: Int) {
@@ -224,7 +238,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         private fun emit() {
             if (size == 0) return
             val out = ByteArrayBuilder(size / 2 + 64)
-            block(pending.copyOf(size), out)
+            block(pending.copyOf(size), out, level)
             write(out)
             size = 0
         }

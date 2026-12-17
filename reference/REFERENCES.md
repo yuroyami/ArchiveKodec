@@ -39,6 +39,10 @@ file.
 | LHA/LZH, LArc decoders and headers | [lhasa](https://github.com/fragglet/lhasa) (commit 75ed83559f23), remote | `lib/lh_new_decoder.c`, `lh1_decoder.c`, `lz5_decoder.c`, `lzs_decoder.c`, `tree_decode.c`, `bit_stream_reader.c`, `crc16.c`, `lha_file_header.c`, `ext_header.c`: ported into `LhaDecoders.kt` and `LhaReader.kt`, notice kept there; `test/archives/*` checked in as fixtures | ISC |
 | LHA `-pm1-`, `-pm2-` | lhasa (commit 75ed83559f23), remote | `lib/pm1_decoder.c`, `pm2_decoder.c`, `pma_common.c`: ported into `LhaDecoders.kt`, notice kept there | ISC |
 | LHA `-lh2-` | [compcol](https://github.com/KarpelesLab/compcol) 0.8.3, remote | `src/lha/dynamic_huff.rs` (its authors describe it as written clean-room from a description): ported into `Lh2Decoder.kt`, MIT notice kept there | MIT |
+| LZX and XPRESS encoders | wimlib 1.14.4, remote | `src/lzx_compress.c`, `src/xpress_compress.c`, `src/lzx_common.c` (LGPL-3.0-or-later): read as a description only (block splitting, cost models, level to search depth), no code taken. `src/compress_common.c` and the match finders (MIT) were not ported. Checked by decompressing with libwim through a C harness, and by cabextract through `CabWriter` | LGPL-3.0-or-later (description only) |
+| LZNT1, XPRESS Huffman (format and examples) | Microsoft [MS-XCA] Open Specification, remote | Sections 2.1 to 2.5 (formats) and 3.2, 3.3 (examples, checked in as test vectors in `MsCodecsTest`) | Microsoft Open Specifications Promise |
+| LZO1X-1, LZO1X-999 and lzop levels | LZO 2.10 `minilzo`, `lzo1x_9x.c`; lzop 1.04, remote | Read as a description only (instruction encoding, the levels and header method bytes); no code taken. One `lzop -9` block is a test fixture. Checked by `lzop -t` and liblzo2's `lzo1x_decompress_safe` | GPL-2.0-or-later (description only) |
+| CAB writer | Microsoft's Cabinet File Format (MS-CAB), remote; libmspack `cabd.c` (LGPL-2.1) | The structures and continuation flags; libmspack read as a description only (what cabextract accepts: complete Huffman codes in MSZIP, the split-block layout), no code taken | Microsoft Open Specifications; LGPL-2.1 (description only) |
 | CAB sets, split WIM | libmspack `cabd.c` (LGPL-2.1), wimlib (LGPL-3.0-or-later) | how continued folders merge and how split WIM parts reference each other: read as a description only, no code taken | LGPL (description only) |
 | XAR | libarchive 3.7 `libarchive/archive_read_support_format_xar.c`, remote; Apple [xar](https://github.com/apple-oss-distributions/xar), remote | Read as a description only (header, TOC elements, heap encodings, hard links, checksum names); no code taken. MD5 is written from RFC 1321 | BSD-2-Clause (libarchive); Apple xar's own license (description only) |
 | SquashFS writing | Linux kernel `Documentation/filesystems/squashfs.rst` and `fs/squashfs/squashfs_fs.h`, remote; squashfs-tools 4.6.1 (`mksquashfs`, `unsquashfs`) as installed | Read as a description only (superblock, inodes, directory headers and index, fragment, id, export and xattr tables, compressor option blocks); no code taken. `SquashfsReader` is the layout the writer follows; images from `mksquashfs` 4.6.1 were inspected as data for option-block contents and defaults, and `unsquashfs -lln` listings compared | GPL-2.0 (description only) |
@@ -52,7 +56,10 @@ LZW, PackBits, PalmDOC and HUFF/CDIC are written from their format descriptions,
 reference tree: LZW from ISO 32000-1 (7.4.4), TIFF 6.0 (section 13) and GIF89a (appendix F),
 PackBits from TIFF 6.0 (section 9) and ISO 32000-1 (7.4.5), PalmDOC and HUFF/CDIC from the
 MOBI format description on the MobileRead wiki. HUFF/CDIC moved here from KitePDF's MOBI
-reader, by the same author. The JDK's ImageIO GIF and TIFF plugins check LZW and PackBits in
+reader, by the same author. The HUFF/CDIC encoder is written from the decoder's reading of the
+records (the inverted canonical code, the cache and base tables, CDIC phrase headers), with no
+other source. Calibre's `calibre/ebooks/mobi/huffcdic.py` (GPL-3.0) was read as a description
+only, no code taken; `HuffCdicCalibreInteropTest` runs an installed Calibre as an oracle. The JDK's ImageIO GIF and TIFF plugins check LZW and PackBits in
 both directions (`ImageIoOracleTest`).
 
 PPMd is ported from `Ppmd7.c` and `Ppmd8.c` of Igor Pavlov's LZMA SDK, which are in the public
