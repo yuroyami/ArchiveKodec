@@ -26,3 +26,28 @@ private class JavaFile(private val file: RandomAccessFile, override val size: Lo
 
     override fun close() = file.close()
 }
+
+internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
+    val file = try {
+        RandomAccessFile(path, "rw").also { if (truncate) it.setLength(0) }
+    } catch (error: IOException) {
+        throw ArchiveIOException("cannot open $path for writing: ${error.message}", error)
+    }
+    return try {
+        JavaWritableFile(file, file.length())
+    } catch (error: IOException) {
+        file.close()
+        throw ArchiveIOException("cannot read the size of $path: ${error.message}", error)
+    }
+}
+
+private class JavaWritableFile(private val file: RandomAccessFile, override val size: Long) : WritableFile {
+    override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
+        file.seek(offset)
+        file.write(bytes, from, length)
+    }
+
+    override fun truncate(size: Long) = file.setLength(size)
+
+    override fun close() = file.close()
+}

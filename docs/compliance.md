@@ -32,7 +32,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
 | [huffcdic](#huffcdic) | 4 | 0 | 0 |
 | [lzfse](#lzfse) | 2 | 0 | 0 |
-| [zip](#zip) | 18 | 1 | 0 |
+| [zip](#zip) | 20 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
 | [7z](#7z) | 16 | 0 | 0 |
 | [ar](#ar) | 7 | 0 | 0 |
@@ -288,6 +288,8 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Write Deflate64, bzip2, LZMA, zstd, xz and PPMd members through a codec registry | Accepted | `ZipWriterMethodsTest.aMissingModuleIsNamed`, `ZipWriterMethodsTest.everyMethodRoundTripsInBothWriters`, `ZipWriterMethodsTest.lzmaHasZipsHeaderAndTheEndMarkerFlag`, and 2 more |
 | Read zstd members under the deprecated method 20 | Accepted | `ZipWriterMethodsTest.theDeprecatedZstdNumberReads` |
 | Write EntrySpecs: files, directories and symbolic links, strict about dropped metadata | Accepted | `ZipWriterMethodsTest.entrySpecsKeepWhatZipHolds` |
+| Append entries in place: new members after the last one and a new central directory, the others untouched | Accepted | `ZipEditorInteropTest.referenceToolsReadEditedArchives`, `ZipEditorTest.aFailedAppendLeavesTheArchiveAsItWas`, `ZipEditorTest.anArchiveCommentInTheOptionsReplacesTheOldOne`, and 3 more |
+| Delete entries in place: the central directory rewritten, data left or compacted | Accepted | `ZipEditorInteropTest.referenceToolsReadEditedArchives`, `ZipEditorTest.compactionGivesTheBytesOfWritingTheRestAtOnce`, `ZipEditorTest.compactionKeepsDescriptorsAndEncryptedMembers`, and 2 more |
 
 ## tar
 

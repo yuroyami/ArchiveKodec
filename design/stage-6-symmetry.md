@@ -138,3 +138,54 @@ compressed header stream the same way.
 13. **Close**: `docs/formats.md` with no "No" outside RAR, the differential lane covering every
     writer, and the size budgets checked: the plain-zlib and basic-ZIP profiles are unchanged,
     since new writers live in their format modules and methods are bound through D1.
+
+## Progress
+
+- Steps 1 to 4 are done (`8ad5f61`). D1's `MethodEncoder` and `CodecRegistry.withMethodEncoder`;
+  ZIP writes methods 9, 12, 14 (with ZIP's LZMA header and the end marker), 93, 95 and 98, which
+  7-Zip reads, and reads method 20 as zstd; D2's `EntrySpec` and `ArchiveWriteOptions` in
+  `archive-api`, taken by `ZipWriter`, `TarWriter`, `ArWriter` and `CpioWriter`
+  (`writeEntries`) and by `ZipStreamWriter` and `TarStreamWriter` (`put`); TAR writes all of pax
+  (GNU tar 1.35 and bsdtar 3.7.2 extract it); ar writes GNU and BSD symbol indexes and thin
+  archives; the BCJ2 encoder gives the LZMA SDK's bytes. `ZipMethod` gained entries, so an
+  exhaustive `when` over it in a consumer no longer compiles: a source-compatibility note for
+  the changelog of the release.
+- Step 5 is done (`7c6a9db`): `SevenZipWriter`, `SevenZipStreamWriter`, `SevenZipWriteOptions`
+  and `SevenZipCoder`. Copy, LZMA, LZMA2, PPMd, bzip2, Deflate, Deflate64, up to three delta and
+  branch filters or BCJ2, solid folders by size and count, compressed headers, AES-256 for data
+  and headers (`CryptoProvider.aesCbcEncrypt`, a default member). 7-Zip 23.01 tests and extracts
+  40 option combinations file for file (RISC-V needs 7-Zip 24); sizes are within 0.1% of `7z a`
+  but Deflate (+1.9%) and BCJ2 (+0.7%). Left: a BCJ2 folder is held in memory (under 2 GiB),
+  streamed LZMA2 resets its dictionary every dictionary-size block, no multi-volume writing.
+- Step 9 is done (`7c6a9db`): `IsoWriter`, levels 1 to 3, Rock Ridge 1.10, Joliet, multi-extent
+  files over 4 GiB, one El Torito no-emulation entry with an optional boot information table,
+  zisofs version 1, deterministic. xorriso 1.5.6, bsdtar and 7-Zip extract what `IsoReader`
+  reads; `isovfy` finds no errors. Left: RR_MOVED relocation past 8 levels, PX inode numbers
+  (RRIP 1.12), more than one boot entry, zisofs version 2, device numbers of 256 or more read
+  by libarchive and xorriso as one number.
+- Step 10 is done (`7c6a9db`): `SquashfsWriter`, every compressor the reader reads with
+  mksquashfs's compressor options, fragments, holes, duplicates stored once, links, devices,
+  owners, xattrs, directory indexes and the export table, reproducible: `unsquashfs -lln`
+  matches `mksquashfs -reproducible` of the same tree, and the Linux 6.18 kernel mounts every
+  compressor it supports. `SquashfsReader` now lists xattrs. Left: LZO is written as lzo1x_1
+  only (lzo1x_999 now exists in `archivekodec-fast` and could be offered), xattr values are
+  never written out of line, the extended inode's `sparse` field is 0.
+- Steps 6 and 7 are done (`ee748f9`): LZX, XPRESS Huffman, LZNT1 and raw LZO1X are public codecs
+  with encoders (`CodecId`, `Codecs`, `CabWimCodecs`; lzop at its levels 1 to 9). wimlib 1.14.4
+  decompresses our LZX and XPRESS chunks (checked in an offline C harness, not in the repo);
+  our LZX is 2 to 4% larger than wimlib's. `CabWriter` writes stored, MSZIP and LZX folders and
+  cabinet sets; cabextract 1.11, gcab (single cabinets) and bsdtar read them. Left: Quantum and
+  reserve areas on write; LZNT1 has no Windows-made fixture beyond MS-XCA's example.
+- Step 11 is done (`ee748f9`): `HuffCdic.encode` and `HuffCdicOptions`; Calibre 7.6's MOBI
+  reader decodes the output (`HuffCdicCalibreInteropTest`). The English Canterbury texts as one
+  book take 35.6% against PalmDOC's 57.0%. Left: no MOBI writer uses it; the HUFF record's
+  little-endian table copies and the CDIC `bits` choice are unverified against a Kindlegen file.
+- Step 12 is done: `ZipEditor.append` and `delete` (data left or compacted), checked with
+  `unzip -t`, `zipinfo` and `7z t` on archives from `java.util.zip`, Info-ZIP and 7-Zip;
+  `RandomAccessSink.truncate`; `FileRandomAccessSink` on every target with a file system; and
+  `archive`/`folderEntries` in `archivekodec-io` for ZIP, TAR (whole-compressed or not), cpio,
+  7z, ISO 9660 and SquashFS. Left: the `io archive-folder` compliance row (the matrix scans the
+  umbrella's tests only, and the umbrella cannot test-depend on `io`); compaction keeps space
+  before the first member; found on the way, not fixed: `ZipReader` refuses Info-ZIP's piped
+  `zip -fz -` archives (end record offset 0xFFFFFFFF without a ZIP64 locator).
+- Left: step 8 (the WIM writer, which can now use the LZX and XPRESS encoders) and step 13.

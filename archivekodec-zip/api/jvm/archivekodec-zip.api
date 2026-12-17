@@ -6,6 +6,25 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipCrypto {
 	public final fun header ([BILjava/lang/Integer;)V
 }
 
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipEditor {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/zip/ZipEditor;
+	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;)J
+	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)J
+	public static final fun append ([BLjava/util/List;)[B
+	public static final fun append ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static synthetic fun append$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;ILjava/lang/Object;)J
+	public static synthetic fun append$default ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;)I
+	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;Z)I
+	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;ZLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)I
+	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;ZLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;Lkotlin/jvm/functions/Function1;)I
+	public static final fun delete ([BLjava/util/Collection;)[B
+	public static final fun delete ([BLjava/util/Collection;Z)[B
+	public static synthetic fun delete$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;ZLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;ILjava/lang/Object;)I
+	public static synthetic fun delete$default ([BLjava/util/Collection;ZILjava/lang/Object;)[B
+}
+
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipEncryption {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption$Companion;
 	public fun <init> ([C)V

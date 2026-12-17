@@ -43,7 +43,7 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 
 | Format | Read | Write |
 | --- | --- | --- |
-| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees); zstd as method 20 (deprecated) or 93; split archives (`zip -s`: `.z01` ... `.zip`, opened on `.zip`) and byte splits (`.zip.001`, ...) through `ArchiveOpenOptions.volumes` | STORE, DEFLATE and Deflate64; bzip2, LZMA (with the end marker), zstd (93), xz and PPMd through the writer's codec registry |
+| ZIP and ZIP64 | STORE, DEFLATE, Deflate64, bzip2, LZMA, zstd, xz and PPMd; the legacy Shrink, Reduce (factors 1 to 4) and Implode (4 or 8 KiB window, two or three trees); zstd as method 20 (deprecated) or 93; split archives (`zip -s`: `.z01` ... `.zip`, opened on `.zip`) and byte splits (`.zip.001`, ...) through `ArchiveOpenOptions.volumes` | STORE, DEFLATE and Deflate64; bzip2, LZMA (with the end marker), zstd (93), xz and PPMd through the writer's codec registry; entries appended and deleted in place (`ZipEditor`, deleted data left or compacted) |
 | TAR (v7, ustar, GNU, pax) | Yes | ustar; from `EntrySpec`, pax records for long names and links, sizes past 8 GiB, nanosecond times, large ids, owner names and `SCHILY.xattr`, symbolic and hard links, devices, FIFOs and pax GNU sparse 1.0 files |
 | 7z | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the branch filters and BCJ2, compressed headers, solid folders decoded once; multi-volume archives (`.7z.001`, ...) through `ArchiveOpenOptions.volumes` | Copy, LZMA and LZMA2; PPMd, bzip2, Deflate and Deflate64 through the writer's codec registry; delta and the branch filters (up to three) and BCJ2; solid folders by size and file count (`-ms`), compressed headers (`-mhc`), AES-256 data and header encryption (`-mhe`); empty files and directories, symbolic links, times and attributes, from `EntrySpec` |
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU and BSD, with a symbol index from the symbols you give; GNU thin |
@@ -63,6 +63,10 @@ Refused on read:
 
 - ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers
   (bit 13).
+
+Refused on in-place edit (`ZipEditor`): split and spanned ZIP archives, an encrypted central
+directory, and appending a name the archive already holds. Encrypted members are kept as
+they are.
 - CAB: without a `VolumeResolver`, files that span cabinets are listed, but a read fails.
 - WIM: reparse data (a symbolic link's target) is not exposed. A split WIM opens only on its
   first part, and without a `VolumeResolver` data in the other parts fails to read.

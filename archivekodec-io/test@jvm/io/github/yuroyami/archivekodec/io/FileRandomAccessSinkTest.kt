@@ -28,10 +28,20 @@ class FileRandomAccessSinkTest {
                 assertEquals(11, sink.size)
             }
             assertContentEquals(byteArrayOf(1, 2, 3, 4) + "data".encodeToByteArray() + byteArrayOf(0, 0, 9), file.readBytes())
+            FileRandomAccessSink(file.path, truncate = false).use { sink ->
+                sink.truncate(20)
+                assertEquals(11, sink.size)
+                sink.truncate(5)
+                assertEquals(5, sink.size)
+                sink.write(6, byteArrayOf(7))
+                assertFailsWith<IllegalArgumentException> { sink.truncate(-1) }
+            }
+            assertContentEquals(byteArrayOf(1, 2, 3, 4, 'd'.code.toByte(), 0, 7), file.readBytes())
             val closed = FileRandomAccessSink(file.path)
             closed.close()
             closed.close()
             assertFailsWith<ArchiveClosedException> { closed.write(0, byteArrayOf(1)) }
+            assertFailsWith<ArchiveClosedException> { closed.truncate(0) }
         } finally {
             file.delete()
         }

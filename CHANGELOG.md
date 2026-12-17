@@ -17,6 +17,20 @@
   where that is smaller. The output is deterministic. On the English Canterbury texts as one
   book it takes 35.6% of the text against PalmDOC's 57.0%; our decoder and Calibre's read it
   back (`HuffCdicCalibreInteropTest`, when `calibre-debug` is installed).
+- Added: ZIP editing in place and folder archiving (design/stage-6-symmetry.md, step 12).
+  `ZipEditor.append` adds entries after the last member with a new central directory, and
+  `ZipEditor.delete` removes entries by rewriting the directory, leaving their data or, with
+  `compact`, moving the later members down; kept members are copied byte for byte (data
+  descriptors, ZIP64 fields, ZipCrypto and AES alike), comments and prefixes stay, ZIP64 end
+  records are written when needed, split and spanned archives are refused, and a failed edit
+  without compaction restores the archive. Checked with `unzip -t`, `zipinfo` and `7z t` on
+  archives from `java.util.zip`, Info-ZIP and 7-Zip. `RandomAccessSink.truncate` (implemented by
+  `ByteArrayRandomAccessSink` and `FileRandomAccessSink`) and `FileRandomAccessSink` on every
+  target with a file system, not only the JVM and Android. `archivekodec-io` adds `archive`, the
+  mirror of `extract`: it writes a folder as ZIP, TAR (optionally gzip, xz or zstd compressed),
+  cpio, 7z, ISO 9660 or SquashFS, in sorted order with streamed file data and progress, symbolic links recorded as
+  relative links and links out of the folder refused unless followed (`FolderLinks`), and
+  `folderEntries` for other writers.
 - Added: the groundwork of complete writing (design/stage-6-symmetry.md, D1, D2, D4). `MethodEncoder`
   and `CodecRegistry.withMethodEncoder` bind encoders to archive methods, as `MethodDecoder` does
   for decoders. `ZipWriter` and `ZipStreamWriter` write Deflate64 (9) with any registry, and

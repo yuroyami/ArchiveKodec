@@ -34,3 +34,41 @@ private class NodeFile(private val fs: dynamic, private val fd: Int, override va
         fs.closeSync(fd)
     }
 }
+
+internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
+    val fs = nodeFs ?: throw ArchiveUnsupportedException("FileRandomAccessSink needs Node.js; a browser has no file system to open")
+    val fd: Int = try {
+        // 'w+' creates or empties; 'r+' keeps the content but needs the file, so create it first with 'a'.
+        if (!truncate) fs.closeSync(fs.openSync(path, "a"))
+        fs.openSync(path, if (truncate) "w+" else "r+") as Int
+    } catch (error: Throwable) {
+        throw ArchiveIOException("cannot open $path for writing: ${error.message}", error)
+    }
+    val size: Long = try {
+        (fs.fstatSync(fd).size as Double).toLong()
+    } catch (error: Throwable) {
+        fs.closeSync(fd)
+        throw ArchiveIOException("cannot read the size of $path: ${error.message}", error)
+    }
+    return NodeWritableFile(fs, fd, size)
+}
+
+private class NodeWritableFile(private val fs: dynamic, private val fd: Int, override val size: Long) : WritableFile {
+    override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
+        var done = 0
+        while (done < length) {
+            // A Kotlin ByteArray is an Int8Array, which fs.writeSync reads in place.
+            val n = (fs.writeSync(fd, bytes, from + done, length - done, (offset + done).toDouble()) as Number).toInt()
+            if (n <= 0) throw ArchiveIOException("write failed: nothing written", IllegalStateException("writeSync wrote $n bytes"), offset + done)
+            done += n
+        }
+    }
+
+    override fun truncate(size: Long) {
+        fs.ftruncateSync(fd, size.toDouble())
+    }
+
+    override fun close() {
+        fs.closeSync(fd)
+    }
+}

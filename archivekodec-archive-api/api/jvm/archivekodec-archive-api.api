@@ -310,6 +310,7 @@ public final class io/github/yuroyami/archivekodec/archive/ByteArrayRandomAccess
 	public fun getSize ()J
 	public final fun toByteArray ()[B
 	public fun toString ()Ljava/lang/String;
+	public fun truncate (J)V
 	public fun write (J[B)V
 	public fun write (J[BII)V
 }
@@ -580,12 +581,14 @@ public abstract interface class io/github/yuroyami/archivekodec/archive/HeaderMa
 public abstract interface class io/github/yuroyami/archivekodec/archive/RandomAccessSink {
 	public fun close ()V
 	public abstract fun getSize ()J
+	public fun truncate (J)V
 	public fun write (J[B)V
 	public abstract fun write (J[BII)V
 }
 
 public final class io/github/yuroyami/archivekodec/archive/RandomAccessSink$DefaultImpls {
 	public static fun close (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)V
+	public static fun truncate (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;J)V
 	public static fun write (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;J[B)V
 }
 

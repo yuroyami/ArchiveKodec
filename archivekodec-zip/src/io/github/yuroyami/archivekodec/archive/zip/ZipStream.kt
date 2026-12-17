@@ -82,6 +82,21 @@ public class ZipStreamWriter(private val sink: ByteSink, private val writeOption
     private val records = ArrayList<Record>()
     private val buffer = ByteArray(64 * 1024)
     private var position = 0L
+    /** Central directory records kept verbatim from an archive this writer appends to ([ZipEditor]). */
+    private var kept: List<ByteArray> = emptyList()
+
+    /**
+     * A writer that continues an existing archive for [ZipEditor]: the sink starts at the ZIP
+     * offset [start], and [finish] writes the [kept] central directory records, unchanged and
+     * in order, before those of the entries put here.
+     */
+    internal constructor(sink: ByteSink, writeOptions: ArchiveWriteOptions, start: Long, kept: List<ByteArray>) : this(sink, writeOptions) {
+        position = start
+        this.kept = kept
+    }
+
+    /** The ZIP offset of the next byte to write: the end of the archive once [finish] returned. */
+    internal val offset: Long get() = position
     private var finished = false
     /** Keeps the failure that stopped the writer after output was written; later calls rethrow it. */
     private val failure = FailStop()
@@ -282,9 +297,21 @@ public class ZipStreamWriter(private val sink: ByteSink, private val writeOption
         failure.guarded { end(bytes) }
     }
 
+    /** Finish with the archive comment's stored bytes, kept verbatim by [ZipEditor]. */
+    internal fun finishRaw(comment: ByteArray) {
+        failure.check()
+        if (finished) return
+        require(comment.size <= 0xFFFF) { "ZIP: an archive comment of ${comment.size} bytes exceeds 65535" }
+        failure.guarded { end(comment) }
+    }
+
     private fun end(archiveComment: ByteArray) {
         val cdStart = position
         val out = ByteArrayBuilder(64 * 1024)
+        for (record in kept) {
+            out.append(record)
+            if (out.size >= 60 * 1024) flush(out)
+        }
         for (r in records) {
             val zip64 = ByteArrayBuilder(28)
             if (r.size >= MAX_32) zip64.le64(r.size)
@@ -318,7 +345,7 @@ public class ZipStreamWriter(private val sink: ByteSink, private val writeOption
             if (out.size >= 60 * 1024) flush(out)
         }
         val cdSize = position + out.size - cdStart
-        val count = records.size
+        val count = kept.size + records.size
         if (count > 0xFFFF || cdSize >= MAX_32 || cdStart >= MAX_32) {
             val z64Pos = position + out.size
             out.le32(ZipFormat.Z64_EOCD)
@@ -341,6 +368,7 @@ public class ZipStreamWriter(private val sink: ByteSink, private val writeOption
         flush(out)
         finished = true
         records.clear()
+        kept = emptyList()
     }
 
     /** An entry's checked name, time, extra field and comment, before anything is written. */

@@ -5,6 +5,7 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
+import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import kotlin.jvm.JvmName
 import kotlin.jvm.JvmOverloads
@@ -15,8 +16,8 @@ import kotlin.jvm.JvmOverloads
  * past the end extends the sink, and a gap it leaves reads as zeros.
  *
  * The core ships [ByteArrayRandomAccessSink]; the `archivekodec-io` artifact adds
- * `FileRandomAccessSink` on the JVM and Android. Implementations need not support concurrent
- * calls.
+ * `FileRandomAccessSink` for every target with a file system (not a browser or WASI).
+ * Implementations need not support concurrent calls.
  */
 public interface RandomAccessSink {
     /** The end of the furthest write so far, in bytes. */
@@ -39,6 +40,21 @@ public interface RandomAccessSink {
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     public fun write(offset: Long, bytes: ByteArray): Unit = write(offset, bytes, 0, bytes.size)
+
+    /**
+     * Cut the sink to [size] bytes, dropping what lies past it, for editors that shrink a file in
+     * place (deleting from a ZIP). [size] at or past the current size changes nothing. The
+     * default throws [ArchiveUnsupportedException]; [ByteArrayRandomAccessSink] and
+     * `FileRandomAccessSink` implement it.
+     *
+     * @throws IllegalArgumentException for a negative size.
+     * @throws ArchiveException if the implementation cannot shrink, or reports an IO or lifecycle failure.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    public fun truncate(size: Long) {
+        require(size >= 0) { "negative sink size $size" }
+        throw ArchiveUnsupportedException("${this::class.simpleName ?: "this sink"} cannot be truncated")
+    }
 
     /**
      * Flush what was written and release any underlying handle. No-op for in-memory sinks.
@@ -87,6 +103,16 @@ public class ByteArrayRandomAccessSink @JvmOverloads public constructor(initialC
         if (stop > data.size) data = data.copyOf(maxOf(stop.toInt(), minOf(MAX_SIZE.toLong(), data.size * 2L).toInt()))
         bytes.copyInto(data, offset.toInt(), from, from + length)
         if (stop > end) end = stop.toInt()
+    }
+
+    /** Drop the bytes past [size]; a later write past it reads the gap as zeros again. */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun truncate(size: Long) {
+        require(size >= 0) { "negative sink size $size" }
+        if (closed) throw ArchiveClosedException("the sink is closed")
+        if (size >= end) return
+        data.fill(0, size.toInt(), end)
+        end = size.toInt()
     }
 
     /** A copy of the bytes written, `size` long. */

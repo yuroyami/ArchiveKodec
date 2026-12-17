@@ -7,22 +7,30 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
+import platform.windows.CREATE_ALWAYS
 import platform.windows.CloseHandle
 import platform.windows.CreateFileW
 import platform.windows.ERROR_HANDLE_EOF
 import platform.windows.FILE_ATTRIBUTE_NORMAL
+import platform.windows.FILE_END_OF_FILE_INFO
+import platform.windows.FILE_INFO_BY_HANDLE_CLASS
 import platform.windows.FILE_SHARE_READ
 import platform.windows.GENERIC_READ
+import platform.windows.GENERIC_WRITE
 import platform.windows.GetFileSizeEx
 import platform.windows.GetLastError
 import platform.windows.HANDLE
 import platform.windows.INVALID_HANDLE_VALUE
 import platform.windows.LARGE_INTEGER
+import platform.windows.OPEN_ALWAYS
 import platform.windows.OPEN_EXISTING
 import platform.windows.OVERLAPPED
 import platform.windows.ReadFile
+import platform.windows.SetFileInformationByHandle
+import platform.windows.WriteFile
 import platform.windows.DWORDVar
 
 @OptIn(ExperimentalForeignApi::class)
@@ -60,6 +68,67 @@ private class WindowsFile(private val handle: HANDLE, override val size: Long) :
             throw ArchiveIOException("read failed: Windows error $error", IllegalStateException("GetLastError $error"), offset)
         }
         read.value.toInt()
+    }
+
+    override fun close() {
+        CloseHandle(handle)
+    }
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
+    val disposition = if (truncate) CREATE_ALWAYS else OPEN_ALWAYS
+    val handle = CreateFileW(path, GENERIC_READ or GENERIC_WRITE.convert<UInt>(), FILE_SHARE_READ.convert(), null, disposition.convert(), FILE_ATTRIBUTE_NORMAL.convert(), null)
+    if (handle == null || handle == INVALID_HANDLE_VALUE) {
+        val error = GetLastError()
+        throw ArchiveIOException("cannot open $path for writing: Windows error $error", IllegalStateException("GetLastError $error"))
+    }
+    val size = memScoped {
+        val value = alloc<LARGE_INTEGER>()
+        if (GetFileSizeEx(handle, value.ptr) == 0) {
+            val error = GetLastError()
+            CloseHandle(handle)
+            throw ArchiveIOException("cannot read the size of $path: Windows error $error", IllegalStateException("GetLastError $error"))
+        }
+        value.QuadPart
+    }
+    return WindowsWritableFile(handle, size)
+}
+
+@OptIn(ExperimentalForeignApi::class)
+private class WindowsWritableFile(private val handle: HANDLE, override val size: Long) : WritableFile {
+    override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
+        var done = 0
+        while (done < length) {
+            val at = offset + done
+            val n = memScoped {
+                val overlapped = alloc<OVERLAPPED>()
+                overlapped.Offset = (at and 0xFFFFFFFFL).convert()
+                overlapped.OffsetHigh = (at ushr 32).convert()
+                val written = alloc<DWORDVar>()
+                val ok = bytes.usePinned { pinned ->
+                    WriteFile(handle, pinned.addressOf(from + done), (length - done).convert(), written.ptr, overlapped.ptr)
+                }
+                if (ok == 0) {
+                    val error = GetLastError()
+                    throw ArchiveIOException("write failed: Windows error $error", IllegalStateException("GetLastError $error"), at)
+                }
+                written.value.toInt()
+            }
+            if (n <= 0) throw ArchiveIOException("write failed: nothing written", IllegalStateException("WriteFile wrote 0 bytes"), at)
+            done += n
+        }
+    }
+
+    override fun truncate(size: Long) {
+        memScoped {
+            val info = alloc<FILE_END_OF_FILE_INFO>()
+            info.EndOfFile.QuadPart = size
+            if (SetFileInformationByHandle(handle, FILE_INFO_BY_HANDLE_CLASS.FileEndOfFileInfo, info.ptr, sizeOf<FILE_END_OF_FILE_INFO>().convert()) == 0) {
+                val error = GetLastError()
+                throw ArchiveIOException("truncate failed: Windows error $error", IllegalStateException("GetLastError $error"), size)
+            }
+        }
     }
 
     override fun close() {

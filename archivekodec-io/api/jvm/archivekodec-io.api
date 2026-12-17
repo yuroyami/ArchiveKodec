@@ -23,6 +23,7 @@ public final class io/github/yuroyami/archivekodec/io/FileRandomAccessSink : io/
 	public fun close ()V
 	public fun getSize ()J
 	public fun toString ()Ljava/lang/String;
+	public fun truncate (J)V
 	public fun write (J[B)V
 	public fun write (J[BII)V
 }
@@ -40,6 +41,60 @@ public final class io/github/yuroyami/archivekodec/io/FileRandomAccessSource : i
 }
 
 public final class io/github/yuroyami/archivekodec/io/FileRandomAccessSource$Companion {
+}
+
+public final class io/github/yuroyami/archivekodec/io/FolderArchiveOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public final fun getCompressionOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getCpioDialect ()Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;
+	public final fun getCustomize ()Lkotlin/jvm/functions/Function2;
+	public final fun getLinks ()Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public final fun getWriteOptions ()Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/io/FolderArchiveOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public final fun getCompressionOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getCpioDialect ()Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;
+	public final fun getCustomize ()Lkotlin/jvm/functions/Function2;
+	public final fun getLinks ()Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public final fun getWriteOptions ()Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;
+	public final fun setCompression (Lio/github/yuroyami/archivekodec/codec/Encoder;)V
+	public final fun setCompressionOptions (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
+	public final fun setCpioDialect (Lio/github/yuroyami/archivekodec/archive/cpio/CpioWriter$Dialect;)V
+	public final fun setCustomize (Lkotlin/jvm/functions/Function2;)V
+	public final fun setLinks (Lio/github/yuroyami/archivekodec/io/FolderLinks;)V
+	public final fun setWriteOptions (Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)V
+}
+
+public final class io/github/yuroyami/archivekodec/io/FolderArchiveOptions$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/io/FolderArchives {
+	public static final fun archive (Lkotlinx/io/files/Path;Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lio/github/yuroyami/archivekodec/io/ProgressSink;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun archive (Lkotlinx/io/files/Path;Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lio/github/yuroyami/archivekodec/io/ProgressSink;Lkotlinx/io/files/FileSystem;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun archive (Lkotlinx/io/files/Path;Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun archive (Lkotlinx/io/files/Path;Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun archive$default (Lkotlinx/io/files/Path;Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lio/github/yuroyami/archivekodec/io/ProgressSink;Lkotlinx/io/files/FileSystem;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static final fun folderEntries (Lkotlinx/io/files/Path;)Ljava/util/List;
+	public static final fun folderEntries (Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;)Ljava/util/List;
+	public static final fun folderEntries (Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lkotlinx/io/files/FileSystem;)Ljava/util/List;
+	public static synthetic fun folderEntries$default (Lkotlinx/io/files/Path;Lio/github/yuroyami/archivekodec/io/FolderArchiveOptions;Lkotlinx/io/files/FileSystem;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class io/github/yuroyami/archivekodec/io/FolderLinks : java/lang/Enum {
+	public static final field FOLLOW Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public static final field FOLLOW_OUTSIDE Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public static final field RECORD Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public static final field SKIP Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/io/FolderLinks;
+	public static fun values ()[Lio/github/yuroyami/archivekodec/io/FolderLinks;
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/io/ProgressSink {

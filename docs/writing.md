@@ -12,7 +12,11 @@ cannot change it. Configure one with `FileSpec(name, data) { ... }` or `spec.cop
 and with `FileSpec.Builder(name, data).build()` from Java.
 
 No writer makes a name safe for a file system. Each one keeps names, duplicates and member
-order as given, and leaves the mapping from file system names to you.
+order as given, and leaves the mapping from file system names to you, except
+[`archive`](#archive-a-folder), which names the entries of a folder for you.
+
+To add or remove members of an existing ZIP without writing it again, see
+[Edit a ZIP in place](#edit-a-zip-in-place).
 
 ## EntrySpec
 
@@ -188,6 +192,78 @@ FileOutputStream("backup.zip").buffered().use { out ->
   `java.util.zip.ZipFile` and `ZipReader` read it. `java.util.zip.ZipInputStream` and other
   readers that only read forward cannot tell where its data ends, so deflate the files for
   them.
+
+### Edit a ZIP in place
+
+`ZipEditor` adds and removes members of an existing archive without rewriting the members it
+keeps. It reads through a `RandomAccessSource` and writes through a `RandomAccessSink` over the
+same bytes, such as a file opened twice with `archivekodec-io`:
+
+```kotlin
+val source = FileRandomAccessSource(path)
+val sink = try { FileRandomAccessSink(path, truncate = false) } catch (e: Throwable) { source.close(); throw e }
+try {
+    ZipEditor.append(source, sink, listOf(EntrySpec.file("notes.txt", notes)))
+    ZipEditor.delete(source, sink, listOf("old/log.txt"), compact = true)
+} finally {
+    sink.close()
+    source.close()
+}
+val smaller = ZipEditor.delete(zipBytes, listOf("big.bin"))  // or on a ByteArray
+```
+
+- `append` writes the new entries where the central directory began, as `ZipStreamWriter`
+  writes them, then the old directory records, the new ones and new end records. The members
+  before it are not read or touched.
+- `delete` writes the directory again without the removed records. Their data stays in the
+  file, unreachable, unless `compact = true`: then the members after them move down and their
+  offsets follow. A compacting delete cannot be undone half way, so copy the archive first
+  when that matters. A failed `append`, or a failed `delete` without compaction, writes the
+  old directory back and cuts the file to its old size.
+- Kept members' records are copied byte for byte: names, comments, extra fields, ZIP64
+  fields, data descriptors and encryption (ZipCrypto, WinZip AES, strong encryption). The
+  archive comment and a self-extracting prefix stay. ZIP64 end records are written when the
+  count, size or offset of the directory needs them.
+- Split and spanned archives, an encrypted central directory and an `append` of a name the
+  archive already holds are refused before anything is written. A central directory digital
+  signature is dropped, since it no longer matches.
+- The sink must support `truncate` whenever the archive shrinks: `ByteArrayRandomAccessSink`
+  and `FileRandomAccessSink` do.
+
+Archives edited this way pass `unzip -t`, `zipinfo` and `7z t`, whether they came from
+ArchiveKodec, `java.util.zip`, Info-ZIP `zip` (with descriptors, ZIP64 or ZipCrypto) or 7-Zip
+(with AES).
+
+## Archive a folder
+
+`archive` in `archivekodec-io` is the mirror of [`extract`](files.md#extract-entries): it
+walks a folder and writes it to a file as ZIP, TAR, cpio, 7z, ISO 9660 or SquashFS, reading
+each file as it writes it.
+
+```kotlin
+archive(Path("site"), Path("site.tar.gz"), ArchiveFormat.TAR,
+    FolderArchiveOptions { compression = Codecs.GZIP },
+    progress = { done, total -> bar.update(done, total) })
+```
+
+- Entries are named by their path below the folder, with `/`, in sorted order, a folder before
+  its contents, so the same folder gives the same bytes on every run.
+- kotlinx-io gives a file's type and size and nothing else, so entries carry no mode, owner or
+  times. Set them in `customize`, which also chooses a ZIP method per file.
+- Symbolic links are stored as links with a relative target by default
+  (`FolderLinks.RECORD`), and a link that leads out of the folder, or nowhere, is refused with
+  `ArchivePathException`, the check `extract` makes with `PathGuard.resolveLink`.
+  `FOLLOW_OUTSIDE` archives what such links point to, `FOLLOW` follows every link, and `SKIP`
+  leaves links out. Hard links become separate files; devices, FIFOs and sockets are left out.
+- TAR and cpio can be compressed whole with any streaming `Encoder` (`.tar.gz`, `.tar.xz`,
+  `.tar.zst`). The output file is deleted when archiving fails or is cancelled, and an output
+  file inside the folder is left out.
+- 7z, ISO 9660 and SquashFS are written with their writers' default settings, through the
+  umbrella's `Codecs.REGISTRY` unless `writeOptions` names a registry, and cannot take a
+  `compression`. For other settings pass `folderEntries(folder)` to `SevenZipWriter`,
+  `IsoWriter` or `SquashfsWriter` with a `FileRandomAccessSink`.
+- Other formats throw `ArchiveUnsupportedException`; `folderEntries(folder)` returns the same
+  entries for any writer that takes `EntrySpec`s.
 
 ## TAR
 

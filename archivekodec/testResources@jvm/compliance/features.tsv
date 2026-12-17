@@ -112,6 +112,8 @@ zip	write-zip64	Write ZIP64 when sizes or counts need it
 zip	write-methods	Write Deflate64, bzip2, LZMA, zstd, xz and PPMd members through a codec registry
 zip	zstd-method-20	Read zstd members under the deprecated method 20
 zip	write-entries	Write EntrySpecs: files, directories and symbolic links, strict about dropped metadata
+zip	append	Append entries in place: new members after the last one and a new central directory, the others untouched
+zip	delete	Delete entries in place: the central directory rewritten, data left or compacted
 tar	ustar	Read v7 and ustar, with the pathname prefix
 tar	gnu-long-names	GNU long names and long link names
 tar	pax	pax x and g records
