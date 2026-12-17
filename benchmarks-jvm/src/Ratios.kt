@@ -29,7 +29,7 @@ import java.util.concurrent.Executors
 // arraydecode, streamencode or streamdecode) succeeds in a child JVM, and reports it in MiB,
 // or -1 when even the largest fails. Variants: default, level=N (LevelOptions, for a codec with
 // Encoder.levels), linked (LZ4 linked blocks), session (the codec's EncoderSession fed 64 KiB
-// writes) and records=N (one encode per N-byte record).
+// writes), session-level=N (the same with LevelOptions) and records=N (one encode per N-byte record).
 // Every encode is decoded again and compared with its input. Sizes do not depend on timing,
 // so jobs run on RATIOS_THREADS threads (default 2).
 
@@ -98,9 +98,11 @@ private fun encodeJob(name: String, variant: String, input: File, output: File, 
         variant.startsWith("level=") -> codec.compress(data, LevelOptions(variant.removePrefix("level=").toInt()))
         variant.startsWith("zopfli=") -> codec.compress(data, DeflateOptions { iterations = variant.removePrefix("zopfli=").toInt() })
         variant == "linked" -> codec.compress(data, Lz4Options { linkedBlocks = true })
-        variant == "session" -> {
+        variant == "session" || variant.startsWith("session-level=") -> {
             val out = ByteArrayOutputStream()
-            val session = codec.encoder(ByteSink { bytes, offset, length -> out.write(bytes, offset, length) })
+            val sink = ByteSink { bytes, offset, length -> out.write(bytes, offset, length) }
+            val session = if (variant == "session") codec.encoder(sink)
+            else codec.encoder(sink, LevelOptions(variant.removePrefix("session-level=").toInt()))
             for (start in data.indices step 65536) session.write(data, start, minOf(65536, data.size - start))
             session.finish()
             out.toByteArray()

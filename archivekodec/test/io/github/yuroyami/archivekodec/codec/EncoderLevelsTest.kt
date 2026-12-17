@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.checksum.Crc64
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
@@ -44,7 +45,7 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
         assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4, CodecId.LZMA, CodecId.LZMA2,
-            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.PPMD), levelled)
+            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.PPMD, CodecId.BROTLI), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
@@ -63,6 +64,9 @@ class EncoderLevelsTest {
         }
         for (level in 1..9) {
             assertContentEquals(Codecs.BZIP2.compress(data, Bzip2Options { this.level = level }), Codecs.BZIP2.compress(data, LevelOptions(level)))
+        }
+        for (level in 0..11) {
+            assertContentEquals(Codecs.BROTLI.compress(data, BrotliOptions { quality = level }), Codecs.BROTLI.compress(data, LevelOptions(level)))
         }
     }
 
@@ -246,7 +250,19 @@ class EncoderLevelsTest {
             "zstd 20" to "430262ecf85e3560",
             "zstd 21" to "430262ecf85e3560",
             "zstd 22" to "430262ecf85e3560",
-            "brotli default" to "c85b2039b20026a1",
+            "brotli default" to "375b456315f2b0c2",
+            "brotli 0" to "86a3316480ac1a8c",
+            "brotli 1" to "375b456315f2b0c2",
+            "brotli 2" to "4ab80c5959006052",
+            "brotli 3" to "cc6a94b94f6a651c",
+            "brotli 4" to "76a232dd3fabf329",
+            "brotli 5" to "eaf59e1291e72c5b",
+            "brotli 6" to "a996c73468049b9e",
+            "brotli 7" to "7acd1fc9b1935597",
+            "brotli 8" to "16bdb83201ca059d",
+            "brotli 9" to "ddda922a53b5bb08",
+            "brotli 10" to "9a3feb0c79d081d5",
+            "brotli 11" to "c6dfe8cb4cad474f",
             "ppmd default" to "3f290a22fb610bde",
             "ppmd 1" to "baafe4074ea4cfa0",
             "ppmd 2" to "481f7bb3a2c44bea",

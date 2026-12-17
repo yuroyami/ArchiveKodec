@@ -245,8 +245,9 @@ class StreamingCodecTest {
             // Below 1 MiB the session holds the input; past it, the model is the largest.
             Triple(Codecs.PPMD, null, input),
             Triple(Codecs.PPMD, null, data(1_300_000, 14)),
-            // Past two meta-blocks, so matches reach back across them.
-            Triple(Codecs.BROTLI, null, data(2_500_000, 15)),
+            // Past several 512 KiB pieces. A brotli session takes window 22 where compress fits the
+            // window to the input; the default quality, 1, has no other use for the size.
+            Triple(Codecs.BROTLI, io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions { window = 22 }, data(2_500_000, 15)),
         )
         for ((codec, options, bytes) in cases) {
             val expected = if (options == null) codec.compress(bytes) else codec.compress(bytes, options)
@@ -256,9 +257,11 @@ class StreamingCodecTest {
             }
             assertContentEquals(expected, encode(codec, bytes, bytes.size, options), "${codec.id} whole")
         }
-        for (empty in listOf(Codecs.LZW, Codecs.COMPRESS, Codecs.LZOP, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.SNAPPY_FRAMED, Codecs.PPMD, Codecs.BROTLI)) {
+        for (empty in listOf(Codecs.LZW, Codecs.COMPRESS, Codecs.LZOP, Codecs.PACKBITS, Codecs.PALMDOC, Codecs.SNAPPY_FRAMED, Codecs.PPMD)) {
             assertContentEquals(empty.compress(ByteArray(0)), encode(empty, ByteArray(0), 1), empty.id.toString())
         }
+        assertContentEquals(Codecs.BROTLI.compress(ByteArray(0), io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions { window = 22 }),
+            encode(Codecs.BROTLI, ByteArray(0), 1), "brotli")
         // PackBits breaks runs at its 64 KiB pieces, so only its decoding matches. PDF's variant
         // ends with the length byte 128, which the PDF decode stops at.
         assertContentEquals(runs, Codecs.PACKBITS.decompress(encode(Codecs.PACKBITS, runs, 3000)))

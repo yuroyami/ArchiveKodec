@@ -76,6 +76,7 @@ def zstd_label(n):
 
 def tool(label, command, kind="stream"):
     """A reference setting: `command` gets the input path appended and writes the stream to stdout.
+    kind "pipe": the command reads the input on stdin instead, as from a pipe.
     kind "zip": the command gets the zip path then the input path, and the size is the member's."""
     return {"label": label, "command": command, "kind": kind}
 
@@ -188,10 +189,16 @@ CODECS = {
                                                              "-m0=PPMd", f"-mx={n}"], "7z")) for n in range(1, 10)],
         "archive": "7z",
     },
+    # Sessions do not know the size, as the tool on a pipe, and take window 22.
     "brotli": {
-        "variants": ["default"],
+        "variants": ["default"] + [f"level={n}" for n in range(0, 12)] + ["session"]
+                    + [f"session-level={n}" for n in range(0, 12)],
         "pairs": [("default", tool("brotli -q 11 (default)", ["brotli", "-c", "-q", "11"])),
-                  ("default", tool("brotli -q 5", ["brotli", "-c", "-q", "5"]))],
+                  ("default", "brotli -q 1")]
+                 + [(f"level={n}", tool(f"brotli -q {n}", ["brotli", "-c", "-q", str(n)])) for n in range(0, 11)]
+                 + [("level=11", "brotli -q 11 (default)"), ("session", "brotli -q 1 -w 22 on a pipe")]
+                 + [(f"session-level={n}", tool(f"brotli -q {n} -w 22 on a pipe", ["brotli", "-c", "-q", str(n), "-w", "22"],
+                                                "pipe")) for n in range(0, 12)],
         "decode": ["brotli", "-dc"],
     },
     "snappy": {"variants": ["default"], "pairs": [("default", None)]},
@@ -255,8 +262,12 @@ def member_size(kind, path):
 
 def run_tool(setting, source, output, reuse=False):
     if reuse and output.is_file() and output.stat().st_size > 0:
-        return member_size(setting["kind"], output) if setting["kind"] != "stream" else output.stat().st_size
+        return member_size(setting["kind"], output) if setting["kind"] not in ("stream", "pipe") else output.stat().st_size
     output.unlink(missing_ok=True)
+    if setting["kind"] == "pipe":
+        with open(source, "rb") as stream_in, open(output, "wb") as stream:
+            subprocess.run(setting["command"], stdin=stream_in, stdout=stream, check=True)
+        return output.stat().st_size
     if setting["kind"] != "stream":
         subprocess.run(setting["command"] + [str(output), str(source)], check=True)
         return member_size(setting["kind"], output)

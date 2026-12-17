@@ -62,7 +62,7 @@ class GoldenEncoderTest {
             "compress" to "19855:a70f405d",
             "lzop" to "19633:5461e93d",
             "zstd" to "13931:6891a4ce",
-            "brotli" to "13470:a86d79d7",
+            "brotli" to "14778:aacd71f1",
             "ppmd" to "10837:7c4253e0",
             "gzip" to "13480:76b025f2",
             "zlib" to "13468:b130765",

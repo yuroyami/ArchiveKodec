@@ -18,7 +18,8 @@ public interface Encoder {
     /**
      * The compression levels this encoder takes as [LevelOptions], numbered as its reference
      * tool numbers them, or null if it has none. DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to
-     * 9, LZ4 1 to 12, LZMA, LZMA2, xz and lzip 0 to 9, and zstd -7 to 22.
+     * 9, LZ4 1 to 12, LZMA, LZMA2, xz and lzip 0 to 9, zstd -7 to 22, PPMd 1 to 9 and brotli 0
+     * to 11.
      */
     public val levels: IntRange? get() = null
 
@@ -35,8 +36,9 @@ public interface Encoder {
      * [io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions] and LZ4 takes
      * [io.github.yuroyami.archivekodec.codec.lz4.Lz4Options], bzip2 takes
      * [io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options], LZW takes
-     * [io.github.yuroyami.archivekodec.codec.lzw.LzwOptions] and PackBits takes
-     * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions]. Every encoder with [levels]
+     * [io.github.yuroyami.archivekodec.codec.lzw.LzwOptions], PackBits takes
+     * [io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions] and brotli takes
+     * [io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions]. Every encoder with [levels]
      * also takes [LevelOptions]. The default rejects all options.
      *
      * @throws IllegalArgumentException if this codec does not take [options]' class or a setting.

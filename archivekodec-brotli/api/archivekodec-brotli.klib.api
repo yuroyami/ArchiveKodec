@@ -6,6 +6,42 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-brotli>
+final class io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions : io.github.yuroyami.archivekodec.codec/CodecOptions { // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions|null[0]
+    final val quality // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.quality|{}quality[0]
+        final fun <get-quality>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.quality.<get-quality>|<get-quality>(){}[0]
+    final val window // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.window|{}window[0]
+        final fun <get-window>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.window.<get-window>|<get-window>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions.Builder,kotlin.Unit>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.<init>|<init>(){}[0]
+
+        final var quality // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.quality|{}quality[0]
+            final fun <get-quality>(): kotlin/Int // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.quality.<get-quality>|<get-quality>(){}[0]
+            final fun <set-quality>(kotlin/Int) // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.quality.<set-quality>|<set-quality>(kotlin.Int){}[0]
+        final var window // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.window|{}window[0]
+            final fun <get-window>(): kotlin/Int? // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.window.<get-window>|<get-window>(){}[0]
+            final fun <set-window>(kotlin/Int?) // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.window.<set-window>|<set-window>(kotlin.Int?){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+        final val QUALITIES // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.QUALITIES|{}QUALITIES[0]
+            final fun <get-QUALITIES>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.QUALITIES.<get-QUALITIES>|<get-QUALITIES>(){}[0]
+        final val WINDOWS // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.WINDOWS|{}WINDOWS[0]
+            final fun <get-WINDOWS>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.WINDOWS.<get-WINDOWS>|<get-WINDOWS>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions // io.github.yuroyami.archivekodec.codec.brotli/BrotliOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec|null[0]
     final val decoding // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decoding|{}decoding[0]
         final fun <get-decoding>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decoding.<get-decoding>|<get-decoding>(){}[0]

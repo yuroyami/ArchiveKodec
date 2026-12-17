@@ -71,11 +71,22 @@ match 19 for inputs up to that size.
 MiB of model memory, cutting off old contexts from level 7; `order`, `memoryMiB` and `restore`
 override the level. Like 7-Zip it shrinks the memory for inputs under a sixteenth of it, and each
 level writes the same number of bytes as `7z a -tzip -mm=PPMd -mx=N` on the Canterbury Corpus.
+`BrotliOptions` sets brotli's `quality`, 0 to 11, and `window`, the window bits from 10 to 24.
+Each quality is a port of brotli 1.1.0's: `compress` gives the same bytes as `brotli -q N` on a
+file, the window shrunk to the input as the tool does unless `window` is set, and a session the
+same bytes as `brotli -q N -w 22` on a pipe, however the input is split into writes. Quality 0
+and 1 compress fragments with a hash table, 2 to 9 use hash chains, the static dictionary and,
+from 5, literal context modeling, and 10 and 11 a binary tree with a shortest-path parser and
+the reference's block splitting and histogram clustering. Without options the encoder uses
+quality 1 (brotli's own default is 11). A session at window 22 holds an 8 MiB ring buffer and
+the quality's match finder, up to 32 MiB at quality 9 and 32 MiB more (8 bytes per window byte)
+at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the JVM.
 
 ```kotlin
 val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })
 val smaller = Codecs.ZSTD.compress(bytes, ZstdOptions { level = 19 })
 val modelled = Codecs.PPMD.compress(bytes, PpmdOptions { level = 9 })
+val web = Codecs.BROTLI.compress(bytes, BrotliOptions { quality = 11 })
 ```
 
 ```kotlin
@@ -92,7 +103,8 @@ output is within a few bytes of zlib's at the same level.
 
 `LevelOptions(level)` asks any encoder for a level by the reference tool's numbering, so a loop
 over a registry needs no options class per codec. `Encoder.levels` is the range an encoder takes
-(0 to 12 for DEFLATE, zlib and gzip, 0 to 9 for LZMA, LZMA2, xz and lzip, 1 to 9 for bzip2, 1 to 12 for LZ4) or null for one without levels, which
+(0 to 12 for DEFLATE, zlib and gzip, 0 to 9 for LZMA, LZMA2, xz and lzip, 1 to 9 for bzip2, 1 to 12 for LZ4,
+-7 to 22 for zstd, 1 to 9 for PPMd, 0 to 11 for brotli) or null for one without levels, which
 rejects `LevelOptions`; a level outside the range throws `IllegalArgumentException`.
 `LevelOptions(9)` gives the same bytes as `DeflateOptions { level = 9 }`.
 
@@ -473,7 +485,7 @@ From the code:
 | bzip2 | One block of level × 100,000 bytes and about 26 bytes per block byte to sort and code it, 23 MB at level 9 | One block and its table, which `maxDecoderMemory` caps |
 | LZMA, LZMA2, xz, lzip | Match chains of 4 bytes per dictionary byte (32 MiB at most) and 512 KiB of heads; the dictionary is the input size rounded up, at most 8 MiB; a session encodes 2 MiB blocks (xz) or members (lzip) | The dictionary, or the declared size of a `.lzma` stream if smaller: at most 8 MiB for this library's streams |
 | zstd | Match chains of 4 bytes per window byte (32 MiB at most); the window is the input up to 8 MiB, then 8 MiB | The frame's window: at most 8 MiB for this library's frames |
-| brotli | 4 bytes per input byte of match chains; a 4 MiB window | (whole input) |
+| brotli | Without options (quality 1), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | (whole input) |
 | PPMd | A model of 1 MiB per 64 KiB of input, from 1 to 16 MiB | (whole input) |
 | LZ4 | 256 KiB of hash table; blocks up to 4 MiB; a session encodes 4 MiB frames | One block, at most 4 MiB (8 MiB in a legacy frame), and 64 KiB of history |
 | lzop | 64 KiB of hash heads; 256 KiB blocks | One block, at most 64 MiB |

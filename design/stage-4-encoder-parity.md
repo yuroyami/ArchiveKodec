@@ -279,6 +279,38 @@ times the input, var.H to the smallest 2^i (i from 16) of at least 16 times the 
 3. **Done when** var.I at every level is within 1% of `7z a -tzip -mm=PPMd -mx=N` and var.H within
    1% of `7z a -m0=PPMd -mx=N` on Canterbury, both decode with 7-Zip, and the golden table holds.
 
+### Step 8 in detail: close
+
+Issue #154 also lists items the steps above left out: xz's multi-block output and its filters on
+write, and zstd's long-distance matching with the target on Silesia. They land here, before the
+defaults move, so the defaults move once.
+
+1. **xz filters on write.** `LzmaOptions.filters`, a list of `XzFilter` applied before LZMA2 in
+   the order given (at most three, as the format allows): `Delta(distance)` 1 to 256 and the
+   branch filters `X86`, `PowerPc`, `Ia64`, `Arm`, `ArmThumb`, `Sparc` and `Arm64`, each with a
+   start offset, ported from liblzma's `simple/*.c` (public domain), the encoders of the
+   decoders in `Bcj.kt`. xz and 7z (Stage 6) take them; LZMA, LZMA2 and lzip reject a filter.
+   Done when `xz -d` decodes every filter's output and `--x86 -6` on an x86-64 binary is within
+   1% of `xz --x86 -6`.
+2. **xz blocks.** `LzmaOptions.blockSize` (`xz --block-size`): the input is cut into blocks of
+   that size, each with the sizes in its header and LZMA2 reset at its start, so blocks decode
+   on their own (Stage 5's parallel module splits on them). Null keeps one block.
+3. **zstd long-distance matching.** `ZstdOptions.longDistance` (`zstd --long`, window 2^27):
+   the LDM of `zstd_ldm.c` (a gear rolling hash, buckets of 4, a minimum match of 64, its hash
+   rate from the window) feeding the level's parser as zstd does, so frames name the large
+   window. Done when `--long` at levels 1, 3, 9 and 19 is within 1% of `zstd --long -N` on
+   Silesia.
+4. **Silesia.** `compression-ratios.py --corpus silesia` over every codec and level, the
+   targets written for Silesia as for Canterbury, and `docs/compression.md` regenerated from it.
+   zstd within 1% of `zstd -N` at each level on Silesia as well; a level that is not is
+   recorded with its gap.
+5. **Defaults.** The no-options default of each encoder becomes its reference tool's default:
+   xz, LZMA, LZMA2 and lzip preset 6, brotli quality 11, PPMd level 5 (7-Zip's), and the rest
+   as they are (DEFLATE 6, zstd 3, bzip2 9, LZ4 1). The golden table and the ratio targets move
+   with them, and `CHANGELOG.md` says so, since output changes.
+6. **Speed baseline and sizes.** The smoke baseline is re-recorded on all four platforms once,
+   with the new defaults, and each module's size is checked against D5.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
@@ -314,6 +346,28 @@ times the input, var.H to the smallest 2^i (i from 16) of at least 16 times the 
   baseline: those blocks now carry Huffman literals and, at 1 KiB, FSE tables, the same layout
   `zstd -3` gives them (checked block by block), where the old encoder wrote raw literals. The
   baseline is re-recorded once, in step 8, after every encoder of this stage has landed.
+- Step 5 (brotli) is done. The encoder ports brotli 1.1.0's, quality by quality, with
+  `BrotliOptions` (`quality` 0 to 11, `window` 10 to 24) and `LevelOptions`; the old
+  single-chain encoder is gone, so the default without options is now quality 1 through the
+  port (it was 1.004 of `brotli -q 1`; it is the same bytes now). Canterbury, in bytes, each the
+  same bytes as `brotli -q N` file by file: 0 856,194, 1 736,300, 2 663,603, 3 663,968,
+  4 634,667, 5 565,444, 6 555,299, 7 548,742, 8 545,625, 9 543,522, 10 506,916, 11 490,664. A
+  session is the tool on a pipe at window 22 (no size hint; qualities 0 and 1 in 512 KiB reads):
+  the same bytes as `brotli -q N -w 22` from stdin at every quality and any write size, and as
+  `cat f | brotli -q N` on Canterbury, whose files are under the default window; flushes match
+  the library's `BROTLI_OPERATION_FLUSH` from quality 2 (0 and 1 compress the buffered piece,
+  where the library compresses each call's input). Encoding Canterbury in one cold JVM against
+  the C tool: 0.1 s against 0.04 s at qualities 0 and 1, 0.35 to 0.64 s against 0.06 to 0.30 s
+  at 2 to 9, 4.7 s against 2.1 s at 10 and 9.5 s against 5.0 s at 11. The costs that decide
+  between choices are doubles, with `float` steps rounded as C's: `FastLog2` of values from 256
+  is a port of the log2 of ARM's optimized-routines (MIT) in the fused multiply-add build that
+  glibc ships for x86-64, the libm the tool links, with the fused steps emulated exactly in
+  `Double`. It matches glibc on every integer from 256 to 2^25; a correctly rounded log2
+  differs from it in the last bit on some of them, which changed a clustering decision on
+  `kennedy.xls` at quality 10. The golden
+  table holds on the JVM and Kotlin/JS. D5: the `archivekodec-brotli` jar is 348,291 bytes,
+  against 113,142 at Stage 3 (3.08 times), past the rule's twice; the move of qualities 2 to 11
+  to `archivekodec-brotli-encoder` is not made yet.
 - Step 6 (DEFLATE) is done. Levels 10 to 12 port libdeflate 1.26's near-optimal parser and the
   Zopfli mode ports Zopfli 1.0.3 (`DeflateOptions.iterations`). On the Canterbury Corpus, gzip
   levels 10, 11 and 12 are 678,290, 675,102 and 674,452 bytes and `zopfli=15` 669,501: each is

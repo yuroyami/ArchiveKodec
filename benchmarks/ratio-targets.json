@@ -1,13 +1,113 @@
 {
   "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by scripts/compression-ratios.py --corpus canterbury --write-targets; see design/stage-4-encoder-parity.md, D3.",
   "targets": {
+    "brotli default / brotli -q 1": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
     "brotli default / brotli -q 11 (default)": {
       "goal": 1.02,
-      "allowed": 1.505
+      "allowed": 1.501
     },
-    "brotli default / brotli -q 5": {
+    "brotli level=0 / brotli -q 0": {
       "goal": 1.02,
-      "allowed": 1.306
+      "allowed": 1.02
+    },
+    "brotli level=1 / brotli -q 1": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=10 / brotli -q 10": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=11 / brotli -q 11 (default)": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=2 / brotli -q 2": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=3 / brotli -q 3": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=4 / brotli -q 4": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=5 / brotli -q 5": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=6 / brotli -q 6": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=7 / brotli -q 7": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=8 / brotli -q 8": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli level=9 / brotli -q 9": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session / brotli -q 1 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=0 / brotli -q 0 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=1 / brotli -q 1 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=10 / brotli -q 10 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=11 / brotli -q 11 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=2 / brotli -q 2 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=3 / brotli -q 3 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=4 / brotli -q 4 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=5 / brotli -q 5 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=6 / brotli -q 6 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=7 / brotli -q 7 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=8 / brotli -q 8 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
+    },
+    "brotli session-level=9 / brotli -q 9 -w 22 on a pipe": {
+      "goal": 1.02,
+      "allowed": 1.02
     },
     "bzip2 default / bzip2 -9 (default)": {
       "goal": 1.01,

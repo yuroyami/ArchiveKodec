@@ -54,6 +54,14 @@
   1% of `zstd -N` (zstd 1.5.5); the default, level 3, went from 1.575 of `zstd -3` to 1.000.
   Above 2 MiB of input the default frame declares a 2 MiB window, as `zstd -3` does; no level
   declares more than 8 MiB.
+- Added: `BrotliOptions` (`quality` 0 to 11 and `window`, 10 to 24) and `LevelOptions` for the
+  brotli encoder, which is now a port of the brotli 1.1.0 encoder: the fragment compressors of
+  qualities 0 and 1, the hashers, static dictionary, block splitting and context modeling of 2
+  to 9, and the binary tree, shortest-path parser and histogram clustering of 10 and 11. On the
+  Canterbury Corpus `compress` gives the same bytes as `brotli -q N` at every quality, and a
+  session the same bytes as `brotli -q N -w 22` on a pipe. Without options the encoder uses
+  quality 1, which replaces the earlier single-chain encoder (1.004 of `brotli -q 1` before, the
+  same bytes now); sessions flush as brotli's `BROTLI_OPERATION_FLUSH` does.
 - Added: LZ4 levels 3 to 12 (`Lz4Options { level = N }`), LZ4HC's hash-chain parser (3 to 9)
   and optimal parser (10 to 12), each within 1% of `lz4 -N` on the Canterbury Corpus. Level 1,
   the default, is unchanged.
