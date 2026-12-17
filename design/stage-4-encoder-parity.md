@@ -368,6 +368,11 @@ defaults move, so the defaults move once.
   table holds on the JVM and Kotlin/JS. D5: the `archivekodec-brotli` jar is 348,291 bytes,
   against 113,142 at Stage 3 (3.08 times), past the rule's twice; the move of qualities 2 to 11
   to `archivekodec-brotli-encoder` is not made yet.
+- Step 8, items 1 and 2 (xz filters and blocks) are done. `LzmaOptions.filters` takes up to
+  three `XzFilter`s (delta and the seven branch filters the reader decodes, with start offsets)
+  and `blockSize` cuts xz output into independent blocks, one-shot and streamed. `xz -d` decodes
+  every filter and block layout (`XzFiltersInteropTest`); `--x86 -6` on bash, gcc and python3 is
+  0.999 of `xz --x86 -6`.
 - Step 6 (DEFLATE) is done. Levels 10 to 12 port libdeflate 1.26's near-optimal parser and the
   Zopfli mode ports Zopfli 1.0.3 (`DeflateOptions.iterations`). On the Canterbury Corpus, gzip
   levels 10, 11 and 12 are 678,290, 675,102 and 674,452 bytes and `zopfli=15` 669,501: each is

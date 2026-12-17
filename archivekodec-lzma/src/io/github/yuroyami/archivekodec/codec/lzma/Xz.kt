@@ -436,47 +436,102 @@ internal object Xz {
 
     private val BCJ_NAMES = listOf("x86", "PowerPC", "IA-64", "ARM", "ARM-Thumb", "SPARC", "ARM64", "RISC-V")
 
-    /** One stream, one block with an LZMA2 filter and a CRC-64 check, as `xz` writes by default. */
-    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT): ByteArray {
+    /**
+     * One stream with a CRC-64 check, as `xz` writes by default: one block of everything, or
+     * blocks of [blockSize] bytes when it is above 0, each with [filters] before LZMA2.
+     */
+    fun compress(data: ByteArray, preset: LzmaPreset = LzmaPreset.DEFAULT, filters: List<XzFilter> = emptyList(), blockSize: Int = 0): ByteArray {
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         fun u32(v: Long) { for (i in 0 until 4) out.append((v ushr (8 * i)).toByte()) }
         val flags = byteArrayOf(0, CHECK_CRC64.toByte())
         out.append(MAGIC); out.append(flags); u32(Crc32.of(flags))
 
         // Empty input gets no block at all, as xz writes it.
-        var compressed = -1
-        if (data.isNotEmpty()) {
-            val dictionary = writerDictionarySize(data.size, preset)
-            val header = byteArrayOf(2, 0, FILTER_LZMA2.toByte(), 1, lzma2DictionaryBits(dictionary).toByte(), 0, 0, 0)
-            out.append(header); u32(Crc32.of(header))
-            val dataStart = out.size
-            Lzma2.encode(data, dictionary, out, preset = preset)
-            compressed = out.size - dataStart
-            while ((out.size - dataStart) % 4 != 0) out.append(0)
-            val check = Crc64.of(data)
-            for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
+        val records = ArrayList<LongArray>()
+        val step = if (blockSize > 0) blockSize else maxOf(1, data.size)
+        var at = 0
+        while (at < data.size) {
+            val end = minOf(data.size, at + step)
+            records += writeBlock(if (at == 0 && end == data.size) data else data.copyOfRange(at, end), preset, filters, out)
+            at = end
         }
-
-        // The index is a few bytes; it is built apart so its CRC needs no copy of the output.
-        val index = ByteArrayBuilder(16)
-        fun varint(v: Long) { var x = v; while (x >= 0x80) { index.append((x or 0x80).toByte()); x = x ushr 7 }; index.append(x.toByte()) }
-        val indexStart = out.size
-        index.append(0)
-        if (compressed < 0) varint(0) else { varint(1); varint(12L + compressed + 8); varint(data.size.toLong()) }
-        while (index.size % 4 != 0) index.append(0)
-        val indexBytes = index.takeByteArray()
-        out.append(indexBytes)
-        u32(Crc32.of(indexBytes))
-        val backward = byteArrayOf(0, 0, 0, 0, 0, CHECK_CRC64.toByte())
-        val backwardSize = (out.size - indexStart) / 4 - 1
-        for (i in 0 until 4) backward[i] = (backwardSize ushr (8 * i)).toByte()
-        u32(Crc32.of(backward)); out.append(backward)
-        out.append('Y'.code.toByte()); out.append('Z'.code.toByte())
+        out.append(indexAndFooter(records))
         return out.takeByteArray()
     }
 
+    /** The block header's filter flags: [filters], then LZMA2 with [dictionary]; padded, with its CRC-32. */
+    private fun blockHeader(filters: List<XzFilter>, dictionary: Int): ByteArray {
+        val fields = ByteArrayBuilder(32)
+        fields.append(0); fields.append(filters.size.toByte())
+        for (filter in filters) when (filter) {
+            is XzFilter.Delta -> { fields.append(FILTER_DELTA.toByte()); fields.append(1); fields.append((filter.distance - 1).toByte()) }
+            is XzFilter.Branch -> {
+                fields.append(filter.architecture.id.toByte())
+                if (filter.startOffset == 0) fields.append(0) else {
+                    fields.append(4)
+                    for (i in 0 until 4) fields.append((filter.startOffset ushr (8 * i)).toByte())
+                }
+            }
+        }
+        fields.append(FILTER_LZMA2.toByte()); fields.append(1); fields.append(lzma2DictionaryBits(dictionary).toByte())
+        while ((fields.size + 4) % 4 != 0) fields.append(0)
+        val header = fields.takeByteArray()
+        header[0] = ((header.size + 4) / 4 - 1).toByte()
+        return header + ByteArray(4) { (Crc32.of(header) ushr (8 * it)).toByte() }
+    }
+
+    /** Append one block of [data] to [out]; its index record (unpadded size, uncompressed size). */
+    private fun writeBlock(data: ByteArray, preset: LzmaPreset, filters: List<XzFilter>, out: ByteArrayBuilder): LongArray {
+        val dictionary = writerDictionarySize(data.size, preset)
+        val header = blockHeader(filters, dictionary)
+        out.append(header)
+        var filtered = data
+        if (filters.isNotEmpty()) {
+            filtered = data.copyOf()
+            for (filter in filters) when (filter) {
+                is XzFilter.Delta -> for (i in filtered.size - 1 downTo filter.distance) filtered[i] = (filtered[i] - filtered[i - filter.distance]).toByte()
+                is XzFilter.Branch -> branchEncode(filter.architecture, filtered, filter.startOffset)
+            }
+        }
+        val dataStart = out.size
+        Lzma2.encode(filtered, dictionary, out, preset = preset)
+        val compressed = out.size - dataStart
+        while ((out.size - dataStart) % 4 != 0) out.append(0)
+        val check = Crc64.of(data)
+        for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
+        return longArrayOf(header.size.toLong() + compressed + 8, data.size.toLong())
+    }
+
+    private fun branchEncode(architecture: BranchArchitecture, block: ByteArray, start: Int) {
+        when (architecture) {
+            BranchArchitecture.X86 -> Bcj.x86Encode(block, start)
+            BranchArchitecture.POWER_PC -> Bcj.powerPcEncode(block, start)
+            BranchArchitecture.IA64 -> Bcj.ia64Encode(block, start)
+            BranchArchitecture.ARM -> Bcj.armEncode(block, start)
+            BranchArchitecture.ARM_THUMB -> Bcj.armThumbEncode(block, start)
+            BranchArchitecture.SPARC -> Bcj.sparcEncode(block, start)
+            BranchArchitecture.ARM64 -> Bcj.arm64Encode(block, start)
+        }
+    }
+
+    /** The index of [records], its CRC-32, and the stream footer. */
+    private fun indexAndFooter(records: List<LongArray>): ByteArray {
+        val index = ByteArrayBuilder(16 + records.size * 8)
+        fun varint(v: Long) { var x = v; while (x >= 0x80) { index.append((x or 0x80).toByte()); x = x ushr 7 }; index.append(x.toByte()) }
+        index.append(0)
+        varint(records.size.toLong())
+        for (record in records) { varint(record[0]); varint(record[1]) }
+        while (index.size % 4 != 0) index.append(0)
+        val indexBytes = index.takeByteArray()
+        val backward = byteArrayOf(0, 0, 0, 0, 0, CHECK_CRC64.toByte())
+        val backwardSize = (indexBytes.size + 4) / 4 - 1
+        for (i in 0 until 4) backward[i] = (backwardSize ushr (8 * i)).toByte()
+        fun le32(v: Long) = ByteArray(4) { (v ushr (8 * it)).toByte() }
+        return indexBytes + le32(Crc32.of(indexBytes)) + le32(Crc32.of(backward)) + backward + byteArrayOf('Y'.code.toByte(), 'Z'.code.toByte())
+    }
+
     /**
-     * Streaming xz: input is cut into blocks of [BLOCK] bytes, each compressed and written with
+     * Streaming xz: input is cut into blocks of [BLOCK] bytes (or the block size given), each compressed and written with
      * its CRC-64 as soon as it is full, and the index and footer follow at [EncoderSession.finish].
      * Memory stays near one block. Each block starts a fresh dictionary, which costs a little
      * compression against one block of everything, as `xz -T` does too.
@@ -484,8 +539,10 @@ internal object Xz {
     internal class EncoderSession(
         private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
         private val preset: LzmaPreset = LzmaPreset.DEFAULT,
+        private val filters: List<XzFilter> = emptyList(),
+        blockSize: Int = 0,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
-        private val block = ByteArray(BLOCK)
+        private val block = ByteArray(if (blockSize > 0) blockSize else BLOCK)
         private var size = 0
         private val records = ArrayList<LongArray>()
         private var finished = false
@@ -523,35 +580,15 @@ internal object Xz {
             if (finished) return
             finished = true
             if (size > 0) emit()
-            val index = ByteArrayBuilder(64)
-            index.append(0)
-            fun varint(v: Long) { var x = v; while (x >= 0x80) { index.append((x or 0x80).toByte()); x = x ushr 7 }; index.append(x.toByte()) }
-            varint(records.size.toLong())
-            for (record in records) { varint(record[0]); varint(record[1]) }
-            while (index.size % 4 != 0) index.append(0)
-            val indexBytes = index.takeByteArray()
-            val backward = byteArrayOf(0, 0, 0, 0, 0, CHECK_CRC64.toByte())
-            val backwardSize = (indexBytes.size + 4) / 4 - 1
-            for (i in 0 until 4) backward[i] = (backwardSize ushr (8 * i)).toByte()
-            val tail = indexBytes + le32(Crc32.of(indexBytes)) + le32(Crc32.of(backward)) + backward + byteArrayOf('Y'.code.toByte(), 'Z'.code.toByte())
+            val tail = indexAndFooter(records)
             sink.write(tail, 0, tail.size)
         }
 
         private fun emit() {
-            val data = block.copyOf(size)
-            val dictionary = writerDictionarySize(data.size, preset)
-            val header = byteArrayOf(2, 0, FILTER_LZMA2.toByte(), 1, lzma2DictionaryBits(dictionary).toByte(), 0, 0, 0)
-            val out = ByteArrayBuilder(maxOf(64, data.size / 3))
-            out.append(header); out.append(le32(Crc32.of(header)))
-            val dataStart = out.size
-            Lzma2.encode(data, dictionary, out, preset = preset)
-            val compressed = out.size - dataStart
-            while ((out.size - dataStart) % 4 != 0) out.append(0)
-            val check = Crc64.of(data)
-            for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
+            val out = ByteArrayBuilder(maxOf(64, size / 3))
+            records.add(writeBlock(block.copyOf(size), preset, filters, out))
             val bytes = out.takeByteArray()
             sink.write(bytes, 0, bytes.size)
-            records.add(longArrayOf(12L + compressed + 8, data.size.toLong()))
             size = 0
         }
 

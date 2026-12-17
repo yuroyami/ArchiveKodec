@@ -38,6 +38,12 @@
   smaller than before (xz 1.151 of `xz -6` before, 1.122 now; `LzmaOptions()` gives 1.006).
 - Changed: LZMA2 keeps the state across chunks, as liblzma does, and resets it only after a
   chunk stored uncompressed.
+- Added: xz filters and blocks on write: `LzmaOptions.filters` (`XzFilter.Delta`,
+  `XzFilter.Branch` for x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC and ARM64) and
+  `LzmaOptions.blockSize`, as `xz --x86` and `xz --block-size`. The branch filters gain public
+  encoders in `Bcj`.
+- Changed: CRC-32C uses `java.util.zip.CRC32C` where the runtime has it (Java 9 and later,
+  Android 8 and later), and the table CRCs on the other platforms read 16 bytes a step.
 - Added: DEFLATE levels 10 to 12 (libdeflate's near-optimal parser, the same bytes as
   `libdeflate-gzip -10` to `-12`) and a Zopfli mode, `DeflateOptions.iterations` (the same bytes
   as `zopfli --iN`), for DEFLATE, zlib, gzip and ZIP entries. `LevelOptions` takes 0 to 12 for

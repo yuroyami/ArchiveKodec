@@ -14,13 +14,18 @@ Checksums run in pure Kotlin on the JVM, where `java.util.zip` has intrinsics.
 
 ### D1. The native reference
 
-`benchmarks/native/bench.c` links the system's libraries (zlib, libdeflate, libzstd, liblz4,
-liblzma, libbz2, libbrotli; PPMd and LZO from the 7-Zip and lzo2 packages where present) and
-times the same operations on the same inputs as the Kotlin harness: decode and encode at the
-levels both sides have, best of N runs of CPU time, single thread. It is built with `cc -O2`
-by `benchmarks/native.py`, which then runs the Kotlin harnesses (`--profile full`, Silesia and
-Canterbury) and writes `docs/speed.md`: per codec, operation and platform, MB/s and the ratio
-to native, with the library versions and the machine.
+`benchmarks/native/bench.c` links the system's libraries (zlib, libzstd, liblzma, libbrotli,
+liblz4, libbz2, libsnappy) and times one codec at one level on one input: encode and decode,
+single thread, CPU time, warm-up then the best of N samples, the same procedure as the Kotlin
+harness. It writes the stream it encoded, and the Kotlin side's `speed` suite
+(`benchmarks/run.py --suite speed`) decodes that same stream and encodes at the same level, so
+both sides do the same work on the same bytes. `benchmarks/native.py` builds the bench with
+`cc -O2`, runs both halves on each corpus (the Canterbury Corpus concatenated, with `--profile
+full` the large Canterbury files, and Silesia when `ARCHIVEKODEC_SILESIA` points at it, as for
+the corpus tests), and writes `docs/speed.md`: per corpus and operation, native's MB/s and ours
+per platform with the ratio, the library versions and the machine. Rows over D2 are marked and
+carry their reason from `benchmarks/speed-reasons.json`. PPMd and LZO have no system library
+with a buffer API and are left out.
 
 ### D2. The bar
 
@@ -53,8 +58,10 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
 ## Plan
 
 1. **Native harness and report** (M): D1, and a first `docs/speed.md` that ranks the gaps.
-2. **JVM checksums** (S): CRC-32 and Adler-32 through `java.util.zip`, CRC-32C through a
-   multi-release jar (Java 9+ `java.util.zip.CRC32C`), slicing-by-16 on the other platforms.
+2. **JVM checksums** (S): CRC-32 and Adler-32 through `java.util.zip` (already so), CRC-32C
+   through `java.util.zip.CRC32C` where the runtime has it, found by reflection once, which
+   keeps the jar Java 8 compatible without a multi-release jar; slicing-by-16 on the other
+   platforms.
 3. **Shared decoder work** (L): D3, applied codec by codec, each with its before and after.
 4. **zstd** (L): decode first (sequence decoding with the 64-bit buffer, literal streams decoded
    four at a time, `copyInto` matches), then encode (the match finders' inner loops).
@@ -69,3 +76,10 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
 9. **Accelerator modules** (L): D4, each passing the pure path's parity and limit tests.
 10. **Close**: `docs/speed.md` regenerated, every row within D2 or explained, the smoke baseline
     re-recorded.
+
+## Progress
+
+- Steps 1 and 2 are in place: `bench.c`, `native.py` and the `speed` suite run end to end
+  (checked on the JVM with zstd, LZ4, xz and CRC-32), CRC-32C goes through the JDK, and the
+  table CRCs read 16 bytes a step. First JVM ratios on Canterbury, native's MB/s over ours:
+  zstd decode 7 to 10, LZ4 decode 6, xz decode 2, zstd -3 encode 4.5, LZ4 -1 encode 2.2.

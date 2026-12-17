@@ -21,7 +21,11 @@ import io.github.yuroyami.archivekodec.codec.checkedLevel
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The preset of [options]: [LzmaOptions], or [LevelOptions], by xz's levels or else [lzip]'s. */
-internal fun Encoder.lzmaPreset(options: CodecOptions, lzip: Boolean = false): LzmaPreset {
+internal fun Encoder.lzmaPreset(options: CodecOptions, lzip: Boolean = false, xz: Boolean = false): LzmaPreset {
+    if (!xz && options is LzmaOptions) {
+        require(options.filters.isEmpty()) { "$id cannot carry xz filters; only xz takes LzmaOptions.filters" }
+        require(options.blockSize == 0) { "$id has no blocks; only xz takes LzmaOptions.blockSize" }
+    }
     val level = when (options) {
         is LzmaOptions -> if (options.extreme) return LzmaPreset.of(options.level, extreme = true) else options.level
         is LevelOptions -> checkedLevel(options)
@@ -87,9 +91,15 @@ internal object XzEncoding : Encoder {
     override val id: CodecId = CodecId.XZ
     override val levels: IntRange get() = LzmaOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = Xz.compress(data)
-    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Xz.compress(data, lzmaPreset(options))
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
+        val lzma = options as? LzmaOptions
+        return Xz.compress(data, lzmaPreset(options, xz = true), lzma?.filters.orEmpty(), lzma?.blockSize ?: 0)
+    }
     override fun encoder(sink: ByteSink): EncoderSession = Xz.EncoderSession(sink)
-    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Xz.EncoderSession(sink, lzmaPreset(options))
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
+        val lzma = options as? LzmaOptions
+        return Xz.EncoderSession(sink, lzmaPreset(options, xz = true), lzma?.filters.orEmpty(), lzma?.blockSize ?: 0)
+    }
 }
 
 @InternalArchiveKodecApi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding {

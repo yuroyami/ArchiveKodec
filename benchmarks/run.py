@@ -404,9 +404,10 @@ def rerun_slow(kotlin, environment, slow, report, baseline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=("smoke", "full"), default="smoke")
-    parser.add_argument("--suite", choices=("codecs", "corpora", "crypto"), default="codecs",
+    parser.add_argument("--suite", choices=("codecs", "corpora", "crypto", "speed"), default="codecs",
                         help="codecs (the default, with the committed baseline), corpora (Canterbury, small entries and "
-                             "consumer streams, no baseline) or crypto (encryption costs, no baseline)")
+                             "consumer streams, no baseline), crypto (encryption costs, no baseline) or speed (the "
+                             "Kotlin half of docs/speed.md; run it through benchmarks/native.py)")
     parser.add_argument("--check", action="store_true", help="Compare smoke results with the committed baseline")
     parser.add_argument("--record-baseline", action="store_true", help="Deliberately replace the smoke baseline")
     parser.add_argument("--platforms", default=None,
@@ -423,7 +424,7 @@ def main():
         parser.error("Baseline checks and updates require the smoke profile")
     if args.check and args.record_baseline:
         parser.error("Checking and replacing the baseline are separate operations")
-    defaults = {"codecs": PLATFORMS, "corpora": CORPORA_PLATFORMS, "crypto": CRYPTO_PLATFORMS}[args.suite]
+    defaults = {"codecs": PLATFORMS, "corpora": CORPORA_PLATFORMS, "crypto": CRYPTO_PLATFORMS, "speed": PLATFORMS}[args.suite]
     targets = defaults if args.platforms is None or args.suite == "crypto" else tuple(args.platforms.split(","))
     if not targets or not set(targets) <= set(PLATFORMS):
         parser.error(f"--platforms takes any of {', '.join(PLATFORMS)}")
@@ -458,6 +459,14 @@ def main():
         args.output.write_text(json.dumps(report, indent=2) + "\n")
         print(f"Saved {len(results)} measurements to {args.output}")
         print_corpora(report)
+        return
+    if args.suite == "speed":
+        report["suite"] = "speed"
+        if not results or any(not math.isfinite(row["mb_per_second"]) or row["mb_per_second"] <= 0 for row in results):
+            raise ValueError("Missing or invalid speed measurements")
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
+        print(f"Saved {len(results)} measurements to {args.output}")
         return
     if args.suite == "crypto":
         report["suite"] = "crypto"

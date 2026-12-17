@@ -62,6 +62,11 @@ xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast pa
 binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
 Corpus. Without options these encoders use level 3, which keeps their earlier speed;
 `LzmaOptions()` is `xz -6`, and needs 8 bytes of memory per byte of its dictionary to encode.
+For xz, `filters` applies up to three
+`XzFilter`s before LZMA2, as `xz --x86 --lzma2` does: `Delta(distance)` and `Branch` for x86,
+PowerPC, IA-64, ARM, ARM-Thumb, SPARC and ARM64, with an optional start offset; `blockSize`
+cuts the input into blocks that decode on their own, as `xz --block-size`. On x86-64 programs
+`--x86` at level 6 comes within 0.2% of `xz --x86 -6`. The other LZMA codecs reject both.
 `ZstdOptions` sets zstd's `level`, -7 to 22 (the negative levels are `zstd --fast=N`): each
 picks its strategy, window and tables from the input's size as `zstd -N` does, from a hash
 table up to a binary tree with an optimal parser, and is within 1% of `zstd -N` on the
@@ -84,6 +89,7 @@ at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the J
 
 ```kotlin
 val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })
+val program = Codecs.XZ.compress(executable, LzmaOptions { filters = listOf(XzFilter.Branch(BranchArchitecture.X86)) })
 val smaller = Codecs.ZSTD.compress(bytes, ZstdOptions { level = 19 })
 val modelled = Codecs.PPMD.compress(bytes, PpmdOptions { level = 9 })
 val web = Codecs.BROTLI.compress(bytes, BrotliOptions { quality = 11 })

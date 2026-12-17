@@ -35,7 +35,7 @@ internal expect fun readFile(path: String): ByteArray?
 internal fun profile(): String = environment("BENCHMARK_PROFILE") ?: "smoke"
 internal expect fun runtime(): String
 internal expect fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case>
-/** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora` or `crypto`. */
+/** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora`, `crypto` or `speed`. */
 internal fun suite(): String = environment("BENCHMARK_SUITE") ?: "codecs"
 /** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; empty runs all. */
 internal fun only(): String = environment("BENCHMARK_ONLY") ?: ""
@@ -56,8 +56,9 @@ fun runBenchmarks(platform: String) {
     when (suite()) {
         "codecs" -> runCodecBenchmarks(platform, profile)
         "corpora" -> runCorporaBenchmarks(platform, profile)
+        "speed" -> runSpeedBenchmarks(platform, profile)
         "crypto" -> runCryptoBenchmarks(platform, profile)
-        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs, corpora or crypto")
+        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs, corpora, crypto or speed")
     }
 }
 

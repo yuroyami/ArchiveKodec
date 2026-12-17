@@ -4,8 +4,8 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 /**
  * The x86 branch-call-jump filter, as the LZMA SDK's `Bra86.c` defines it for 7z and xz:
- * E8/E9 call and jump targets were made absolute when encoding, and are made relative
- * again here. The last four bytes of a stream are never converted.
+ * E8/E9 call and jump targets are made absolute when encoding and relative again when
+ * decoding. The last four bytes of a stream are never converted.
  */
 @InternalArchiveKodecApi public object Bcj {
     private val ALLOWED = booleanArrayOf(true, true, true, false, true, false, false, false)
@@ -14,7 +14,12 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     private fun isMsByte(b: Int): Boolean = ((b + 1) and 0xFE) == 0
 
     /** Decode [data] in place, as one stream whose first byte sits at [start]. */
-    public fun x86Decode(data: ByteArray, start: Int = 0) {
+    public fun x86Decode(data: ByteArray, start: Int = 0): Unit = x86(data, start, false)
+
+    /** Encode [data] in place (relative targets made absolute), as one stream whose first byte sits at [start]. */
+    public fun x86Encode(data: ByteArray, start: Int = 0): Unit = x86(data, start, true)
+
+    private fun x86(data: ByteArray, start: Int, encoding: Boolean) {
         val size = data.size
         if (size < 5) return
         val ip = 5 + start
@@ -46,7 +51,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
                     (data[position + 2].toInt() and 0xFF shl 8) or (data[position + 1].toInt() and 0xFF)
                 var destination: Int
                 while (true) {
-                    destination = source - (ip + position)
+                    destination = if (encoding) source + (ip + position) else source - (ip + position)
                     if (previousMask == 0) break
                     val index = BIT_NUMBER[previousMask] * 8
                     val b = (destination ushr (24 - index)) and 0xFF
@@ -65,8 +70,9 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         }
     }
 
-    // The other branch filters, as xz and 7z define them. Each converts absolute branch targets
-    // back to relative ones, with [start] the stream position of data[0]; bytes after the last
+    // The other branch filters, as xz and 7z define them (liblzma's simple/*.c). Each decoder
+    // converts absolute branch targets back to relative ones and each encoder the reverse,
+    // with [start] the stream position of data[0]; bytes after the last
     // whole instruction are left alone.
 
     private fun le32(d: ByteArray, i: Int) = (d[i].toInt() and 0xFF) or ((d[i + 1].toInt() and 0xFF) shl 8) or
@@ -80,12 +86,17 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     // streaming caller keeps the bytes from there for the next piece.
 
     /** ARM: BL instructions, little-endian, condition "always". */
-    public fun armDecode(d: ByteArray, start: Int = 0): Int {
+    public fun armDecode(d: ByteArray, start: Int = 0): Int = arm(d, start, false)
+
+    /** The encoder of [armDecode]. */
+    public fun armEncode(d: ByteArray, start: Int = 0): Int = arm(d, start, true)
+
+    private fun arm(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if (d[i + 3].toInt() and 0xFF == 0xEB) {
                 val src = (((d[i + 2].toInt() and 0xFF) shl 16) or ((d[i + 1].toInt() and 0xFF) shl 8) or (d[i].toInt() and 0xFF)) shl 2
-                val dest = (src - (start + i + 8)) ushr 2
+                val dest = (if (encoding) src + (start + i + 8) else src - (start + i + 8)) ushr 2
                 d[i + 2] = (dest ushr 16).toByte(); d[i + 1] = (dest ushr 8).toByte(); d[i] = dest.toByte()
             }
             i += 4
@@ -94,13 +105,18 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     }
 
     /** ARM-Thumb: the two halves of a BL pair. */
-    public fun armThumbDecode(d: ByteArray, start: Int = 0): Int {
+    public fun armThumbDecode(d: ByteArray, start: Int = 0): Int = armThumb(d, start, false)
+
+    /** The encoder of [armThumbDecode]. */
+    public fun armThumbEncode(d: ByteArray, start: Int = 0): Int = armThumb(d, start, true)
+
+    private fun armThumb(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if (d[i + 1].toInt() and 0xF8 == 0xF0 && d[i + 3].toInt() and 0xF8 == 0xF8) {
                 val src = ((((d[i + 1].toInt() and 7) shl 19) or ((d[i].toInt() and 0xFF) shl 11) or
                     ((d[i + 3].toInt() and 7) shl 8) or (d[i + 2].toInt() and 0xFF)) shl 1)
-                val dest = (src - (start + i + 4)) ushr 1
+                val dest = (if (encoding) src + (start + i + 4) else src - (start + i + 4)) ushr 1
                 d[i + 1] = (0xF0 or ((dest ushr 19) and 7)).toByte()
                 d[i] = (dest ushr 11).toByte()
                 d[i + 3] = (0xF8 or ((dest ushr 8) and 7)).toByte()
@@ -113,18 +129,23 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     }
 
     /** ARM64: BL and ADRP instructions. */
-    public fun arm64Decode(d: ByteArray, start: Int = 0): Int {
+    public fun arm64Decode(d: ByteArray, start: Int = 0): Int = arm64(d, start, false)
+
+    /** The encoder of [arm64Decode]. */
+    public fun arm64Encode(d: ByteArray, start: Int = 0): Int = arm64(d, start, true)
+
+    private fun arm64(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 4 <= d.size) {
             val pc = start + i
             var instr = le32(d, i)
             if (instr ushr 26 == 0x25) {
-                instr = 0x94000000.toInt() or ((instr - (pc ushr 2)) and 0x03FFFFFF)
+                instr = 0x94000000.toInt() or ((if (encoding) instr + (pc ushr 2) else instr - (pc ushr 2)) and 0x03FFFFFF)
                 putLe32(d, i, instr)
             } else if (instr and 0x9F000000.toInt() == 0x90000000.toInt()) {
                 val src = ((instr ushr 29) and 3) or ((instr ushr 3) and 0x001FFFFC)
                 if ((src + 0x00020000) and 0x001C0000 == 0) {
-                    val dest = src - (pc ushr 12)
+                    val dest = if (encoding) src + (pc ushr 12) else src - (pc ushr 12)
                     instr = instr and 0x9000001F.toInt()
                     instr = instr or ((dest and 3) shl 29)
                     instr = instr or ((dest and 0x0003FFFC) shl 3)
@@ -138,13 +159,18 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     }
 
     /** PowerPC: big-endian `bl` instructions. */
-    public fun powerPcDecode(d: ByteArray, start: Int = 0): Int {
+    public fun powerPcDecode(d: ByteArray, start: Int = 0): Int = powerPc(d, start, false)
+
+    /** The encoder of [powerPcDecode]. */
+    public fun powerPcEncode(d: ByteArray, start: Int = 0): Int = powerPc(d, start, true)
+
+    private fun powerPc(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 4 <= d.size) {
             if ((d[i].toInt() and 0xFF) ushr 2 == 0x12 && d[i + 3].toInt() and 3 == 1) {
                 val src = (((d[i].toInt() and 3) shl 24) or ((d[i + 1].toInt() and 0xFF) shl 16) or
                     ((d[i + 2].toInt() and 0xFF) shl 8) or (d[i + 3].toInt() and 0xFC))
-                val dest = src - (start + i)
+                val dest = if (encoding) src + (start + i) else src - (start + i)
                 d[i] = (0x48 or ((dest ushr 24) and 3)).toByte()
                 d[i + 1] = (dest ushr 16).toByte()
                 d[i + 2] = (dest ushr 8).toByte()
@@ -156,13 +182,18 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     }
 
     /** SPARC: `call` instructions. */
-    public fun sparcDecode(d: ByteArray, start: Int = 0): Int {
+    public fun sparcDecode(d: ByteArray, start: Int = 0): Int = sparc(d, start, false)
+
+    /** The encoder of [sparcDecode]. */
+    public fun sparcEncode(d: ByteArray, start: Int = 0): Int = sparc(d, start, true)
+
+    private fun sparc(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 4 <= d.size) {
             val b0 = d[i].toInt() and 0xFF
             val b1 = d[i + 1].toInt() and 0xFF
             if ((b0 == 0x40 && b1 and 0xC0 == 0) || (b0 == 0x7F && b1 and 0xC0 == 0xC0)) {
-                var dest = ((be32(d, i) shl 2) - (start + i)) ushr 2
+                var dest = (if (encoding) (be32(d, i) shl 2) + (start + i) else (be32(d, i) shl 2) - (start + i)) ushr 2
                 dest = (((0 - ((dest ushr 22) and 1)) shl 22) and 0x3FFFFFFF) or (dest and 0x3FFFFF) or 0x40000000
                 putBe32(d, i, dest)
             }
@@ -174,7 +205,12 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     private val IA64_BRANCH = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 6, 6, 0, 0, 7, 7, 4, 4, 0, 0, 4, 4, 0, 0)
 
     /** IA-64: IP-relative branches in the slots of 16-byte bundles. */
-    public fun ia64Decode(d: ByteArray, start: Int = 0): Int {
+    public fun ia64Decode(d: ByteArray, start: Int = 0): Int = ia64(d, start, false)
+
+    /** The encoder of [ia64Decode]. */
+    public fun ia64Encode(d: ByteArray, start: Int = 0): Int = ia64(d, start, true)
+
+    private fun ia64(d: ByteArray, start: Int, encoding: Boolean): Int {
         var i = 0
         while (i + 16 <= d.size) {
             val mask = IA64_BRANCH[d[i].toInt() and 0x1F]
@@ -190,7 +226,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
                         var src = ((norm ushr 13) and 0xFFFFF).toInt()
                         src = src or (((norm ushr 36) and 1).toInt() shl 20)
                         src = src shl 4
-                        val dest = (src - (start + i)) ushr 4
+                        val dest = (if (encoding) src + (start + i) else src - (start + i)) ushr 4
                         norm = norm and (0x8FFFFFL shl 13).inv()
                         norm = norm or ((dest.toLong() and 0xFFFFF) shl 13)
                         norm = norm or ((dest.toLong() and 0x100000) shl (36 - 20))

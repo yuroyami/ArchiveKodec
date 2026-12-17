@@ -15,7 +15,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | bzip2 | Any level, concatenated streams, randomized blocks, CRC checks | Levels 1 to 9 (`Bzip2Options`) |
 | LZMA (`.lzma`) | Known size or end marker | Greedy and lazy parser, no end marker |
 | LZMA2 (raw chunks) | Yes | LZMA chunks, stored when incompressible |
-| xz | CRC-32, CRC-64 and SHA-256 checks, delta and branch filters (x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64; RISC-V refused), the index, concatenated streams | One LZMA2 block with CRC-64 |
+| xz | CRC-32, CRC-64 and SHA-256 checks, delta and branch filters (x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64; RISC-V refused), the index, concatenated streams | LZMA2 with CRC-64, in one block or blocks of a given size, after up to three delta and branch filters (all those it reads but RISC-V) |
 | Unix compress (`.Z`) | LZW with 10- to 16-bit codes; 9-bit streams are refused | 16-bit codes, block mode |
 | lzop (`.lzo`) | LZO1X blocks, Adler-32 and CRC-32 checks; filters and multi-part files are refused | Greedy LZO1X, 256 KiB blocks, Adler-32 |
 | lzip (`.lz`, version 1) | Concatenated members, CRC-32 and size trailers | One member with an end marker |

@@ -2,21 +2,39 @@ package io.github.yuroyami.archivekodec.checksum
 
 import io.github.yuroyami.archivekodec.util.readI32Le
 
-/** Shared slicing-by-eight implementation for the reflected 32-bit CRC polynomials. */
+/**
+ * Shared slicing-by-16 implementation for the reflected 32-bit CRC polynomials: 16 tables of 256
+ * entries (16 KiB), four 32-bit reads per step.
+ */
 internal class Crc32Tables(polynomial: Int) {
-    private val tables = Array(8) { IntArray(256) }
+    private val t0 = IntArray(256)
+    private val t1 = IntArray(256)
+    private val t2 = IntArray(256)
+    private val t3 = IntArray(256)
+    private val t4 = IntArray(256)
+    private val t5 = IntArray(256)
+    private val t6 = IntArray(256)
+    private val t7 = IntArray(256)
+    private val t8 = IntArray(256)
+    private val t9 = IntArray(256)
+    private val t10 = IntArray(256)
+    private val t11 = IntArray(256)
+    private val t12 = IntArray(256)
+    private val t13 = IntArray(256)
+    private val t14 = IntArray(256)
+    private val t15 = IntArray(256)
 
     init {
-        val first = tables[0]
-        for (n in first.indices) {
+        val tables = arrayOf(t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15)
+        for (n in 0 until 256) {
             var c = n
             repeat(8) { c = if (c and 1 != 0) polynomial xor (c ushr 1) else c ushr 1 }
-            first[n] = c
+            t0[n] = c
         }
-        for (n in first.indices) {
-            var c = first[n]
-            for (slice in 1 until 8) {
-                c = (c ushr 8) xor first[c and 0xFF]
+        for (n in 0 until 256) {
+            var c = t0[n]
+            for (slice in 1 until 16) {
+                c = (c ushr 8) xor t0[c and 0xFF]
                 tables[slice][n] = c
             }
         }
@@ -26,18 +44,19 @@ internal class Crc32Tables(polynomial: Int) {
     fun update(data: ByteArray, offset: Int, end: Int, initial: Int): Int {
         var c = initial
         var i = offset
-        while (end - i >= 8) {
+        while (end - i >= 16) {
             val a = c xor readI32Le(data, i)
             val b = readI32Le(data, i + 4)
-            c = tables[7][a and 0xFF] xor tables[6][(a ushr 8) and 0xFF] xor
-                tables[5][(a ushr 16) and 0xFF] xor tables[4][a ushr 24] xor
-                tables[3][b and 0xFF] xor tables[2][(b ushr 8) and 0xFF] xor
-                tables[1][(b ushr 16) and 0xFF] xor tables[0][b ushr 24]
-            i += 8
+            val d = readI32Le(data, i + 8)
+            val e = readI32Le(data, i + 12)
+            c = t15[a and 0xFF] xor t14[(a ushr 8) and 0xFF] xor t13[(a ushr 16) and 0xFF] xor t12[a ushr 24] xor
+                t11[b and 0xFF] xor t10[(b ushr 8) and 0xFF] xor t9[(b ushr 16) and 0xFF] xor t8[b ushr 24] xor
+                t7[d and 0xFF] xor t6[(d ushr 8) and 0xFF] xor t5[(d ushr 16) and 0xFF] xor t4[d ushr 24] xor
+                t3[e and 0xFF] xor t2[(e ushr 8) and 0xFF] xor t1[(e ushr 16) and 0xFF] xor t0[e ushr 24]
+            i += 16
         }
-        val first = tables[0]
         while (i < end) {
-            c = (c ushr 8) xor first[(c xor data[i].toInt()) and 0xFF]
+            c = (c ushr 8) xor t0[(c xor data[i].toInt()) and 0xFF]
             i++
         }
         return c

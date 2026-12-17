@@ -2,18 +2,46 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/Bcj {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;
 	public final fun arm64Decode ([BI)I
 	public static synthetic fun arm64Decode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun arm64Encode ([BI)I
+	public static synthetic fun arm64Encode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun armDecode ([BI)I
 	public static synthetic fun armDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun armEncode ([BI)I
+	public static synthetic fun armEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun armThumbDecode ([BI)I
 	public static synthetic fun armThumbDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun armThumbEncode ([BI)I
+	public static synthetic fun armThumbEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun ia64Decode ([BI)I
 	public static synthetic fun ia64Decode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun ia64Encode ([BI)I
+	public static synthetic fun ia64Encode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun powerPcDecode ([BI)I
 	public static synthetic fun powerPcDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun powerPcEncode ([BI)I
+	public static synthetic fun powerPcEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun sparcDecode ([BI)I
 	public static synthetic fun sparcDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun sparcEncode ([BI)I
+	public static synthetic fun sparcEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun x86Decode ([BI)V
 	public static synthetic fun x86Decode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)V
+	public final fun x86Encode ([BI)V
+	public static synthetic fun x86Encode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture : java/lang/Enum {
+	public static final field ARM Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field ARM64 Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field ARM_THUMB Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field IA64 Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field POWER_PC Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field SPARC Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field X86 Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public final fun getAlignment ()I
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static fun values ()[Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 }
 
 public abstract class io/github/yuroyami/archivekodec/codec/lzma/FilterSink : io/github/yuroyami/archivekodec/codec/ByteSink {
@@ -106,7 +134,9 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions : io/g
 	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
 	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBlockSize ()I
 	public final fun getExtreme ()Z
+	public final fun getFilters ()Ljava/util/List;
 	public final fun getLevel ()I
 	public fun hashCode ()I
 	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
@@ -117,9 +147,13 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions : io/g
 public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaOptions$Builder {
 	public fun <init> ()V
 	public final fun build ()Lio/github/yuroyami/archivekodec/codec/lzma/LzmaOptions;
+	public final fun getBlockSize ()I
 	public final fun getExtreme ()Z
+	public final fun getFilters ()Ljava/util/List;
 	public final fun getLevel ()I
+	public final fun setBlockSize (I)V
 	public final fun setExtreme (Z)V
+	public final fun setFilters (Ljava/util/List;)V
 	public final fun setLevel (I)V
 }
 
@@ -148,5 +182,26 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/githu
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public abstract class io/github/yuroyami/archivekodec/codec/lzma/XzFilter {
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzma/XzFilter$Branch : io/github/yuroyami/archivekodec/codec/lzma/XzFilter {
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;I)V
+	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArchitecture ()Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public final fun getStartOffset ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/lzma/XzFilter$Delta : io/github/yuroyami/archivekodec/codec/lzma/XzFilter {
+	public fun <init> (I)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDistance ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
