@@ -2,6 +2,16 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `RpmWriter` writes binary RPM packages (design/stage-6-symmetry.md, step 13d) from a
+  `RpmWriter.Package` (name, epoch, version, release, architecture, OS, summary, description,
+  license, group, URL, build time and host when given, requires, provides and conflicts) and
+  `EntrySpec` lists, laid out as rpmbuild 4.18 writes them: the lead, the signature header (the
+  main header's SHA-256 and SHA-1, the MD5 of header and payload, sizes), the main header with
+  region tags, the file list sorted by path (SHA-256 digests, modes, owner names, times, link
+  targets, device numbers, inodes shared by hard links) and the `rpmlib()` requirements, and a
+  newc payload compressed with gzip (the default), bzip2, xz or zstd, or stored, with its
+  SHA-256. No clock is read and nothing is signed. `rpm -K --nosignature`, `rpm -qp`,
+  `rpm -qlvp` and `rpm2cpio | cpio -idm` (rpm 4.18.2) check, list and extract every compression.
 - Added: `LhaWriter` writes LHA archives (design/stage-6-symmetry.md, step 13c) from
   `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, as LHa for UNIX writes them: `-lh5-`
   (the default), `-lh6-` and `-lh7-` members from a new LZ77 and static Huffman encoder written

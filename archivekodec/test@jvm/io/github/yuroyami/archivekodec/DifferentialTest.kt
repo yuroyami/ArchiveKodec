@@ -8,6 +8,7 @@ import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
+import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
 import io.github.yuroyami.archivekodec.archive.xar.XarWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
@@ -269,6 +270,9 @@ class DifferentialTest {
             "lha lh5" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
             "lha lh7 level 1" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriter.Options { method = LhaWriter.LH7; headerLevel = 1 }) },
             "lha lh6 level 0" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriter.Options { method = LhaWriter.LH6; headerLevel = 0 }) },
+            "rpm gzip" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "rpm xz" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.XZ }) },
+            "rpm zstd" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.ZSTD; level = 3 }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
                 SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
@@ -323,6 +327,8 @@ class DifferentialTest {
             listOf(bsdtar, case("7z", "7z x -bd -y -o{dir} {in} -x![TOC].xml", known = if (it == "xar xz") "7-Zip 23.01 has no xz in XAR" else null))
         } + listOf("lha lh5", "lha lh7 level 1", "lha lh6 level 0").associateWith {
             listOf(script("lhasa", "lha", "cd {dir} && lha xq {in}"), bsdtar, case("7z", "7z x -bd -y -o{dir} {in}"))
+        } + listOf("rpm gzip", "rpm xz", "rpm zstd").associateWith {
+            listOf(script("rpm2cpio", "rpm2cpio", "cd {dir} && rpm2cpio {in} | cpio -idm --quiet"), bsdtar)
         } + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to listOf(
                 case("unsquashfs", "unsquashfs -f -no-xattrs -d {dir} {in}"),

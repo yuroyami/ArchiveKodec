@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  The RPM package reader for ArchiveKodec: lead, signature and header, with the cpio payload compressed by gzip, bzip2, xz, LZMA or zstd, stripped cpio for large files, and file digest checks. kotlin-stdlib only.
+  The RPM package reader and writer for ArchiveKodec: lead, signature and header, with the cpio payload compressed by gzip, bzip2, xz, LZMA (read) or zstd, stripped cpio for large files (read), and file digests. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

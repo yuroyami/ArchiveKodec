@@ -21,3 +21,132 @@ public final class io/github/yuroyami/archivekodec/archive/rpm/RpmReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/rpm/RpmReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter;
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;)[B
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;)[B
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;)J
+	public static final fun writeEntries (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
+	public static synthetic fun writeEntries$default (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static synthetic fun writeEntries$default (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Dependency {
+	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;)V
+	public fun <init> (Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRelation ()Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public final fun getVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun getLevel ()Ljava/lang/Integer;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun getLevel ()Ljava/lang/Integer;
+	public final fun setCompression (Lio/github/yuroyami/archivekodec/codec/CodecId;)V
+	public final fun setLevel (Ljava/lang/Integer;)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Options;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package$Companion;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public final fun getArchitecture ()Ljava/lang/String;
+	public final fun getBuildHost ()Ljava/lang/String;
+	public final fun getBuildTime ()Ljava/lang/Long;
+	public final fun getConflicts ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEpoch ()Ljava/lang/Integer;
+	public final fun getGroup ()Ljava/lang/String;
+	public final fun getLicense ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOs ()Ljava/lang/String;
+	public final fun getProvides ()Ljava/util/List;
+	public final fun getRelease ()Ljava/lang/String;
+	public final fun getRequires ()Ljava/util/List;
+	public final fun getSummary ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public static final fun invoke (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package$Builder {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public final fun getArchitecture ()Ljava/lang/String;
+	public final fun getBuildHost ()Ljava/lang/String;
+	public final fun getBuildTime ()Ljava/lang/Long;
+	public final fun getConflicts ()Ljava/util/List;
+	public final fun getDescription ()Ljava/lang/String;
+	public final fun getEpoch ()Ljava/lang/Integer;
+	public final fun getGroup ()Ljava/lang/String;
+	public final fun getLicense ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getOs ()Ljava/lang/String;
+	public final fun getProvides ()Ljava/util/List;
+	public final fun getRelease ()Ljava/lang/String;
+	public final fun getRequires ()Ljava/util/List;
+	public final fun getSummary ()Ljava/lang/String;
+	public final fun getUrl ()Ljava/lang/String;
+	public final fun getVersion ()Ljava/lang/String;
+	public final fun setArchitecture (Ljava/lang/String;)V
+	public final fun setBuildHost (Ljava/lang/String;)V
+	public final fun setBuildTime (Ljava/lang/Long;)V
+	public final fun setConflicts (Ljava/util/List;)V
+	public final fun setDescription (Ljava/lang/String;)V
+	public final fun setEpoch (Ljava/lang/Integer;)V
+	public final fun setGroup (Ljava/lang/String;)V
+	public final fun setLicense (Ljava/lang/String;)V
+	public final fun setName (Ljava/lang/String;)V
+	public final fun setOs (Ljava/lang/String;)V
+	public final fun setProvides (Ljava/util/List;)V
+	public final fun setRelease (Ljava/lang/String;)V
+	public final fun setRequires (Ljava/util/List;)V
+	public final fun setSummary (Ljava/lang/String;)V
+	public final fun setUrl (Ljava/lang/String;)V
+	public final fun setVersion (Ljava/lang/String;)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package$Companion {
+	public final fun invoke (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package$Companion;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Package;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation : java/lang/Enum {
+	public static final field ANY Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static final field EQUAL Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static final field GREATER Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static final field GREATER_OR_EQUAL Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static final field LESS Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static final field LESS_OR_EQUAL Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+	public static fun values ()[Lio/github/yuroyami/archivekodec/archive/rpm/RpmWriter$Relation;
+}
+

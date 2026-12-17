@@ -194,7 +194,7 @@ packages = ["archive.lha"]
 dir = "archivekodec-rpm"
 pom = "ArchiveKodec RPM"
 jvm = "io.github.yuroyami.archivekodec.rpm"
-description = "The RPM package reader for ArchiveKodec: lead, signature and header, with the cpio payload compressed by gzip, bzip2, xz, LZMA or zstd, stripped cpio for large files, and file digest checks. kotlin-stdlib only."
+description = "The RPM package reader and writer for ArchiveKodec: lead, signature and header, with the cpio payload compressed by gzip, bzip2, xz, LZMA (read) or zstd, stripped cpio for large files (read), and file digests. kotlin-stdlib only."
 depends = ["archive-api", "unix", "flate", "bzip2", "lzma", "zstd"]
 packages = ["archive.rpm"]
 

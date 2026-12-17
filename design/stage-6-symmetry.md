@@ -319,4 +319,12 @@ and D5 (the reference tool reads it in the differential lane).
   at every level, and 7-Zip 23.01 extracts them in the differential lane. A full klib build for
   the ABI dumps found that `truncateAt` (step 12) lacked its `ExperimentalForeignApi` opt-in on
   Apple and Linux; fixed.
-- Left: step 13d to 13f (writers for RPM, HFS+ and DMG) and step 14, close.
+- Step 13d is done: `RpmWriter.writeEntries(package, entries)`, to a `ByteArray` or a `ByteSink`.
+  The layout copies what rpmbuild 4.18.2 writes, dumped tag by tag: region tags 62 and 63 with
+  their trailers, the `C` i18n table, `SOURCERPM` (which marks a binary package), the self
+  provide and the `rpmlib()` requirements, `FILEVERIFYFLAGS` and `FILELANGS`, `PAYLOADDIGEST` and
+  `PAYLOADDIGESTALT`, no compressor tag and empty flags for an uncompressed payload, and newc
+  entries with `./` names, owners 0 and a hard-link set's data on its last member. rpm 4.18.2
+  reports every digest OK and lists and extracts each compression; the differential lane adds
+  `rpm2cpio | cpio` and bsdtar cases.
+- Left: step 13e and 13f (writers for HFS+ and DMG) and step 14, close.

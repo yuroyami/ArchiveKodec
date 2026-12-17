@@ -222,6 +222,7 @@ rpm	stripped-cpio	rpm 4.12's stripped cpio (07070X) for files of 4 GiB or more
 rpm	digests	MD5, SHA-1 and SHA-256 file digests
 rpm	links	Directories, symbolic links, hard links, devices; ghost files left out
 rpm	other-payloads	Payload compressors and formats other than these (drpm)
+rpm	write	Write binary packages: package fields and dependencies, the file list with SHA-256 digests, header and payload digests, gzip, bzip2, xz, zstd or stored cpio payloads
 dmg	chunks	Zero, raw, ADC, zlib, bzip2, LZFSE and LZMA (xz) chunks
 dmg	partitions	Partitions listed as raw images, with their CRC-32
 dmg	hfs	The files of an HFS+ or HFSX partition

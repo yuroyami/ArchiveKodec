@@ -44,7 +44,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [squashfs](#squashfs) | 10 | 0 | 0 |
 | [xar](#xar) | 6 | 0 | 0 |
 | [lha](#lha) | 9 | 1 | 0 |
-| [rpm](#rpm) | 5 | 1 | 0 |
+| [rpm](#rpm) | 6 | 1 | 0 |
 | [dmg](#dmg) | 3 | 1 | 0 |
 | [hfs](#hfs) | 7 | 2 | 0 |
 | [rar](#rar) | 7 | 0 | 0 |
@@ -458,6 +458,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | MD5, SHA-1 and SHA-256 file digests | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.digestsAreChecked`, `RpmReaderTest.everyCompressorReadsTheSamePackage` |
 | Directories, symbolic links, hard links, devices; ghost files left out | Accepted | `RpmInteropTest.everyPayloadReadsAsRpm2cpioExtracts`, `RpmReaderTest.everyCompressorReadsTheSamePackage`, `RpmReaderTest.strippedCpioAndOldFileNames` |
 | Payload compressors and formats other than these (drpm) | Refused | `RpmReaderTest.unknownCompressorsAndPayloadFormatsAreRefused` |
+| Write binary packages: package fields and dependencies, the file list with SHA-256 digests, header and payload digests, gzip, bzip2, xz, zstd or stored cpio payloads | Accepted | `RpmWriterInteropTest.rpmChecksListsAndExtractsWhatTheWriterWrites`, `RpmWriterTest.anEmptyPackageReadsBack`, `RpmWriterTest.eachCompressionReadsBack`, and 1 more |
 
 ## dmg
 
