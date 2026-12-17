@@ -43,7 +43,7 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | ar (GNU, BSD, COFF, GNU thin) | Yes, thin members through an `ExternalMemberResolver` | GNU |
 | cpio (newc, crc, odc, old binary) | Yes | newc, crc and odc |
 | ISO 9660 (Joliet, Rock Ridge) | Multi-extent files, Rock Ridge symbolic links read as their target | No |
-| CAB | Stored, MSZIP and LZX folders, each decoded once | No |
+| CAB | Stored, MSZIP, Quantum and LZX folders, each decoded once | No |
 | WIM | Uncompressed, XPRESS, LZX and LZMS, solid resources (`.esd`, `wimlib-imagex --solid`), deduplicated resources with SHA-1 checks, several images as `1/`, `2/`, alternate data streams as `file:stream` entries | No |
 | SquashFS 4.0 | gzip, LZMA, LZO, xz with any branch filter, LZ4 and zstd, fragments, sparse blocks, symbolic links read as their target, devices and FIFOs listed | No |
 | RAR4 and RAR5 | Stored members of both; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid RAR5 archives, and solid RAR4 archives, which are not yet tested against archives that RAR wrote; CRC checks | No |
@@ -52,7 +52,7 @@ Refused on read:
 
 - ZIP: split archives, PKWARE strong encryption, compressed patched data (bit 5) and masked
   local headers (bit 13).
-- CAB: Quantum folders and files that span cabinets. They are listed, but a read fails.
+- CAB: files that span cabinets. They are listed, but a read fails.
 - WIM: data in other parts of a split WIM. Reparse data (a symbolic link's target) is not exposed.
 - RAR: RAR 1.5 and 2.0 compression, encrypted members, multi-volume members and encrypted headers.
 

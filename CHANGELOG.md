@@ -2,6 +2,10 @@
 
 ## 0.2.1 - unreleased
 
+- Added: the CAB reader reads Quantum folders (windows of 2^10 to 2^21 bytes), written from
+  Matthew Russotto's format description with libmspack's `qtmd.c` read as a description only. It
+  streams through its window, counts that window against `ArchiveLimits.maxDecoderMemory`, and
+  decodes byte for byte as cabextract does.
 - Added: LZ4 dictionaries (`Lz4Dictionary`, `Lz4Options.dictionary`, `FastCodecs.lz4Decoder`),
   with frame dictionary IDs, interoperating with `lz4 -D`; PPMd's freeze restore
   (`PpmdRestore.FREEZE`), after 7-Zip's `Ppmd8.c` with `PPMD8_FREEZE_SUPPORT`; and brotli's large

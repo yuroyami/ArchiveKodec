@@ -33,7 +33,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [ar](#ar) | 5 | 0 | 0 |
 | [cpio](#cpio) | 4 | 0 | 0 |
 | [iso9660](#iso9660) | 3 | 0 | 2 |
-| [cab](#cab) | 2 | 2 | 0 |
+| [cab](#cab) | 3 | 1 | 0 |
 | [wim](#wim) | 6 | 0 | 0 |
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [rar](#rar) | 4 | 2 | 1 |
@@ -293,7 +293,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Stored and MSZIP folders | Accepted | `CabReaderTest.foldersReservesHistoryAndNames`, `CabReaderTest.gcabStoredAndMszipFolders` |
 | LZX folders | Accepted | `CabReaderTest.lzxFolder`, `CabReaderTest.lzxFolderLongerThanItsWindowSlides` |
-| Quantum folders | Refused | `CabReaderTest.unsupportedMethods` |
+| Quantum folders, windows of 2^10 to 2^21 bytes | Accepted | `CabQuantumInteropTest.aLargeQuantumFolderStreams`, `CabQuantumInteropTest.everyWindowSizeMatchesCabextract`, `CabReaderTest.quantumEveryWindowSize`, and 1 more |
 | Files that span cabinets | Refused | `CabReaderTest.cabinetSetMembers` |
 
 ## wim

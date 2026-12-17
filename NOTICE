@@ -56,3 +56,7 @@ The WIM reader's LZMS decoder is written from wimlib's sources read as a descrip
 (LGPL-3.0-or-later; no code taken). Its Huffman code-length construction is ported from
 wimlib's compress_common.c (MIT, Copyright 2022 Eric Biggers), whose notice is retained in
 LzmsCode.kt.
+
+The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
+format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,
+and no code was taken.

@@ -27,7 +27,9 @@ import io.github.yuroyami.archivekodec.codec.deflate.Mszip
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.codec.deflate.InflateException
 import io.github.yuroyami.archivekodec.codec.lzx.Lzx
+import io.github.yuroyami.archivekodec.codec.quantum.Quantum
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
@@ -39,8 +41,7 @@ import kotlin.jvm.JvmSynthetic
  * one compressed stream, so reading the files of one folder in turn decodes it once: the
  * last decoded folder is cached until another folder is read or the reader is closed.
  *
- * Stored, MSZIP and LZX folders are read; Quantum folders are listed but refused on read.
- * Data block checksums are verified when present. Names use `/` in place of the
+ * Stored, MSZIP, Quantum and LZX folders are read. Data block checksums are verified when present. Names use `/` in place of the
  * stored `\` and are decoded as UTF-8 when the file's UTF-8 attribute is set, otherwise with
  * [nameDecoder] (UTF-8 by default; cabinets made on Windows use its ANSI code page). Dates
  * are zoneless DOS times read as UTC.
@@ -130,7 +131,7 @@ public class CabReader(
 
     /**
      * Stream a file of a large folder to [sink]: the folder decodes from its start through its
-     * window (32 KiB for MSZIP, up to 2 MiB for LZX), and only the file's range is written, so
+     * window (32 KiB for MSZIP, up to 2 MiB for LZX and Quantum), and only the file's range is written, so
      * memory is a block and the window rather than the folder. Small folders and a folder
      * already cached take the whole-folder route, which keeps the folder for the files after.
      */
@@ -151,7 +152,7 @@ public class CabReader(
         }
     }
 
-    private fun streams(folder: Folder): Boolean = !folder.spans && folder.method != METHOD_QUANTUM
+    private fun streams(folder: Folder): Boolean = !folder.spans
 
     /**
      * Read [entries] in archive order. The files of a folder above 8 MiB that streams are written
@@ -209,6 +210,10 @@ public class CabReader(
         folderDecodes++
         if (folder.method == METHOD_LZX) {
             lzx(folder, wanted, range)
+            return length
+        }
+        if (folder.method == METHOD_QUANTUM) {
+            quantum(folder, wanted, limits, range)
             return length
         }
         var i = 0
@@ -427,7 +432,45 @@ public class CabReader(
                 }
                 out
             }
-            else -> throw ArchiveUnsupportedException("CAB: Quantum compression is not supported", folder.start)
+            else -> {
+                declareQuantum(folder, limits)
+                val out = ByteArray(wanted.toInt())
+                var at = 0
+                quantum(folder, wanted, limits) { bytes, offset, length ->
+                    val n = minOf(length, out.size - at)
+                    bytes.copyInto(out, at, offset, offset + n)
+                    at += n
+                }
+                out
+            }
+        }
+    }
+
+    /**
+     * Decode [folder]'s Quantum stream to [sink] through the data block that reaches [wanted]
+     * bytes, after declaring its window to [ArchiveLimits.maxDecoderMemory]. Memory is the
+     * window and a frame, not the folder.
+     */
+    private fun quantum(folder: Folder, wanted: Long, limits: ArchiveLimits, sink: ByteSink) {
+        declareQuantum(folder, limits)
+        var i = 0
+        try {
+            Quantum.decodeCabinet(folder.windowBits, folder.unpackedSizes, wanted, { block(folder, i++) }, sink)
+        } catch (error: ArchiveFormatException) {
+            if (error.message?.startsWith("Quantum") != true) throw error
+            throw ArchiveFormatException("CAB: ${error.message}", folder.blockOffsets.getOrNull(i - 1) ?: folder.start, cause = error)
+        }
+    }
+
+    /** Check [folder]'s Quantum window, and declare its decoder memory, before anything is allocated. */
+    private fun declareQuantum(folder: Folder, limits: ArchiveLimits) {
+        if (folder.windowBits !in 10..21) fail("Quantum window of 2^${folder.windowBits} bytes is not 2^10 to 2^21", folder.start)
+        val memory = Quantum.memory(folder.windowBits)
+        if (memory > limits.maxDecoderMemory) {
+            throw DecompressionBombException(
+                "CAB: a Quantum window of 2^${folder.windowBits} bytes needs $memory B, above the decoder memory limit ${limits.maxDecoderMemory} B",
+                folder.start, null, null,
+            )
         }
     }
 

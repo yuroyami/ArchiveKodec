@@ -123,7 +123,7 @@ iso9660	multi-extent	Files recorded in several extents
 iso9660	interleaved	Interleaved files
 cab	stored-mszip	Stored and MSZIP folders
 cab	lzx	LZX folders
-cab	quantum	Quantum folders
+cab	quantum	Quantum folders, windows of 2^10 to 2^21 bytes
 cab	spanning	Files that span cabinets
 wim	xpress-lzx	Uncompressed, XPRESS and LZX resources
 wim	dedup	Deduplicated resources with SHA-1 checks

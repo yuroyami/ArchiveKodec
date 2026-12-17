@@ -33,6 +33,10 @@ import io.github.yuroyami.archivekodec.Support
  * an aligned block spanning the first frame, a verbatim block, an odd-length uncompressed
  * block and a final aligned block, with E8 translation and no block checksums. It was made by
  * a test encoder written for this purpose; cabextract and 7-Zip decode it to the same bytes.
+ * `quantum` is one Quantum folder with a 2^15 window over 67600 bytes (counted lines, 400 noise
+ * bytes, zeros and text) in three data blocks, the last one short, so its window slides. It was
+ * made by [QuantumCabinet], since no installed tool writes Quantum, and cabextract 1.11 decodes
+ * it to the CRCs asserted here.
  */
 @OptIn(ExperimentalEncodingApi::class)
 class CabReaderTest {
@@ -258,6 +262,59 @@ class CabReaderTest {
         "s9+huJ9u64Hh9+asr7z1FgtgaTsbpGVFJ71zxvcL1TRO1KfmjpOOtJd7TPra9bvH997dbjHS/wfTb/5zSyAAAA==",
     )
 
+    private val quantumGz = Base64.decode(
+        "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",
+    )
+
     private fun cab(gz: ByteArray) = Gzip.decompress(gz, ArchiveLimits.UNBOUNDED)
 
     private fun reader(bytes: ByteArray, limits: ArchiveLimits = ArchiveLimits.DEFAULT) = CabReader(ByteArrayRandomAccessSource(bytes), limits)
@@ -265,7 +322,7 @@ class CabReaderTest {
     @Feature("sniff", "signatures")
     @Test
     fun sniffsAndOpens() {
-        for (gz in listOf(storedGz, mszipGz, multiGz, spanGz, lzxGz)) {
+        for (gz in listOf(storedGz, mszipGz, multiGz, spanGz, lzxGz, quantumGz)) {
             val bytes = cab(gz)
             assertEquals(ArchiveFormat.CAB, Magic.sniff(bytes))
             assertEquals(ArchiveFormat.CAB, Magic.sniff(ByteArrayRandomAccessSource(bytes)))
@@ -438,14 +495,99 @@ class CabReaderTest {
         }
     }
 
-    @Feature("cab", "quantum", Support.Refused)
+    @Feature("cab", "quantum")
     @Test
-    fun unsupportedMethods() {
-        val quantum = cab(storedGz).also { it[42] = 2; it[43] = 15 }
-        reader(quantum).use {
-            val error = assertFailsWith<ArchiveUnsupportedException> { it.read(it.entries().last()) }
-            assertTrue("Quantum" in error.message!!, error.message)
+    fun quantumFolder() {
+        val names = listOf("text/count.txt", "data/noise.bin", "data/zeros.bin", "text/tail.txt")
+        val sizes = listOf(34200L, 400L, 30000L, 3000L)
+        val crcs = listOf(0xb914c8faL, 0x050eead7L, 0x65024a20L, 0x38a3a3fdL)
+        val reader = reader(cab(quantumGz))
+        reader.use {
+            val entries = it.entries()
+            assertEquals(names, entries.map { e -> e.name })
+            assertEquals(sizes, entries.map { e -> e.size })
+            assertEquals(CodecId("quantum"), entries[0].codec)
+            for (k in entries.indices.reversed()) assertEquals(crcs[k], Crc32.of(it.read(entries[k])), names[k])
+            assertEquals(1, reader.folderDecodes)
         }
+        // A fresh reader reads the first file alone, decoding only the blocks it covers.
+        reader(cab(quantumGz)).use { assertEquals(crcs[0], Crc32.of(it.read(it.entries()[0]))) }
+    }
+
+    @Feature("cab", "quantum")
+    @Test
+    fun quantumEveryWindowSize() {
+        // Every window from 1 KiB to 2 MiB, over folders longer than the smaller windows and a frame,
+        // with matches of every kind, literals of every model, and models rescaled and reordered.
+        val noise = kotlin.random.Random(21).nextBytes(3000)
+        val files = listOf("a" to LzxCabinet.sample(70_000, 1), "noise" to noise, "empty" to ByteArray(0), "zeros" to ByteArray(40_000), "b" to LzxCabinet.sample(50_001, 2))
+        for (bits in 10..21) {
+            val bytes = QuantumCabinet.build(files, bits)
+            reader(bytes).use { cab ->
+                val entries = cab.entries()
+                for ((k, file) in files.withIndex()) assertContentEquals(file.second, cab.read(entries[k]), "${file.first} in 2^$bits")
+            }
+            reader(bytes).use { cab ->
+                assertContentEquals(files[4].second, cab.read(cab.entries()[4]), "the last file alone in 2^$bits")
+                val got = HashMap<String, Long>()
+                cab.readEach(cab.entries()) { e -> io.github.yuroyami.archivekodec.codec.ByteSink { _, _, n -> got[e.name] = (got[e.name] ?: 0) + n } }
+                assertEquals(mapOf("a" to 70_000L, "noise" to 3000L, "zeros" to 40_000L, "b" to 50_001L), got)
+            }
+        }
+    }
+
+    @Test
+    fun quantumWindowIsDeclaredAgainstDecoderMemory() {
+        val text = LzxCabinet.sample(5000, 3)
+        val bytes = QuantumCabinet.build(listOf("t" to text), 21)
+        reader(bytes, ArchiveLimits { maxDecoderMemory = 1L shl 21 }).use {
+            val error = assertFailsWith<DecompressionBombException> { it.read(it.entries()[0]) }
+            assertTrue("decoder memory" in error.message!!, error.message)
+        }
+        reader(bytes, ArchiveLimits { maxDecoderMemory = 3L shl 20 }).use { assertContentEquals(text, it.read(it.entries()[0])) }
+        // A small window fits a small limit.
+        val small = QuantumCabinet.build(listOf("t" to text), 10)
+        reader(small, ArchiveLimits { maxDecoderMemory = 200_000 }).use { assertContentEquals(text, it.read(it.entries()[0])) }
+    }
+
+    @Test
+    fun malformedQuantumFolders() {
+        val good = cab(quantumGz)
+        // Windows outside 2^10 to 2^21.
+        for (bits in listOf(0, 9, 22, 31)) {
+            val bad = good.copyOf().also { it[43] = bits.toByte() }
+            reader(bad).use { assertFailsWith<ArchiveFormatException> { it.read(it.entries()[0]) } }
+        }
+        // Blocks other than the last must expand to 32 KiB, the frame that no match crosses.
+        val short = handmade(0x0F02, listOf(ByteArray(100) to 1000, ByteArray(100) to 10), listOf(Triple("a", 0L, 1010L)))
+        reader(short).use { assertFailsWith<ArchiveFormatException> { it.read(it.entries()[0]) } }
+        // Empty blocks that claim to expand fail the ratio limit before any decoding.
+        val empty = handmade(0x0F02, List(100) { ByteArray(0) to 32768 }, listOf(Triple("a", 0L, 1L), Triple("b", 0L, 100L * 32768)))
+        reader(empty).use { assertFailsWith<DecompressionBombException> { it.read(it.entries()[0]) } }
+        // A truncated cabinet fails as an archive error.
+        reader(good.copyOf(good.size - 50)).use { r ->
+            assertFailsWith<ArchiveException> { for (entry in r.entries()) r.read(entry) }
+        }
+    }
+
+    @Test
+    fun damagedQuantumDataFailsCleanly() {
+        val original = cab(quantumGz)
+        val random = kotlin.random.Random(34)
+        repeat(400) {
+            val bytes = original.copyOf()
+            repeat(1 + random.nextInt(3)) { bytes[120 + random.nextInt(bytes.size - 120)] = random.nextInt(256).toByte() }
+            val damaged = if (random.nextInt(6) == 0) bytes.copyOf(120 + random.nextInt(bytes.size - 120)) else bytes
+            try {
+                reader(damaged).use { r -> for (entry in r.entries()) r.read(entry) }
+            } catch (_: ArchiveException) {
+                // Damage must surface as an archive error, never another exception or a hang.
+            }
+        }
+    }
+
+    @Test
+    fun unknownMethods() {
         val unknown = cab(storedGz).also { it[42] = 7 }
         assertFailsWith<ArchiveUnsupportedException> { reader(unknown).entries() }
     }

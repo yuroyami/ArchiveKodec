@@ -58,7 +58,7 @@ Every new decoder names a clean reference in `reference/REFERENCES.md` before co
 | LZ4 dictionaries | LZ4 frame format (dictionary ID) and `lz4frame.c` (BSD-2) |
 | PPMd freeze | 7-Zip's `Ppmd8.c` restore method 2 (public domain) |
 | brotli large window | the large-window draft and `brotli` 1.1 decoder (MIT) |
-| Quantum | the libmspack `qtmd.c` (LGPL-2.1) as a description only, written against the Quantum notes in the CAB SDK |
+| Quantum | Matthew Russotto's Quantum notes; the libmspack `qtmd.c` (LGPL-2.1) as a description only (the CAB SDK notes were not found) |
 | LZMS, ESD | wimlib `lzms_decompress.c` (license of that file to confirm: wimlib states some compression files are also MIT; otherwise a description only) |
 | UDF | ECMA-167 and OSTA UDF 2.60 |
 | zisofs | the zisofs format note in `mkzftree`/libarchive (BSD-2) |
@@ -159,4 +159,7 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   against `ntfscat` on an NTFS image wimlib applied to. LZMS is written from wimlib's
   `lzms_decompress.c` (LGPL) as a description only; its Huffman construction is ported from
   wimlib's MIT `compress_common.c`. Reparse data waits for a place on the entry.
-
+- Step 6, Quantum half, is done: Quantum folders with windows of 2^10 to 2^21 bytes decode as
+  cabextract 1.11 does, streamed through the window, which counts against `maxDecoderMemory`. A
+  test-only Quantum writer makes the fixtures; real cabinets from libmspack's suite (LGPL data,
+  not checked in) match cabextract locally. Spanning cabinets remain.

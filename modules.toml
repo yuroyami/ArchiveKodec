@@ -154,9 +154,9 @@ packages = ["archive.iso"]
 dir = "archivekodec-cab-wim"
 pom = "ArchiveKodec CAB and WIM"
 jvm = "io.github.yuroyami.archivekodec.cabwim"
-description = "The CAB and WIM readers for ArchiveKodec: stored, MSZIP and LZX cabinets, and WIM images with XPRESS Huffman and LZX resources. kotlin-stdlib only."
+description = "The CAB and WIM readers for ArchiveKodec: stored, MSZIP, Quantum and LZX cabinets, and WIM images with XPRESS Huffman, LZX and LZMS resources, solid or not. kotlin-stdlib only."
 depends = ["archive-api", "flate"]
-packages = ["archive.cab", "archive.wim", "codec.lzms", "codec.lzx", "codec.xpress"]
+packages = ["archive.cab", "archive.wim", "codec.lzms", "codec.lzx", "codec.quantum", "codec.xpress"]
 
 [squashfs]
 dir = "archivekodec-squashfs"
