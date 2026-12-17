@@ -118,10 +118,12 @@ internal object LzipDecoding : Decoder {
 internal object LzipEncoding : Encoder {
     override val id: CodecId = CodecId.LZIP
     override val levels: IntRange get() = LzmaOptions.LEVELS
-    override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(data)
+    // Without options: lzip's default, -6, for a whole input; the bounded streaming preset for a session.
+    override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(data, LzmaPreset.lzip(6))
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray =
         io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(data, lzmaPreset(options, lzip = true))
-    override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(2 shl 20, { compress(it) }, sink)
+    override fun encoder(sink: ByteSink): EncoderSession =
+        ChunkedEncoderSession(2 shl 20, { io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(it, LzmaPreset.STREAMING) }, sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         val preset = lzmaPreset(options, lzip = true)
         return ChunkedEncoderSession(2 shl 20, { io.github.yuroyami.archivekodec.codec.lzma.Lzip.compress(it, preset) }, sink)

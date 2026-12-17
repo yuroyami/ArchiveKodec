@@ -21,7 +21,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | lzip (`.lz`, version 1) | Concatenated members, CRC-32 and size trailers | One member with an end marker |
 | zstd (RFC 8878) | All block, literal and table modes, skippable and concatenated frames, xxHash64 checks | Predefined tables, raw literals |
 | brotli (RFC 7932) | Context modeling, block switching, the static dictionary with all 121 transforms | One prefix code for each category, no dictionary references |
-| PPMd var.I rev. 1 (ZIP method 98) | Restart and cut-off restore | Order 6, up to 16 MiB of model memory |
+| PPMd var.I rev. 1 (ZIP method 98) | Restart and cut-off restore | 7-Zip's levels 1 to 9 (order 4 to 12, 1 to 256 MiB; level 5 by default), restart and cut-off restore |
 | LZ4 (frame and block) | Yes, also legacy frames | 64 KiB to 4 MiB blocks, block and content checksums, content size, linked blocks |
 | Snappy (raw block) | Yes | Greedy matching |
 | Snappy (framed `.sz`) | CRC-32C checks | Yes, with stored chunks when incompressible |

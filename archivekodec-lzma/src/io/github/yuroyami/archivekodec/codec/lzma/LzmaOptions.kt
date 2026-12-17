@@ -20,8 +20,8 @@ import kotlin.jvm.JvmStatic
  *   that many bytes, each decodable on its own. At 0, `compress` writes one block and a session
  *   blocks of 2 MiB.
  *
- * Without options, the encoders use preset 3 for now, which keeps their earlier speed; pass
- * `LzmaOptions()` for `xz -6`.
+ * Without options, `compress` uses preset 6, as `xz` does, and a streaming session preset 3,
+ * which bounds its memory near 20 MiB; pass `LzmaOptions()` to a session for preset 6.
  *
  * The dictionary is never larger than the input rounded up to a size the format can declare,
  * so a small input needs little memory to decode at any level. Encoding holds the input and,

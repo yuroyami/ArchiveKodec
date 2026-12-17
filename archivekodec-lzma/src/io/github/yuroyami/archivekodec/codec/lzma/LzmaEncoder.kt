@@ -56,15 +56,15 @@ internal class LzmaPreset(
             return LzmaPreset(LZIP_DICTIONARIES[level], optimal = true, binaryTree = true, niceLength = nice, depth = 16 + nice / 2)
         }
 
-        /**
-         * The writers' default without options: xz's preset 3, the fast parser over a 4 MiB hash
-         * chain, which keeps the speed of the encoder before the presets. It moves to preset 6
-         * when Stage 4 closes (design/stage-4-encoder-parity.md, step 8).
-         */
-        val DEFAULT: LzmaPreset = of(3)
+        /** The writers' default without options: xz's own default, preset 6. */
+        val DEFAULT: LzmaPreset = of(6)
 
-        /** The streaming sessions' default, which holds a bounded window: [DEFAULT], 4 bytes per byte of window. */
-        val STREAMING: LzmaPreset = DEFAULT
+        /**
+         * The streaming sessions' default without options: preset 3, the fast parser over a 4 MiB
+         * hash chain at 4 bytes per byte of window, so a session stays near 20 MiB. Preset 6's
+         * binary tree would hold about 80 MiB; pass `LzmaOptions()` for it.
+         */
+        val STREAMING: LzmaPreset = of(3)
     }
 }
 

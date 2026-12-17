@@ -85,7 +85,9 @@ class ModuleCodecsTest {
         assertEquals(0..1, BrotliCodecs.BROTLI.levels)
         assertEquals(0..11, Codecs.BROTLI.levels)
         val data = ByteArray(150_000) { (it * 13 % 89 + it / 700).toByte() }
-        assertContentEquals(Codecs.BROTLI.compress(data), BrotliCodecs.BROTLI.compress(data))
+        // Without options the lean codec writes quality 1, its highest; the full one brotli's default, 11.
+        assertContentEquals(Codecs.BROTLI.compress(data, LevelOptions(1)), BrotliCodecs.BROTLI.compress(data))
+        assertContentEquals(Codecs.BROTLI.compress(data, LevelOptions(11)), Codecs.BROTLI.compress(data))
         assertContentEquals(Codecs.BROTLI.compress(data, LevelOptions(0)), BrotliCodecs.BROTLI.compress(data, LevelOptions(0)))
         assertContentEquals(data, BrotliCodecs.BROTLI.decompress(Codecs.BROTLI.compress(data, LevelOptions(11))))
         assertFailsWith<IllegalArgumentException> { BrotliCodecs.BROTLI.compress(data, LevelOptions(2)) }

@@ -538,7 +538,7 @@ internal object Xz {
      */
     internal class EncoderSession(
         private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
-        private val preset: LzmaPreset = LzmaPreset.DEFAULT,
+        private val preset: LzmaPreset = LzmaPreset.STREAMING,
         private val filters: List<XzFilter> = emptyList(),
         blockSize: Int = 0,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {

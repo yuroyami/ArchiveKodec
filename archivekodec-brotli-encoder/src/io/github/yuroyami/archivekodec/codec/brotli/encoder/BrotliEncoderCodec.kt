@@ -19,8 +19,10 @@ import io.github.yuroyami.archivekodec.codec.checkedLevel
 internal object BrotliFullEncoding : Encoder {
     override val id = CodecId.BROTLI
     override val levels: IntRange get() = BrotliOptions.QUALITIES
+    // Without options: quality 11, brotli's default, for a whole input; 1 for a session, whose
+    // memory at 11 would be about 128 MiB.
     override fun compress(data: ByteArray): ByteArray = compress(data, BrotliOptions.DEFAULT)
-    override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, BrotliOptions.DEFAULT)
+    override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, SESSION_DEFAULT)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
         return if (o.quality < 2) BrotliCompressor.compress(data, o.quality, o.window)
@@ -49,3 +51,5 @@ internal object BrotliFullEncoding : Encoder {
     override val decoding: Decoder get() = BrotliCodec.decoding
     override val encoding: Encoder get() = BrotliFullEncoding
 }
+
+private val SESSION_DEFAULT = BrotliOptions { quality = 1 }

@@ -414,7 +414,7 @@ internal object Lzma2 {
      */
     class EncoderSession(
         private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
-        private val preset: LzmaPreset = LzmaPreset.DEFAULT,
+        private val preset: LzmaPreset = LzmaPreset.STREAMING,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         private val block = ByteArray(BLOCK)
         private var size = 0

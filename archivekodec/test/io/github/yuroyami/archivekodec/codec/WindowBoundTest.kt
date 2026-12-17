@@ -77,12 +77,12 @@ class WindowBoundTest {
 
     @Test
     fun defaultsDeclareTheirReferenceToolsWindows() {
-        // zstd -3: 2 MiB; xz -3 (the LZMA writers' default until Stage 4 closes): 4 MiB.
+        // zstd -3: 2 MiB; xz -6, the LZMA writers' default: 8 MiB.
         val zstd = Codecs.ZSTD.compress(input)
         assertEquals(0, zstd[4].toInt() and 0x20)
         assertEquals(11 shl 3, zstd[5].toInt() and 0xFF)
         assertContentEquals(input, Codecs.ZSTD.decompress(zstd))
-        assertEquals(4L shl 20, u32(Codecs.LZMA.compress(input), 1))
+        assertEquals(8L shl 20, u32(Codecs.LZMA.compress(input), 1))
     }
 
     @Test

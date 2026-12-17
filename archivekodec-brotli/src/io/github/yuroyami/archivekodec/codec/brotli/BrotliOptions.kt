@@ -13,7 +13,9 @@ import kotlin.jvm.JvmStatic
  *   dictionary, 5 to 9 hash chains with literal context modeling, and 10 and 11 a binary tree,
  *   a shortest-path parser and the block splitter and histogram clustering of the reference.
  *   `compress` produces the bytes of `brotli -q N` on a file of the same content. The default
- *   is 1, as without options (the tool's own default is 11).
+ *   is 11, the tool's own. Without options, the full codec's `compress` uses 11 too, but its
+ *   sessions use 1, since a session at 11 needs about 128 MiB; and this module's own codec,
+ *   which encodes only 0 and 1, uses 1.
  * - [window] is `lgwin`, 10 to 24: the window is 2^window - 16 bytes. When null, `compress`
  *   shrinks it to the input as the command-line tool does, and a session uses 22.
  *
@@ -49,7 +51,7 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
 
     /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
     public class Builder public constructor() {
-        /** See [BrotliOptions.quality]; initially 1. */
+        /** See [BrotliOptions.quality]; initially 11. */
         public var quality: Int = DEFAULT_QUALITY
 
         /** See [BrotliOptions.window]; initially null. */
@@ -79,7 +81,7 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
 
     /** Defaults and builder-based construction. */
     public companion object {
-        internal const val DEFAULT_QUALITY = 1
+        internal const val DEFAULT_QUALITY = 11
 
         /** The qualities [quality] takes. */
         @JvmField public val QUALITIES: IntRange = 0..11
@@ -87,7 +89,7 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
         /** The window bits [window] takes. */
         @JvmField public val WINDOWS: IntRange = 10..24
 
-        /** Quality 1, the window from the input. */
+        /** Quality 11, the window from the input. */
         @JvmField public val DEFAULT: BrotliOptions = Builder().build()
 
         /** Build options, for example `BrotliOptions { quality = 11 }`. */

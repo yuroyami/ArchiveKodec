@@ -128,7 +128,7 @@ class BrotliLevelsTest {
         val sizes = listOf(0, 2, 5, 9, 11).map { Codecs.BROTLI.compress(mixed, BrotliOptions { quality = it }).size }
         assertTrue(sizes.zipWithNext().all { (a, b) -> b < a }, "sizes at 0, 2, 5, 9, 11: $sizes")
         assertContentEquals(Codecs.BROTLI.compress(mixed), Codecs.BROTLI.compress(mixed, BrotliOptions()))
-        assertContentEquals(Codecs.BROTLI.compress(mixed, LevelOptions(1)), Codecs.BROTLI.compress(mixed, BrotliOptions.DEFAULT))
+        assertContentEquals(Codecs.BROTLI.compress(mixed, LevelOptions(11)), Codecs.BROTLI.compress(mixed, BrotliOptions.DEFAULT))
         assertEquals(BrotliOptions { quality = 7; window = 20 }, BrotliOptions { quality = 7 }.copy { window = 20 })
         assertEquals(0..11, Codecs.BROTLI.levels)
         assertFailsWith<IllegalArgumentException> { BrotliOptions { quality = 12 } }

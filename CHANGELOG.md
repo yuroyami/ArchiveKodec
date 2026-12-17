@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- Changed: encoders without options now use their reference tool's default, so their output
+  changes: `compress` on LZMA, LZMA2 and xz uses preset 6 (`xz -6`, was 3), lzip `lzip -6`,
+  brotli quality 11 (was 1) and PPMd 7-Zip's level 5 (was order 6 with memory by input size).
+  Streaming sessions without options keep bounded memory: LZMA codecs preset 3 and brotli
+  quality 1. `archivekodec-brotli` alone encodes quality 1 without options, its highest.
 - Added: `ZstdOptions.longDistance`, zstd's long-distance matching (`zstd --long`) with a
   128 MiB window, ported from zstd 1.5.5. Streaming sessions with it cut 128 MiB frames, and
   `ChunkedEncoderSession` now grows its buffer as input arrives instead of allocating a chunk up

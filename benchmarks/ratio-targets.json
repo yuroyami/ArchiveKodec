@@ -7,7 +7,7 @@
     },
     "brotli default / brotli -q 11 (default)": {
       "goal": 1.02,
-      "allowed": 1.501
+      "allowed": 1.02
     },
     "brotli level=0 / brotli -q 0": {
       "goal": 1.02,
@@ -279,7 +279,7 @@
     },
     "lzip default / lzip -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.115
+      "allowed": 1.01
     },
     "lzip level=0 / lzip -0": {
       "goal": 1.01,
@@ -323,19 +323,19 @@
     },
     "lzma default / xz --format=lzma -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.123
+      "allowed": 1.01
     },
     "lzma default / xz --format=lzma -9": {
       "goal": 1.01,
-      "allowed": 1.123
+      "allowed": 1.01
     },
     "lzma2 default / xz --format=raw --lzma2=preset=6": {
       "goal": 1.01,
-      "allowed": 1.123
+      "allowed": 1.01
     },
     "lzma2 default / xz --format=raw --lzma2=preset=9": {
       "goal": 1.01,
-      "allowed": 1.123
+      "allowed": 1.01
     },
     "lzop default / lzop -1": {
       "goal": 1.01,
@@ -351,7 +351,7 @@
     },
     "ppmd default / 7z -tzip -mm=PPMd (level 5)": {
       "goal": 1.01,
-      "allowed": 1.015
+      "allowed": 1.01
     },
     "ppmd default / 7z -tzip -mm=PPMd:o=6:mem=16m": {
       "goal": 1.01,
@@ -431,7 +431,7 @@
     },
     "xz default / xz -6 (default)": {
       "goal": 1.01,
-      "allowed": 1.123
+      "allowed": 1.01
     },
     "xz level=0 / xz -0": {
       "goal": 1.01,

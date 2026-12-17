@@ -31,8 +31,9 @@ internal object BrotliDecoding : Decoder {
 internal object BrotliEncoding : Encoder {
     override val id = CodecId.BROTLI
     override val levels: IntRange get() = FAST_QUALITIES
-    override fun compress(data: ByteArray): ByteArray = compress(data, BrotliOptions.DEFAULT)
-    override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, BrotliOptions.DEFAULT)
+    // Without options, the highest quality this module has.
+    override fun compress(data: ByteArray): ByteArray = compress(data, QUALITY_ONE)
+    override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, QUALITY_ONE)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
         return BrotliCompressor.compress(data, o.quality, o.window)
@@ -67,3 +68,5 @@ internal object BrotliEncoding : Encoder {
     override val decoding: Decoder get() = BrotliDecoding
     override val encoding: Encoder get() = BrotliEncoding
 }
+
+private val QUALITY_ONE = BrotliOptions { quality = 1 }

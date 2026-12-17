@@ -60,8 +60,9 @@ optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus. `LzmaOption
 preset of the LZMA, LZMA2, xz and lzip encoders, `level` 0 to 9 and `extreme`, numbered as
 xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast parser, 4 to 9 a
 binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
-Corpus. Without options these encoders use level 3, which keeps their earlier speed;
-`LzmaOptions()` is `xz -6`, and needs 8 bytes of memory per byte of its dictionary to encode.
+Corpus. Without options `compress` uses level 6, as `xz` and `lzip` do, and needs 8 bytes of
+memory per byte of its dictionary to encode; a streaming session without options uses level 3,
+which keeps it near 20 MiB.
 For xz, `filters` applies up to three
 `XzFilter`s before LZMA2, as `xz --x86 --lzma2` does: `Delta(distance)` and `Branch` for x86,
 PowerPC, IA-64, ARM, ARM-Thumb, SPARC and ARM64, with an optional start offset; `blockSize`
@@ -86,8 +87,9 @@ file, the window shrunk to the input as the tool does unless `window` is set, an
 same bytes as `brotli -q N -w 22` on a pipe, however the input is split into writes. Quality 0
 and 1 compress fragments with a hash table, 2 to 9 use hash chains, the static dictionary and,
 from 5, literal context modeling, and 10 and 11 a binary tree with a shortest-path parser and
-the reference's block splitting and histogram clustering. Without options the encoder uses
-quality 1 (brotli's own default is 11). A session at window 22 holds an 8 MiB ring buffer and
+the reference's block splitting and histogram clustering. Without options `compress` uses
+quality 11, brotli's own default, and a session quality 1, since one at 11 holds about 128 MiB;
+`archivekodec-brotli` alone encodes only 0 and 1 and uses 1. A session at window 22 holds an 8 MiB ring buffer and
 the quality's match finder, up to 32 MiB at quality 9 and 32 MiB more (8 bytes per window byte)
 at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the JVM.
 Qualities 2 to 11 live in `archivekodec-brotli-encoder`, which the core depends on, so
@@ -500,8 +502,8 @@ From the code:
 | bzip2 | One block of level × 100,000 bytes and about 26 bytes per block byte to sort and code it, 23 MB at level 9 | One block and its table, which `maxDecoderMemory` caps |
 | LZMA, LZMA2, xz, lzip | Match chains of 4 bytes per dictionary byte (32 MiB at most) and 512 KiB of heads; the dictionary is the input size rounded up, at most 8 MiB; a session encodes 2 MiB blocks (xz) or members (lzip) | The dictionary, or the declared size of a `.lzma` stream if smaller: at most 8 MiB for this library's streams |
 | zstd | Match chains of 4 bytes per window byte (32 MiB at most); the window is the input up to 8 MiB, then 8 MiB | The frame's window: at most 8 MiB for this library's frames |
-| brotli | Without options (quality 1), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | (whole input) |
-| PPMd | A model of 1 MiB per 64 KiB of input, from 1 to 16 MiB | (whole input) |
+| brotli | At quality 0 and 1 (a session without options), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | (whole input) |
+| PPMd | Without options (level 5), a model of up to 16 MiB, smaller for inputs under 1 MiB as 7-Zip does | (whole input) |
 | LZ4 | 256 KiB of hash table; blocks up to 4 MiB; a session encodes 4 MiB frames | One block, at most 4 MiB (8 MiB in a legacy frame), and 64 KiB of history |
 | lzop | 64 KiB of hash heads; 256 KiB blocks | One block, at most 64 MiB |
 | Unix compress | A hash map of up to 65,536 codes | The 65,536-entry code table and 64 KiB of output |

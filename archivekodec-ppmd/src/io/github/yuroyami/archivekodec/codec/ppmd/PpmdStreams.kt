@@ -127,12 +127,8 @@ private inline fun <T> guarded(block: () -> T): T = try {
         return out.produced
     }
 
-    public fun compress(data: ByteArray): ByteArray {
-        val encoder = Encoder(ORDER, memoryMiB(data.size), Ppmd8.RESTORE_RESTART, maxOf(64, data.size / 3))
-        encoder.feed(data, 0, data.size)
-        encoder.finish()
-        return encoder.out.takeByteArray()
-    }
+    /** Encode [data] at 7-Zip's default, level 5 ([PpmdOptions.DEFAULT]). */
+    public fun compress(data: ByteArray): ByteArray = compress(data, PpmdOptions.DEFAULT)
 
     /** Encode [data] at [options]' order, memory and restore method (see [PpmdOptions]). */
     public fun compress(data: ByteArray, options: PpmdOptions): ByteArray {
@@ -188,7 +184,7 @@ private inline fun <T> guarded(block: () -> T): T = try {
         private val options: PpmdOptions?,
     ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
         /** A session with the defaults of [compress]. */
-        public constructor(sink: io.github.yuroyami.archivekodec.codec.ByteSink) : this(sink, null)
+        public constructor(sink: io.github.yuroyami.archivekodec.codec.ByteSink) : this(sink, PpmdOptions.DEFAULT)
 
         /** Bytes held before the model's memory is known. */
         private val hold: Int = when {

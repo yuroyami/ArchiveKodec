@@ -57,7 +57,9 @@ class BrotliEncoderAloneTest {
 
     @Test
     fun theDefaultMatchesTheLeanCodec() {
-        assertContentEquals(BrotliCodecs.BROTLI.compress(data), BrotliEncoderCodecs.BROTLI.compress(data))
+        // Without options: the lean codec's highest quality, 1; the full codec brotli's default, 11.
+        assertContentEquals(BrotliEncoderCodecs.BROTLI.compress(data, LevelOptions(1)), BrotliCodecs.BROTLI.compress(data))
+        assertContentEquals(BrotliEncoderCodecs.BROTLI.compress(data, LevelOptions(11)), BrotliEncoderCodecs.BROTLI.compress(data))
         for (quality in 0..1) {
             val options = LevelOptions(quality)
             assertContentEquals(BrotliCodecs.BROTLI.compress(data, options), BrotliEncoderCodecs.BROTLI.compress(data, options))
