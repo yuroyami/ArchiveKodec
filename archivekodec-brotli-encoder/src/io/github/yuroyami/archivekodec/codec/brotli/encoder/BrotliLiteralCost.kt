@@ -19,7 +19,9 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
+
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
 
 /**
  * Per-position literal costs from sliding-window histograms (literal_cost.c) and the UTF-8

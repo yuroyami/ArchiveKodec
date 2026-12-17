@@ -21,19 +21,22 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+
 /**
  * LSB-first bit writer over [storage] at bit position [pos]: write_bits.h. Each write stores eight
  * bytes as `BrotliWriteBits` does on little-endian targets, so the bytes past the last bit are
  * always zero, which the rewinding and patching of the fast qualities rely on. The array grows
  * on demand.
  */
-internal class BrotliBitWriter(capacity: Int) {
-    var storage = ByteArray(capacity + 16)
+@InternalArchiveKodecApi
+public class BrotliBitWriter(capacity: Int) {
+    public var storage: ByteArray = ByteArray(capacity + 16)
         private set
-    var pos = 0
+    public var pos: Int = 0
 
     /** Write the low [nBits] (at most 56) of [bits]: `BrotliWriteBits`. */
-    fun writeBits(nBits: Int, bits: Long) {
+    public fun writeBits(nBits: Int, bits: Long) {
         val p = pos ushr 3
         if (p + 8 > storage.size) storage = storage.copyOf(maxOf(storage.size * 2, p + 16))
         val s = storage
@@ -50,30 +53,30 @@ internal class BrotliBitWriter(capacity: Int) {
     }
 
     /** [writeBits] for an Int value. */
-    fun writeBits(nBits: Int, bits: Int) = writeBits(nBits, bits.toLong() and 0xFFFFFFFFL)
+    public fun writeBits(nBits: Int, bits: Int): Unit = writeBits(nBits, bits.toLong() and 0xFFFFFFFFL)
 
     /** Clear the byte at the byte-aligned [pos]: `BrotliWriteBitsPrepareStorage`. */
-    fun prepareStorage() {
+    public fun prepareStorage() {
         ensure((pos ushr 3) + 8)
         storage[pos ushr 3] = 0
     }
 
     /** Round [pos] up to a byte and clear that byte: `JumpToByteBoundary`. */
-    fun jumpToByteBoundary() {
+    public fun jumpToByteBoundary() {
         pos = (pos + 7) and 7.inv()
         ensure((pos ushr 3) + 8)
         storage[pos ushr 3] = 0
     }
 
     /** Move back to [newPos], clearing the bits from there on in its byte: `RewindBitPosition`. */
-    fun rewind(newPos: Int) {
+    public fun rewind(newPos: Int) {
         val mask = (1 shl (newPos and 7)) - 1
         storage[newPos ushr 3] = (storage[newPos ushr 3].toInt() and mask).toByte()
         pos = newPos
     }
 
     /** Overwrite [nBits] bits at bit position [at] with [bits]: `UpdateBits`. */
-    fun updateBits(nBits: Int, bits: Int, at: Int) {
+    public fun updateBits(nBits: Int, bits: Int, at: Int) {
         var n = nBits
         var value = bits
         var p = at
@@ -93,7 +96,7 @@ internal class BrotliBitWriter(capacity: Int) {
     }
 
     /** Copy [length] bytes of [src] from [from] to the byte-aligned [pos] and advance past them. */
-    fun copyBytes(src: ByteArray, from: Int, length: Int) {
+    public fun copyBytes(src: ByteArray, from: Int, length: Int) {
         val p = pos ushr 3
         ensure(p + length + 8)
         src.copyInto(storage, p, from, from + length)
@@ -101,7 +104,7 @@ internal class BrotliBitWriter(capacity: Int) {
     }
 
     /** The byte at byte offset [index]. */
-    fun byteAt(index: Int): Int = storage[index].toInt() and 0xFF
+    public fun byteAt(index: Int): Int = storage[index].toInt() and 0xFF
 
     /** Grow [storage] to at least [size] bytes. */
     private fun ensure(size: Int) {

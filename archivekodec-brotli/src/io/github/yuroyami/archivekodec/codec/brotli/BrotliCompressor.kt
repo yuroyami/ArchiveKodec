@@ -21,47 +21,48 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
- * Brotli compression by quality, following the reference encoder (brotli 1.1.0) as its
- * command-line tool drives it: `compress` as on a file (the window shrunk to the input, the
- * input fed in 512 KiB reads with the file size as the size hint), a [Session] as on a pipe
- * (no size hint), each quality through its own code path.
+ * Brotli compression at qualities 0 and 1, following the reference encoder (brotli 1.1.0) as its
+ * command-line tool drives it: `compress` as on a file (the window shrunk to the input, the input
+ * fed in 512 KiB reads), a [Session] as on a pipe. Qualities 2 to 11 are in
+ * `archivekodec-brotli-encoder`, which uses the window rule and read size here.
  */
-internal object BrotliCompressor {
+@InternalArchiveKodecApi
+public object BrotliCompressor {
     /** The tool's read size (`kFileBufferSize`). */
-    private const val FILE_BUFFER_SIZE = 1 shl 19
+    public const val FILE_BUFFER_SIZE: Int = 1 shl 19
 
-    /** Compress [data] at [quality] (0 to 11) with window [lgwin], or the tool's for the size when null. */
-    fun compress(data: ByteArray, quality: Int, lgwin: Int? = null): ByteArray {
-        require(quality in 0..11) { "brotli quality must be 0 to 11: $quality" }
-        val window = lgwin ?: windowBitsFor(data.size.toLong())
+    /** The window of a session without a window option: `BROTLI_DEFAULT_WINDOW`. */
+    public const val SESSION_WINDOW: Int = 22
+
+    /** `BROTLI_OPERATION_PROCESS`. */
+    public const val PROCESS: Int = 0
+
+    /** `BROTLI_OPERATION_FLUSH`. */
+    public const val FLUSH: Int = 1
+
+    /** `BROTLI_OPERATION_FINISH`. */
+    public const val FINISH: Int = 2
+
+    /** Compress [data] at [quality] (0 or 1) with window [lgwin], or the tool's for the size when null. */
+    public fun compress(data: ByteArray, quality: Int, lgwin: Int? = null): ByteArray {
+        require(quality in 0..1) { "brotli quality must be 0 or 1 here: $quality" }
         val out = ByteArrayBuilder(1 shl 16)
-        val sink = ByteSink { bytes, offset, length -> out.append(bytes, offset, length) }
-        if (quality > 1) {
-            val sizeHint = minOf(data.size.toLong(), 1L shl 30)
-            val stream = BrotliEncoderStream(BrotliEncoderParams(quality, window, sizeHint), sink)
-            var pos = 0
-            while (true) {
-                val chunk = minOf(FILE_BUFFER_SIZE, data.size - pos)
-                val eof = chunk < FILE_BUFFER_SIZE
-                stream.compressStream(data, pos, chunk, if (eof) BrotliEncoderStream.FINISH else BrotliEncoderStream.PROCESS)
-                pos += chunk
-                if (eof) break
-            }
-        } else {
-            val stream = FastStream(quality, window, sink)
-            var pos = 0
-            while (true) {
-                val chunk = minOf(FILE_BUFFER_SIZE, data.size - pos)
-                val eof = chunk < FILE_BUFFER_SIZE
-                stream.process(data, pos, chunk, if (eof) BrotliEncoderStream.FINISH else BrotliEncoderStream.PROCESS)
-                pos += chunk
-                if (eof) break
-            }
+        val stream = FastStream(quality, lgwin ?: windowBitsFor(data.size.toLong())) { bytes, offset, length ->
+            out.append(bytes, offset, length)
+        }
+        var pos = 0
+        while (true) {
+            val chunk = minOf(FILE_BUFFER_SIZE, data.size - pos)
+            val eof = chunk < FILE_BUFFER_SIZE
+            stream.process(data, pos, chunk, if (eof) FINISH else PROCESS)
+            pos += chunk
+            if (eof) break
         }
         return out.takeByteArray()
     }
@@ -70,7 +71,7 @@ internal object BrotliCompressor {
      * The window the tool picks for an input of [size] bytes: the smallest from 10 whose largest
      * distance covers it, at most 24.
      */
-    fun windowBitsFor(size: Long): Int {
+    public fun windowBitsFor(size: Long): Int {
         var lgwin = BrotliConstants.MIN_WINDOW_BITS
         while (BrotliConstants.maxBackwardLimit(lgwin) < size) {
             lgwin++
@@ -80,25 +81,23 @@ internal object BrotliCompressor {
     }
 
     /**
-     * A streaming encoder at [quality] with window [lgwin], as the tool compresses a pipe: no size
-     * hint, qualities 2 to 11 through [BrotliEncoderStream] as the input arrives, and qualities 0
-     * and 1 in the tool's 512 KiB reads, each compressed as it fills. [flush] is
-     * `BROTLI_OPERATION_FLUSH`: the pending meta-block is written and the stream padded to a byte.
+     * A streaming encoder at [quality] (0 or 1) with window [lgwin], as the tool compresses a pipe:
+     * the input in the tool's 512 KiB reads, each compressed as it fills. [flush] is
+     * `BROTLI_OPERATION_FLUSH`: the buffered piece is compressed and the stream padded to a byte.
      */
-    class Session(sink: ByteSink, quality: Int, lgwin: Int) : EncoderSession {
-        private val stream = if (quality > 1) BrotliEncoderStream(BrotliEncoderParams(quality, lgwin, 0L), sink) else null
-        private val fast = if (quality > 1) null else FastStream(quality, lgwin, sink)
-        private val pending = if (quality > 1) ByteArray(0) else ByteArray(FILE_BUFFER_SIZE)
+    public class Session(sink: ByteSink, quality: Int, lgwin: Int) : EncoderSession {
+        private val fast = FastStream(quality, lgwin, sink)
+        private val pending = ByteArray(FILE_BUFFER_SIZE)
         private var pendingSize = 0
         private var finished = false
+
+        init {
+            require(quality in 0..1) { "brotli quality must be 0 or 1 here: $quality" }
+        }
 
         override fun write(bytes: ByteArray, offset: Int, length: Int) {
             check(!finished) { "the session is finished" }
             require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
-            if (stream != null) {
-                stream.compressStream(bytes, offset, length, BrotliEncoderStream.PROCESS)
-                return
-            }
             var at = offset
             val end = offset + length
             while (at < end) {
@@ -107,7 +106,7 @@ internal object BrotliCompressor {
                 pendingSize += n
                 at += n
                 if (pendingSize == FILE_BUFFER_SIZE) {
-                    fast!!.process(pending, 0, pendingSize, BrotliEncoderStream.PROCESS)
+                    fast.process(pending, 0, pendingSize, PROCESS)
                     pendingSize = 0
                 }
             }
@@ -115,23 +114,15 @@ internal object BrotliCompressor {
 
         override fun flush() {
             check(!finished) { "the session is finished" }
-            end(BrotliEncoderStream.FLUSH)
+            fast.process(pending, 0, pendingSize, FLUSH)
+            pendingSize = 0
         }
 
         override fun finish() {
             if (finished) return
             finished = true
-            end(BrotliEncoderStream.FINISH)
-        }
-
-        /** Hand what is buffered to the encoder with operation [op]. */
-        private fun end(op: Int) {
-            if (stream != null) {
-                stream.compressStream(pending, 0, 0, op)
-            } else {
-                fast!!.process(pending, 0, pendingSize, op)
-                pendingSize = 0
-            }
+            fast.process(pending, 0, pendingSize, FINISH)
+            pendingSize = 0
         }
     }
 
@@ -151,7 +142,7 @@ internal object BrotliCompressor {
         private var finished = false
 
         init {
-            val header = BrotliBitStream.encodeWindowBits(maxOf(lgwin, 18))
+            val header = BrotliTreeWriter.encodeWindowBits(maxOf(lgwin, 18))
             lastBytes = header ushr 8
             lastBytesBits = header and 0xFF
         }
@@ -168,10 +159,10 @@ internal object BrotliCompressor {
                     literalBuf = ByteArray(bufSize)
                 }
             }
-            while (!finished && (avail != 0 || op != BrotliEncoderStream.PROCESS)) {
+            while (!finished && (avail != 0 || op != PROCESS)) {
                 val blockSize = minOf(blockSizeLimit, avail)
-                val isLast = avail == blockSize && op == BrotliEncoderStream.FINISH
-                val forceFlush = avail == blockSize && op == BrotliEncoderStream.FLUSH
+                val isLast = avail == blockSize && op == FINISH
+                val forceFlush = avail == blockSize && op == FLUSH
                 if (forceFlush && blockSize == 0) {
                     injectBytePaddingBlock()
                     return

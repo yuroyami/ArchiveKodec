@@ -9,6 +9,7 @@ modules:
   - archivekodec-unix
   - archivekodec-document
   - archivekodec-brotli
+  - archivekodec-brotli-encoder
   - archivekodec-zstd
   - archivekodec-bzip2
   - archivekodec-ppmd

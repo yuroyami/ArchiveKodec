@@ -19,9 +19,13 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliBitWriter
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliTreeWriter
 
 /**
  * The streaming encoder of qualities 2 to 11: `BrotliEncoderState` driven through
@@ -55,7 +59,7 @@ internal class BrotliEncoderStream(private val params: BrotliEncoderParams, priv
     private var finished = false
 
     init {
-        val header = BrotliBitStream.encodeWindowBits(params.lgwin)
+        val header = BrotliTreeWriter.encodeWindowBits(params.lgwin)
         lastBytes = header ushr 8
         lastBytesBits = header and 0xFF
     }
@@ -402,7 +406,7 @@ internal class BrotliEncoderStream(private val params: BrotliEncoderParams, priv
             var pos = startPos + 2
             while (pos < strideEnd) {
                 val literal = data[pos.toInt() and mask].toInt() and 0xFF
-                val context = STATIC_CONTEXT_MAP_COMPLEX_UTF8[BrotliConstants.context(prev1, prev2, BrotliConstants.CONTEXT_UTF8)]
+                val context = STATIC_CONTEXT_MAP_COMPLEX_UTF8[BrotliEncoderTables.context(prev1, prev2, BrotliConstants.CONTEXT_UTF8)]
                 ++total
                 ++combined[literal ushr 3]
                 ++contextHisto[(context shl 5) + (literal ushr 3)]

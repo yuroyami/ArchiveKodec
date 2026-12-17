@@ -366,8 +366,18 @@ defaults move, so the defaults move once.
   differs from it in the last bit on some of them, which changed a clustering decision on
   `kennedy.xls` at quality 10. The golden
   table holds on the JVM and Kotlin/JS. D5: the `archivekodec-brotli` jar is 348,291 bytes,
-  against 113,142 at Stage 3 (3.08 times), past the rule's twice; the move of qualities 2 to 11
-  to `archivekodec-brotli-encoder` is not made yet.
+  against 113,142 at Stage 3 (3.08 times), past the rule's twice, so qualities 2 to 11 moved
+  to `archivekodec-brotli-encoder` (package `codec.brotli.encoder`, JVM module
+  `io.github.yuroyami.archivekodec.brotli.encoder`; depends on base, flate and brotli), which
+  the umbrella depends on and exports. `archivekodec-brotli` keeps the decoder, `BrotliOptions`,
+  the fragment compressors of qualities 0 and 1 with the bit writer and prefix-code writer
+  they share, and sessions at 0 and 1: its codec has `levels` 0..1, and `BrotliOptions` or
+  `LevelOptions` of 2 or more throw `IllegalArgumentException` naming the add-on. The add-on's
+  `BrotliEncoderCodecs.BROTLI` (the core's `Codecs.BROTLI` and the one in `Codecs.REGISTRY`)
+  shares that decoder and takes 0 to 11; without options both write the same bytes. The pieces
+  the add-on uses from `archivekodec-brotli` are `@InternalArchiveKodecApi public`. After the
+  move the `archivekodec-brotli` jar is 170,118 bytes (1.50 times Stage 3; the rest over Stage
+  3 is qualities 0 and 1) and `archivekodec-brotli-encoder` 196,027.
 - Step 8, items 1 and 2 (xz filters and blocks) are done. `LzmaOptions.filters` takes up to
   three `XzFilter`s (delta and the seven branch filters the reader decodes, with start offsets)
   and `blockSize` cuts xz output into independent blocks, one-shot and streamed. `xz -d` decodes

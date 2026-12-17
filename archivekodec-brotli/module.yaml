@@ -24,7 +24,7 @@ product:
     - androidNativeX64
 
 description: >-
-  Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only.
+  Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming decode, and encode at qualities 0 and 1. kotlin-stdlib only.
 
 apply:
   - ../library.module-template.yaml

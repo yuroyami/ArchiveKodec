@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.io.encoding.Base64
@@ -8,19 +9,20 @@ import kotlin.io.encoding.Base64
 // transform.c. The tables are those of RFC 7932 appendices A and B and section 7.1.
 
 /** The RFC 7932 static dictionary, kept raw-DEFLATE packed and inflated on first use. */
-internal object BrotliDictionary {
+@InternalArchiveKodecApi
+public object BrotliDictionary {
     /** Words of each length 0..24 hold 2^bits entries; zero means no words of that length. */
-    val SIZE_BITS = intArrayOf(0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5)
+    public val SIZE_BITS: IntArray = intArrayOf(0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5)
 
     /** Offset of the first word of each length 0..24. */
-    val OFFSETS = intArrayOf(
+    public val OFFSETS: IntArray = intArrayOf(
         0, 0, 0, 0, 0, 4096, 9216, 21504, 35840, 44032, 53248, 63488, 74752, 87040, 93696, 100864,
         104704, 106752, 108928, 113536, 115968, 118528, 119872, 121280, 122016,
     )
 
-    const val SIZE = 122784
+    public const val SIZE: Int = 122784
 
-    val data: ByteArray by lazy {
+    public val data: ByteArray by lazy {
         val packed = Base64.decode(PACKED.joinToString(""))
         Inflate.inflate(packed, ArchiveLimits.UNBOUNDED).also { check(it.size == SIZE) { "brotli dictionary is damaged" } }
     }

@@ -1,0 +1,23 @@
+public final class io/github/yuroyami/archivekodec/codec/brotli/encoder/BrotliEncoderCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/encoder/BrotliEncoderCodec;
+	public fun compress ([B)[B
+	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([B)[B
+	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
+	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
+	public fun getDecoding ()Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
+	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/encoder/BrotliEncoderCodecs {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/encoder/BrotliEncoderCodecs;
+	public static final fun getALL ()Ljava/util/List;
+	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
+	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+}
+

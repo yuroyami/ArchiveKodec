@@ -68,6 +68,11 @@
   session the same bytes as `brotli -q N -w 22` on a pipe. Without options the encoder uses
   quality 1, which replaces the earlier single-chain encoder (1.004 of `brotli -q 1` before, the
   same bytes now); sessions flush as brotli's `BROTLI_OPERATION_FLUSH` does.
+- Added: `archivekodec-brotli-encoder` (JVM module `io.github.yuroyami.archivekodec.brotli.encoder`),
+  which holds brotli qualities 2 to 11 and `BrotliEncoderCodecs.BROTLI`. The core depends on it,
+  so `Codecs.BROTLI` takes every quality. `archivekodec-brotli` alone keeps the decoder and
+  qualities 0 and 1 (`levels` 0..1); `BrotliOptions` or `LevelOptions` of 2 or more there throw
+  `IllegalArgumentException` naming the add-on.
 - Added: LZ4 levels 3 to 12 (`Lz4Options { level = N }`), LZ4HC's hash-chain parser (3 to 9)
   and optimal parser (10 to 12), each within 1% of `lz4 -N` on the Canterbury Corpus. Level 1,
   the default, is unchanged.

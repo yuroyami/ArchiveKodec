@@ -30,6 +30,9 @@ import kotlin.jvm.JvmStatic
  * 1) bytes is held as commands until it is written. Measured on the JVM, a session needs about
  * 14 MiB of heap at qualities 2 and 3, 36 at 4 to 6, 72 at 9, 112 at 10 and 128 at 11.
  *
+ * Qualities 2 to 11 need `archivekodec-brotli-encoder` (the core `Codecs.BROTLI` includes it):
+ * this module's `BrotliCodecs.BROTLI` encodes 0 and 1 and throws IllegalArgumentException for more.
+ *
  * Instances are immutable.
  */
 public class BrotliOptions private constructor(builder: Builder) : CodecOptions {
@@ -77,9 +80,6 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
     /** Defaults and builder-based construction. */
     public companion object {
         internal const val DEFAULT_QUALITY = 1
-
-        /** The window a session uses when [window] is null: `BROTLI_DEFAULT_WINDOW`. */
-        internal const val SESSION_WINDOW = 22
 
         /** The qualities [quality] takes. */
         @JvmField public val QUALITIES: IntRange = 0..11

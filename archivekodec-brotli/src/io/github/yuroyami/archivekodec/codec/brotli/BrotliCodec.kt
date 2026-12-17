@@ -24,9 +24,13 @@ internal object BrotliDecoding : Decoder {
         BrotliDecoder.decompress(source, sink, limits)
 }
 
+/**
+ * The encoder of this module alone: qualities 0 and 1. `archivekodec-brotli-encoder` adds 2 to 11
+ * (its codec is the core's `Codecs.BROTLI`); without it, a higher quality is rejected.
+ */
 internal object BrotliEncoding : Encoder {
     override val id = CodecId.BROTLI
-    override val levels: IntRange get() = BrotliOptions.QUALITIES
+    override val levels: IntRange get() = FAST_QUALITIES
     override fun compress(data: ByteArray): ByteArray = compress(data, BrotliOptions.DEFAULT)
     override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, BrotliOptions.DEFAULT)
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
@@ -35,13 +39,26 @@ internal object BrotliEncoding : Encoder {
     }
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         val o = brotliOptions(options)
-        return BrotliCompressor.Session(sink, o.quality, o.window ?: BrotliOptions.SESSION_WINDOW)
+        return BrotliCompressor.Session(sink, o.quality, o.window ?: BrotliCompressor.SESSION_WINDOW)
     }
 
-    private fun brotliOptions(options: CodecOptions): BrotliOptions = when (options) {
-        is BrotliOptions -> options
-        is LevelOptions -> BrotliOptions { quality = checkedLevel(options) }
-        else -> throw IllegalArgumentException("$id takes BrotliOptions or LevelOptions, not ${options::class.simpleName}")
+    private val FAST_QUALITIES = 0..1
+
+    private fun brotliOptions(options: CodecOptions): BrotliOptions {
+        val o = when (options) {
+            is BrotliOptions -> options
+            is LevelOptions -> {
+                // Past 0 to 11, the level is wrong for brotli; 2 to 11 need the add-on, below.
+                if (options.level !in BrotliOptions.QUALITIES) checkedLevel(options)
+                BrotliOptions { quality = options.level }
+            }
+            else -> throw IllegalArgumentException("$id takes BrotliOptions or LevelOptions, not ${options::class.simpleName}")
+        }
+        require(o.quality in FAST_QUALITIES) {
+            "brotli quality ${o.quality} needs io.github.yuroyami:archivekodec-brotli-encoder (BrotliEncoderCodecs.BROTLI, or the " +
+                "core's Codecs.BROTLI); archivekodec-brotli alone encodes qualities 0 and 1"
+        }
+        return o
     }
 }
 

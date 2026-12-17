@@ -56,9 +56,18 @@ packages = ["codec.document", "codec.lzw", "codec.packbits", "codec.palmdoc", "c
 dir = "archivekodec-brotli"
 pom = "ArchiveKodec Brotli"
 jvm = "io.github.yuroyami.archivekodec.brotli"
-description = "Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
+description = "Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming decode, and encode at qualities 0 and 1. kotlin-stdlib only."
 depends = ["base", "flate"]
 packages = ["codec.brotli"]
+
+# Brotli qualities 2 to 11, kept apart so the decoder alone stays small.
+[brotli-encoder]
+dir = "archivekodec-brotli-encoder"
+pom = "ArchiveKodec Brotli encoder"
+jvm = "io.github.yuroyami.archivekodec.brotli.encoder"
+description = "Brotli (RFC 7932) encoder qualities 2 to 11 for ArchiveKodec, byte-identical with the reference encoder. kotlin-stdlib only."
+depends = ["base", "flate", "brotli"]
+packages = ["codec.brotli.encoder"]
 
 [zstd]
 dir = "archivekodec-zstd"

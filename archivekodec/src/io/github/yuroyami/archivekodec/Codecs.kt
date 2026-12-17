@@ -18,7 +18,7 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Store
-import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodec
+import io.github.yuroyami.archivekodec.codec.brotli.encoder.BrotliEncoderCodec
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codec
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate64Codec
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateCodec
@@ -40,7 +40,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
-import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
+import io.github.yuroyami.archivekodec.codec.brotli.encoder.BrotliEncoderCodecs
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodecs
 import io.github.yuroyami.archivekodec.codec.fast.FastCodecs
 import io.github.yuroyami.archivekodec.codec.document.DocumentCodecs
@@ -137,11 +137,11 @@ public object Codecs {
     /**
      * Brotli (RFC 7932), as in `Content-Encoding: br`. Decoding handles every meta-block
      * kind, context modelling, block switching and the built-in static dictionary, which
-     * is inflated on first use. Encoding writes valid streams without context modelling or
-     * dictionary references, so it compresses less than the reference encoder.
+     * is inflated on first use. Encoding takes qualities 0 to 11 (BrotliOptions or
+     * LevelOptions, 1 by default) and writes what the reference encoder writes.
      */
     @JvmStatic
-    public val BROTLI: Codec get() = BrotliCodec
+    public val BROTLI: Codec get() = BrotliEncoderCodec
 
     /**
      * PPMd var.I revision 1 in ZIP's framing (method 98): a two-byte header with the model
@@ -224,7 +224,7 @@ public object Codecs {
     @JvmField
     public val REGISTRY: CodecRegistry = listOf<(CodecRegistry) -> CodecRegistry>(
         FlateCodecs::register, Bzip2Codecs::register, LzmaCodecs::register, ZstdCodecs::register,
-        BrotliCodecs::register, PpmdCodecs::register, FastCodecs::register, DocumentCodecs::register,
+        BrotliEncoderCodecs::register, PpmdCodecs::register, FastCodecs::register, DocumentCodecs::register,
     ).fold(CodecRegistry.EMPTY.with(STORE, zipMethod = 0)) { registry, register -> register(registry) }
 
     /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */

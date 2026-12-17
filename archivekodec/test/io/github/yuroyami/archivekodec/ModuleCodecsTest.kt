@@ -5,8 +5,10 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaMethods
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliCodecs
+import io.github.yuroyami.archivekodec.codec.brotli.encoder.BrotliEncoderCodecs
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
 import io.github.yuroyami.archivekodec.codec.document.DocumentCodecs
@@ -15,7 +17,9 @@ import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodecs
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -28,7 +32,7 @@ class ModuleCodecsTest {
             FlateCodecs.GZIP to Codecs.GZIP, FlateCodecs.ZLIB to Codecs.ZLIB,
             DocumentCodecs.LZW to Codecs.LZW, DocumentCodecs.COMPRESS to Codecs.COMPRESS,
             DocumentCodecs.PACKBITS to Codecs.PACKBITS, DocumentCodecs.PALMDOC to Codecs.PALMDOC,
-            BrotliCodecs.BROTLI to Codecs.BROTLI, ZstdCodecs.ZSTD to Codecs.ZSTD, Bzip2Codecs.BZIP2 to Codecs.BZIP2,
+            BrotliEncoderCodecs.BROTLI to Codecs.BROTLI, ZstdCodecs.ZSTD to Codecs.ZSTD, Bzip2Codecs.BZIP2 to Codecs.BZIP2,
             PpmdCodecs.PPMD to Codecs.PPMD,
             LzmaCodecs.LZMA to Codecs.LZMA, LzmaCodecs.LZMA2 to Codecs.LZMA2, LzmaCodecs.XZ to Codecs.XZ, LzmaCodecs.LZIP to Codecs.LZIP,
             FastCodecs.LZ4 to Codecs.LZ4, FastCodecs.SNAPPY to Codecs.SNAPPY, FastCodecs.SNAPPY_FRAMED to Codecs.SNAPPY_FRAMED,
@@ -36,7 +40,7 @@ class ModuleCodecsTest {
         )
         for ((module, core) in pairs) assertSame(core, module, core.id.name)
         // Every codec of the core but STORE comes from one module.
-        val modules = listOf(FlateCodecs.ALL, DocumentCodecs.ALL, BrotliCodecs.ALL, ZstdCodecs.ALL, Bzip2Codecs.ALL, PpmdCodecs.ALL, LzmaCodecs.ALL, FastCodecs.ALL).flatten()
+        val modules = listOf(FlateCodecs.ALL, DocumentCodecs.ALL, BrotliEncoderCodecs.ALL, ZstdCodecs.ALL, Bzip2Codecs.ALL, PpmdCodecs.ALL, LzmaCodecs.ALL, FastCodecs.ALL).flatten()
         assertEquals(pairs.map { it.first }.toSet(), modules.toSet())
     }
 
@@ -49,7 +53,7 @@ class ModuleCodecsTest {
         val registrations: List<Pair<List<Codec>, (CodecRegistry) -> CodecRegistry>> = listOf(
             FlateCodecs.ALL to FlateCodecs::register, Bzip2Codecs.ALL to Bzip2Codecs::register,
             LzmaCodecs.ALL to LzmaCodecs::register, ZstdCodecs.ALL to ZstdCodecs::register,
-            BrotliCodecs.ALL to BrotliCodecs::register, PpmdCodecs.ALL to PpmdCodecs::register,
+            BrotliEncoderCodecs.ALL to BrotliEncoderCodecs::register, PpmdCodecs.ALL to PpmdCodecs::register,
             FastCodecs.ALL to FastCodecs::register, DocumentCodecs.ALL to DocumentCodecs::register,
         )
         val wire = listOf("zip" to "14", "zip" to "98", "7z" to "030101", "7z" to "21", "7z" to "03",
@@ -70,6 +74,21 @@ class ModuleCodecsTest {
         val folded = registrations.fold(CodecRegistry.EMPTY.with(Codecs.STORE, zipMethod = 0)) { r, (_, register) -> register(r) }
         assertEquals(Codecs.REGISTRY.toString(), folded.toString())
         assertEquals(listOf(0, 8, 9, 12, 14, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
+    }
+
+    /**
+     * archivekodec-brotli alone encodes qualities 0 and 1 (design/stage-4-encoder-parity.md, D5);
+     * the core's brotli is the add-on's, which writes the same bytes at those qualities.
+     */
+    @Test
+    fun leanBrotliIsTheFullOneBelowQualityTwo() {
+        assertEquals(0..1, BrotliCodecs.BROTLI.levels)
+        assertEquals(0..11, Codecs.BROTLI.levels)
+        val data = ByteArray(150_000) { (it * 13 % 89 + it / 700).toByte() }
+        assertContentEquals(Codecs.BROTLI.compress(data), BrotliCodecs.BROTLI.compress(data))
+        assertContentEquals(Codecs.BROTLI.compress(data, LevelOptions(0)), BrotliCodecs.BROTLI.compress(data, LevelOptions(0)))
+        assertContentEquals(data, BrotliCodecs.BROTLI.decompress(Codecs.BROTLI.compress(data, LevelOptions(11))))
+        assertFailsWith<IllegalArgumentException> { BrotliCodecs.BROTLI.compress(data, LevelOptions(2)) }
     }
 
     /** A reader built with only its own methods decodes and registers no encoder (Stage 3, done-when 3). */

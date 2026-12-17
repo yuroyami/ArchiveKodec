@@ -86,6 +86,11 @@ the reference's block splitting and histogram clustering. Without options the en
 quality 1 (brotli's own default is 11). A session at window 22 holds an 8 MiB ring buffer and
 the quality's match finder, up to 32 MiB at quality 9 and 32 MiB more (8 bytes per window byte)
 at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the JVM.
+Qualities 2 to 11 live in `archivekodec-brotli-encoder`, which the core depends on, so
+`Codecs.BROTLI` has them all. A consumer of `archivekodec-brotli` alone gets the decoder and
+qualities 0 and 1 (`BrotliCodecs.BROTLI`, the same bytes as the core's at those qualities);
+asking it for 2 or more throws `IllegalArgumentException` naming the add-on, whose
+`BrotliEncoderCodecs.BROTLI` takes every quality.
 
 ```kotlin
 val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })

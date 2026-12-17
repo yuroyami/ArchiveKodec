@@ -19,7 +19,11 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
+
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliEntropyEncode
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
 
 /**
  * Greedy block splitter for one category: metablock_inc.h's `BlockSplitter`. Symbols go into the
@@ -301,7 +305,7 @@ internal object BrotliMetaBlockGreedy {
                 if (plain != null) {
                     plain.addSymbol(literal)
                 } else {
-                    val context = BrotliConstants.context(prevByte, prevByte2, literalContextMode)
+                    val context = BrotliEncoderTables.context(prevByte, prevByte2, literalContextMode)
                     ctx!!.addSymbol(literal, staticContextMap!![context])
                 }
                 prevByte2 = prevByte

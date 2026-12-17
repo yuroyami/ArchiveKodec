@@ -19,9 +19,12 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
-import io.github.yuroyami.archivekodec.codec.brotli.BrotliFloat32.f32
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliBytes
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
+import io.github.yuroyami.archivekodec.codec.brotli.encoder.BrotliFloat32.f32
 
 /**
  * Shortest-path command search of qualities 10 and 11: backward_references_hq.c. Each block

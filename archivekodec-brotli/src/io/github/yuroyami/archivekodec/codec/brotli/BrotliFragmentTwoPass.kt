@@ -113,8 +113,8 @@ internal object BrotliFragmentTwoPass {
             tmpDepth[256 + 8 * i] = depth[8 + i]
             tmpDepth[448 + 8 * i] = depth[16 + i]
         }
-        BrotliBitStream.storeHuffmanTree(tmpDepth, 0, BrotliConstants.NUM_COMMAND_SYMBOLS, s.tmpTree, w)
-        BrotliBitStream.storeHuffmanTree(depth, 64, 64, s.tmpTree, w)
+        BrotliTreeWriter.storeHuffmanTree(tmpDepth, 0, BrotliConstants.NUM_COMMAND_SYMBOLS, s.tmpTree, w)
+        BrotliTreeWriter.storeHuffmanTree(depth, 64, 64, s.tmpTree, w)
     }
 
     /** The command buffer being filled, with the literal buffer: the `commands` and `literals` cursors. */
@@ -358,7 +358,7 @@ internal object BrotliFragmentTwoPass {
         s.cmdBits.fill(0)
         s.cmdHisto.fill(0)
         for (i in 0 until numLiterals) ++s.litHisto[literals[i].toInt() and 0xFF]
-        BrotliBitStream.buildAndStoreHuffmanTreeFast(s.tmpTree, s.litHisto, numLiterals.toLong(), 8, s.litDepth, s.litBits, w)
+        BrotliTreeWriter.buildAndStoreHuffmanTreeFast(s.tmpTree, s.litHisto, numLiterals.toLong(), 8, s.litDepth, s.litBits, w)
         for (i in 0 until numCommands) ++s.cmdHisto[commands[i] and 0xFF]
         s.cmdHisto[1] += 1
         s.cmdHisto[2] += 1

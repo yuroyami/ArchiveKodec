@@ -26,34 +26,37 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+
 /**
  * The logarithms and entropies of brotli's encoder (fast_log.h and the entropy helpers of
  * bit_cost.h), on `Double` only and without libm, so every platform computes the same bits.
  */
-internal object BrotliFastLog {
+@InternalArchiveKodecApi
+public object BrotliFastLog {
     private const val SPLITTER = 134217729.0
     private const val INV_LN2_HI = 1.4426950407214463
     private const val INV_LN2_LO = 1.6751713164886512e-10
     private const val LOG2_OFF = 0x3fe6000000000000L
 
     /** Floor of log2 of [n] > 0: `Log2FloorNonZero`. */
-    fun log2FloorNonZero(n: Int): Int = 31 - n.countLeadingZeroBits()
+    public fun log2FloorNonZero(n: Int): Int = 31 - n.countLeadingZeroBits()
 
     /** Floor of log2 of [n] > 0, for 64-bit values. */
-    fun log2FloorNonZero(n: Long): Int = 63 - n.countLeadingZeroBits()
+    public fun log2FloorNonZero(n: Long): Int = 63 - n.countLeadingZeroBits()
 
     /** log2 of [v] with log2(0) = 0: `FastLog2`, brotli's table below 256 and [log2] above. */
-    fun fastLog2(v: Int): Double = if (v < 256) BrotliEncoderTables.LOG2[v] else log2(v.toLong())
+    public fun fastLog2(v: Int): Double = if (v < 256) BrotliEncoderTables.LOG2[v] else log2(v.toLong())
 
     /** `FastLog2` for 64-bit counts. */
-    fun fastLog2(v: Long): Double = if (v < 256) BrotliEncoderTables.LOG2[v.toInt()] else log2(v)
+    public fun fastLog2(v: Long): Double = if (v < 256) BrotliEncoderTables.LOG2[v.toInt()] else log2(v)
 
     /**
      * log2 of [v] >= 256 exactly as the C library brotli is linked with computes it: the
      * table-driven log2 of ARM's optimized-routines (MIT), which glibc ships, in its fused
      * multiply-add build for x86-64; each fused multiply-add is reproduced by [fma].
      */
-    fun log2(v: Long): Double {
+    public fun log2(v: Long): Double {
         val ix = v.toDouble().toRawBits()
         val tmp = ix - LOG2_OFF
         val i = ((tmp ushr 46) and 63).toInt()
@@ -106,7 +109,7 @@ internal object BrotliFastLog {
     }
 
     /** Shannon entropy of [population] in bits times its total, and that total: `ShannonEntropy`. */
-    fun shannonEntropy(population: IntArray, offset: Int, size: Int, total: LongArray?): Double {
+    public fun shannonEntropy(population: IntArray, offset: Int, size: Int, total: LongArray?): Double {
         var sum = 0L
         var retval = 0.0
         for (i in offset until offset + size) {
@@ -120,7 +123,7 @@ internal object BrotliFastLog {
     }
 
     /** [shannonEntropy], but at least one bit per symbol: `BitsEntropy`. */
-    fun bitsEntropy(population: IntArray, offset: Int, size: Int): Double {
+    public fun bitsEntropy(population: IntArray, offset: Int, size: Int): Double {
         val total = LongArray(1)
         var retval = shannonEntropy(population, offset, size, total)
         if (retval < total[0].toDouble()) retval = total[0].toDouble()

@@ -13,7 +13,7 @@ dependency on `archivekodec` sees all of it: `archivekodec-base` (the contracts,
 limits and exceptions), `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api`
 (the reader contract and format registries), `archivekodec-unix` (TAR, ar, cpio), and one module
 for each codec family: `archivekodec-document` (LZW, PackBits, PalmDoc, HUFF/CDIC),
-`archivekodec-brotli`, `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
+`archivekodec-brotli` (with `archivekodec-brotli-encoder` for qualities 2 to 11), `archivekodec-zstd`, `archivekodec-bzip2`, `archivekodec-ppmd`,
 `archivekodec-lzma` (LZMA, LZMA2, xz, lzip) and `archivekodec-fast` (LZ4, Snappy, LZO), and one
 module for each archive format: `archivekodec-zip`, `archivekodec-sevenzip`, `archivekodec-rar`,
 `archivekodec-iso`, `archivekodec-cab-wim` and `archivekodec-squashfs`, with

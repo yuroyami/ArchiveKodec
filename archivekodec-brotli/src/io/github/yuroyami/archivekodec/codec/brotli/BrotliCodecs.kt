@@ -5,12 +5,13 @@ import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
 
 /**
- * The codec of `archivekodec-brotli`, for a consumer that depends on this module alone.
- * [register] adds it, with its ZIP, 7z and SquashFS bindings, to a registry; each member
- * is the same object as the core's `Codecs` member of the same name.
+ * The codec of `archivekodec-brotli`, for a consumer that depends on this module alone: the
+ * decoder, and the encoder at qualities 0 and 1. [register] adds it, with its ZIP, 7z and
+ * SquashFS bindings, to a registry. `archivekodec-brotli-encoder` has the codec with every
+ * quality, `BrotliEncoderCodecs.BROTLI`, which the core's `Codecs.BROTLI` is.
  */
 public object BrotliCodecs {
-    /** Brotli (RFC 7932). The core's `Codecs.BROTLI` is this codec. */
+    /** Brotli (RFC 7932), encoding at qualities 0 and 1. */
     @JvmStatic
     public val BROTLI: Codec get() = BrotliCodec
 

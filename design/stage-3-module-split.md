@@ -43,6 +43,7 @@ not model, but their dependency lists come from the manifest too.
 |---|---|---|
 | `archivekodec-document` | `codec.lzw`, `codec.packbits`, `codec.palmdoc`, `codec.huffcdic` | base |
 | `archivekodec-brotli` | `codec.brotli` | base, flate (the static dictionary) |
+| `archivekodec-brotli-encoder` (Stage 4, D5) | `codec.brotli.encoder` | base, flate, brotli |
 | `archivekodec-zstd` | `codec.zstd` | base |
 | `archivekodec-bzip2` | `codec.bzip2` | base |
 | `archivekodec-ppmd` | `codec.ppmd` | base |

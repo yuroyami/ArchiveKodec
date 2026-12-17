@@ -1,3 +1,25 @@
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliBitWriter {
+	public fun <init> (I)V
+	public final fun byteAt (I)I
+	public final fun copyBytes ([BII)V
+	public final fun getPos ()I
+	public final fun getStorage ()[B
+	public final fun jumpToByteBoundary ()V
+	public final fun prepareStorage ()V
+	public final fun rewind (I)V
+	public final fun setPos (I)V
+	public final fun updateBits (III)V
+	public final fun writeBits (II)V
+	public final fun writeBits (IJ)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliBytes {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliBytes;
+	public final fun findMatchLengthWithLimit ([BIII)I
+	public final fun load32 ([BI)I
+	public final fun load64 ([BI)J
+}
+
 public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCodec;
 	public fun compress ([B)[B
@@ -19,6 +41,90 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodecs {
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor {
+	public static final field FILE_BUFFER_SIZE I
+	public static final field FINISH I
+	public static final field FLUSH I
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor;
+	public static final field PROCESS I
+	public static final field SESSION_WINDOW I
+	public final fun compress ([BILjava/lang/Integer;)[B
+	public static synthetic fun compress$default (Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor;[BILjava/lang/Integer;ILjava/lang/Object;)[B
+	public final fun windowBitsFor (J)I
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor$Session : io/github/yuroyami/archivekodec/codec/EncoderSession {
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;II)V
+	public fun finish ()V
+	public fun flush ()V
+	public fun fullFlush ()V
+	public fun write ([B)V
+	public fun write ([BII)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliConstants {
+	public static final field CODE_LENGTH_CODES I
+	public static final field CONTEXT_LSB6 I
+	public static final field CONTEXT_MSB6 I
+	public static final field CONTEXT_SIGNED I
+	public static final field CONTEXT_UTF8 I
+	public static final field DISTANCE_CONTEXT_BITS I
+	public static final field INITIAL_REPEATED_CODE_LENGTH I
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliConstants;
+	public static final field LARGE_MAX_DISTANCE_BITS I
+	public static final field LITERAL_CONTEXT_BITS I
+	public static final field MAX_BLOCK_TYPE_SYMBOLS I
+	public static final field MAX_CONTEXT_MAP_SYMBOLS I
+	public static final field MAX_DISTANCE I
+	public static final field MAX_DISTANCE_BITS I
+	public static final field MAX_NDIRECT I
+	public static final field MAX_NPOSTFIX I
+	public static final field MAX_NUMBER_OF_BLOCK_TYPES I
+	public static final field MAX_WINDOW_BITS I
+	public static final field MIN_WINDOW_BITS I
+	public static final field NUM_BLOCK_LEN_SYMBOLS I
+	public static final field NUM_COMMAND_SYMBOLS I
+	public static final field NUM_DISTANCE_SHORT_CODES I
+	public static final field NUM_LITERAL_SYMBOLS I
+	public static final field REPEAT_PREVIOUS_CODE_LENGTH I
+	public static final field REPEAT_ZERO_CODE_LENGTH I
+	public static final field WINDOW_GAP I
+	public final fun distanceAlphabetSize (III)I
+	public final fun getBLOCK_LENGTH_NBITS ()[I
+	public final fun getBLOCK_LENGTH_OFFSET ()[I
+	public final fun maxBackwardLimit (I)J
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliDictionary {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliDictionary;
+	public static final field SIZE I
+	public final fun getData ()[B
+	public final fun getOFFSETS ()[I
+	public final fun getSIZE_BITS ()[I
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliEntropyEncode {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliEntropyEncode;
+	public final fun convertBitDepthsToSymbols ([BII[II)V
+	public final fun createHuffmanTree ([IIIILio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;[BI)V
+	public final fun createHuffmanTreeFast ([IIJLio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;[B)Z
+	public final fun optimizeHuffmanCountsForRle (I[II[B)V
+	public final fun setDepth (ILio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;[BII)Z
+	public final fun sortItems (Lio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;IZ)V
+	public final fun writeHuffmanTree ([BII[B[B)I
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliFastLog {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliFastLog;
+	public final fun bitsEntropy ([III)D
+	public final fun fastLog2 (I)D
+	public final fun fastLog2 (J)D
+	public final fun log2 (J)D
+	public final fun log2FloorNonZero (I)I
+	public final fun log2FloorNonZero (J)I
+	public final fun shannonEntropy ([III[J)D
 }
 
 public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
@@ -51,5 +157,23 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliOptions$Co
 	public final fun invoke ()Lio/github/yuroyami/archivekodec/codec/brotli/BrotliOptions;
 	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/brotli/BrotliOptions;
 	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/brotli/BrotliOptions$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/brotli/BrotliOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliTreeWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliTreeWriter;
+	public final fun buildAndStoreHuffmanTree ([IIIILio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;[BI[IILio/github/yuroyami/archivekodec/codec/brotli/BrotliBitWriter;)V
+	public final fun buildAndStoreHuffmanTreeFast (Lio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;[IJI[B[ILio/github/yuroyami/archivekodec/codec/brotli/BrotliBitWriter;)V
+	public final fun encodeWindowBits (I)I
+	public final fun newTree ()Lio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;
+	public final fun storeHuffmanTree ([BIILio/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool;Lio/github/yuroyami/archivekodec/codec/brotli/BrotliBitWriter;)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/brotli/HuffmanTreePool {
+	public fun <init> (I)V
+	public final fun copy (II)V
+	public final fun getCount ()[J
+	public final fun getLeft ()[I
+	public final fun getRightOrValue ()[I
+	public final fun init (IJII)V
 }
 

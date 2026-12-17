@@ -1,4 +1,4 @@
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
 /**
  * IEEE single precision on `Double`: the C encoder keeps some costs in `float`, and a Kotlin

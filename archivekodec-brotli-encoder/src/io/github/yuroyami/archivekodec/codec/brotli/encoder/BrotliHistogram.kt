@@ -19,7 +19,9 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
+
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
 
 /** A histogram of symbol counts with its total and cached bit cost: histogram_inc.h's `Histogram`. */
 internal open class BrotliHistogram(val dataSize: Int) {
@@ -165,7 +167,7 @@ internal object BrotliHistograms {
                 var context = literalIt.type
                 if (contextModes != null) {
                     context = (context shl BrotliConstants.LITERAL_CONTEXT_BITS) +
-                        BrotliConstants.context(prevByte, prevByte2, contextModes[context])
+                        BrotliEncoderTables.context(prevByte, prevByte2, contextModes[context])
                 }
                 val literal = ringbuffer[(pos and mask).toInt()].toInt() and 0xFF
                 literalHistograms[context].add(literal)

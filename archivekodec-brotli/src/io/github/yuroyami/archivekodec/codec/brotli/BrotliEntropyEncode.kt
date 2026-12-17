@@ -21,24 +21,27 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+
 /**
  * A pool of Huffman tree nodes (`HuffmanTree` of entropy_encode.h): a 32-bit unsigned count, the
  * left child (or -1 for a leaf) and the right child or, for a leaf, the symbol.
  */
-internal class HuffmanTreePool(size: Int) {
-    val count = LongArray(size)
-    val left = IntArray(size)
-    val rightOrValue = IntArray(size)
+@InternalArchiveKodecApi
+public class HuffmanTreePool(size: Int) {
+    public val count: LongArray = LongArray(size)
+    public val left: IntArray = IntArray(size)
+    public val rightOrValue: IntArray = IntArray(size)
 
     /** `InitHuffmanTree`. */
-    fun init(i: Int, c: Long, l: Int, r: Int) {
+    public fun init(i: Int, c: Long, l: Int, r: Int) {
         count[i] = c
         left[i] = l
         rightOrValue[i] = r
     }
 
     /** Copy node [from] over node [to]. */
-    fun copy(to: Int, from: Int) {
+    public fun copy(to: Int, from: Int) {
         count[to] = count[from]
         left[to] = left[from]
         rightOrValue[to] = rightOrValue[from]
@@ -50,12 +53,13 @@ internal class HuffmanTreePool(size: Int) {
  * length-limited tree builder, run-length tuning of counts, the code-length run coder and the
  * canonical code assignment.
  */
-internal object BrotliEntropyEncode {
+@InternalArchiveKodecApi
+public object BrotliEntropyEncode {
     private const val UINT32_MAX = 0xFFFFFFFFL
     private val SHELL_GAPS = intArrayOf(132, 57, 23, 10, 4, 1)
 
     /** Assign depths from the tree rooted at [p0]; false when one exceeds [maxDepth]: `BrotliSetDepth`. */
-    fun setDepth(p0: Int, pool: HuffmanTreePool, depth: ByteArray, depthOffset: Int, maxDepth: Int): Boolean {
+    public fun setDepth(p0: Int, pool: HuffmanTreePool, depth: ByteArray, depthOffset: Int, maxDepth: Int): Boolean {
         val stack = IntArray(16)
         var level = 0
         var p = p0
@@ -86,7 +90,7 @@ internal object BrotliEntropyEncode {
         aCount < pool.count[j]
 
     /** Sort the first [n] nodes: `SortHuffmanTreeItems` (insertion sort below 13, else Shell sort). */
-    fun sortItems(pool: HuffmanTreePool, n: Int, byValueToo: Boolean) {
+    public fun sortItems(pool: HuffmanTreePool, n: Int, byValueToo: Boolean) {
         val c = pool.count
         val l = pool.left
         val r = pool.rightOrValue
@@ -124,7 +128,7 @@ internal object BrotliEntropyEncode {
      * Huffman code depths of [data] (counts of [length] symbols from [dataOffset]) limited to
      * [treeLimit] bits, raising the smallest counts until it fits: `BrotliCreateHuffmanTree`.
      */
-    fun createHuffmanTree(
+    public fun createHuffmanTree(
         data: IntArray, dataOffset: Int, length: Int, treeLimit: Int,
         tree: HuffmanTreePool, depth: ByteArray, depthOffset: Int,
     ) {
@@ -167,7 +171,7 @@ internal object BrotliEntropyEncode {
     }
 
     /** The fast tree builder's loop (depth 14), shared with [BrotliBitStream]: one try at [countLimit]. */
-    fun createHuffmanTreeFast(
+    public fun createHuffmanTreeFast(
         histogram: IntArray, length: Int, countLimit: Long, tree: HuffmanTreePool, depth: ByteArray,
     ): Boolean {
         var node = 0
@@ -275,7 +279,7 @@ internal object BrotliEntropyEncode {
      * Smooth [counts] (the first [lengthIn]) so the code lengths form longer runs:
      * `BrotliOptimizeHuffmanCountsForRle`. Counts are unsigned 32-bit values in Ints.
      */
-    fun optimizeHuffmanCountsForRle(lengthIn: Int, counts: IntArray, countsOffset: Int, goodForRle: ByteArray) {
+    public fun optimizeHuffmanCountsForRle(lengthIn: Int, counts: IntArray, countsOffset: Int, goodForRle: ByteArray) {
         var length = lengthIn
         val streakLimit = 1240L
         var nonzeroCount = 0
@@ -380,7 +384,7 @@ internal object BrotliEntropyEncode {
      * The code-length sequence of [depth] (the first [length]) with repeat codes 16 and 17, into
      * [tree] and [extraBitsData]; returns its size: `BrotliWriteHuffmanTree`.
      */
-    fun writeHuffmanTree(depth: ByteArray, depthOffset: Int, length: Int, tree: ByteArray, extraBitsData: ByteArray): Int {
+    public fun writeHuffmanTree(depth: ByteArray, depthOffset: Int, length: Int, tree: ByteArray, extraBitsData: ByteArray): Int {
         var previousValue = BrotliConstants.INITIAL_REPEATED_CODE_LENGTH
         val size = IntArray(1)
         var newLength = length
@@ -428,7 +432,7 @@ internal object BrotliEntropyEncode {
     }
 
     /** Canonical codes, bit-reversed for LSB-first writing, of the depths: `BrotliConvertBitDepthsToSymbols`. */
-    fun convertBitDepthsToSymbols(depth: ByteArray, depthOffset: Int, len: Int, bits: IntArray, bitsOffset: Int) {
+    public fun convertBitDepthsToSymbols(depth: ByteArray, depthOffset: Int, len: Int, bits: IntArray, bitsOffset: Int) {
         val blCount = IntArray(16)
         val nextCode = IntArray(16)
         for (i in 0 until len) ++blCount[depth[depthOffset + i].toInt()]

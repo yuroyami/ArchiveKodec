@@ -157,7 +157,7 @@ internal object BrotliFragmentOnePass {
                 histogramTotal += adjust
             }
         }
-        BrotliBitStream.buildAndStoreHuffmanTreeFast(s.tree, histogram, histogramTotal, 8, s.litDepth, s.litBits, w)
+        BrotliTreeWriter.buildAndStoreHuffmanTreeFast(s.tree, histogram, histogramTotal, 8, s.litDepth, s.litBits, w)
         var literalRatio = 0L
         for (i in 0 until 256) {
             if (histogram[i] != 0) literalRatio += histogram[i].toLong() * s.litDepth[i]
@@ -200,8 +200,8 @@ internal object BrotliFragmentOnePass {
             tmpDepth[256 + 8 * i] = depth[48 + i]
             tmpDepth[448 + 8 * i] = depth[56 + i]
         }
-        BrotliBitStream.storeHuffmanTree(tmpDepth, 0, BrotliConstants.NUM_COMMAND_SYMBOLS, s.tree, w)
-        BrotliBitStream.storeHuffmanTree(depth, 64, 64, s.tree, w)
+        BrotliTreeWriter.storeHuffmanTree(tmpDepth, 0, BrotliConstants.NUM_COMMAND_SYMBOLS, s.tree, w)
+        BrotliTreeWriter.storeHuffmanTree(depth, 64, 64, s.tree, w)
     }
 
     /** `EmitInsertLen` (insert < 6210). */

@@ -1,7 +1,7 @@
 /*
- * Ported from brotli 1.1.0 (c/common: constants.h; c/enc: command.h, prefix.h).
+ * Ported from brotli 1.1.0 (c/enc: command.h, prefix.h).
  *
- * Copyright 2013, 2016 Google Inc. All Rights Reserved.
+ * Copyright 2013 Google Inc. All Rights Reserved.
  * Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy of this software
@@ -19,62 +19,10 @@
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
-package io.github.yuroyami.archivekodec.codec.brotli
+package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
-/** Constants of brotli's format the encoder uses: constants.h. */
-internal object BrotliConstants {
-    const val NUM_LITERAL_SYMBOLS = 256
-    const val NUM_COMMAND_SYMBOLS = 704
-    const val NUM_BLOCK_LEN_SYMBOLS = 26
-    const val MAX_NUMBER_OF_BLOCK_TYPES = 256
-    const val MAX_BLOCK_TYPE_SYMBOLS = MAX_NUMBER_OF_BLOCK_TYPES + 2
-    const val MAX_CONTEXT_MAP_SYMBOLS = MAX_NUMBER_OF_BLOCK_TYPES + 16
-    const val REPEAT_PREVIOUS_CODE_LENGTH = 16
-    const val REPEAT_ZERO_CODE_LENGTH = 17
-    const val CODE_LENGTH_CODES = 18
-    const val INITIAL_REPEATED_CODE_LENGTH = 8
-    const val NUM_DISTANCE_SHORT_CODES = 16
-    const val MAX_NPOSTFIX = 3
-    const val MAX_NDIRECT = 120
-    const val MAX_DISTANCE_BITS = 24
-    const val LARGE_MAX_DISTANCE_BITS = 62
-    const val MAX_DISTANCE = 0x3FFFFFC
-    const val LITERAL_CONTEXT_BITS = 6
-    const val DISTANCE_CONTEXT_BITS = 2
-    const val WINDOW_GAP = 16
-    const val MIN_WINDOW_BITS = 10
-    const val MAX_WINDOW_BITS = 24
-
-    /** Context modes, as `ContextType`. */
-    const val CONTEXT_LSB6 = 0
-    const val CONTEXT_MSB6 = 1
-    const val CONTEXT_UTF8 = 2
-    const val CONTEXT_SIGNED = 3
-
-    /** Size of the distance alphabet: `BROTLI_DISTANCE_ALPHABET_SIZE`. */
-    fun distanceAlphabetSize(npostfix: Int, ndirect: Int, maxNBits: Int): Int =
-        NUM_DISTANCE_SHORT_CODES + ndirect + (maxNBits shl (npostfix + 1))
-
-    /** Largest backward distance of window [lgwin]: `BROTLI_MAX_BACKWARD_LIMIT`. */
-    fun maxBackwardLimit(lgwin: Int): Long = (1L shl lgwin) - WINDOW_GAP
-
-    /** Offsets of the block-length prefix codes: `_kBrotliPrefixCodeRanges`. */
-    val BLOCK_LENGTH_OFFSET = intArrayOf(
-        1, 5, 9, 13, 17, 25, 33, 41, 49, 65, 81, 97, 113, 145, 177, 209, 241, 305, 369, 497,
-        753, 1265, 2289, 4337, 8433, 16625,
-    )
-
-    /** Extra bits of the block-length prefix codes. */
-    val BLOCK_LENGTH_NBITS = intArrayOf(
-        2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 24,
-    )
-
-    /** The context of literal after bytes [p1] and [p2] in context [mode]: `BROTLI_CONTEXT`. */
-    fun context(p1: Int, p2: Int, mode: Int): Int {
-        val lut = BrotliEncoderTables.CONTEXT_LOOKUP
-        return lut[(mode shl 9) + p1] or lut[(mode shl 9) + 256 + p2]
-    }
-}
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants
+import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
 
 /**
  * Distance parameters (NPOSTFIX, NDIRECT and the alphabet they imply): `BrotliDistanceParams`
