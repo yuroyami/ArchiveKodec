@@ -25,6 +25,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry {
 	public final fun getOwnerName ()Ljava/lang/String;
 	public final fun getSize ()J
 	public final fun getStatusChanged ()Lio/github/yuroyami/archivekodec/archive/ArchiveTime;
+	public final fun getStreamOf ()Ljava/lang/String;
 	public final fun getType ()Lio/github/yuroyami/archivekodec/archive/EntryType;
 	public final fun getUid ()Ljava/lang/Long;
 	public final fun getUnixMode ()Ljava/lang/Integer;
@@ -65,6 +66,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry$Builder 
 	public final fun getOwnerName ()Ljava/lang/String;
 	public final fun getSize ()J
 	public final fun getStatusChanged ()Lio/github/yuroyami/archivekodec/archive/ArchiveTime;
+	public final fun getStreamOf ()Ljava/lang/String;
 	public final fun getUid ()Ljava/lang/Long;
 	public final fun getUnixMode ()Ljava/lang/Integer;
 	public final fun getWindowsAttributes ()Ljava/lang/Integer;
@@ -94,6 +96,7 @@ public final class io/github/yuroyami/archivekodec/archive/ArchiveEntry$Builder 
 	public final fun setOwnerName (Ljava/lang/String;)V
 	public final fun setSize (J)V
 	public final fun setStatusChanged (Lio/github/yuroyami/archivekodec/archive/ArchiveTime;)V
+	public final fun setStreamOf (Ljava/lang/String;)V
 	public final fun setSymbolicLink (Z)V
 	public final fun setUid (Ljava/lang/Long;)V
 	public final fun setUnixMode (Ljava/lang/Integer;)V

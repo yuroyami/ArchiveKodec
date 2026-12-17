@@ -10,6 +10,8 @@ import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
 import io.github.yuroyami.archivekodec.archive.issuedBy
@@ -19,9 +21,11 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Sha1
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.lzms.Lzms
 import io.github.yuroyami.archivekodec.codec.lzx.Lzx
 import io.github.yuroyami.archivekodec.codec.xpress.XpressHuffman
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.util.readU16Le
@@ -30,16 +34,20 @@ import io.github.yuroyami.archivekodec.util.readU32Le
 /**
  * Windows Imaging (`.wim`) reader. File data lives in resources found by their SHA-1, so
  * identical files share one resource; each image's directory tree is a metadata resource.
- * Resources are stored whole or in independently compressed chunks of XPRESS Huffman or LZX,
- * as the header says. Everything read is checked against its SHA-1.
+ * Resources are stored whole or in independently compressed chunks of XPRESS Huffman, LZX or
+ * LZMS, as the header says. Solid resources (`.esd` files, `wimlib-imagex --solid`) compress
+ * many files together in chunks of up to 64 MiB or more, LZMS by default; a file inside one
+ * is read by expanding the chunks that hold it, and the last chunk expanded is kept for the
+ * next read. Everything read is checked against its SHA-1. An LZMS or solid chunk needs about
+ * twice the chunk size of memory, checked against [ArchiveLimits.maxDecoderMemory].
  *
  * A WIM with one image lists its files by path; with several, each image's files sit under
  * its 1-based index (`1/Windows/...`, `2/...`), with a directory entry per image. Times are
- * the last-write times. Only unnamed data streams are listed: alternate data streams are
- * skipped, and a reparse point (such as a symbolic link) lists its unnamed data, usually
- * empty. Solid resources (LZMS, `.esd`), LZMS compression and resources in other parts of a
- * split WIM are refused on read. [limits] caps the listing count and supplies the default
- * policy for each read.
+ * the last-write times. Each named (alternate) data stream is listed after its file or
+ * directory as a file entry of its own, `name:stream`, with [ArchiveEntry.streamOf] naming
+ * its owner. A reparse point (such as a symbolic link) lists its unnamed data, usually empty;
+ * its reparse data is not exposed. Resources in other parts of a split WIM are refused on
+ * read. [limits] caps the listing count and supplies the default policy for each read.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -50,8 +58,21 @@ public class WimReader(
 ) : ArchiveReader {
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
 
-    /** A stored resource: where it is, how big it is stored and expanded, and how. */
-    private class Resource(val offset: Long, val stored: Long, val size: Long, val flags: Int, val part: Int, val hash: ByteArray)
+    /**
+     * A stored resource: where it is, how big it is stored and expanded, and how. A file inside
+     * a [solid] resource has [offset] within the solid resource's expanded data and [stored]
+     * equal to [size].
+     */
+    private class Resource(
+        val offset: Long, val stored: Long, val size: Long, val flags: Int, val part: Int, val hash: ByteArray,
+        val solid: Solid? = null,
+    )
+
+    /** A solid resource: its place in the file, expanded size, chunk size and compression. */
+    private class Solid(val offset: Long, val stored: Long, val size: Long, val chunkSize: Int, val compression: Int) {
+        /** Start of each chunk's stored bytes, relative to the data after the chunk table; read once. */
+        var chunkStarts: LongArray? = null
+    }
 
     /** A listed file's data: its resource (null when empty) and its expected hash. */
     private class Item(val resource: Resource?, val hash: ByteArray?)
@@ -72,7 +93,34 @@ public class WimReader(
     private fun directory(): Directory = ownedSource.metadata { parse() }
 
     @Throws(ArchiveException::class)
-    override fun close(): Unit = ownedSource.close()
+    override fun close() {
+        cachedSolid = null
+        cachedBytes = null
+        ownedSource.close()
+    }
+
+    /**
+     * Read [entries] in the order their data lies in the file, so each chunk of a solid
+     * resource is expanded once rather than once per file.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
+        val directory = directory()
+        val inOrder = directory.entries.inArchiveOrder(entries)
+        // Archive order, as the contract says, unless an entry sits in a solid resource: then the
+        // order its data is stored in, so each solid chunk is decoded once.
+        if (inOrder.none { e -> directory.items[e.slotIn(this)].resource?.solid != null }) {
+            return super.readEach(entries, limits, sinks)
+        }
+        val ordered = inOrder.sortedWith(
+            compareBy<ArchiveEntry>({ e -> directory.items[e.slotIn(this)].resource?.let { locationOf(it) } ?: -1L },
+                { e -> directory.items[e.slotIn(this)].resource?.takeIf { it.solid != null }?.offset ?: 0L }),
+        )
+        for (entry in ordered) {
+            val sink = sinks.open(entry) ?: continue
+            sinks.done(entry, read(entry, sink, limits))
+        }
+    }
 
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, limits: ArchiveLimits): ByteArray {
@@ -106,6 +154,12 @@ public class WimReader(
     private var compression = NONE
     private var chunkSize = DEFAULT_CHUNK
     private var partNumber = 1
+    private var lzms: Lzms? = null
+
+    /** The solid chunk expanded last, kept since neighbouring files usually share it. */
+    private var cachedSolid: Solid? = null
+    private var cachedChunk = -1
+    private var cachedBytes: ByteArray? = null
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("WIM: $message", offset)
 
@@ -124,7 +178,10 @@ public class WimReader(
         }
         val declaredChunk = readU32Le(header, 20)
         chunkSize = if (declaredChunk == 0L) DEFAULT_CHUNK else declaredChunk.toInt()
-        if (declaredChunk > MAX_CHUNK || chunkSize and (chunkSize - 1) != 0) fail("chunk size $declaredChunk is not a power of two up to $MAX_CHUNK", 20)
+        val maxChunk = if (compression == LZMS) Lzms.MAX_BLOCK.toLong() else MAX_CHUNK
+        if (declaredChunk > maxChunk || chunkSize and (chunkSize - 1) != 0) fail("chunk size $declaredChunk is not a power of two up to $maxChunk", 20)
+        // Version 0x10D00 WIMs predate solid resources, and their readers ignore the flag.
+        val solidAllowed = readU32Le(header, 12) != VERSION_DEFAULT
         partNumber = readU16Le(header, 40)
         val imageCount = readU32Le(header, 44)
 
@@ -134,12 +191,51 @@ public class WimReader(
         if (tableBytes.size % ENTRY_SIZE != 0) fail("resource table size is not a multiple of $ENTRY_SIZE", table.offset)
         val byHash = HashMap<String, Resource>()
         val metadata = ArrayList<Resource>()
+        // A run of consecutive solid entries lists solid resources (expanded size 2^32 in the
+        // entry, the real one in the resource's own header) and the files in them, whose
+        // offsets count through the run's resources in order.
+        val runSolids = ArrayList<Solid>()
+        val runFiles = ArrayList<Resource>()
+        var runForeignPart = 0
+        fun endRun() {
+            for (file in runFiles) {
+                if (runForeignPart != 0) {
+                    // Its resources are in another part of a split WIM: reading it is refused.
+                    byHash.getOrPut(file.hash.toKey()) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
+                    continue
+                }
+                var offset = file.offset
+                var home: Solid? = null
+                for (solid in runSolids) {
+                    if (offset <= solid.size && file.size <= solid.size - offset) { home = solid; break }
+                    if (offset < solid.size) break
+                    offset -= solid.size
+                }
+                home ?: fail("a file in a solid run lies outside its resources", table.offset)
+                byHash.getOrPut(file.hash.toKey()) { Resource(offset, file.size, file.size, file.flags, file.part, file.hash, home) }
+            }
+            runSolids.clear()
+            runFiles.clear()
+            runForeignPart = 0
+        }
         for (at in 0 until tableBytes.size step ENTRY_SIZE) {
             val hash = tableBytes.copyOfRange(at + 30, at + 50)
             val resource = resource(tableBytes, at, readU16Le(tableBytes, at + 24), hash)
             if (resource.flags and FLAG_FREE != 0) continue
+            if (solidAllowed && resource.flags and FLAG_SOLID != 0) {
+                if (resource.flags and FLAG_METADATA != 0) throw ArchiveUnsupportedException("WIM: image metadata in a solid resource", resource.offset)
+                if (resource.size == SOLID_MARKER) {
+                    if (resource.part == partNumber) runSolids.add(solid(resource)) else if (runForeignPart == 0) runForeignPart = resource.part
+                } else if (!hash.isZero() && resource.stored != 0L) {
+                    // A solid entry's stored size is the file's size; its offset is within the run.
+                    runFiles.add(Resource(resource.offset, resource.stored, resource.stored, resource.flags, resource.part, hash))
+                }
+                continue
+            }
+            if (runSolids.isNotEmpty() || runFiles.isNotEmpty()) endRun()
             if (resource.flags and FLAG_METADATA != 0) metadata.add(resource) else byHash.getOrPut(hash.toKey()) { resource }
         }
+        endRun()
         if (metadata.size.toLong() != imageCount) fail("header names $imageCount images but the resource table has ${metadata.size}", 44)
 
         val entries = ArrayList<ArchiveEntry>()
@@ -156,6 +252,21 @@ public class WimReader(
         return Directory(entries.issuedBy(this, limits), items)
     }
 
+    /** Read a solid resource's 16-byte header: expanded size, chunk size and compression. */
+    private fun solid(entry: Resource): Solid {
+        if (entry.offset > source.size || entry.stored < SOLID_HEADER || entry.stored > source.size - entry.offset) {
+            fail("solid resource lies outside the file", entry.offset)
+        }
+        val header = source.readFully(entry.offset, SOLID_HEADER.toInt())
+        val size = readI64(header, 0)
+        val chunk = readU32Le(header, 8)
+        val method = readU32Le(header, 12)
+        if (size < 0) fail("solid resource has a negative size", entry.offset)
+        if (chunk == 0L || chunk > Lzms.MAX_BLOCK || chunk and (chunk - 1) != 0L) fail("solid chunk size $chunk is not a power of two up to ${Lzms.MAX_BLOCK}", entry.offset + 8)
+        if (method !in 0L..3L) throw ArchiveUnsupportedException("WIM: unknown solid compression $method", entry.offset + 12)
+        return Solid(entry.offset, entry.stored, size, chunk.toInt(), method.toInt())
+    }
+
     /** Read a 24-byte resource header at [at] of [bytes]. */
     private fun resource(bytes: ByteArray, at: Int, part: Int = partNumber, hash: ByteArray = ByteArray(0)): Resource {
         var stored = 0L
@@ -168,41 +279,93 @@ public class WimReader(
 
     /** Expand a resource, checking its SHA-1 when [verify] and it has one. */
     private fun resourceBytes(resource: Resource, limits: ArchiveLimits, verify: Boolean = true): ByteArray {
-        if (resource.flags and FLAG_SOLID != 0) throw ArchiveUnsupportedException("WIM: solid resources are not supported", resource.offset)
-        if (resource.part != partNumber) throw ArchiveUnsupportedException("WIM: data is in part ${resource.part} of a split WIM", resource.offset)
         if (resource.size > Int.MAX_VALUE) fail("resource of ${resource.size} bytes cannot fit in a ByteArray", resource.offset)
-        limits.checkOutputSize(resource.size)
-        limits.checkRatio(resource.stored, resource.size)
-        if (resource.offset > source.size || resource.stored > source.size - resource.offset) fail("resource lies outside the file", resource.offset)
-        val out = if (resource.flags and FLAG_COMPRESSED == 0) {
-            if (resource.stored != resource.size) fail("uncompressed resource stores ${resource.stored} bytes for ${resource.size}", resource.offset)
-            source.readFullyChecked(resource.offset, resource.size)
-        } else {
-            chunks(resource)
-        }
-        if (verify && resource.hash.isNotEmpty() && !Sha1.of(out).contentEquals(resource.hash)) {
-            fail("SHA-1 mismatch", resource.offset)
-        }
-        return out
-    }
-
-    /** Expand a compressed resource: a chunk offset table, then chunks compressed alone. */
-    private fun chunks(resource: Resource): ByteArray {
-        // Allocated at the first output, once chunkData has checked every chunk against the resource.
+        checkResource(resource, limits)
+        // Allocated at the first output, once the chunks have been checked against the resource.
         var out: ByteArray? = null
         var at = 0
-        chunkData(resource) { bytes, offset, length ->
+        emit(resource, limits) { bytes, offset, length ->
             val into = out ?: ByteArray(resource.size.toInt()).also { out = it }
             bytes.copyInto(into, at, offset, offset + length)
             at += length
         }
-        return out ?: ByteArray(resource.size.toInt())
+        val result = out ?: ByteArray(resource.size.toInt())
+        if (verify && resource.hash.isNotEmpty() && !Sha1.of(result).contentEquals(resource.hash)) {
+            fail("SHA-1 mismatch", resource.offset)
+        }
+        return result
+    }
+
+    /**
+     * Stream a resource to [sink] a chunk at a time, or in pieces of a MiB when it is stored,
+     * hashing the output on the way. Its SHA-1 is checked at the end, after the data was written.
+     */
+    private fun resourceTo(resource: Resource, sink: ByteSink, limits: ArchiveLimits): Long {
+        checkResource(resource, limits)
+        val hash = if (resource.hash.isNotEmpty()) Sha1() else null
+        emit(resource, limits) { bytes, offset, length ->
+            hash?.update(bytes, offset, length)
+            sink.write(bytes, offset, length)
+        }
+        if (hash != null && !hash.digest().contentEquals(resource.hash)) fail("SHA-1 mismatch", resource.offset)
+        return resource.size
+    }
+
+    private fun checkResource(resource: Resource, limits: ArchiveLimits) {
+        if (resource.part != partNumber) throw ArchiveUnsupportedException("WIM: data is in part ${resource.part} of a split WIM", resource.offset)
+        limits.checkOutputSize(resource.size)
+        val solid = resource.solid
+        if (solid != null) {
+            limits.checkRatio(solid.stored, solid.size)
+            return
+        }
+        if (resource.flags and FLAG_SOLID != 0) throw ArchiveUnsupportedException("WIM: solid resource outside a solid WIM", resource.offset)
+        limits.checkRatio(resource.stored, resource.size)
+        if (resource.offset > source.size || resource.stored > source.size - resource.offset) fail("resource lies outside the file", resource.offset)
+        if (resource.flags and FLAG_COMPRESSED == 0 && resource.stored != resource.size) {
+            fail("uncompressed resource stores ${resource.stored} bytes for ${resource.size}", resource.offset)
+        }
+    }
+
+    /** Pass a checked resource's expanded bytes to [emit] in order. */
+    private fun emit(resource: Resource, limits: ArchiveLimits, emit: (ByteArray, Int, Int) -> Unit) {
+        val solid = resource.solid
+        when {
+            solid != null -> solidData(solid, resource.offset, resource.size, limits, emit)
+            resource.flags and FLAG_COMPRESSED == 0 -> source.copyRangeTo(resource.offset, resource.size, ByteSink { b, o, l -> emit(b, o, l) }, null)
+            else -> chunkData(resource, limits, emit)
+        }
+    }
+
+    /** Fail before a chunk of [chunk] bytes with [method] needs more than the decoder memory limit. */
+    private fun declareChunk(method: Int, chunk: Int, limits: ArchiveLimits, at: Long) {
+        val bytes = 2L * chunk + if (method == LZMS) Lzms.MEMORY else 0L
+        if (bytes > limits.maxDecoderMemory) {
+            throw DecompressionBombException(
+                "WIM: chunks of $chunk B need $bytes B, above the decoder memory limit ${limits.maxDecoderMemory} B", at, null, null,
+            )
+        }
+    }
+
+    /** Expand one chunk of [stored] bytes at [data] `[from]` into [expanded] bytes with [method]. */
+    private fun expandChunk(method: Int, data: ByteArray, stored: Int, expanded: Int, chunk: Int, at: Long): ByteArray {
+        if (stored == expanded) return if (stored == data.size) data else data.copyOf(stored)
+        return try {
+            when (method) {
+                XPRESS -> XpressHuffman.decode(data, 0, stored, expanded)
+                LZX -> Lzx.decodeWimChunk(data, 0, stored, expanded, 31 - chunk.countLeadingZeroBits())
+                LZMS -> ByteArray(expanded).also { (lzms ?: Lzms().also { d -> lzms = d }).decode(data, 0, stored, it, 0, expanded) }
+                else -> fail("compressed chunk in an uncompressed resource", at)
+            }
+        } catch (error: ArchiveFormatException) {
+            throw ArchiveFormatException("WIM: chunk at $at: ${error.message}", at, cause = error)
+        }
     }
 
     /** Pass a compressed resource's chunks to [emit] in order, reading and expanding one at a time. */
-    private fun chunkData(resource: Resource, emit: (ByteArray, Int, Int) -> Unit) {
+    private fun chunkData(resource: Resource, limits: ArchiveLimits, emit: (ByteArray, Int, Int) -> Unit) {
         if (compression == NONE) fail("compressed resource in an uncompressed WIM", resource.offset)
-        if (compression == LZMS) throw ArchiveUnsupportedException("WIM: LZMS compression is not supported", resource.offset)
+        if (compression == LZMS) declareChunk(LZMS, chunkSize, limits, resource.offset)
         val size = resource.size
         val countLong = (size + chunkSize - 1) / chunkSize
         if (countLong > Int.MAX_VALUE / 8) fail("resource of $size bytes has too many chunks", resource.offset)
@@ -232,46 +395,90 @@ public class WimReader(
             val expanded = minOf(chunkSize.toLong(), size - i.toLong() * chunkSize).toInt()
             if (stored > expanded) fail("chunk $i stores $stored bytes for $expanded", dataStart + start)
             val data = source.readFullyChecked(dataStart + start, stored.toLong())
-            if (stored == expanded) {
-                emit(data, 0, stored)
-                continue
-            }
-            val chunk = try {
-                if (compression == XPRESS) XpressHuffman.decode(data, 0, stored, expanded)
-                else Lzx.decodeWimChunk(data, 0, stored, expanded, windowBits())
-            } catch (error: ArchiveFormatException) {
-                throw ArchiveFormatException("WIM: chunk $i: ${error.message}", dataStart + start, cause = error)
-            }
-            emit(chunk, 0, expanded)
+            emit(expandChunk(compression, data, stored, expanded, chunkSize, dataStart + start), 0, expanded)
         }
     }
 
-    /**
-     * Stream a resource to [sink] a chunk at a time, or in pieces of a MiB when it is stored,
-     * hashing the output on the way. Its SHA-1 is checked at the end, after the data was written.
-     */
-    private fun resourceTo(resource: Resource, sink: ByteSink, limits: ArchiveLimits): Long {
-        if (resource.flags and FLAG_SOLID != 0) throw ArchiveUnsupportedException("WIM: solid resources are not supported", resource.offset)
-        if (resource.part != partNumber) throw ArchiveUnsupportedException("WIM: data is in part ${resource.part} of a split WIM", resource.offset)
-        limits.checkOutputSize(resource.size)
-        limits.checkRatio(resource.stored, resource.size)
-        if (resource.offset > source.size || resource.stored > source.size - resource.offset) fail("resource lies outside the file", resource.offset)
-        val hash = if (resource.hash.isNotEmpty()) Sha1() else null
-        val hashed = ByteSink { bytes, offset, length ->
-            hash?.update(bytes, offset, length)
-            sink.write(bytes, offset, length)
+    /** Pass [size] bytes from [offset] of [solid]'s expanded data to [emit], a chunk at a time. */
+    private fun solidData(solid: Solid, offset: Long, size: Long, limits: ArchiveLimits, emit: (ByteArray, Int, Int) -> Unit) {
+        if (size == 0L) return
+        val chunk = solid.chunkSize
+        declareChunk(solid.compression, chunk, limits, solid.offset)
+        val starts = chunkStarts(solid)
+        val dataStart = solid.offset + SOLID_HEADER + 4L * (starts.size - 1)
+        var position = offset
+        val end = offset + size
+        while (position < end) {
+            val index = (position / chunk).toInt()
+            val bytes = if (cachedSolid === solid && cachedChunk == index) cachedBytes!! else {
+                cachedBytes = null // release the old chunk before expanding the next
+                val stored = (starts[index + 1] - starts[index]).toInt()
+                val expanded = minOf(chunk.toLong(), solid.size - index.toLong() * chunk).toInt()
+                val at = dataStart + starts[index]
+                if (stored > expanded) fail("solid chunk $index stores $stored bytes for $expanded", at)
+                if (stored < expanded && solid.compression == NONE) fail("solid chunk $index is short in an uncompressed resource", at)
+                val data = source.readFullyChecked(at, stored.toLong())
+                expandChunk(solid.compression, data, stored, expanded, chunk, at).also {
+                    cachedSolid = solid
+                    cachedChunk = index
+                    cachedBytes = it
+                }
+            }
+            val from = (position - index.toLong() * chunk).toInt()
+            val length = minOf(bytes.size.toLong() - from, end - position).toInt()
+            emit(bytes, from, length)
+            position += length
         }
-        if (resource.flags and FLAG_COMPRESSED == 0) {
-            if (resource.stored != resource.size) fail("uncompressed resource stores ${resource.stored} bytes for ${resource.size}", resource.offset)
-            source.copyRangeTo(resource.offset, resource.size, hashed, null)
-        } else {
-            chunkData(resource) { bytes, offset, length -> hashed.write(bytes, offset, length) }
-        }
-        if (hash != null && !hash.digest().contentEquals(resource.hash)) fail("SHA-1 mismatch", resource.offset)
-        return resource.size
     }
 
-    private fun windowBits(): Int = 31 - chunkSize.countLeadingZeroBits()
+    /** Read [solid]'s chunk table of stored sizes once, checking it against the resource. */
+    private fun chunkStarts(solid: Solid): LongArray {
+        solid.chunkStarts?.let { return it }
+        val countLong = (solid.size + solid.chunkSize - 1) / solid.chunkSize
+        val tableSize = countLong * 4
+        if (tableSize > solid.stored - SOLID_HEADER || countLong >= Int.MAX_VALUE) fail("solid chunk table is larger than its resource", solid.offset)
+        val count = countLong.toInt()
+        val table = source.readFullyChecked(solid.offset + SOLID_HEADER, tableSize)
+        val starts = LongArray(count + 1)
+        val dataSize = solid.stored - SOLID_HEADER - tableSize
+        for (i in 0 until count) {
+            val stored = readU32Le(table, 4 * i)
+            if (stored > solid.chunkSize) fail("solid chunk $i stores $stored bytes for at most ${solid.chunkSize}", solid.offset)
+            starts[i + 1] = starts[i] + stored
+            if (starts[i + 1] > dataSize) fail("solid chunk $i lies outside its resource", solid.offset)
+        }
+        solid.chunkStarts = starts
+        return starts
+    }
+
+    private fun codecOf(resource: Resource?): CodecId {
+        val method = when {
+            resource == null -> NONE
+            resource.solid != null -> resource.solid.compression
+            resource.flags and FLAG_COMPRESSED == 0 -> NONE
+            else -> compression
+        }
+        return when (method) {
+            XPRESS -> CodecId("xpress")
+            LZX -> CodecId("lzx")
+            LZMS -> CodecId("lzms")
+            else -> CodecId.STORE
+        }
+    }
+
+    /** Where a resource's data starts in the file; a solid resource's files share its offset. */
+    private fun locationOf(resource: Resource): Long = resource.solid?.offset ?: resource.offset
+
+    /** Stored bytes of a resource; a file in a solid resource gets its share of the whole. */
+    private fun storedShare(resource: Resource): Long {
+        val solid = resource.solid ?: return resource.stored
+        if (solid.size == 0L) return 0
+        var stored = solid.stored
+        var whole = solid.size
+        // Scale down both sides until the product fits, so large archives stay approximate.
+        while (resource.size > 0 && stored > Long.MAX_VALUE / resource.size) { stored = stored ushr 1; whole = whole ushr 1 }
+        return if (whole == 0L) 0 else stored * resource.size / whole
+    }
 
     // ---- Directory trees ----
 
@@ -297,7 +504,7 @@ public class WimReader(
         private inner class Dentry(
             val next: Long, val attributes: Int, val subdirectory: Long,
             val created: ArchiveTime?, val accessed: ArchiveTime?, val modified: ArchiveTime?,
-            val name: String, val dataHash: ByteArray?,
+            val name: String, val dataHash: ByteArray?, val named: List<Pair<String, ByteArray?>>,
         )
 
         private fun children(start: Long, path: String, depth: Int) {
@@ -323,15 +530,23 @@ public class WimReader(
                     lastAccessed = dentry.accessed
                     created = dentry.created
                     windowsAttributes = dentry.attributes
-                    compressedSize = if (isDirectory) 0 else resource?.stored ?: 0
-                    codec = when {
-                        resource == null || resource.flags and FLAG_COMPRESSED == 0 -> CodecId.STORE
-                        compression == XPRESS -> CodecId("xpress")
-                        compression == LZX -> CodecId("lzx")
-                        else -> CodecId("lzms")
-                    }
-                }.let { if (resource != null) it.locatedAt(resource.offset) else it })
+                    compressedSize = if (isDirectory) 0 else resource?.let { r -> storedShare(r) } ?: 0
+                    codec = codecOf(resource)
+                }.let { if (resource != null) it.locatedAt(locationOf(resource)) else it })
                 items.add(Item(if (isDirectory) null else resource, hash))
+                for ((streamName, streamHash) in dentry.named) {
+                    limits.checkEntryCount(entries.size + 1)
+                    val streamResource = streamHash?.let { byHash[it.toKey()] ?: fail("no resource has the SHA-1 of stream '$streamName' of '$fullName'") }
+                    entries.add(ArchiveEntry(fullName.removeSuffix("/") + ":" + streamName, streamResource?.size ?: 0, false) {
+                        lastModified = dentry.modified
+                        lastAccessed = dentry.accessed
+                        created = dentry.created
+                        compressedSize = streamResource?.let { r -> storedShare(r) } ?: 0
+                        codec = codecOf(streamResource)
+                        streamOf = fullName
+                    }.let { if (streamResource != null) it.locatedAt(locationOf(streamResource)) else it })
+                    items.add(Item(streamResource, streamHash))
+                }
                 if (isDirectory && dentry.subdirectory != 0L) children(dentry.subdirectory, fullName, depth + 1)
             }
         }
@@ -355,18 +570,34 @@ public class WimReader(
             if (length < needed) fail("directory entry at metadata offset $at is too short for its names")
             val name = CharArray(nameBytes / 2) { (readU16Le(data, p + DENTRY_SIZE + 2 * it)).toChar() }.concatToString()
             var next = at + align8(length)
-            var unnamedStream: ByteArray? = null
+            // The unnamed streams, main hash first: with the reparse-point attribute the first
+            // is the reparse data and the next the file's data; a zero main hash next to unnamed
+            // stream entries is unused. Named streams are alternate data streams.
+            val unnamed = ArrayList<ByteArray>()
+            if (!defaultHash.isZero()) unnamed.add(defaultHash)
+            val named = ArrayList<Pair<String, ByteArray?>>()
             repeat(streams) {
                 if (next + STREAM_SIZE > data.size) fail("stream entry at metadata offset $next lies outside the metadata")
                 val s = next.toInt()
                 val streamLength = readI64(data, s)
                 if (streamLength < STREAM_SIZE || streamLength > data.size - s) fail("stream entry at metadata offset $next has length $streamLength")
-                if (readU16Le(data, s + 36) == 0 && unnamedStream == null) unnamedStream = data.copyOfRange(s + 16, s + 36)
+                val hash = data.copyOfRange(s + 16, s + 36)
+                val streamNameBytes = readU16Le(data, s + 36)
+                if (streamNameBytes == 0) {
+                    unnamed.add(hash)
+                } else {
+                    if (streamNameBytes and 1 != 0 || STREAM_SIZE + streamNameBytes > streamLength) fail("stream entry at metadata offset $next has a bad name length")
+                    val streamName = CharArray(streamNameBytes / 2) { readU16Le(data, s + STREAM_SIZE + 2 * it).toChar() }.concatToString()
+                    if ('/' in streamName || streamName.any { it.code == 0 }) fail("stream name contains '/' or NUL")
+                    named.add(streamName to hash.takeIf { !it.isZero() })
+                }
                 next += align8(streamLength)
             }
-            val reparse = attributes and ATTRIBUTE_REPARSE_POINT != 0
-            val dataHash = (if (reparse) unnamedStream else defaultHash.takeIf { !it.isZero() } ?: unnamedStream)?.takeIf { !it.isZero() }
-            return Dentry(next, attributes, subdirectory, time(40), time(48), time(56), name, dataHash)
+            val encrypted = attributes and ATTRIBUTE_ENCRYPTED != 0
+            val skip = if (attributes and ATTRIBUTE_REPARSE_POINT != 0 && !encrypted) 1 else 0
+            val dataHash = unnamed.getOrNull(skip)?.takeIf { !it.isZero() }
+            // An encrypted file's unnamed stream is its raw EFS data; its names are not streams.
+            return Dentry(next, attributes, subdirectory, time(40), time(48), time(56), name, dataHash, if (encrypted) emptyList() else named)
         }
     }
 
@@ -397,6 +628,10 @@ public class WimReader(
 
         private const val ATTRIBUTE_DIRECTORY = 0x10
         private const val ATTRIBUTE_REPARSE_POINT = 0x400
+        private const val ATTRIBUTE_ENCRYPTED = 0x4000
+        private const val VERSION_DEFAULT = 0x10D00L
+        private const val SOLID_MARKER = 0x100000000L
+        private const val SOLID_HEADER = 16L
 
         private const val NONE = 0
         private const val XPRESS = 1

@@ -51,3 +51,8 @@ and ZIP Shrink, Reduce and Implode archives and streams from the Rust zip crate'
 
 The ZIP Shrink, Reduce and Implode decoders are written from PKWARE's APPNOTE.TXT; Info-ZIP
 UnZip's unshrink.c and explode.c (Info-ZIP license) were consulted where the note is silent.
+
+The WIM reader's LZMS decoder is written from wimlib's sources read as a description
+(LGPL-3.0-or-later; no code taken). Its Huffman code-length construction is ported from
+wimlib's compress_common.c (MIT, Copyright 2022 Eric Biggers), whose notice is retained in
+LzmsCode.kt.

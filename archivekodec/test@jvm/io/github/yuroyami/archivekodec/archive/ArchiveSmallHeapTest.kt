@@ -92,6 +92,7 @@ class ArchiveSmallHeapTest {
         tool("wim-xpress", "a.wim", "wimcapture", "d", "a.wim", "--compress=xpress"),
         tool("wim-lzx", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzx"),
         tool("wim-lzms", "a.wim", "wimcapture", "d", "a.wim", "--compress=lzms"),
+        tool("wim-solid", "a.wim", "wimcapture", "d", "a.wim", "--solid", "--solid-chunk-size=4194304"),
         Row("rar5-stored", null) { input, dir -> rar5Stored(input, File(dir, "a.rar")) },
         Row("rar5-lzss", null) { input, dir -> rar5Compressed(input, dir) },
         tool("cab-mszip", "a.cab", "gcab", "-c", "-z", "--nopath", "a.cab", "d/$ENTRY"),
@@ -257,9 +258,7 @@ class ArchiveSmallHeapTest {
         const val PASSWORD = "small-heap"
 
         /** Stage 2's work list for readers. */
-        val KNOWN: Map<String, String> = mapOf(
-            "wim-lzms" to "LZMS is not implemented, which is not Stage 2 work",
-        )
+        val KNOWN: Map<String, String> = emptyMap()
     }
 }
 

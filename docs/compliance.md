@@ -34,7 +34,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [cpio](#cpio) | 4 | 0 | 0 |
 | [iso9660](#iso9660) | 3 | 0 | 2 |
 | [cab](#cab) | 2 | 2 | 0 |
-| [wim](#wim) | 3 | 1 | 0 |
+| [wim](#wim) | 6 | 0 | 0 |
 | [squashfs](#squashfs) | 3 | 0 | 0 |
 | [rar](#rar) | 4 | 2 | 1 |
 | [sniff](#sniff) | 3 | 0 | 0 |
@@ -299,8 +299,10 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Uncompressed, XPRESS and LZX resources | Accepted | `WimReaderTest.readsEachCompression` |
 | Deduplicated resources with SHA-1 checks | Accepted | `WimReaderTest.identicalFilesShareOneResource`, `WimReaderTest.refusalsDamageAndLimits` |
-| Several images as 1/, 2/ | Accepted | `WimReaderTest.imagesAreNumberedDirectories` |
-| LZMS resources and solid .esd images | Refused | `WimReaderTest.refusalsDamageAndLimits` |
+| Several images as 1/, 2/ | Accepted | `WimLzmsTest.readsSolidResources`, `WimReaderTest.imagesAreNumberedDirectories` |
+| LZMS resources | Accepted | `WimLzmsTest.readsLzmsChunks` |
+| Solid resources (.esd), LZMS, LZX or XPRESS | Accepted | `WimLzmsTest.readsSolidResources` |
+| Alternate data streams as file:stream entries | Accepted | `WimLzmsTest.listsAlternateDataStreams` |
 
 ## squashfs
 
@@ -326,6 +328,6 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, `WimReaderTest.sniffsAndOpens` |
+| Name every signed format from its header | Accepted | `CabReaderTest.sniffsAndOpens`, `SquashfsReaderTest.sniffsAndOpens`, `WimLzmsTest.sniffsAndOpens`, and 1 more |
 | ISO 9660's signature at byte 32769 | Accepted | `IsoReaderTest.sniffsAtByte32769` |
 | Never name brotli, raw LZMA or raw Snappy | Accepted | `MagicTest.streamsWithoutASignatureAreNeverNamed` |

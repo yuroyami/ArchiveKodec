@@ -3,7 +3,6 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.wim.WimReader
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -20,7 +19,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Magic
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 
 /**
  * Windows images (#34), gzipped, from wimlib-imagex 1.14.4 `capture` with `--compress=none`,
@@ -347,13 +345,11 @@ class WimReaderTest {
     }
 
     @Feature("wim", "dedup")
-    @Feature("wim", "lzms", Support.Refused)
     @Test
     fun refusalsDamageAndLimits() {
-        // LZMS (solid .esd images) is refused by name.
+        // XPRESS chunks read as LZMS (the header's compression flag changed) fail as damage.
         val lzms = wim(xpressGz).also { it[18] = (it[18].toInt() and 0x02.inv() or 0x08).toByte() }
-        val error = assertFailsWith<ArchiveUnsupportedException> { reader(lzms).entries() }
-        assertTrue("LZMS" in error.message!!, error.message)
+        assertFailsWith<ArchiveFormatException> { reader(lzms).entries() }
 
         // A changed byte of stored data fails its SHA-1.
         val none = wim(noneGz)

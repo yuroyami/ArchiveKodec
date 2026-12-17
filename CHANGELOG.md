@@ -2,6 +2,13 @@
 
 ## 0.2.1 - unreleased
 
+- Added: the WIM reader reads LZMS resources and solid resources (`.esd` files and
+  `wimlib-imagex --solid`, LZMS, LZX or XPRESS), with LZMS written from wimlib's format
+  description and its Huffman construction ported from wimlib's MIT `compress_common.c`; a
+  chunk's memory counts against `ArchiveLimits.maxDecoderMemory`. Alternate data streams are
+  listed as entries of their own, `file:stream`, and the new `ArchiveEntry.streamOf` names the
+  member a stream belongs to. Fixed: a reparse point's reparse data (a symbolic link's target)
+  was read as its content; it now reads its unnamed data, as `wimlib-imagex apply` does.
 - Added: zstd dictionaries, ported from zstd 1.5.5: `ZstdDictionary.of` reads `zstd --train`
   dictionaries and raw content, `ZstdOptions.dictionary` encodes with one at every level
   (`zstd -D`), `ZstdCodecs.decoder(dictionaries)` decodes frames that name one, whole or

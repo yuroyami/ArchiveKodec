@@ -102,6 +102,10 @@ class EntryMetadataModelTest {
         assertEquals(base.hashCode(), same.hashCode())
         assertTrue(base != base.copy { xattrs = mapOf("user.k" to byteArrayOf(2)) })
         assertTrue(base != base.copy { windowsAttributes = 0x20 })
+        val stream = base.copy { name = "a:s"; streamOf = "a" }
+        assertTrue(base != stream && stream.hashCode() != base.copy { name = "a:s" }.hashCode())
+        assertEquals("a", stream.copy().streamOf)
+        assertTrue("streamOf=\"a\"" in stream.toString(), stream.toString())
         assertEquals(base, base.copy())
         // The entry keeps its own copy: changing the returned bytes changes nothing.
         base.xattrs.getValue("user.k")[0] = 9

@@ -118,7 +118,8 @@ public interface ArchiveReader {
      *
      * Use it to read many entries of a solid archive: 7z and CAB decode each folder once for all
      * the entries in it, where reading them one by one with [read] decodes the start of a folder
-     * again for each entry. Memory stays bounded by the decoder's window, as for [read] with a
+     * again for each entry. A WIM with solid resources is read in the order its data is stored
+     * rather than archive order, so each solid chunk is decoded once. Memory stays bounded by the decoder's window, as for [read] with a
      * sink. Other readers read each entry with [read] with a sink, which is also this default.
      *
      * @throws IllegalArgumentException if an entry was not listed by this reader.

@@ -150,4 +150,10 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   whole, encoding at every level (within 2.7% smaller to 0.06% larger than `zstd -N -D`), and
   `ZstdDictionary.train`, zstd's FastCover, which picks zstd's content on 9 of 10 test sets.
   LZ4 dictionaries, PPMd freeze and brotli large window remain.
+- Step 7 (WIM) is done but for reparse data: LZMS chunks and solid resources (`.esd`, LZMS, LZX
+  or XPRESS, several per WIM) read and match `wimlib-imagex apply` 1.14.4 on every file, and
+  alternate data streams list as `file:stream` entries with `ArchiveEntry.streamOf`, checked
+  against `ntfscat` on an NTFS image wimlib applied to. LZMS is written from wimlib's
+  `lzms_decompress.c` (LGPL) as a description only; its Huffman construction is ported from
+  wimlib's MIT `compress_common.c`. Reparse data waits for a place on the entry.
 

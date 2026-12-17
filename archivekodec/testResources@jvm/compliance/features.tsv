@@ -125,7 +125,9 @@ cab	spanning	Files that span cabinets
 wim	xpress-lzx	Uncompressed, XPRESS and LZX resources
 wim	dedup	Deduplicated resources with SHA-1 checks
 wim	images	Several images as 1/, 2/
-wim	lzms	LZMS resources and solid .esd images
+wim	lzms	LZMS resources
+wim	solid	Solid resources (.esd), LZMS, LZX or XPRESS
+wim	streams	Alternate data streams as file:stream entries
 squashfs	compressors	gzip, LZMA, LZO, xz, LZ4 and zstd
 squashfs	fragments	Fragments and sparse blocks
 squashfs	special-files	Symbolic links, devices and FIFOs

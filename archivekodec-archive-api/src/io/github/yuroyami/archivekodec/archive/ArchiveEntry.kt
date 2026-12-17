@@ -167,6 +167,15 @@ public class ArchiveEntry private constructor(builder: Builder) {
      */
     public val linkTarget: String? = builder.linkTarget
 
+    /**
+     * The [name] of the member whose alternate (named) data stream this entry is, or null for
+     * an ordinary member. Only the WIM reader lists such streams, as entries of type
+     * [EntryType.FILE] named `file:stream` after their member, listed right after it. Reading
+     * one returns the stream's bytes. Extracting it as a file of that name writes the stream on
+     * Windows (NTFS) and a separate file elsewhere; skip these entries to keep only the main data.
+     */
+    public val streamOf: String? = builder.streamOf
+
     private var storedNameBytes: ByteArray? = builder.origin?.storedNameBytes
     private var storedZipMethod: Int? = builder.origin?.storedZipMethod
     private var issuer: Any? = builder.origin?.issuer
@@ -284,6 +293,9 @@ public class ArchiveEntry private constructor(builder: Builder) {
         /** Link target, initially null. */
         public var linkTarget: String? = null
 
+        /** See [ArchiveEntry.streamOf]; initially null. */
+        public var streamOf: String? = null
+
         internal var origin: ArchiveEntry? = null
             private set
 
@@ -310,6 +322,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
             isSymbolicLink = source.isSymbolicLink
             isHardLink = source.isHardLink
             linkTarget = source.linkTarget
+            streamOf = source.streamOf
             origin = source
         }
 
@@ -368,7 +381,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
         windowsAttributes == other.windowsAttributes && xattrsEqual(other) && compressedSize == other.compressedSize &&
         codec == other.codec && isEncrypted == other.isEncrypted && encryption == other.encryption && crc32 == other.crc32 &&
         unixMode == other.unixMode && comment == other.comment && isSymbolicLink == other.isSymbolicLink &&
-        isHardLink == other.isHardLink && linkTarget == other.linkTarget
+        isHardLink == other.isHardLink && linkTarget == other.linkTarget && streamOf == other.streamOf
 
     /** Hash the metadata properties used by [equals]. */
     override fun hashCode(): Int {
@@ -396,7 +409,8 @@ public class ArchiveEntry private constructor(builder: Builder) {
         result = 31 * result + (comment?.hashCode() ?: 0)
         result = 31 * result + isSymbolicLink.hashCode()
         result = 31 * result + isHardLink.hashCode()
-        return 31 * result + (linkTarget?.hashCode() ?: 0)
+        result = 31 * result + (linkTarget?.hashCode() ?: 0)
+        return 31 * result + (streamOf?.hashCode() ?: 0)
     }
 
     private fun xattrsEqual(other: ArchiveEntry): Boolean = storedXattrs.size == other.storedXattrs.size &&
@@ -414,6 +428,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
             ownerName?.let { "ownerName=\"${describeName(it)}\"" }, groupName?.let { "groupName=\"${describeName(it)}\"" },
             deviceMajor?.let { "device=$it:$deviceMinor" }, windowsAttributes?.let { "windowsAttributes=0x${it.toString(16)}" },
             storedXattrs.takeIf { it.isNotEmpty() }?.let { "xattrs=${it.size}" },
+            streamOf?.let { "streamOf=\"${describeName(it)}\"" },
         ).joinToString("") { ", $it" } + ")"
 
     /** Builder-based construction. */
