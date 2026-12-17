@@ -161,6 +161,63 @@ repeat offsets, from a hash chain of depth 32 with one step of lazy matching: 1.
    cannot be is recorded with its gap), the default stays level 3 output once level 3 meets its
    target, and the speed gate holds for the default.
 
+### Step 5 in detail: brotli
+
+Today's encoder is one hash chain of depth 16 over 1 MiB meta-blocks with one prefix code per
+category: no context modeling, block switching or static dictionary, 1.505 of `brotli -q 11`
+on Canterbury and 1.004 of `-q 1`. The step ports the reference encoder (brotli 1.1.0, MIT)
+quality by quality, so each quality makes the choices `brotli -q N` makes. Each sub-step keeps
+every stream standard, the golden table updated and the gate green.
+
+The reference: the command-line tool shrinks the window to the input (the smallest `lgwin`
+from 10 whose maximum distance covers the size, 24 at most) and passes the size as a hint,
+which picks the hasher (quality 4 and 5 to 9 switch to H54 and H6 from 1 MiB, and 5 to 9 to the
+forgetful chains H40, H41 and H42 at `lgwin` 16 or less). `compress` does the same from the
+input size; a session, whose size is unknown, uses window 22 and no hint, as the tool does on a
+pipe. Large windows (`lgwin` over 24) stay out, as in issue #154's codec gaps.
+
+1. **The shared writer.** Commands with their insert-and-copy and distance codes, the distance
+   parameters (postfix bits and direct codes), the length-limited Huffman builder of
+   `entropy_encode.c` (depth 15, counts doubled until it fits), run-length optimization of
+   counts, the tree written with simple or complex prefix codes, context maps with move-to-front
+   and zero runs, block-switch codes, and the meta-block writers: fast (quality 2, static-ish
+   codes from the commands), trivial (quality 3, one histogram per category), and full (block
+   splits and context maps). The uncompressed fallback where a meta-block would not shrink.
+   `FastLog2` and the bit costs use `Double` only, with a log2 of our own for values of 256 and
+   more (the table below that is brotli's), so the output is the same on the JVM, JS, Wasm and
+   Native, where libm's `log2` and JS's `Float` would differ.
+2. **Qualities 0 and 1**: `compress_fragment.c` (one pass, the command code built from the first
+   block and updated per block) and `compress_fragment_two_pass.c` (commands first, then codes
+   from their histograms), with their hash tables of 2^15 and 2^17 entries.
+3. **Qualities 2 to 4 and the static dictionary**: the quick hashers H2, H3, H4 and H54, the
+   dictionary lookup on the 4-byte hash with brotli's `kStaticDictionaryHashWords/Lengths`
+   (packed and inflated on first use, as the decoder's dictionary is), the backward-reference
+   loop with lazy matching, the literal spree that skips positions after 64 (512 at quality 9)
+   literals, and the last-distance cache. Quality 4 adds the greedy block splitter and
+   histogram optimization.
+4. **Qualities 5 to 9**: H5, H6 and the forgetful chains H40, H41, H42 with brotli's bucket and
+   block bits per quality, and literal context modeling: the UTF-8 or signed context mode, the
+   decision between one, two (quality 5 and 6) or up to 13 (quality 7 and more, by entropy)
+   literal context clusters, and the greedy meta-block builder over them.
+5. **Qualities 10 and 11**: the binary-tree hasher H10 (window of 2^`lgwin`, 128-byte matches),
+   all static dictionary matches through `static_dict_lut.h` (packed like the hash), the Zopfli
+   cost model and shortest path (quality 10 one pass, one candidate, 150-byte nice length;
+   quality 11 two passes, five candidates, 325), and the HQ meta-block builder: the block
+   splitter of `block_splitter.c`, histogram clustering of `cluster.c`, and the search over
+   distance parameters.
+6. **`BrotliOptions`** in `archivekodec-brotli`: `quality` 0 to 11 and `window` (`lgwin`, 10 to
+   24, default from the input as above), and `LevelOptions` as the quality. The default without
+   options stays quality 1 until step 8, so the speed gate holds it; a session made with options
+   streams in meta-blocks of the reference's size, its memory documented per quality (the
+   hashers' tables are fixed: up to 32 MiB for H5 at quality 9; H10 holds 8 bytes per window
+   byte).
+7. **Done when** each quality 0 to 11 is within 2% of `brotli -q N` on Canterbury, and the
+   session within 2% of `brotli -q N` on a pipe (a quality that cannot be is recorded with its
+   gap); every output decodes with `brotli -d`; the golden table holds on every platform; and
+   the module's size is measured under D5: if the brotli jar passes twice its Stage 3 size,
+   qualities 2 to 11 move to an add-on artifact, `archivekodec-brotli-encoder`, that the
+   umbrella depends on.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
