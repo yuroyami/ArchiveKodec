@@ -32,11 +32,14 @@ internal object ZstdEncoding : Encoder {
     override val id = CodecId.ZSTD
     override val levels: IntRange get() = ZstdOptions.LEVELS
     override fun compress(data: ByteArray): ByteArray = ZstdEncoder.compress(data)
-    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = ZstdEncoder.compress(data, level(options))
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray =
+        ZstdEncoder.compress(data, level(options), options is ZstdOptions && options.longDistance)
     override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(1 shl 20, { compress(it) }, sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         val level = level(options)
-        return ChunkedEncoderSession(1 shl 20, { ZstdEncoder.compress(it, level) }, sink)
+        val long = options is ZstdOptions && options.longDistance
+        // A frame per chunk: with long-distance matching, a chunk of the whole 128 MiB window.
+        return ChunkedEncoderSession(if (long) 1 shl LDM_WINDOW_LOG else 1 shl 20, { ZstdEncoder.compress(it, level, long) }, sink)
     }
 
     private fun level(options: CodecOptions): Int = when (options) {

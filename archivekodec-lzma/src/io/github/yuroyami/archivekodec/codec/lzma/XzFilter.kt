@@ -68,4 +68,7 @@ public enum class BranchArchitecture(internal val id: Int, /** The instruction a
 
     /** 64-bit ARM (`--arm64`). */
     ARM64(0x0A, 4),
+
+    /** RISC-V (`--riscv`, xz 5.6 and later). */
+    RISC_V(0x0B, 2),
 }

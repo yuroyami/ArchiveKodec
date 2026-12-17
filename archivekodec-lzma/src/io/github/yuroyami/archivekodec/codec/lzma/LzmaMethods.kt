@@ -67,6 +67,7 @@ import io.github.yuroyami.archivekodec.util.LzOutput
         "03030701" to branch(Bcj::armThumbDecode), "08" to branch(Bcj::armThumbDecode),
         "03030805" to branch(Bcj::sparcDecode), "09" to branch(Bcj::sparcDecode),
         "0a" to branch(Bcj::arm64Decode),
+        "0b" to branch(Bcj::riscVDecode),
     )
 
     private fun branch(filter: (ByteArray, Int) -> Unit): MethodDecoder = ArrayMethod(CodecId.STORE) { input, bytes ->

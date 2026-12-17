@@ -81,11 +81,12 @@ internal class BufferingEncoderSession(
  * a little compression against one frame of everything. Empty input still gets one frame.
  */
 @InternalArchiveKodecApi public class ChunkedEncoderSession(
-    chunk: Int,
+    private val chunk: Int,
     private val encode: (ByteArray) -> ByteArray,
     private val sink: ByteSink,
 ) : EncoderSession {
-    private val buffer = ByteArray(chunk)
+    // Grows by doubling up to [chunk], so a large chunk costs nothing until input fills it.
+    private var buffer = ByteArray(minOf(chunk, 1 shl 16))
     private var size = 0
     private var wroteAny = false
     private var finished = false
@@ -96,11 +97,12 @@ internal class BufferingEncoderSession(
         var at = offset
         val end = offset + length
         while (at < end) {
+            if (size == buffer.size) buffer = buffer.copyOf(minOf(chunk, buffer.size * 2))
             val n = minOf(end - at, buffer.size - size)
             bytes.copyInto(buffer, size, at, at + n)
             size += n
             at += n
-            if (size == buffer.size) emit()
+            if (size == chunk) emit()
         }
     }
 

@@ -14,15 +14,27 @@ import kotlin.jvm.JvmStatic
  *   and 16 to 22 the binary tree with an optimal parser. Each level picks its window and table
  *   sizes from the input's size, as `zstd -N` does; 0 means 3.
  *
- * The window never passes 8 MiB, the most RFC 8878 asks a decoder to support, so levels 20 to 22
- * differ from 19 only for inputs larger than that. Encoding holds the input and the level's
- * tables: a few MiB at most up to level 19.
+ * - [longDistance] false: `zstd --long`, long-distance matching over a window of 128 MiB.
+ *
+ * Without [longDistance] the window never passes 8 MiB, the most RFC 8878 asks a decoder to
+ * support, so levels 20 to 22 differ from 19 only for inputs larger than that. Encoding holds the
+ * input and the level's tables: a few MiB at most up to level 19.
  *
  * Instances are immutable.
  */
 public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
     /** The level, -7 to 22, numbered as zstd's. */
     public val level: Int = builder.level
+
+    /**
+     * Long-distance matching, as `zstd --long` (`--long=27`): the window grows to 128 MiB (or the
+     * input's size, when smaller) and matches of 64 bytes or more are found anywhere in it, which
+     * pays on large inputs with distant repeats. A frame whose window passes 8 MiB decodes only
+     * where the decoder allows that window: `zstd -d` does up to 128 MiB, and ArchiveKodec's
+     * streaming decoder does while `ArchiveLimits.maxDecoderMemory` (256 MiB by default) is at
+     * least the window.
+     */
+    public val longDistance: Boolean = builder.longDistance
 
     init {
         require(level in LEVELS) { "zstd level $level is outside $LEVELS" }
@@ -33,8 +45,12 @@ public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
         /** See [ZstdOptions.level]; initially 3. */
         public var level: Int = DEFAULT_LEVEL
 
+        /** See [ZstdOptions.longDistance]; initially false. */
+        public var longDistance: Boolean = false
+
         internal constructor(source: ZstdOptions) : this() {
             level = source.level
+            longDistance = source.longDistance
         }
 
         /** Snapshot the settings. */
@@ -46,13 +62,13 @@ public class ZstdOptions private constructor(builder: Builder) : CodecOptions {
     public fun copy(configure: Builder.() -> Unit = {}): ZstdOptions = Builder(this).apply(configure).build()
 
     /** Compare every setting. */
-    override fun equals(other: Any?): Boolean = other is ZstdOptions && level == other.level
+    override fun equals(other: Any?): Boolean = other is ZstdOptions && level == other.level && longDistance == other.longDistance
 
     /** Hash every setting. */
-    override fun hashCode(): Int = level
+    override fun hashCode(): Int = 31 * level + if (longDistance) 1 else 0
 
     /** Describe every setting. */
-    override fun toString(): String = "ZstdOptions(level=$level)"
+    override fun toString(): String = "ZstdOptions(level=$level, longDistance=$longDistance)"
 
     /** Defaults and builder-based construction. */
     public companion object {

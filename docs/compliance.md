@@ -14,7 +14,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [bzip2](#bzip2) | 4 | 0 | 1 |
 | [lzma](#lzma) | 2 | 0 | 1 |
 | [lzma2](#lzma2) | 2 | 0 | 0 |
-| [xz](#xz) | 7 | 1 | 0 |
+| [xz](#xz) | 8 | 0 | 0 |
 | [compress](#compress) | 2 | 1 | 0 |
 | [lzop](#lzop) | 2 | 0 | 1 |
 | [lzip](#lzip) | 2 | 0 | 0 |
@@ -29,7 +29,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [huffcdic](#huffcdic) | 1 | 0 | 0 |
 | [zip](#zip) | 13 | 2 | 0 |
 | [tar](#tar) | 7 | 0 | 0 |
-| [7z](#7z) | 5 | 0 | 1 |
+| [7z](#7z) | 6 | 0 | 0 |
 | [ar](#ar) | 5 | 0 | 0 |
 | [cpio](#cpio) | 4 | 0 | 0 |
 | [iso9660](#iso9660) | 3 | 0 | 2 |
@@ -110,7 +110,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | CRC-32, CRC-64 and SHA-256 checks | Accepted | `LzmaXzTest.corruptionIsDetected`, `LzmaXzTest.decodesXzToolOutput` |
 | The delta filter | Accepted | `LzmaXzTest.decodesXzToolOutput`, `XzStreamingTest.blocksStreamsPaddingDeltaAndBranchFiltersStream` |
 | Branch filters: x86, PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64 | Accepted | `BranchFilterTest.everyBranchFilterDecodesTheReferenceToolsOutput` |
-| The RISC-V branch filter | Refused | `LzmaXzTest.theArmFilterDecodesAndRiscVIsRefusedByName` |
+| The RISC-V branch filter | Accepted | `LzmaXzTest.theArmAndRiscVFiltersDecode`, `XzRiscVTest.readsWhatXzWrote` |
 | Check the index against the blocks | Accepted | `LzmaXzTest.corruptionIsDetected` |
 | Decode concatenated streams and stream padding | Accepted | `LzmaXzTest.concatenatedStreamsAndPaddingDecode`, `XzStreamingTest.blocksStreamsPaddingDeltaAndBranchFiltersStream` |
 | Encode one LZMA2 block with CRC-64 | Accepted | `LzmaXzTest.encodersRoundTrip` |
@@ -247,7 +247,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders | Accepted | `SevenZipTest.everySupportedCoderReads` |
 | Delta and the branch filters | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums` |
-| The BCJ2 filter | Untested |  |
+| The BCJ2 filter | Accepted | `SevenZipBcj2InteropTest.readsWhat7ZipWritesWithBcj2` |
 | Compressed headers | Accepted | `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce`, `SevenZipTest.treeMetadata` |
 | Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |
 | AES-256 encrypted folders and headers | Accepted | `EncryptionTest.sevenZipAesReadsDataAndEncryptedHeaders` |

@@ -32,8 +32,9 @@ import io.github.yuroyami.archivekodec.checksum.XxHash64
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
- * The largest Window_Size a frame of this encoder requires: 8 MiB, the most RFC 8878
- * (section 3.1.1.1.2) asks every decoder to support.
+ * The largest Window_Size a frame of this encoder requires without long-distance matching:
+ * 8 MiB, the most RFC 8878 (section 3.1.1.1.2) asks every decoder to support. With
+ * `ZstdOptions.longDistance` the window is up to 128 MiB, as `zstd --long`'s.
  */
 @InternalArchiveKodecApi public const val ZSTD_WRITER_MAX_WINDOW: Int = 1 shl MAX_WINDOW_LOG
 
@@ -41,11 +42,12 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * Zstandard encoder: one frame with a content size and checksum, parsed by zstd's strategy for
  * the level and the input's size (`zstd -N` picks its parameters the same way), its blocks
  * Huffman- and FSE-coded with tables chosen per block. A frame whose input fits the level's
- * window is single-segment; a larger one declares the window, at most [ZSTD_WRITER_MAX_WINDOW].
+ * window is single-segment; a larger one declares the window, at most [ZSTD_WRITER_MAX_WINDOW]
+ * (2^27 with long-distance matching, which [LongDistanceMatcher] adds as `zstd --long` does).
  */
 internal object ZstdEncoder {
-    fun compress(data: ByteArray, level: Int = ZstdOptions.DEFAULT_LEVEL): ByteArray {
-        val params = ZstdParams.of(level, data.size.toLong())
+    fun compress(data: ByteArray, level: Int = ZstdOptions.DEFAULT_LEVEL, longDistance: Boolean = false): ByteArray {
+        val params = ZstdParams.of(level, data.size.toLong(), longDistance)
         val out = ByteArrayBuilder(maxOf(64, data.size / 3))
         fun le(value: Long, n: Int) { for (i in 0 until n) out.append((value ushr (8 * i)).toByte()) }
         le(ZSTD_MAGIC.toLong(), 4)
@@ -67,6 +69,8 @@ internal object ZstdEncoder {
         }
 
         val parser = parser(data, params)
+        val ldm = if (longDistance) LongDistanceMatcher(data, LdmParams(params.windowLog)) else null
+        val optimal = parser as? OptimalParser
         val capacity = maxOf(1, minOf(data.size, MAX_BLOCK_SIZE))
         val writer = BlockWriter(!(params.strategy == Strategy.FAST && params.targetLength > 0), params.strategy, capacity)
         val store = SequenceStore(capacity)
@@ -78,6 +82,10 @@ internal object ZstdEncoder {
             val end = minOf(data.size, pos + MAX_BLOCK_SIZE)
             val last = if (end == data.size) 1 else 0
             val length = end - pos
+            // zstd hashes every block of 7 bytes or more for long-distance matches, RLE ones too.
+            if (ldm != null) {
+                if (length >= 7) ldm.generateSequences(pos, end) else ldm.sequences.reset()
+            }
             var rle = length > 1
             for (i in pos + 1 until end) if (data[i] != data[pos]) { rle = false; break }
             if (rle) {
@@ -88,7 +96,17 @@ internal object ZstdEncoder {
             }
             store.reset()
             store.reps.copyInto(savedReps)
-            parser.parse(store, pos, end)
+            if (ldm == null) {
+                parser.parse(store, pos, end)
+            } else {
+                parser.limitBlockUpdate(pos)
+                if (optimal != null) {
+                    optimal.ldm = ldm.sequences
+                    parser.parse(store, pos, end)
+                } else {
+                    ldmBlockCompress(ldm.sequences, parser, store, data, pos, end, params.minMatch)
+                }
+            }
             val block = writer.write(store, entropy, next)
             if (block.size < length - writer.minGain(length)) {
                 le(((block.size shl 3) or (2 shl 1) or last).toLong(), 3)

@@ -241,4 +241,87 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         }
         return i
     }
+
+    /**
+     * RISC-V: JAL with rd x1 or x5, and AUIPC paired with the next 32-bit instruction, after
+     * xz 5.6's `riscv.c` (0BSD). The last seven bytes are never changed.
+     */
+    public fun riscVDecode(d: ByteArray, start: Int = 0): Int = riscV(d, start, false)
+
+    /** The encoder of [riscVDecode]. */
+    public fun riscVEncode(d: ByteArray, start: Int = 0): Int = riscV(d, start, true)
+
+    private fun riscV(d: ByteArray, start: Int, encoding: Boolean): Int {
+        if (d.size < 8) return 0
+        val last = d.size - 8
+        var i = 0
+        while (i <= last) {
+            var inst = d[i].toInt() and 0xFF
+            if (inst == 0xEF) {
+                val b1 = d[i + 1].toInt() and 0xFF
+                if (b1 and 0x0D != 0) { i += 2; continue }
+                val b2 = d[i + 2].toInt() and 0xFF
+                val b3 = d[i + 3].toInt() and 0xFF
+                val pc = start + i
+                if (encoding) {
+                    var addr = ((b1 and 0xF0) shl 8) or ((b2 and 0x0F) shl 16) or ((b2 and 0x10) shl 7) or
+                        ((b2 and 0xE0) ushr 4) or ((b3 and 0x7F) shl 4) or ((b3 and 0x80) shl 13)
+                    addr += pc
+                    d[i + 1] = ((b1 and 0x0F) or ((addr ushr 13) and 0xF0)).toByte()
+                    d[i + 2] = (addr ushr 9).toByte()
+                    d[i + 3] = (addr ushr 1).toByte()
+                } else {
+                    var addr = ((b1 and 0xF0) shl 13) or (b2 shl 9) or (b3 shl 1)
+                    addr -= pc
+                    d[i + 1] = ((b1 and 0x0F) or ((addr ushr 8) and 0xF0)).toByte()
+                    d[i + 2] = (((addr ushr 16) and 0x0F) or ((addr ushr 7) and 0x10) or ((addr shl 4) and 0xE0)).toByte()
+                    d[i + 3] = (((addr ushr 4) and 0x7F) or ((addr ushr 13) and 0x80)).toByte()
+                }
+                i += 4
+            } else if (inst and 0x7F == 0x17) {
+                inst = le32(d, i)
+                if (inst and 0xE80 != 0) {
+                    var inst2 = le32(d, i + 4)
+                    if (notAuipcPair(inst, inst2)) { i += 6; continue }
+                    if (encoding) {
+                        var addr = inst and 0xFFFFF000.toInt()
+                        addr += (inst2 ushr 20) - ((inst2 ushr 19) and 0x1000)
+                        addr += start + i
+                        putLe32(d, i, 0x17 or (2 shl 7) or (inst2 shl 12))
+                        putBe32(d, i + 4, addr)
+                    } else {
+                        val addr = (inst and 0xFFFFF000.toInt()) + (inst2 ushr 20)
+                        inst = 0x17 or (2 shl 7) or (inst2 shl 12)
+                        inst2 = addr
+                        putLe32(d, i, inst)
+                        putLe32(d, i + 4, inst2)
+                    }
+                } else {
+                    val rs1 = inst ushr 27
+                    if (notSpecialAuipc(inst, rs1)) { i += 4; continue }
+                    if (encoding) {
+                        val fakeAddr = le32(d, i + 4)
+                        val fakeInst2 = (inst ushr 12) or (fakeAddr shl 20)
+                        putLe32(d, i, 0x17 or (rs1 shl 7) or (fakeAddr and 0xFFFFF000.toInt()))
+                        putLe32(d, i + 4, fakeInst2)
+                    } else {
+                        val addr = be32(d, i + 4) - (start + i)
+                        val inst2 = (inst ushr 12) or (addr shl 20)
+                        putLe32(d, i, 0x17 or (rs1 shl 7) or ((addr + 0x800) and 0xFFFFF000.toInt()))
+                        putLe32(d, i + 4, inst2)
+                    }
+                }
+                i += 8
+            } else {
+                i += 2
+            }
+        }
+        return i
+    }
+
+    private fun notAuipcPair(auipc: Int, inst2: Int): Boolean = ((auipc shl 8) xor (inst2 - 3)) and 0xF8003 != 0
+
+    // Unsigned compare, as xz's NOT_SPECIAL_AUIPC.
+    private fun notSpecialAuipc(auipc: Int, rs1: Int): Boolean =
+        ((auipc - 0x3117) shl 18).toUInt() >= (rs1 and 0x1D).toUInt()
 }

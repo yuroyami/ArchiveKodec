@@ -67,6 +67,14 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     private val matchValues = IntArray(OPT_NUM + 8)
     private val repScratch = IntArray(3)
 
+    /** The block's long-distance matches, offered as candidates (ms->ldmSeqStore), or null. */
+    var ldm: RawSeqStore? = null
+    private val optLdm = OptLdm()
+
+    override var nextToUpdate: Int
+        get() = tree.nextToUpdate
+        set(value) { tree.nextToUpdate = value }
+
     private fun weight(stat: Int): Int {
         val s = stat + 1
         val hb = highBit(s)
@@ -154,6 +162,7 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
     private fun setRep(at: Int, from: IntArray) { from.copyInto(rep, 3 * at, 0, 3) }
 
     private fun parseBlock(store: SequenceStore, start: Int, end: Int) {
+        optLdm.start(ldm, end - start)
         rescale(start, end)
         val ilimit = end - 8
         var anchor = start
@@ -168,7 +177,7 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
             var lastMlen: Int
             var lastOff: Int
             val literals = ip - anchor
-            val count = tree.allMatches(ip, end, reps, literals == 0, minMatch, ml, mv)
+            val count = optLdm.process(ml, mv, tree.allMatches(ip, end, reps, literals == 0, minMatch, ml, mv), ip - start, end - ip)
             if (count == 0) { ip++; continue }
             setRep(0, reps)
             mlen[0] = 0; off[0] = 0; litlen[0] = literals
@@ -211,7 +220,7 @@ internal class OptimalParser(data: ByteArray, params: ZstdParams, private val ul
                     val curLitlen = if (mlen[cur] == 0) litlen[cur] else 0
                     val basePrice = price[cur] + llPrice(0)
                     rep.copyInto(repScratch, 0, 3 * cur, 3 * cur + 3)
-                    val n = tree.allMatches(inr, end, repScratch, ll0, minMatch, ml, mv)
+                    val n = optLdm.process(ml, mv, tree.allMatches(inr, end, repScratch, ll0, minMatch, ml, mv), inr - start, end - inr)
                     if (n == 0) { cur++; continue }
                     val maxML = ml[n - 1]
                     if (maxML > sufficient || cur + maxML >= OPT_NUM) {

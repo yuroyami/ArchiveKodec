@@ -51,7 +51,10 @@ internal class SequenceStore(blockCapacity: Int = MAX_BLOCK_SIZE) {
     var offsetValues = IntArray(literalLengths.size)
     val reps = intArrayOf(1, 4, 8)
 
-    fun reset() { literalCount = 0; count = 0 }
+    /** Literals [addLast] stored that no sequence holds yet; a long-distance match takes them. */
+    private var pending = 0
+
+    fun reset() { literalCount = 0; count = 0; pending = 0 }
 
     /** The offset value a match at [offset] after [literalLength] literals is coded with. */
     fun offsetValue(offset: Int, literalLength: Int): Int {
@@ -73,13 +76,27 @@ internal class SequenceStore(blockCapacity: Int = MAX_BLOCK_SIZE) {
 
     /** As [add], with the offset value already chosen. */
     fun addValue(data: ByteArray, anchor: Int, literalLength: Int, value: Int, matchLength: Int) {
+        data.copyInto(literals, literalCount, anchor, anchor + literalLength)
+        literalCount += literalLength
+        append(literalLength, value, matchLength)
+    }
+
+    /**
+     * A long-distance match of [matchLength] at [offset] after the literals [addLast] stored,
+     * its offset coded in full, as ZSTD_ldm_blockCompress stores it.
+     */
+    fun addLongMatch(offset: Int, matchLength: Int) {
+        val literalLength = pending
+        pending = 0
+        append(literalLength, offset + 3, matchLength)
+    }
+
+    private fun append(literalLength: Int, value: Int, matchLength: Int) {
         if (count == literalLengths.size) {
             literalLengths = literalLengths.copyOf(count * 2)
             matchLengths = matchLengths.copyOf(count * 2)
             offsetValues = offsetValues.copyOf(count * 2)
         }
-        data.copyInto(literals, literalCount, anchor, anchor + literalLength)
-        literalCount += literalLength
         literalLengths[count] = literalLength
         matchLengths[count] = matchLength
         offsetValues[count] = value
@@ -91,6 +108,7 @@ internal class SequenceStore(blockCapacity: Int = MAX_BLOCK_SIZE) {
     fun addLast(data: ByteArray, from: Int, to: Int) {
         data.copyInto(literals, literalCount, from, to)
         literalCount += to - from
+        pending += to - from
     }
 }
 

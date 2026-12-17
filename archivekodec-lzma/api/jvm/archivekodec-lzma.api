@@ -20,6 +20,10 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/Bcj {
 	public static synthetic fun powerPcDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun powerPcEncode ([BI)I
 	public static synthetic fun powerPcEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun riscVDecode ([BI)I
+	public static synthetic fun riscVDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
+	public final fun riscVEncode ([BI)I
+	public static synthetic fun riscVEncode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun sparcDecode ([BI)I
 	public static synthetic fun sparcDecode$default (Lio/github/yuroyami/archivekodec/codec/lzma/Bcj;[BIILjava/lang/Object;)I
 	public final fun sparcEncode ([BI)I
@@ -36,6 +40,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture
 	public static final field ARM_THUMB Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 	public static final field IA64 Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 	public static final field POWER_PC Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
+	public static final field RISC_V Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 	public static final field SPARC Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 	public static final field X86 Lio/github/yuroyami/archivekodec/codec/lzma/BranchArchitecture;
 	public final fun getAlignment ()I

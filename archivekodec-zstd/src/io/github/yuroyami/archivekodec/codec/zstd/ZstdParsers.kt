@@ -67,6 +67,25 @@ internal abstract class ZstdParser(protected val data: ByteArray, protected val 
 
     /** The repeat offset [rep] when a match at [pos] may use it, else 0. */
     protected fun validRep(rep: Int, pos: Int) = if (rep <= pos - windowLow(pos)) rep else 0
+
+    /**
+     * zstd's ms->nextToUpdate: the first position the match finder has not indexed. The fast
+     * strategies never move it themselves; long-distance matching does, below.
+     */
+    open var nextToUpdate: Int = 0
+
+    /** ZSTD_buildSeqStore's limited update at a block's start [ip], after a very long match. */
+    fun limitBlockUpdate(ip: Int) {
+        if (ip > nextToUpdate + 384) nextToUpdate = ip - minOf(192, ip - nextToUpdate - 384)
+    }
+
+    /** ZSTD_ldm_limitTableUpdate: index at most about 512 positions of a long-distance match before [ip]. */
+    fun limitTableUpdate(ip: Int) {
+        if (ip > nextToUpdate + 1024) nextToUpdate = ip - minOf(512, ip - nextToUpdate - 1024)
+    }
+
+    /** ZSTD_ldm_fillFastTables: index the positions before [end] a long-distance match skipped (fast and dfast only). */
+    open fun fillFastTables(end: Int) {}
 }
 
 /** zstd's fast strategy: one hash table, positions examined in pairs, the step growing over misses. */
@@ -77,6 +96,13 @@ internal class FastParser(data: ByteArray, params: ZstdParams) : ZstdParser(data
     private val stepSize = params.targetLength + (if (params.targetLength == 0) 1 else 0) + 1
 
     private fun hash(p: Int) = hashAt(data, p, hlog, mls)
+
+    /** ZSTD_fillHashTableForCCtx with ZSTD_dtlm_fast: every third position from [nextToUpdate]. */
+    override fun fillFastTables(end: Int) {
+        val iend = end - 8
+        var ip = nextToUpdate
+        while (ip + 3 < iend + 2) { table[hash(ip)] = ip; ip += 3 }
+    }
 
     override fun parse(store: SequenceStore, start: Int, end: Int) {
         val ilimit = end - 8
@@ -169,6 +195,13 @@ internal class DoubleFastParser(data: ByteArray, params: ZstdParams) : ZstdParse
 
     private fun hl(p: Int) = hashAt(data, p, longBits, 8)
     private fun hs(p: Int) = hashAt(data, p, shortBits, mls)
+
+    /** ZSTD_fillDoubleHashTableForCCtx with ZSTD_dtlm_fast: every third position from [nextToUpdate], in both tables. */
+    override fun fillFastTables(end: Int) {
+        val iend = end - 8
+        var ip = nextToUpdate
+        while (ip + 2 <= iend) { hashSmall[hs(ip)] = ip; hashLong[hl(ip)] = ip; ip += 3 }
+    }
 
     override fun parse(store: SequenceStore, start: Int, end: Int) {
         val ilimit = end - 8
@@ -267,6 +300,7 @@ internal class DoubleFastParser(data: ByteArray, params: ZstdParams) : ZstdParse
 /** A match search: [find] returns the length of the best match at a position, its offset in [offset]. */
 internal interface MatchSearch {
     var offset: Int
+    var nextToUpdate: Int
     fun find(ip: Int, end: Int): Int
 }
 
@@ -279,7 +313,7 @@ internal class HashChain(private val data: ByteArray, params: ZstdParams) : Matc
     private val chainMask = chain.size - 1
     private val attempts = 1 shl params.searchLog
     private val window = 1 shl params.windowLog
-    private var nextToUpdate = 0
+    override var nextToUpdate = 0
     override var offset = 0
 
     override fun find(ip: Int, end: Int): Int {
@@ -322,7 +356,7 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
     private val tree = IntArray(2 * (btMask + 1))
     private val compares = 1 shl params.searchLog
     private val window = 1 shl params.windowLog
-    var nextToUpdate = 0
+    override var nextToUpdate = 0
     override var offset = 0
 
     // 3-byte matches, for a minimum match of 3.
@@ -514,6 +548,10 @@ internal class BinaryTree(private val data: ByteArray, private val params: ZstdP
 
 /** zstd's greedy, lazy, lazy2 and btlazy2: the best match, or a better one 1 or 2 bytes later. */
 internal class LazyParser(data: ByteArray, params: ZstdParams, private val search: MatchSearch, private val depth: Int) : ZstdParser(data, params) {
+    override var nextToUpdate: Int
+        get() = search.nextToUpdate
+        set(value) { search.nextToUpdate = value }
+
     override fun parse(store: SequenceStore, start: Int, end: Int) {
         val ilimit = end - 8
         var anchor = start

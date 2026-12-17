@@ -127,3 +127,16 @@ in). A fixture the CI cannot generate is checked in with its generating command 
     DMG (UDIF `koly` trailer, `blkx` plist, chunk types, HFS+ listing).
 11. **Close**: `docs/formats.md` refused lists match "Out of scope", the compliance matrix has
     a row for each feature, and size budgets hold (each new format is its own module).
+
+## Progress
+
+- Step 1 (RISC-V) is done: `Bcj.riscVDecode` and `riscVEncode` port xz 5.6.3's `riscv.c` and
+  give the same bytes as its C functions on 300 random inputs dense with JAL and AUIPC, with and
+  without a start offset. xz, 7z (`0b`) and SquashFS read it, xz writes it
+  (`BranchArchitecture.RISC_V`), and two streams from `xz --riscv` 5.6.3 are checked in
+  (`XzRiscVTest`). The xz interop test covers it where the installed xz has `--riscv`.
+- Step 2 (BCJ2 decode) is done: `Bcj2` after the LZMA SDK's decoder, a folder coder with four
+  inputs in the 7z reader. `SevenZipBcj2InteropTest` reads back archives `7z a -mf=BCJ2` writes
+  (one file per folder, solid, and `-mx=1`). BCJ2 folders are decoded whole, as other folders
+  with more than one packed stream are.
+

@@ -52,8 +52,8 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * limits apply to the folder's decoded size, since a file cannot be reached without it.
  *
  * Supported coders: copy, LZMA, LZMA2, PPMd, Deflate, Deflate64, bzip2, delta, the x86,
- * PowerPC, IA-64, ARM, ARM-Thumb, SPARC and ARM64 branch filters and AES-256, chained through
- * bind pairs. BCJ2 and the RISC-V filter are refused
+ * PowerPC, IA-64, ARM, ARM-Thumb, SPARC, ARM64 and RISC-V branch filters, BCJ2 with its four
+ * inputs, and AES-256, chained through bind pairs. Other coders are refused
  * with [ArchiveUnsupportedException] naming the method. AES needs a password from
  * [ArchiveOpenOptions.password] (asked with a null name for encrypted headers) and uses
  * [ArchiveOpenOptions.crypto]. The reader derives the key once for each password and salt.
@@ -480,18 +480,28 @@ public class SevenZipReader(
             coderIndex++
         }
         val coder = folder.coders[coderIndex]
-        if (coder.inputs != 1 || coder.outputs != 1) throw unsupported(coder.method)
-        val input = inputBase
-        val bound = folder.bindPairs.firstOrNull { it[0] == input }
-        val data = if (bound != null) {
-            decodeOutput(streams, folder, bound[1], limits, depth + 1, password, packedTotal)
-        } else {
-            val packed = folder.packedStreams.indexOf(input)
-            if (packed < 0) throw ArchiveFormatException("7z: coder input is neither bound nor packed")
-            val stream = folder.firstPackStream + packed
-            source.readFullyChecked(streams.packOffset(stream), streams.packSizes[stream])
+        if (coder.method == BCJ2 && coder.inputs == 4 && coder.outputs == 1) {
+            val size = folder.unpackSizes[output]
+            limits.checkOutputSize(size)
+            limits.checkRatio(packedTotal, size)
+            val parts = Array(4) { inputData(streams, folder, inputBase + it, limits, depth, password, packedTotal) }
+            return Bcj2.decode(parts[0], parts[1], parts[2], parts[3], size.toInt())
         }
+        if (coder.inputs != 1 || coder.outputs != 1) throw unsupported(coder.method)
+        val data = inputData(streams, folder, inputBase, limits, depth, password, packedTotal)
         return runCoder(coder, data, folder.unpackSizes[output], limits, password, packedTotal)
+    }
+
+    /** The bytes on coder input [input] of [folder]: another coder's output, or a packed stream. */
+    private fun inputData(
+        streams: Streams, folder: Folder, input: Int, limits: ArchiveLimits, depth: Int, password: CharArray?, packedTotal: Long,
+    ): ByteArray {
+        val bound = folder.bindPairs.firstOrNull { it[0] == input }
+        if (bound != null) return decodeOutput(streams, folder, bound[1], limits, depth + 1, password, packedTotal)
+        val packed = folder.packedStreams.indexOf(input)
+        if (packed < 0) throw ArchiveFormatException("7z: coder input is neither bound nor packed")
+        val stream = folder.firstPackStream + packed
+        return source.readFullyChecked(streams.packOffset(stream), streams.packSizes[stream])
     }
 
     /**
@@ -526,8 +536,7 @@ public class SevenZipReader(
 
     private fun unsupported(method: String): ArchiveUnsupportedException {
         val name = when (method) {
-            "0303011b" -> "BCJ2 filter"
-            "0b" -> "RISC-V branch filter"
+            "0303011b" -> "BCJ2 filter with other than four inputs"
             else -> "method $method"
         }
         BOUND_ELSEWHERE[method]?.let { return ArchiveUnsupportedException("7z: " + MethodModules.missing(name, it)) }
@@ -928,6 +937,8 @@ public class SevenZipReader(
         private const val BCJ_X86 = "03030103"
 
         /** The coders that the built-in registry binds and [METHODS] leaves out. */
+        private const val BCJ2 = "0303011b"
+
         private val BOUND_ELSEWHERE = mapOf(
             DEFLATE to CodecId.DEFLATE, DEFLATE64 to CodecId.DEFLATE64, BZIP2 to CodecId.BZIP2, PPMD to CodecId.PPMD,
         )

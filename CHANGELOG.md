@@ -2,6 +2,14 @@
 
 ## 0.2.1 - unreleased
 
+- Added: `ZstdOptions.longDistance`, zstd's long-distance matching (`zstd --long`) with a
+  128 MiB window, ported from zstd 1.5.5. Streaming sessions with it cut 128 MiB frames, and
+  `ChunkedEncoderSession` now grows its buffer as input arrives instead of allocating a chunk up
+  front.
+- Added: the RISC-V branch filter (`BranchArchitecture.RISC_V`, xz 5.6's `--riscv`), read in xz,
+  7z and SquashFS and written in xz, after xz's `riscv.c`; streams from xz 5.6.3 are checked in.
+- Added: 7z BCJ2 folders, the four-stream x86 filter 7-Zip uses for executables (`-mf=BCJ2`),
+  after the LZMA SDK's decoder; checked against archives 7-Zip writes.
 - Changed: the codecs moved out of the core into modules of their own, which the core depends on
   and exports, so a dependency on `archivekodec` sees the same API: `archivekodec-document` (LZW,
   PackBits, PalmDoc, HUFF/CDIC), `archivekodec-brotli`, `archivekodec-zstd`,

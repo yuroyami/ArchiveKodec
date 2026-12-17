@@ -98,15 +98,16 @@ internal class ZstdParams(
 
         /**
          * The parameters of [level] (-7 to 22; 0 means 3) for [size] bytes of input, or of unknown
-         * size when -1, with the window shrunk to the input and capped at [MAX_WINDOW_LOG].
+         * size when -1, with the window shrunk to the input and capped at [MAX_WINDOW_LOG]; with
+         * [longDistance], the window is [LDM_WINDOW_LOG] before it shrinks, as `zstd --long`.
          */
-        fun of(level: Int, size: Long): ZstdParams {
+        fun of(level: Int, size: Long, longDistance: Boolean = false): ZstdParams {
             val table = when {
                 size < 0 -> 0
                 else -> (if (size <= 256 * 1024) 1 else 0) + (if (size <= 128 * 1024) 1 else 0) + (if (size <= 16 * 1024) 1 else 0)
             }
             val row = TABLES[table][if (level < 0) 0 else if (level == 0) 3 else level]
-            var windowLog = minOf(row[0], MAX_WINDOW_LOG)
+            var windowLog = if (longDistance) LDM_WINDOW_LOG else minOf(row[0], MAX_WINDOW_LOG)
             var hashLog = row[2]
             var chainLog = row[1]
             val strategy = row[6]

@@ -71,7 +71,11 @@ cuts the input into blocks that decode on their own, as `xz --block-size`. On x8
 picks its strategy, window and tables from the input's size as `zstd -N` does, from a hash
 table up to a binary tree with an optimal parser, and is within 1% of `zstd -N` on the
 Canterbury Corpus. The default is level 3. The window stays within 8 MiB, so levels 20 to 22
-match 19 for inputs up to that size.
+match 19 for inputs up to that size. `longDistance = true` is `zstd --long`: a 128 MiB window
+and zstd 1.5.5's long-distance matcher, within 0.6% of `zstd --long -N` on the Silesia corpus
+at levels 1, 3, 9 and 19 (smaller at 1 to 9, since it follows zstd's single-thread path). Its
+frames declare the 128 MiB window, which `zstd -d` accepts by default; our decoder needs
+`maxDecoderMemory` of at least that, as its default of 256 MiB is.
 `PpmdOptions` sets 7-Zip's PPMd `level`, 1 to 9: for ZIP's PPMd, order 3 + N with 2^(N - 1)
 MiB of model memory, cutting off old contexts from level 7; `order`, `memoryMiB` and `restore`
 override the level. Like 7-Zip it shrinks the memory for inputs under a sixteenth of it, and each

@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.util.LzOutput
  * filter chain ends in LZMA2 (optionally after a delta filter), an index and a footer.
  * Every block check (CRC-32, CRC-64 or SHA-256) and the index are verified. Concatenated
  * streams and stream padding are decoded, as are the delta filter and the x86, PowerPC,
- * IA-64, ARM, ARM-Thumb, SPARC and ARM64 branch filters, with or without a start offset.
+ * IA-64, ARM, ARM-Thumb, SPARC, ARM64 and RISC-V branch filters, with or without a start offset.
  * RISC-V is refused by name.
  */
 internal object Xz {
@@ -26,9 +26,9 @@ internal object Xz {
     private const val CHECK_SHA256 = 10
     private const val FILTER_DELTA = 0x03L
     private const val FILTER_X86 = 0x04L
-    private const val FILTER_ARM64 = 0x0AL
+    private const val FILTER_RISC_V = 0x0BL
 
-    /** Undo branch filter [id] (0x04 to 0x0A) on [block], which starts at stream position [start]. */
+    /** Undo branch filter [id] (0x04 to 0x0B) on [block], which starts at stream position [start]. */
     private fun branchDecode(id: Long, block: ByteArray, start: Int) = when (id) {
         0x04L -> Bcj.x86Decode(block, start)
         0x05L -> Bcj.powerPcDecode(block, start)
@@ -36,7 +36,8 @@ internal object Xz {
         0x07L -> Bcj.armDecode(block, start)
         0x08L -> Bcj.armThumbDecode(block, start)
         0x09L -> Bcj.sparcDecode(block, start)
-        else -> Bcj.arm64Decode(block, start)
+        0x0AL -> Bcj.arm64Decode(block, start)
+        else -> Bcj.riscVDecode(block, start)
     }
     private const val FILTER_LZMA2 = 0x21L
 
@@ -414,15 +415,13 @@ internal object Xz {
                     if (propertiesSize != 1L) c.fail("delta properties must be one byte")
                     filters.add(FILTER_DELTA to (input[propertiesStart].toInt() and 0xFF) + 1)
                 }
-                id in FILTER_X86..FILTER_ARM64 && !last -> {
+                id in FILTER_X86..FILTER_RISC_V && !last -> {
                     if (propertiesSize != 0L && propertiesSize != 4L) c.fail("${BCJ_NAMES[(id - 4).toInt()]} filter properties must be empty or four bytes")
                     val start = if (propertiesSize == 4L) readU32Le(input, propertiesStart) else 0L
                     if (start > Int.MAX_VALUE) throw ArchiveUnsupportedException("xz: a filter start offset of $start is not supported", propertiesStart.toLong())
                     filters.add(id to start.toInt())
                 }
-                id == FILTER_LZMA2 || id == FILTER_DELTA || id in FILTER_X86..FILTER_ARM64 -> c.fail("unsupported filter order")
-                id == 0x0BL -> throw ArchiveUnsupportedException(
-                    "xz: BCJ filter ${BCJ_NAMES[(id - 4).toInt()]} is not supported", propertiesStart.toLong())
+                id == FILTER_LZMA2 || id == FILTER_DELTA || id in FILTER_X86..FILTER_RISC_V -> c.fail("unsupported filter order")
                 else -> throw ArchiveUnsupportedException("xz: filter 0x${id.toString(16)} is not supported", propertiesStart.toLong())
             }
             c.pos = propertiesStart + propertiesSize.toInt()
@@ -511,6 +510,7 @@ internal object Xz {
             BranchArchitecture.ARM_THUMB -> Bcj.armThumbEncode(block, start)
             BranchArchitecture.SPARC -> Bcj.sparcEncode(block, start)
             BranchArchitecture.ARM64 -> Bcj.arm64Encode(block, start)
+            BranchArchitecture.RISC_V -> Bcj.riscVEncode(block, start)
         }
     }
 

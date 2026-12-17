@@ -3,14 +3,12 @@ package io.github.yuroyami.archivekodec.codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Support
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test
@@ -534,12 +532,13 @@ class LzmaXzTest {
         }
     }
 
-    @Feature("xz", "riscv-filter", Support.Refused)
+    @Feature("xz", "riscv-filter")
     @Test
-    fun theArmFilterDecodesAndRiscVIsRefusedByName() {
+    fun theArmAndRiscVFiltersDecode() {
         // "hello world" holds no ARM branch to rewrite, but its filter chain now decodes.
         assertEquals("hello world", Codecs.XZ.decompress(helloArm).decodeToString())
-        // The same stream with its filter id changed to RISC-V (0x0B), with the header CRC-32 fixed.
+        // The same stream with its filter id changed to RISC-V (0x0B), with the header CRC-32 fixed:
+        // the text holds no JAL or AUIPC either, so it decodes unchanged.
         val riscV = helloArm.copyOf()
         val header = 12
         val headerSize = ((riscV[header].toInt() and 0xFF) + 1) * 4
@@ -547,8 +546,7 @@ class LzmaXzTest {
         riscV[filter] = 0x0B
         val crc = io.github.yuroyami.archivekodec.checksum.Crc32().apply { update(riscV, header, headerSize - 4) }.value()
         for (k in 0 until 4) riscV[header + headerSize - 4 + k] = (crc ushr (8 * k)).toByte()
-        val error = assertFailsWith<ArchiveUnsupportedException> { Codecs.XZ.decompress(riscV) }
-        assertTrue(error.message!!.contains("RISC-V"), error.message)
+        assertEquals("hello world", Codecs.XZ.decompress(riscV).decodeToString())
     }
 
     @Feature("xz", "checks")

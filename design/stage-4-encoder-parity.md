@@ -382,7 +382,11 @@ defaults move, so the defaults move once.
   three `XzFilter`s (delta and the seven branch filters the reader decodes, with start offsets)
   and `blockSize` cuts xz output into independent blocks, one-shot and streamed. `xz -d` decodes
   every filter and block layout (`XzFiltersInteropTest`); `--x86 -6` on bash, gcc and python3 is
-  0.999 of `xz --x86 -6`.
+  0.999 of `xz --x86 -6`. The RISC-V filter (Stage 7 step 1) joins them.
+- Step 8, item 3 (zstd LDM) is done. `ZstdOptions.longDistance` ports zstd 1.5.5's
+  `zstd_ldm.c` (buckets of 8, as 1.5.5 has, not 4) along its single-thread path. Silesia totals,
+  ours / `zstd --long -N`: 0.998 at 1, 0.994 at 3, 0.995 at 9, 1.005 at 19 (the same 0.5% gap as
+  without `--long`, from the btultra2 parser on mozilla). Without the option output is unchanged.
 - Step 6 (DEFLATE) is done. Levels 10 to 12 port libdeflate 1.26's near-optimal parser and the
   Zopfli mode ports Zopfli 1.0.3 (`DeflateOptions.iterations`). On the Canterbury Corpus, gzip
   levels 10, 11 and 12 are 678,290, 675,102 and 674,452 bytes and `zopfli=15` 669,501: each is

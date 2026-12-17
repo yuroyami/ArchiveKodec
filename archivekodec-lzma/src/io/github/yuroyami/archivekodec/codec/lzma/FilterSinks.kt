@@ -34,6 +34,7 @@ import io.github.yuroyami.archivekodec.util.readI32Le
             "03030701", "08" -> BranchSink(out, branchStart(properties), Bcj::armThumbDecode)
             "03030805", "09" -> BranchSink(out, branchStart(properties), Bcj::sparcDecode)
             "0a" -> BranchSink(out, branchStart(properties), Bcj::arm64Decode)
+            "0b" -> BranchSink(out, branchStart(properties), Bcj::riscVDecode)
             else -> null
         }
 
