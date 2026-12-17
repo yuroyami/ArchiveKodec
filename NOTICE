@@ -13,6 +13,14 @@ Mark Adler). Deflate.kt retains the zlib copyright and license notice. The
 length-limited builder independently implements binary package-merge; Zopfli's
 Apache-2.0 katajainen.c was consulted as an algorithm and validation reference.
 
+The higher-level encoders are ports, each file keeping its original notice: the zstd
+encoder follows zstd 1.5.5 (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and
+affiliates); DEFLATE levels 10 to 12 follow libdeflate (MIT, Copyright 2016 Eric Biggers);
+the Zopfli mode is Zopfli (Apache-2.0, Copyright 2011 Google Inc.); the brotli encoder
+follows brotli 1.1.0 (MIT, Copyright 2013-2016 Google Inc.); the LZMA optimal parser
+and the PPMd var.H encoder follow Igor Pavlov's LZMA SDK and 7-Zip, which are public
+domain.
+
 The built-in AES (ConstantTimeAes.kt) is an altered Kotlin translation of the
 constant-time AES of BearSSL by Thomas Pornin (aes_ct.c and related files,
 2016). BearSSL carries the MIT license; its copyright and permission notice is

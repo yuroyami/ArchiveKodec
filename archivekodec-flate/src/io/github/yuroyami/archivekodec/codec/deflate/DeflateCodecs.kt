@@ -18,13 +18,13 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
-/** The DEFLATE levels, as zlib numbers them. */
-@InternalArchiveKodecApi public val DEFLATE_LEVELS: IntRange = 0..9
+/** The DEFLATE levels: zlib's 0 to 9, then libdeflate's near-optimal 10 to 12. */
+@InternalArchiveKodecApi public val DEFLATE_LEVELS: IntRange = 0..12
 
 @InternalArchiveKodecApi public fun deflateOptions(id: CodecId, options: CodecOptions): DeflateOptions = when (options) {
     is DeflateOptions -> options
     is io.github.yuroyami.archivekodec.codec.LevelOptions -> {
-        require(options.level in DEFLATE_LEVELS) { "$id levels are 0 to 9, not ${options.level}" }
+        require(options.level in DEFLATE_LEVELS) { "$id levels are 0 to 12, not ${options.level}" }
         DeflateOptions { level = options.level }
     }
     else -> throw IllegalArgumentException("$id takes DeflateOptions or LevelOptions, not ${options::class.simpleName}")

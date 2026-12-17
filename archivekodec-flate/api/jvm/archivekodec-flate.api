@@ -95,11 +95,13 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateMethods 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
 	public static final field Companion Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions$Companion;
 	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
+	public static final field MAX_ITERATIONS I
 	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
 	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
 	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDictionary ()[B
+	public final fun getIterations ()I
 	public final fun getLevel ()I
 	public final fun getStrategy ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy;
 	public final fun getUsePlatformDeflater ()Z
@@ -114,11 +116,13 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateOptions$
 	public fun <init> ()V
 	public final fun build ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
 	public final fun getDictionary ()[B
+	public final fun getIterations ()I
 	public final fun getLevel ()I
 	public final fun getStrategy ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy;
 	public final fun getUsePlatformDeflater ()Z
 	public final fun getWindowBits ()I
 	public final fun setDictionary ([B)V
+	public final fun setIterations (I)V
 	public final fun setLevel (I)V
 	public final fun setStrategy (Lio/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy;)V
 	public final fun setUsePlatformDeflater (Z)V

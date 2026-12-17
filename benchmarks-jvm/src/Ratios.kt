@@ -8,6 +8,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7z
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions
@@ -95,6 +96,7 @@ private fun encodeJob(name: String, variant: String, input: File, output: File, 
     encoded = when {
         variant == "default" -> codec.compress(data)
         variant.startsWith("level=") -> codec.compress(data, LevelOptions(variant.removePrefix("level=").toInt()))
+        variant.startsWith("zopfli=") -> codec.compress(data, DeflateOptions { iterations = variant.removePrefix("zopfli=").toInt() })
         variant == "linked" -> codec.compress(data, Lz4Options { linkedBlocks = true })
         variant == "session" -> {
             val out = ByteArrayOutputStream()

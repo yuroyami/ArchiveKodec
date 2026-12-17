@@ -8,7 +8,8 @@ import io.github.yuroyami.archivekodec.wrapper.GzipHeader
 import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
 /**
- * Streaming DEFLATE: input is encoded in chunks of [CHUNK] bytes, each primed with the last
+ * Streaming DEFLATE: input is encoded in chunks of [CHUNK] bytes (levels 10 to 12: libdeflate's
+ * 300,000-byte block length; Zopfli: its 1,000,000-byte master blocks), each primed with the last
  * 32 KiB before it as a dictionary, so matches still reach back across chunks, and each but the
  * last ending with a sync flush. Memory stays near one chunk whatever the input size. The
  * output is one valid DEFLATE stream; it is slightly larger than a whole-array encode because
@@ -21,7 +22,14 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     /** Deflate64 instead: a 64 KiB window and its own length codes. */
     internal open val deflate64: Boolean get() = false
     private val window = if (deflate64) 1 shl 16 else 1 shl options.windowBits
-    private var chunk = ByteArray(CHUNK)
+    private var chunk = ByteArray(
+        when {
+            deflate64 -> CHUNK
+            options.iterations > 0 -> ZOPFLI_CHUNK
+            options.level > 9 -> NEAR_OPTIMAL_CHUNK
+            else -> CHUNK
+        },
+    )
     private var size = 0
     private var history: ByteArray? = options.dictionaryBytes
     private var finished = false
@@ -78,6 +86,8 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 
     public companion object {
         public const val CHUNK: Int = 1 shl 20
+        private const val NEAR_OPTIMAL_CHUNK = 300_000
+        private const val ZOPFLI_CHUNK = 1_000_000
     }
 }
 
@@ -93,7 +103,13 @@ internal class ZlibEncoderSession(options: DeflateOptions, private val sink: Byt
     init {
         require(options.dictionaryBytes == null) { "a streamed zlib stream takes no preset dictionary" }
         val cmf = ((options.windowBits - 8) shl 4) or 8
-        val level = when { options.level < 2 -> 0; options.level < 6 -> 1; options.level == 6 -> 2; else -> 3 }
+        val level = when {
+            options.iterations > 0 -> 3
+            options.level < 2 -> 0
+            options.level < 6 -> 1
+            options.level == 6 -> 2
+            else -> 3
+        }
         var flg = level shl 6
         flg += 31 - (cmf * 256 + flg) % 31
         sink.write(byteArrayOf(cmf.toByte(), flg.toByte()), 0, 2)

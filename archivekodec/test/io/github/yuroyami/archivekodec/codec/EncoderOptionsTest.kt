@@ -112,7 +112,7 @@ class EncoderOptionsTest {
         assertFailsWith<IllegalArgumentException> { Codecs.DEFLATE.compress(mixed, Lz4Options.DEFAULT) }
         assertFailsWith<IllegalArgumentException> { Codecs.LZ4.compress(mixed, level1) }
         assertFailsWith<IllegalArgumentException> { Codecs.BZIP2.compress(mixed, level1) }
-        assertFailsWith<IllegalArgumentException> { DeflateOptions { level = 10 } }
+        assertFailsWith<IllegalArgumentException> { DeflateOptions { level = 13 } }
         assertFailsWith<IllegalArgumentException> { DeflateOptions { windowBits = 8 } }
         assertEquals(DeflateOptions { dictionary = byteArrayOf(1) }, DeflateOptions { dictionary = byteArrayOf(1) })
         assertNotEquals(DeflateOptions { dictionary = byteArrayOf(1) }, DeflateOptions { dictionary = byteArrayOf(2) })

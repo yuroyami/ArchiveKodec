@@ -54,10 +54,11 @@ public object Zlib {
         // CMF: CM=8, CINFO = window bits - 8. FLG: FLEVEL from the level, FDICT, and FCHECK
         // so that (CMF*256 + FLG) % 31 == 0. Level 6 with a 32 KiB window gives 78 9C.
         val cmf = 0x08 or ((options.windowBits - 8) shl 4)
-        val level = when (options.level) {
-            0, 1 -> 0
-            in 2..5 -> 1
-            6 -> 2
+        val level = when {
+            options.iterations > 0 -> 3
+            options.level < 2 -> 0
+            options.level < 6 -> 1
+            options.level == 6 -> 2
             else -> 3
         }
         var flg = (level shl 6) or (if (dictionary != null) 0x20 else 0)

@@ -188,9 +188,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends zstd brotli lz4 lzip lzop ncompress p7zip-full \
-            libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 binutils
+            libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 binutils \
+            libdeflate-tools zopfli
       - name: Print each tool's package version
-        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils
+        run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli
       - name: Install the Android SDK for the project model
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Run each tool against ArchiveKodec, both ways

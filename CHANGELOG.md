@@ -38,6 +38,10 @@
   smaller than before (xz 1.151 of `xz -6` before, 1.122 now; `LzmaOptions()` gives 1.006).
 - Changed: LZMA2 keeps the state across chunks, as liblzma does, and resets it only after a
   chunk stored uncompressed.
+- Added: DEFLATE levels 10 to 12 (libdeflate's near-optimal parser, the same bytes as
+  `libdeflate-gzip -10` to `-12`) and a Zopfli mode, `DeflateOptions.iterations` (the same bytes
+  as `zopfli --iN`), for DEFLATE, zlib, gzip and ZIP entries. `LevelOptions` takes 0 to 12 for
+  these codecs.
 - Added: `PpmdOptions` (`level` 1 to 9 as 7-Zip's, `order`, `memoryMiB`, `restore`) and
   `LevelOptions` for the PPMd encoder; every level writes the same number of bytes as
   `7z a -tzip -mm=PPMd -mx=N` on the Canterbury Corpus. Also a PPMd var.H encoder for 7z

@@ -241,8 +241,9 @@ iterations) 670,392.
    log of our own built from + - * / so the output is the same on every platform. `iterations`
    applies to DEFLATE, zlib and gzip, and to ZIP entries written with these options.
 3. **Options**: `DeflateOptions.level` takes 0 to 12; `Deflate.levels` and `LevelOptions` reach
-   12 for DEFLATE, zlib and gzip (ZIP's own level field keeps its 0 to 9 meaning for the
-   general-purpose flags, and maps 10 to 12 to "maximum"). The platform deflater is never used
+   12 for DEFLATE, zlib and gzip, and ZIP entries take them through `deflateOptions` (the
+   writer leaves the general-purpose level bits unset at every level, as today). The platform
+   deflater is never used
    for 10 to 12 or Zopfli. Sessions: levels 10 to 12 and Zopfli buffer the input in blocks of
    libdeflate's size (Zopfli: its 1 MB master blocks) and keep the 32 KiB window.
 4. **Done when** levels 10 to 12 are each within 1% of `libdeflate-gzip -N` and Zopfli at 15
@@ -313,6 +314,11 @@ times the input, var.H to the smallest 2^i (i from 16) of at least 16 times the 
   baseline: those blocks now carry Huffman literals and, at 1 KiB, FSE tables, the same layout
   `zstd -3` gives them (checked block by block), where the old encoder wrote raw literals. The
   baseline is re-recorded once, in step 8, after every encoder of this stage has landed.
+- Step 6 (DEFLATE) is done. Levels 10 to 12 port libdeflate 1.26's near-optimal parser and the
+  Zopfli mode ports Zopfli 1.0.3 (`DeflateOptions.iterations`). On the Canterbury Corpus, gzip
+  levels 10, 11 and 12 are 678,290, 675,102 and 674,452 bytes and `zopfli=15` 669,501: each is
+  1.000 of `libdeflate-gzip -N` and `zopfli`, and levels 1 to 9 are unchanged. The gzip targets
+  cover them, and CI installs `libdeflate-tools` and `zopfli`.
 - Step 7 (bzip2 and PPMd) is done. bzip2's levels 1 to 9 were already gated. `PpmdOptions` takes
   7-Zip's levels for var.I with its memory reduction, and `Ppmd7z.compress` is the var.H encoder
   after `Ppmd7Enc.c`. Canterbury: every var.I level and every var.H level writes the same number

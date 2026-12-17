@@ -74,6 +74,8 @@ class EncoderLevelsTest {
             out["${encoder.id.name} default"] = crc(encoder.compress(data))
             encoder.levels?.forEach { out["${encoder.id.name} $it"] = crc(encoder.compress(data, LevelOptions(it))) }
         }
+        // The Zopfli mode, on a slice: it is slow, and only its determinism is checked here.
+        out["DEFLATE zopfli 5"] = crc(Codecs.DEFLATE.compress(data.copyOf(1 shl 15), DeflateOptions { iterations = 5 }))
         return out
     }
 
@@ -127,6 +129,9 @@ class EncoderLevelsTest {
             "deflate 7" to "bab32290dad28334",
             "deflate 8" to "48998f6d4f44160a",
             "deflate 9" to "48998f6d4f44160a",
+            "deflate 10" to "cb313b5e3ec17ef7",
+            "deflate 11" to "00382dfa61bacbab",
+            "deflate 12" to "00382dfa61bacbab",
             "deflate64 default" to "01e1d0626130f79a",
             "gzip default" to "c520c40eeb2008b1",
             "gzip 0" to "f08a7a766e4acf16",
@@ -139,6 +144,9 @@ class EncoderLevelsTest {
             "gzip 7" to "3dadf52726ad834a",
             "gzip 8" to "3546c64ec9b55ba3",
             "gzip 9" to "3546c64ec9b55ba3",
+            "gzip 10" to "ac2906efed14569a",
+            "gzip 11" to "3c79b8df914fee48",
+            "gzip 12" to "3c79b8df914fee48",
             "zlib default" to "8df0565e83722b1f",
             "zlib 0" to "a809e106d4400fb0",
             "zlib 1" to "65ba693f40f0d685",
@@ -150,6 +158,9 @@ class EncoderLevelsTest {
             "zlib 7" to "0ceeb124e6cd547b",
             "zlib 8" to "8055d20360c30895",
             "zlib 9" to "8055d20360c30895",
+            "zlib 10" to "461e5c27f3e84f57",
+            "zlib 11" to "c82b349433155d14",
+            "zlib 12" to "c82b349433155d14",
             "bzip2 default" to "4fb14972dcea68ec",
             "bzip2 1" to "38362cd2cbd22848",
             "bzip2 2" to "7cc943e87ea684ad",
@@ -266,6 +277,7 @@ class EncoderLevelsTest {
             "compress default" to "e6a4587beb9d05cd",
             "packbits default" to "f2c821b91fa61d47",
             "palmdoc default" to "2c27730fcdeae7a7",
+            "DEFLATE zopfli 5" to "7a710652f0fbb83c",
         )
     }
 }

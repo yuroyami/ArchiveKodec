@@ -69,6 +69,18 @@
       "goal": 1.01,
       "allowed": 1.01
     },
+    "gzip level=10 / libdeflate-gzip -10": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=11 / libdeflate-gzip -11": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip level=12 / libdeflate-gzip -12": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
     "gzip level=2 / gzip -2": {
       "goal": 1.01,
       "allowed": 1.01
@@ -98,6 +110,10 @@
       "allowed": 1.01
     },
     "gzip session / gzip -6 (default)": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "gzip zopfli=15 / zopfli (15 iterations)": {
       "goal": 1.01,
       "allowed": 1.01
     },

@@ -13,6 +13,11 @@ file.
 | --- | --- | --- | --- |
 | DEFLATE inflate (RFC 1951) | `zlib/contrib/puff` | `puff.c`, `puff.h`: the small reference inflater that `Inflate.kt` is ported from | zlib |
 | DEFLATE encoder, gzip, zlib | `zlib` | `deflate.c`, `trees.c`, `gzlib.c`, `adler32.c`, `crc32.c` | zlib |
+| DEFLATE levels 10 to 12 | [libdeflate](https://github.com/ebiggers/libdeflate) 1.26, remote | `lib/deflate_compress.c` (near-optimal parser), `lib/bt_matchfinder.h`: ported, notice kept in `NearOptimalDeflate.kt` | MIT |
+| DEFLATE Zopfli mode | [Zopfli](https://github.com/google/zopfli) 1.0.3, remote | `squeeze.c`, `lz77.c`, `cache.c`, `hash.c`, `blocksplitter.c`, `deflate.c`, `katajainen.c`, `tree.c`: ported, notice kept in each `Zopfli*.kt` | Apache-2.0 |
+| zstd encoder | [zstd](https://github.com/facebook/zstd) 1.5.5, remote | `lib/compress/*`: parsers, entropy stage and level tables ported, notice kept in each `Zstd*.kt` of the encoder | BSD-3-Clause |
+| brotli encoder | [brotli](https://github.com/google/brotli) 1.1.0, remote | `c/enc/*`: ported quality by quality; the dictionary hash table is copied, `static_dict_lut.h` is rebuilt from the dictionary | MIT |
+| PPMd var.H encoder | 7-Zip `C/Ppmd7Enc.c` (via pyppmd 1.3.3), remote | the encoder and the 7z range encoder | public domain |
 | DEFLATE length-limited codes | [Zopfli](https://github.com/google/zopfli/blob/df1517dd8518113a245e4d203a04b8a0e02ab493/src/zopfli/katajainen.c), remote | `katajainen.c`: package-merge and weighted-cost answers. The Kotlin builder is an independent implementation | Apache-2.0 |
 | LZMA, LZMA2, xz | `xz-java/src/org/tukaani/xz` | `lzma/LZMADecoder.java`, `lzma/LZMAEncoder*.java`, `rangecoder/*`, `lzma/Optimum.java`, `BlockInputStream.java`, `XZInputStream.java`, `DeltaCoder.java`, the BCJ `*Options.java` | 0BSD |
 | bzip2 | `commons-compress/.../compressors/bzip2` | `BZip2CompressorInputStream.java` (decode), `BZip2CompressorOutputStream.java` and `BlockSort.java` (encode) | Apache-2.0 |

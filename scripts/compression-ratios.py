@@ -89,9 +89,11 @@ def seven_zip(label, method):
 # reference decoder (stdin to stdout), and "zip" marks streams that only exist inside a ZIP.
 CODECS = {
     "gzip": {
-        "variants": ["default"] + [f"level={n}" for n in range(1, 10) if n != 6] + ["session"],
+        "variants": ["default"] + [f"level={n}" for n in range(1, 13) if n != 6] + ["zopfli=15", "session"],
         "pairs": [("default", tool("gzip -6 (default)", ["gzip", "-c", "-n", "-6"]))]
                  + [(f"level={n}", tool(f"gzip -{n}", ["gzip", "-c", "-n", f"-{n}"])) for n in range(1, 10) if n != 6]
+                 + [(f"level={n}", tool(f"libdeflate-gzip -{n}", ["libdeflate-gzip", "-c", "-n", f"-{n}"])) for n in range(10, 13)]
+                 + [("zopfli=15", tool("zopfli (15 iterations)", ["zopfli", "-c", "--i15"]))]
                  + [("session", "gzip -6 (default)")],
         "decode": ["gzip", "-dc"],
     },
@@ -203,6 +205,7 @@ VERSION_COMMANDS = {
     "gzip": ["gzip", "--version"], "bzip2": ["bzip2", "--help"], "xz": ["xz", "--version"],
     "lzip": ["lzip", "--version"], "zstd": ["zstd", "-V"], "lz4": ["lz4", "-V"],
     "lzop": ["lzop", "--version"], "compress": ["compress", "-V"], "7z": ["7z", "i"], "brotli": ["brotli", "--version"],
+    "libdeflate-gzip": ["libdeflate-gzip", "-V"], "zopfli": ["dpkg-query", "-W", "-f", "zopfli ${Version}", "zopfli"],
     "zlib": PY + ["import zlib;print('zlib', zlib.ZLIB_RUNTIME_VERSION)"],
 }
 

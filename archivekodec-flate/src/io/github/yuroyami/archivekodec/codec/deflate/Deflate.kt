@@ -37,6 +37,9 @@ import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 /**
  * Pure-Kotlin RFC 1951 DEFLATE *deflater*, the inverse of [Inflate].
  *
+ * Levels 10 to 12 run libdeflate's near-optimal parser and [DeflateOptions.iterations] runs
+ * Zopfli; below is the pipeline of levels 1 to 9.
+ *
  * Pipeline: hash-chained LZ77 over a window of up to 32 KiB, greedy at levels 1 to 3 and
  * lazy at 4 to 9 with zlib's search limits (see [DeflateOptions]), cut into blocks of at most
  * 16,384 symbols (zlib's default). Each block is written as whichever of **stored**
@@ -70,8 +73,8 @@ public object Deflate {
     public fun encode(data: ByteArray): ByteArray = Deflater(data).encode()
 
     /**
-     * Compress [data] to a bare DEFLATE stream with [options]: level, strategy, window and
-     * preset dictionary. A dictionary-primed stream decodes only with the same dictionary,
+     * Compress [data] to a bare DEFLATE stream with [options]: level (0 to 12), Zopfli iterations,
+     * strategy, window and preset dictionary. A dictionary-primed stream decodes only with the same dictionary,
      * as `Inflate.inflate(stream, limits, dictionary)` takes it.
      *
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
@@ -79,6 +82,7 @@ public object Deflate {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun encode(data: ByteArray, options: DeflateOptions): ByteArray {
+        if (options.level > 9 || options.iterations > 0) return optimalDeflate(data, options, final = true)
         if (options.usePlatformDeflater && options.windowBits == 15 && options.dictionaryBytes == null) {
             val strategy = when (options.strategy) {
                 DeflateStrategy.DEFAULT -> 0
@@ -104,7 +108,24 @@ public object Deflate {
  * boundary; prime that chunk with this one's last 32 KiB as its dictionary.
  */
 internal fun deflateChunk(input: ByteArray, options: DeflateOptions, final: Boolean, deflate64: Boolean = false): ByteArray =
-    Deflater(input, options, deflate64 = deflate64, final = final).encode()
+    if (!deflate64 && (options.level > 9 || options.iterations > 0)) optimalDeflate(input, options, final)
+    else Deflater(input, options, deflate64 = deflate64, final = final).encode()
+
+/**
+ * Levels 10 to 12 (libdeflate's near-optimal parser) and Zopfli: [input] after the last window
+ * of the options' dictionary, which matches may reach into.
+ */
+private fun optimalDeflate(input: ByteArray, options: DeflateOptions, final: Boolean): ByteArray {
+    val dictionary = options.dictionaryBytes
+    val window = 1 shl options.windowBits
+    val start = if (dictionary == null) 0 else minOf(dictionary.size, window)
+    val data = if (start == 0) input else ByteArray(start + input.size).also {
+        dictionary!!.copyInto(it, 0, dictionary.size - start)
+        input.copyInto(it, start)
+    }
+    return if (options.iterations > 0) zopfliDeflate(data, start, options.iterations, window, final)
+    else nearOptimalDeflate(data, start, options.level, options.windowBits, final)
+}
 
 private class Deflater(
     input: ByteArray, private val options: DeflateOptions = DeflateOptions.DEFAULT, private val deflate64: Boolean = false,
