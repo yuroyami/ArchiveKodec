@@ -62,6 +62,23 @@ The JVM tests also check interoperability with the JDK:
   70,000 entries.
 - `JavaInteropTest` compiles and runs Java source against the public API.
 
+### Symbolic links in tests
+
+Tests that make symbolic links, for archivers to capture or for readers to compare with, can
+destroy the machine they run on. `java.io.File.deleteRecursively()` and `rm -rf` follow a link to
+a directory, so cleaning up a temporary tree that holds a link to `/` deletes the whole file
+system when the tests run as root, as they do in CI containers. This has happened: one test with
+a `root -> /` link wiped two development containers.
+
+- Never clean up a tree that holds symbolic links with `File.deleteRecursively()`. Use a deletion
+  that does not follow links: `Files.walk(dir.toPath()).sorted(Comparator.reverseOrder())
+  .forEach(Files::delete)` (`Files.walk` does not follow links by default), or
+  `kotlin.io.path.deleteRecursively()`.
+- Never link to `/` or to any real directory outside the test's temporary directory. For an
+  absolute target, use a path that does not exist, such as `/nonexistent/target`. Links to
+  directories stay inside the tree.
+- The same applies to scripts: no `rm -rf` over trees holding links that point outside them.
+
 ### Corpora
 
 `CorpusSliceTest` runs on every target over slices of four Canterbury Corpus files. Every
