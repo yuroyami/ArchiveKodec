@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
+import io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -43,7 +44,7 @@ class EncoderLevelsTest {
             assertFailsWith<IllegalArgumentException>("${encoder.id}") { encoder.compress(data, LevelOptions(range.first - 1)) }
         }
         assertEquals(setOf(CodecId.DEFLATE, CodecId.ZLIB, CodecId.GZIP, CodecId.BZIP2, CodecId.LZ4, CodecId.LZMA, CodecId.LZMA2,
-            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD), levelled)
+            CodecId.XZ, CodecId.LZIP, CodecId.ZSTD, CodecId.PPMD), levelled)
         // A level is the codec's own options at that level.
         for (level in 0..9) {
             assertContentEquals(Codecs.ZLIB.compress(data, DeflateOptions { this.level = level }), Codecs.ZLIB.compress(data, LevelOptions(level)))
@@ -53,6 +54,9 @@ class EncoderLevelsTest {
         }
         for (level in 0..9) {
             assertContentEquals(Codecs.XZ.compress(data, LzmaOptions { this.level = level }), Codecs.XZ.compress(data, LevelOptions(level)))
+        }
+        for (level in 1..9) {
+            assertContentEquals(Codecs.PPMD.compress(data, PpmdOptions { this.level = level }), Codecs.PPMD.compress(data, LevelOptions(level)))
         }
         for (level in -7..22) {
             assertContentEquals(Codecs.ZSTD.compress(data, ZstdOptions { this.level = level }), Codecs.ZSTD.compress(data, LevelOptions(level)))
@@ -233,6 +237,15 @@ class EncoderLevelsTest {
             "zstd 22" to "430262ecf85e3560",
             "brotli default" to "c85b2039b20026a1",
             "ppmd default" to "3f290a22fb610bde",
+            "ppmd 1" to "baafe4074ea4cfa0",
+            "ppmd 2" to "481f7bb3a2c44bea",
+            "ppmd 3" to "3f290a22fb610bde",
+            "ppmd 4" to "3b1708aa2dac4cc6",
+            "ppmd 5" to "e7128c5a6542d4da",
+            "ppmd 6" to "35b77887be41a5fc",
+            "ppmd 7" to "466c392ffd53c1ea",
+            "ppmd 8" to "d61db0451e7d36fd",
+            "ppmd 9" to "2208ca61acf8daad",
             "lz4 default" to "f57ec0b9652bf212",
             "lz4 1" to "f57ec0b9652bf212",
             "lz4 2" to "f57ec0b9652bf212",

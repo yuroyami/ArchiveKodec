@@ -1,7 +1,9 @@
 public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z;
+	public final fun compress ([BLio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;)[B
 	public final fun decompress ([B[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lkotlin/jvm/functions/Function1;)[B
 	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z;[B[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)[B
+	public final fun properties (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;J)[B
 }
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
@@ -38,9 +40,55 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/ppmd/PpmdM
 	public abstract fun getRestarts ()I
 }
 
+public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public static final field LEVELS Lkotlin/ranges/IntRange;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getLevel ()I
+	public final fun getMemoryMiB ()Ljava/lang/Integer;
+	public final fun getOrder ()Ljava/lang/Integer;
+	public final fun getRestore ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public fun hashCode ()I
+	public static final fun invoke ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public final fun getLevel ()I
+	public final fun getMemoryMiB ()Ljava/lang/Integer;
+	public final fun getOrder ()Ljava/lang/Integer;
+	public final fun getRestore ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public final fun setLevel (I)V
+	public final fun setMemoryMiB (Ljava/lang/Integer;)V
+	public final fun setOrder (Ljava/lang/Integer;)V
+	public final fun setRestore (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;)V
+}
+
+public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions$Companion {
+	public final fun invoke ()Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore : java/lang/Enum {
+	public static final field CUT_OFF Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public static final field RESTART Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+	public static fun values ()[Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdRestore;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdZip {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdZip;
 	public final fun compress ([B)[B
+	public final fun compress ([BLio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;)[B
 	public final fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Ljava/lang/Long;)J
 	public final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;Ljava/lang/Long;Lkotlin/jvm/functions/Function1;)[B
 	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdZip;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Ljava/lang/Long;ILjava/lang/Object;)J

@@ -241,6 +241,78 @@
       "goal": 1.01,
       "allowed": 1.01
     },
+    "ppmd level=1 / 7z -tzip -mm=PPMd -mx=1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=2 / 7z -tzip -mm=PPMd -mx=2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=3 / 7z -tzip -mm=PPMd -mx=3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=4 / 7z -tzip -mm=PPMd -mx=4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=5 / 7z -tzip -mm=PPMd -mx=5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=6 / 7z -tzip -mm=PPMd -mx=6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=7 / 7z -tzip -mm=PPMd -mx=7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=8 / 7z -tzip -mm=PPMd -mx=8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd level=9 / 7z -tzip -mm=PPMd -mx=9": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=1 / 7z -m0=PPMd -mx=1": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=2 / 7z -m0=PPMd -mx=2": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=3 / 7z -m0=PPMd -mx=3": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=4 / 7z -m0=PPMd -mx=4": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=5 / 7z -m0=PPMd -mx=5": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=6 / 7z -m0=PPMd -mx=6": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=7 / 7z -m0=PPMd -mx=7": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=8 / 7z -m0=PPMd -mx=8": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
+    "ppmd7z level=9 / 7z -m0=PPMd -mx=9": {
+      "goal": 1.01,
+      "allowed": 1.01
+    },
     "xz default / xz -6 (default)": {
       "goal": 1.01,
       "allowed": 1.123

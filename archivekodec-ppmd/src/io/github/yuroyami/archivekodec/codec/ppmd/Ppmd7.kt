@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+
 /**
  * PPMd var.H, the model 7z uses (method 03 04 01), with 7z's range decoder. A context is
  * 12 bytes: NumStats (16 bits), SummFreq (16), Stats and Suffix references; a context with
@@ -594,6 +596,89 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
         }
     }
 
+    // ---- Encoding ----
+
+    /** Encode one symbol, or the end marker for -1, as 7-Zip's `Ppmd7_EncodeSymbol`. */
+    fun encodeSymbol(rc: RangeEncoder7, symbol: Int) {
+        if (numStats(minContext) != 1) {
+            var s = stats(minContext)
+            if (symbol(s) == symbol) {
+                rc.encode(0, freq(s), summFreq(minContext))
+                foundState = s
+                update1First()
+                return
+            }
+            prevSuccess = 0
+            var sum = freq(s)
+            var i = numStats(minContext) - 1
+            do {
+                s += 6
+                if (symbol(s) == symbol) {
+                    rc.encode(sum, freq(s), summFreq(minContext))
+                    foundState = s
+                    update1()
+                    return
+                }
+                sum += freq(s)
+            } while (--i != 0)
+            hiBitsFlag = HB2FLAG[symbol(foundState)]
+            charMask.fill(-1)
+            charMask[symbol(s)] = 0
+            i = numStats(minContext) - 1
+            do { s -= 6; charMask[symbol(s)] = 0 } while (--i != 0)
+            rc.encode(sum, summFreq(minContext) - sum, summFreq(minContext))
+        } else {
+            val prob = binSummIndex()
+            val one = oneState(minContext)
+            if (symbol(one) == symbol) {
+                rc.encodeBit0(binSumm[prob])
+                binSumm[prob] = probUpdate0(binSumm[prob]) and 0xFFFF
+                foundState = one
+                updateBin()
+                return
+            }
+            rc.encodeBit1(binSumm[prob])
+            binSumm[prob] = probUpdate1(binSumm[prob]) and 0xFFFF
+            initEsc = EXP_ESCAPE[binSumm[prob] shr 10]
+            charMask.fill(-1)
+            charMask[symbol(one)] = 0
+            prevSuccess = 0
+        }
+        while (true) {
+            val numMasked = numStats(minContext)
+            do {
+                orderFall++
+                if (suffix(minContext) == 0) return
+                minContext = suffix(minContext)
+            } while (numStats(minContext) == numMasked)
+            val see = makeEscFreq(numMasked)
+            var s = stats(minContext)
+            var sum = 0
+            var i = numStats(minContext)
+            do {
+                val cur = symbol(s)
+                if (cur == symbol) {
+                    val low = sum
+                    val found = s
+                    do {
+                        sum += freq(s) and charMask[symbol(s)]
+                        s += 6
+                    } while (--i != 0)
+                    rc.encode(low, freq(found), sum + escFreq)
+                    seeUpdate(see)
+                    foundState = found
+                    update2()
+                    return
+                }
+                sum += freq(s) and charMask[cur]
+                charMask[cur] = 0
+                s += 6
+            } while (--i != 0)
+            rc.encode(sum, escFreq, sum + escFreq)
+            seeSumm[see] = (seeSumm[see] + sum + escFreq) and 0xFFFF
+        }
+    }
+
     companion object {
         const val MAX_ORDER = 64
         private val NS2BSINDX = IntArray(256) { if (it == 0) 0 else if (it == 1) 2 else if (it < 11) 4 else 6 }
@@ -735,5 +820,59 @@ internal class RangeDecoderRar(private val next: () -> Int) : Ppmd7Coder {
     private companion object {
         const val MASK = 0xFFFFFFFFL
         const val BOTTOM = 0x8000L
+    }
+}
+
+/** 7z's range encoder for PPMd var.H (7-Zip's `Ppmd7z_RangeEnc`): 32-bit range, carry through a cache. */
+internal class RangeEncoder7(private val out: ByteArrayBuilder) {
+    private var low = 0L
+    private var range = 0xFFFFFFFFL
+    private var cache = 0
+    private var cacheSize = 1L
+
+    private fun shiftLow() {
+        if (low < 0xFF000000L || low >= 0x100000000L) {
+            val carry = (low ushr 32).toInt()
+            var temp = cache
+            do {
+                out.append((temp + carry).toByte())
+                temp = 0xFF
+            } while (--cacheSize != 0L)
+            cache = ((low ushr 24) and 0xFF).toInt()
+        }
+        cacheSize++
+        low = (low and 0x00FFFFFFL) shl 8
+    }
+
+    private fun normalize() {
+        while (range < TOP) {
+            range = (range shl 8) and 0xFFFFFFFFL
+            shiftLow()
+        }
+    }
+
+    fun encode(start: Int, size: Int, total: Int) {
+        range /= total
+        low += start * range
+        range *= size
+        normalize()
+    }
+
+    fun encodeBit0(size0: Int) {
+        range = (range ushr 14) * size0
+        normalize()
+    }
+
+    fun encodeBit1(size0: Int) {
+        val bound = (range ushr 14) * size0
+        low += bound
+        range -= bound
+        normalize()
+    }
+
+    fun flush() = repeat(5) { shiftLow() }
+
+    private companion object {
+        const val TOP = 1L shl 24
     }
 }

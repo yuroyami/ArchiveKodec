@@ -250,6 +250,34 @@ iterations) 670,392.
    table holds on every platform; and the ratio gate and CI's differential job have
    `libdeflate-tools` and `zopfli` installed.
 
+### Step 7 in detail: bzip2 and PPMd
+
+bzip2 already meets its target: levels 1 to 9 are 0.989 to 1.000 of `bzip2 -N` and gated since
+step 1, so this step only checks that the gate covers every level. PPMd writes ZIP's var.I at a
+fixed order 6 with the model sized by the input (1.004 to 1.014 of 7-Zip), and has no var.H
+encoder. 7-Zip 23.01's choices, read from the archives it writes:
+
+| Level | ZIP var.I order, memory, restore | 7z var.H order, memory |
+|---|---|---|
+| 1 to 9 | 3 + level, 2^(level - 1) MiB, restart below 7 and cut-off from 7 | 4, 4, 5, 5, 6, 8, 16, 24, 32; 2^(19 + level) bytes |
+
+Both shrink the memory for small inputs: var.I to the smallest power of two MiB of at least 16
+times the input, var.H to the smallest 2^i (i from 16) of at least 16 times the input.
+
+1. **`PpmdOptions`** in `archivekodec-ppmd`: `level` 1 to 9 (and `LevelOptions`), with `order`
+   (2 to 16 for var.I), `memoryMiB` (1 to 256) and `restore` (`RESTART` or `CUT_OFF`)
+   overriding the level's choice; unset, they follow the table and the reduction above. Without
+   options the default stays today's until step 8, which moves it to level 5 as 7-Zip's.
+   Sessions with options hold the first sixteenth of the level's memory before choosing the
+   memory, as the default session holds its first MiB, so they give `compress`'s output.
+2. **var.H encoder** (`Ppmd7.encodeSymbol` and the 7z range encoder, after 7-Zip's
+   `Ppmd7Enc.c`), as `Ppmd7z.compress(data, options)` and its 5-byte coder properties, marked
+   internal API for the 7z writer of a later stage. The ratio script wraps its stream in a
+   minimal 7z archive (one folder, one PPMd coder) so `7z t` checks it and sizes compare with
+   `7z a -m0=PPMd -mx=N`.
+3. **Done when** var.I at every level is within 1% of `7z a -tzip -mm=PPMd -mx=N` and var.H within
+   1% of `7z a -m0=PPMd -mx=N` on Canterbury, both decode with 7-Zip, and the golden table holds.
+
 ### Progress
 
 - Step 1 (groundwork) is done. `LevelOptions` and `Encoder.levels` are in `base`: DEFLATE, zlib
@@ -285,3 +313,9 @@ iterations) 670,392.
   baseline: those blocks now carry Huffman literals and, at 1 KiB, FSE tables, the same layout
   `zstd -3` gives them (checked block by block), where the old encoder wrote raw literals. The
   baseline is re-recorded once, in step 8, after every encoder of this stage has landed.
+- Step 7 (bzip2 and PPMd) is done. bzip2's levels 1 to 9 were already gated. `PpmdOptions` takes
+  7-Zip's levels for var.I with its memory reduction, and `Ppmd7z.compress` is the var.H encoder
+  after `Ppmd7Enc.c`. Canterbury: every var.I level and every var.H level writes the same number
+  of bytes as 7-Zip 23.01 (`7z a -tzip -mm=PPMd -mx=N`, `7z a -m0=PPMd -mx=N`), and 7-Zip decodes
+  each output (var.H in a one-file 7z archive the ratio script writes). `--write-targets` now
+  replaces only the targets of the codecs it ran.

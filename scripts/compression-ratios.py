@@ -172,10 +172,19 @@ CODECS = {
         "decode": ["compress", "-dc"],
     },
     "ppmd": {
-        "variants": ["default"],
+        "variants": ["default"] + [f"level={n}" for n in range(1, 10)] + ["session"],
         "pairs": [("default", seven_zip("7z -tzip -mm=PPMd:o=6:mem=16m", "PPMd:o=6:mem=16m")),
-                  ("default", seven_zip("7z -tzip -mm=PPMd (level 5)", "PPMd"))],
+                  ("default", seven_zip("7z -tzip -mm=PPMd (level 5)", "PPMd"))]
+                 + [(f"level={n}", tool(f"7z -tzip -mm=PPMd -mx={n}", ["7z", "a", "-tzip", "-bd", "-bso0", "-bsp0",
+                                                                     "-mm=PPMd", f"-mx={n}"], "zip")) for n in range(1, 10)],
         "zip": True,
+    },
+    # 7z's PPMd (var.H) has no codec of its own: the stream goes in a one-file 7z archive.
+    "ppmd7z": {
+        "variants": [f"level={n}" for n in range(1, 10)],
+        "pairs": [(f"level={n}", tool(f"7z -m0=PPMd -mx={n}", ["7z", "a", "-t7z", "-bd", "-bso0", "-bsp0",
+                                                             "-m0=PPMd", f"-mx={n}"], "7z")) for n in range(1, 10)],
+        "archive": "7z",
     },
     "brotli": {
         "variants": ["default"],
@@ -231,13 +240,23 @@ def zip_member_size(path):
         return info.compress_size
 
 
+def seven_zip_packed_size(path):
+    listing = subprocess.run(["7z", "l", "-slt", str(path)], check=True, capture_output=True, text=True).stdout
+    (size,) = [int(line.split("=")[1]) for line in listing.splitlines() if line.startswith("Packed Size = ")]
+    return size
+
+
+def member_size(kind, path):
+    return {"zip": zip_member_size, "7z": seven_zip_packed_size}[kind](path)
+
+
 def run_tool(setting, source, output, reuse=False):
     if reuse and output.is_file() and output.stat().st_size > 0:
-        return zip_member_size(output) if setting["kind"] == "zip" else output.stat().st_size
+        return member_size(setting["kind"], output) if setting["kind"] != "stream" else output.stat().st_size
     output.unlink(missing_ok=True)
-    if setting["kind"] == "zip":
+    if setting["kind"] != "stream":
         subprocess.run(setting["command"] + [str(output), str(source)], check=True)
-        return zip_member_size(output)
+        return member_size(setting["kind"], output)
     with open(output, "wb") as stream:
         subprocess.run(setting["command"] + [str(source)], stdout=stream, check=True)
     return output.stat().st_size
@@ -358,9 +377,11 @@ def main():
                 job = [f"encode/{codec}/{variant}/{name}", "encode", codec, variant, str(corpus_dir / name), str(path)]
                 if spec.get("zip"):
                     job.append(str(path) + ".zip")
+                elif spec.get("archive"):
+                    job.append(str(path) + "." + spec["archive"])
                 jobs.append(job)
     for (codec, label, name), path in references.items():
-        kind = ["unzip", str(path)] if CODECS[codec].get("zip") else ["decode", codec, str(path)]
+        kind = ["unzip", str(path)] if CODECS[codec].get("zip") or CODECS[codec].get("archive") else ["decode", codec, str(path)]
         jobs.append([f"decode/{codec}/{label}/{name}", *kind, str(path) + ".decoded"])
     # The whole corpus as one input, larger than any window, for the codecs that declare one.
     concatenated = work / "silesia.cat"
@@ -389,8 +410,9 @@ def main():
 
     # 3. The reference tools decode every ArchiveKodec output.
     def tool_decode(codec, variant, name, path):
-        if CODECS[codec].get("zip"):
-            command, source = ["7z", "e", "-so", "-bd", str(path) + ".zip"], None
+        if CODECS[codec].get("zip") or CODECS[codec].get("archive"):
+            container = str(path) + "." + CODECS[codec].get("archive", "zip")
+            command, source = ["7z", "e", "-so", "-bd", container], None
             with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
                 digest = hashlib.sha256()
                 for block in iter(lambda: process.stdout.read(1 << 20), b""):
@@ -402,7 +424,7 @@ def main():
 
     decode_tasks = [(codec, variant, name, path) for (codec, variant, name), path in ak_paths.items()
                     if results[f"encode/{codec}/{variant}/{name}"]["ok"]
-                    and ("decode" in CODECS[codec] or CODECS[codec].get("zip"))]
+                    and ("decode" in CODECS[codec] or CODECS[codec].get("zip") or CODECS[codec].get("archive"))]
     with concurrent.futures.ThreadPoolExecutor(args.threads) as pool:
         futures = {pool.submit(tool_decode, *task): task for task in decode_tasks}
         for future in concurrent.futures.as_completed(futures):
@@ -472,9 +494,9 @@ def main():
         print(f"{len(failed)} interoperability failures; see {work / 'ratios.json'}", file=sys.stderr)
         sys.exit(1)
     if args.write_targets:
-        write_targets(rows)
+        write_targets(rows, args.codecs)
     if args.check:
-        over = check_targets(rows)
+        over = check_targets(rows, args.codecs)
         if over:
             print("Ratios above benchmarks/ratio-targets.json:\n" + "\n".join(over), file=sys.stderr)
             sys.exit(1)
@@ -492,13 +514,16 @@ def gated(rows):
             for row in rows if row["archivekodec_bytes"] and row["reference_bytes"]}
 
 
-def write_targets(rows):
+def write_targets(rows, codecs):
     """Each row's allowed ratio: its goal where today's ratio meets it, else today's ratio rounded up
-    to three places, so the gate stops a regression and each encoder step tightens its rows."""
-    targets = {}
-    for key, ratio in sorted(gated(rows).items()):
+    to three places, so the gate stops a regression and each encoder step tightens its rows. The
+    targets of codecs outside this run are kept."""
+    targets = {key: value for key, value in json.loads(TARGETS.read_text())["targets"].items()
+               if key.split()[0] not in codecs} if TARGETS.is_file() else {}
+    for key, ratio in gated(rows).items():
         goal = GOALS.get(key.split()[0], DEFAULT_GOAL)
         targets[key] = {"goal": goal, "allowed": max(goal, math.ceil(ratio * 1000) / 1000)}
+    targets = dict(sorted(targets.items()))
     TARGETS.write_text(json.dumps({
         "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / "
                  "reference size allowed (allowed) and the one aimed for (goal). Written by "
@@ -508,8 +533,8 @@ def write_targets(rows):
     print(f"Wrote {len(targets)} targets to {TARGETS}")
 
 
-def check_targets(rows):
-    targets = json.loads(TARGETS.read_text())["targets"]
+def check_targets(rows, codecs):
+    targets = {key: value for key, value in json.loads(TARGETS.read_text())["targets"].items() if key.split()[0] in codecs}
     measured = gated(rows)
     problems = [f"  {key}: no measurement" for key in sorted(set(targets) - set(measured))]
     problems += [f"  {key}: no target; record one with --write-targets" for key in sorted(set(measured) - set(targets))]

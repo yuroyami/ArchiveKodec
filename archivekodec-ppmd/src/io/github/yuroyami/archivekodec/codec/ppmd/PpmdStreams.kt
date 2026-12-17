@@ -128,10 +128,24 @@ private inline fun <T> guarded(block: () -> T): T = try {
     }
 
     public fun compress(data: ByteArray): ByteArray {
-        val encoder = Encoder(memoryMiB(data.size), maxOf(64, data.size / 3))
+        val encoder = Encoder(ORDER, memoryMiB(data.size), Ppmd8.RESTORE_RESTART, maxOf(64, data.size / 3))
         encoder.feed(data, 0, data.size)
         encoder.finish()
         return encoder.out.takeByteArray()
+    }
+
+    /** Encode [data] at [options]' order, memory and restore method (see [PpmdOptions]). */
+    public fun compress(data: ByteArray, options: PpmdOptions): ByteArray {
+        val encoder = encoderFor(options, data.size.toLong(), maxOf(64, data.size / 3))
+        encoder.feed(data, 0, data.size)
+        encoder.finish()
+        return encoder.out.takeByteArray()
+    }
+
+    private fun encoderFor(options: PpmdOptions, size: Long, capacity: Int): Encoder {
+        val order = options.zipOrder
+        require(order <= 16) { "ZIP's PPMd takes orders 2 to 16, not $order" }
+        return Encoder(order, options.zipMemoryMiB(size), options.zipRestore, capacity)
     }
 
     /** The model size [compress] picks: 1 MiB per 64 KiB of input, from 1 to 16 MiB. */
@@ -141,17 +155,16 @@ private inline fun <T> guarded(block: () -> T): T = try {
     private const val ORDER = 6
 
     /** The header, then symbols as they are fed; output accumulates in [out]. */
-    private class Encoder(memoryMiB: Int, capacity: Int) {
+    private class Encoder(order: Int, memoryMiB: Int, restore: Int, capacity: Int) {
         val out = ByteArrayBuilder(capacity)
         private val rc = RangeEncoder8(out)
         private val model: Ppmd8
 
         init {
-            val restore = Ppmd8.RESTORE_RESTART
-            val header = (ORDER - 1) or ((memoryMiB - 1) shl 4) or (restore shl 12)
+            val header = (order - 1) or ((memoryMiB - 1) shl 4) or (restore shl 12)
             out.append(header.toByte())
             out.append((header ushr 8).toByte())
-            model = Ppmd8(memoryMiB shl 20, ORDER, restore)
+            model = Ppmd8(memoryMiB shl 20, order, restore)
         }
 
         fun feed(data: ByteArray, offset: Int, length: Int) {
@@ -167,10 +180,23 @@ private inline fun <T> guarded(block: () -> T): T = try {
     /**
      * Streaming [compress], with the same output: the first MiB is held, since the model's size
      * depends on the input's below that; past it the model is the 16 MiB [compress] picks too,
-     * and output is written as it accumulates.
+     * and output is written as it accumulates. With [PpmdOptions], the first sixteenth of the
+     * level's memory is held instead, and the output is `compress(data, options)`'s.
      */
-    public class EncoderSession(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.EncoderSession {
-        private var held: ByteArray? = ByteArray(HOLD)
+    public class EncoderSession internal constructor(
+        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        private val options: PpmdOptions?,
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+        /** A session with the defaults of [compress]. */
+        public constructor(sink: io.github.yuroyami.archivekodec.codec.ByteSink) : this(sink, null)
+
+        /** Bytes held before the model's memory is known. */
+        private val hold: Int = when {
+            options == null -> HOLD
+            options.memoryMiB != null -> 0
+            else -> 1 shl (options.level - 1 + 16)
+        }
+        private var held: ByteArray? = ByteArray(hold)
         private var size = 0
         private var encoder: Encoder? = null
         private var finished = false
@@ -182,12 +208,14 @@ private inline fun <T> guarded(block: () -> T): T = try {
             val end = offset + length
             val buffer = held
             if (buffer != null) {
-                val n = minOf(length, HOLD - size)
+                val n = minOf(length, hold - size)
                 bytes.copyInto(buffer, size, at, at + n)
                 size += n
                 at += n
-                if (size < HOLD) return
-                encoder = Encoder(MAX_MEMORY_MIB, DRAIN + 64).also { it.feed(buffer, 0, size) }
+                if (size < hold) return
+                val e = if (options == null) Encoder(ORDER, MAX_MEMORY_MIB, Ppmd8.RESTORE_RESTART, DRAIN + 64)
+                else encoderFor(options, size.toLong(), DRAIN + 64)
+                encoder = e.also { it.feed(buffer, 0, size) }
                 held = null
             }
             val e = encoder!!
@@ -211,7 +239,8 @@ private inline fun <T> guarded(block: () -> T): T = try {
             finished = true
             val buffer = held
             if (buffer != null) {
-                val bytes = compress(buffer.copyOf(size))
+                val data = buffer.copyOf(size)
+                val bytes = if (options == null) compress(data) else compress(data, options)
                 sink.write(bytes, 0, bytes.size)
                 held = null
                 return
@@ -236,6 +265,23 @@ private inline fun <T> guarded(block: () -> T): T = try {
 
 /** PPMd var.H as 7z stores it (method 03 04 01): properties are the order and a 32-bit memory size. */
 @InternalArchiveKodecApi public object Ppmd7z {
+    /** The 5 coder properties 7z stores for [compress] of [size] bytes at [options]: the order and the memory, little-endian. */
+    public fun properties(options: PpmdOptions, size: Long): ByteArray {
+        val memory = options.sevenZipMemory(size)
+        return byteArrayOf(options.sevenZipOrder.toByte(), memory.toByte(), (memory ushr 8).toByte(),
+            (memory ushr 16).toByte(), (memory ushr 24).toByte())
+    }
+
+    /** Encode [data] as 7-Zip's PPMd var.H encoder does at [options], without an end marker; the size goes in the 7z header. */
+    public fun compress(data: ByteArray, options: PpmdOptions): ByteArray {
+        val out = ByteArrayBuilder(maxOf(64, data.size / 3))
+        val rc = RangeEncoder7(out)
+        val model = Ppmd7(options.sevenZipMemory(data.size.toLong()), options.sevenZipOrder)
+        for (b in data) model.encodeSymbol(rc, b.toInt() and 0xFF)
+        rc.flush()
+        return out.takeByteArray()
+    }
+
     public fun decompress(data: ByteArray, properties: ByteArray, size: Long, limits: ArchiveLimits, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
         if (properties.size < 5) throw ArchiveFormatException("7z: PPMd properties are too short")
         val order = properties[0].toInt() and 0xFF

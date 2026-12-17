@@ -38,6 +38,10 @@
   smaller than before (xz 1.151 of `xz -6` before, 1.122 now; `LzmaOptions()` gives 1.006).
 - Changed: LZMA2 keeps the state across chunks, as liblzma does, and resets it only after a
   chunk stored uncompressed.
+- Added: `PpmdOptions` (`level` 1 to 9 as 7-Zip's, `order`, `memoryMiB`, `restore`) and
+  `LevelOptions` for the PPMd encoder; every level writes the same number of bytes as
+  `7z a -tzip -mm=PPMd -mx=N` on the Canterbury Corpus. Also a PPMd var.H encoder for 7z
+  (`Ppmd7z.compress`, internal API for the 7z writer to come), matching `7z a -m0=PPMd -mx=N`.
 - Added: `ZstdOptions` (`level` -7 to 22, zstd's levels) and `LevelOptions` for the zstd encoder,
   which is rewritten after zstd's design: Huffman-coded literals, FSE tables built per block or
   reused from the last, repeat offsets, and zstd's strategies with its parameter tables by input

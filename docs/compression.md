@@ -62,10 +62,15 @@ picks its strategy, window and tables from the input's size as `zstd -N` does, f
 table up to a binary tree with an optimal parser, and is within 1% of `zstd -N` on the
 Canterbury Corpus. The default is level 3. The window stays within 8 MiB, so levels 20 to 22
 match 19 for inputs up to that size.
+`PpmdOptions` sets 7-Zip's PPMd `level`, 1 to 9: for ZIP's PPMd, order 3 + N with 2^(N - 1)
+MiB of model memory, cutting off old contexts from level 7; `order`, `memoryMiB` and `restore`
+override the level. Like 7-Zip it shrinks the memory for inputs under a sixteenth of it, and each
+level writes the same number of bytes as `7z a -tzip -mm=PPMd -mx=N` on the Canterbury Corpus.
 
 ```kotlin
 val small = Codecs.XZ.compress(bytes, LzmaOptions { level = 9 })
 val smaller = Codecs.ZSTD.compress(bytes, ZstdOptions { level = 19 })
+val modelled = Codecs.PPMD.compress(bytes, PpmdOptions { level = 9 })
 ```
 
 ```kotlin

@@ -9,6 +9,11 @@ import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.LevelOptions
+import io.github.yuroyami.archivekodec.codec.checkedLevel
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
@@ -24,6 +29,15 @@ internal object PpmdEncoding : Encoder {
     override val id = CodecId.PPMD
     override fun compress(data: ByteArray): ByteArray = PpmdZip.compress(data)
     override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = PpmdZip.EncoderSession(sink)
+    override val levels: IntRange get() = PpmdOptions.LEVELS
+    override fun compress(data: ByteArray, options: CodecOptions): ByteArray = PpmdZip.compress(data, ppmdOptions(options))
+    override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = PpmdZip.EncoderSession(sink, ppmdOptions(options))
+
+    private fun ppmdOptions(options: CodecOptions): PpmdOptions = when (options) {
+        is PpmdOptions -> options
+        is LevelOptions -> PpmdOptions { level = checkedLevel(options) }
+        else -> throw IllegalArgumentException("$id takes PpmdOptions or LevelOptions, not ${options::class.simpleName}")
+    }
 }
 
 @InternalArchiveKodecApi public object PpmdCodec : Codec, BuiltinCodec, Decoder by PpmdDecoding, Encoder by PpmdEncoding {

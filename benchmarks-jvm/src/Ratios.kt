@@ -9,6 +9,8 @@ import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
+import io.github.yuroyami.archivekodec.codec.ppmd.Ppmd7z
+import io.github.yuroyami.archivekodec.codec.ppmd.PpmdOptions
 import java.io.ByteArrayOutputStream
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
@@ -70,6 +72,7 @@ private fun quote(value: String): String = "\"" + value.replace("\\", "\\\\").re
 private fun codec(name: String): Codec = Codecs.byName(name) ?: error("no codec named $name")
 
 private fun encodeJob(name: String, variant: String, input: File, output: File, zipOutput: File?): Long {
+    if (name == "ppmd7z") return ppmd7zJob(variant, input, output, zipOutput)
     val codec = codec(name)
     val data = input.readBytes()
     val encoded: ByteArray
@@ -202,5 +205,65 @@ private fun singleEntryZip(codec: String, name: String, original: ByteArray, pac
     u32(0x02014b50); u16(version); common(); u16(0); u16(0); u16(0); u32(0); u32(0); out.write(nameBytes)
     val directorySize = out.size() - directory
     u32(0x06054b50); u16(0); u16(0); u16(1); u16(1); u32(directorySize); u32(directory); u16(0)
+    return out.toByteArray()
+}
+
+/** 7z's PPMd (var.H), which has no codec of its own: the stream, and a one-file 7z archive of it for 7-Zip. */
+@OptIn(io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi::class)
+private fun ppmd7zJob(variant: String, input: File, output: File, archiveOutput: File?): Long {
+    val data = input.readBytes()
+    val options = PpmdOptions { level = variant.removePrefix("level=").toInt() }
+    val packed = Ppmd7z.compress(data, options)
+    val properties = Ppmd7z.properties(options, data.size.toLong())
+    check(Ppmd7z.decompress(packed, properties, data.size.toLong(), ArchiveLimits.UNBOUNDED).contentEquals(data)) { "ppmd7z $variant did not round-trip" }
+    output.writeBytes(packed)
+    if (archiveOutput != null) archiveOutput.writeBytes(singleFile7z(input.name, data, packed, properties))
+    return packed.size.toLong()
+}
+
+/** A 7z archive of one file in one folder with one coder (PPMd, 03 04 01), its header uncompressed. */
+private fun singleFile7z(name: String, original: ByteArray, packed: ByteArray, properties: ByteArray): ByteArray {
+    val header = ByteArrayOutputStream()
+    fun number(value: Long) {
+        var first = 0
+        var mask = 0x80
+        var extra = 0
+        while (extra < 8) {
+            if (value < (1L shl (7 * (extra + 1)))) { first = first or (value ushr (8 * extra)).toInt(); break }
+            first = first or mask
+            mask = mask ushr 1
+            extra++
+        }
+        header.write(first)
+        for (i in 0 until extra) header.write((value ushr (8 * i)).toInt() and 0xFF)
+    }
+    header.write(0x01) // Header
+    header.write(0x04) // MainStreamsInfo
+    header.write(0x06); number(0); number(1); header.write(0x09); number(packed.size.toLong()); header.write(0x00) // PackInfo
+    header.write(0x07); header.write(0x0B); number(1); header.write(0) // UnpackInfo: one folder, inline
+    number(1); header.write(0x23); header.write(3); header.write(4); header.write(1) // one coder: PPMd, with properties
+    number(properties.size.toLong()); header.write(properties)
+    header.write(0x0C); number(original.size.toLong()); header.write(0x00)
+    header.write(0x08); header.write(0x0A); header.write(1) // SubStreamsInfo: the file's CRC
+    val crc = Crc32.of(original)
+    for (i in 0 until 4) header.write((crc ushr (8 * i)).toInt() and 0xFF)
+    header.write(0x00); header.write(0x00)
+    header.write(0x05); number(1) // FilesInfo: one file
+    val nameBytes = (name + "\u0000").toByteArray(Charsets.UTF_16LE)
+    header.write(0x11); number(1L + nameBytes.size); header.write(0); header.write(nameBytes)
+    header.write(0x00); header.write(0x00)
+    val headerBytes = header.toByteArray()
+    val start = ByteArrayOutputStream()
+    fun u32(v: Long) { for (i in 0 until 4) start.write((v ushr (8 * i)).toInt() and 0xFF) }
+    fun u64(v: Long) { for (i in 0 until 8) start.write((v ushr (8 * i)).toInt() and 0xFF) }
+    u64(packed.size.toLong()); u64(headerBytes.size.toLong()); u32(Crc32.of(headerBytes))
+    val startHeader = start.toByteArray()
+    val out = ByteArrayOutputStream()
+    out.write(byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C, 0, 4))
+    val startCrc = Crc32.of(startHeader)
+    for (i in 0 until 4) out.write((startCrc ushr (8 * i)).toInt() and 0xFF)
+    out.write(startHeader)
+    out.write(packed)
+    out.write(headerBytes)
     return out.toByteArray()
 }
