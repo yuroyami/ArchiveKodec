@@ -246,7 +246,7 @@ class IsoUdfZisofsTest {
         }
     }
 
-    private companion object {
+    internal companion object {
         private const val ZISOFS_1 =
             "/Td6WFoAAATm1rRGAgAhARwAAAAQz1jM5v//GQpdAABv/f//o7f/Rz5IFXI5YVG4kijmo4YH+e7kHoLTL8U6PAFLsX7JiopNL6MN2X+m44wjEVPgWRjFdYri" +
             "d/dE790OjkefKuUMHmqVToqTmeAP0yyskkj14Nxhhch3qCXvldjXDY9rmQFk7xaCiYZmM4DLGCeiv5f0Vowmsz8TcVzm6hsrc+6DMsIoCmhCm2CCN768ILo0" +
@@ -425,7 +425,7 @@ class IsoUdfZisofsTest {
             "symlink4|11|-|120700|.././../tmp",
         )
 
-        private const val UDF_102 =
+        internal const val UDF_102 =
             "/Td6WFoAAATm1rRGAgAhARwAAAAQz1jM//9TChRdAABv/f//o7f/Rz5IFXI5YVG4kijmo4YH+e7kHoLTL8U6PAFLsX7JiopNL6MN2X+m44wjEVPgWRjFdYri" +
             "d/dF3wqDSd0lzkOkZMb7/GykU+G5zXr6KWg4QtDYrIBvgm3Kcx8tr2nYJJ7FRp2jQ4Gs4/IgwPqqTh2E9lsc5gFy9V1WR2sj75DDhqYutMe6axM1ExMHxlVZ" +
             "E5rb5G8lXth1qceRR5KQUQuUoswyfh24pjf7CzcLDFR6cPimvZyOyshX+I2SDC3EOSS+vbIVt/O3vAwY+lVl4GTgPrOyEFv3OMnuoFx79Br7R7JFXdsofE2b" +

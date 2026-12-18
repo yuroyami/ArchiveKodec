@@ -129,5 +129,31 @@ review itself is external; its findings land as issues and are closed here.
   output. The one quadratic case was TAR: each member copied the global pax records, and each
   `g` header the ones before it, so many global keywords or headers made every member slow.
   The global headers may now set 1,024 keywords together (`ArchiveUnsupportedException`
-  beyond), on both the random-access and the stream reader. Next: tests for the guards that
-  have none, and the relative time budget.
+  beyond), on both the random-access and the stream reader.
+- Step 2, tests: `StructureLoopTest` (every platform) patches archives from the writers into
+  loops and bad references and checks each guard's own error, in under 5 seconds: 7z coder
+  and stream counts and shared bind outputs (a cycle cannot be reached once outputs are
+  distinct), ISO and UDF directories that point at the root, ISO depth 255, SquashFS and WIM
+  loops and depth 1,024, a CAB file naming a missing folder, HFS+ leaf chains that loop and
+  folders that are their own ancestors, bzip2 table counts; selectors past 18,002 are read
+  and dropped, as libbzip2 does since CVE-2019-12900. It found that SquashFS walked
+  directories by recursion and overflowed the JVM's stack at 1,025 levels, before its depth
+  check; the walk now keeps its own stack. `TimeBoundTest` (JVM) is the relative budget: CPU
+  time, best of three after a warm-up, against the same codec decoding text of the same
+  size, at most 20 times: one-byte runs of 32 MiB through DEFLATE, zstd, LZ4, LZMA and xz all
+  decode faster than the text, and 65,535 ZIP records sharing one local header list in less
+  time than 65,535 real entries.
+- Step 5: `fuzz/oss-fuzz/` holds `project.yaml`, `Dockerfile` and `build.sh` for
+  `projects/archivekodec`. `build.sh` builds through `scripts/fuzz.py classpath` and writes one
+  target per entry of `scripts/fuzz.py list`, the nightly workflow's matrix. Submitting it, with
+  the contact address filled in, is the owner's step.
+- Step 6: `scripts/sbom.py` writes the release's CycloneDX 1.5 SBOM from the module manifests,
+  with no timestamp, so a commit always gives the same file. `scripts/reproducible.py` builds
+  the published JVM jars twice in clean worktrees and compares them byte for byte. The publish
+  workflow runs that check first, writes the SBOM, attests the provenance of every jar, klib,
+  module file and POM, and attaches the SBOM to the release. `actions/attest-build-provenance`
+  is referenced by its tag until the owner pins its commit, as the other actions are.
+  `SECURITY.md` names the supported versions, the response times and how to verify a release.
+- Step 7: `docs/review.md` is the review package: threat model, trust boundaries, how each
+  limit is enforced, the cryptography with its sources and vectors, and the parsers by risk.
+  The external review itself is the owner's to commission.

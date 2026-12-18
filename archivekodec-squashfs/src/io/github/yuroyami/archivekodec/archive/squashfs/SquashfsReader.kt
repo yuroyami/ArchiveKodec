@@ -444,34 +444,58 @@ public class SquashfsReader(
     private inner class Walker(private val entries: MutableList<ArchiveEntry>, private val items: MutableList<Item>) {
         private val visited = HashSet<Long>()
 
+        /** A directory listing being read: what is left of it, and of its current header. */
+        private inner class Listing(val inode: Inode, val prefix: String, val depth: Int) {
+            val stream = MetadataStream(directoryTable + inode.listing, inode.listingOffset)
+            var left = inode.size - 3
+            var inHeader = 0L
+            var inodeBlock = 0L
+        }
+
+        // Directories are walked with a stack, not by recursion, so a deep tree fails with the
+        // depth limit's error and never runs out of the thread's stack.
+        private val open = ArrayList<Listing>()
+
         fun directory(inode: Inode, prefix: String, depth: Int) {
+            enter(inode, prefix, depth)
+            while (open.isNotEmpty()) {
+                val listing = open.last()
+                if (listing.inHeader == 0L) {
+                    if (listing.left == 0L) {
+                        open.removeAt(open.size - 1)
+                        continue
+                    }
+                    if (listing.left < 12) fail("directory header runs past its listing")
+                    val header = listing.stream.bytes(12)
+                    listing.left -= 12
+                    val count = readU32Le(header, 0) + 1
+                    if (count > 256) fail("directory header counts $count entries")
+                    listing.inodeBlock = readU32Le(header, 4)
+                    listing.inHeader = count
+                    continue
+                }
+                listing.inHeader--
+                if (listing.left < 8) fail("directory entry runs past its listing")
+                val e = listing.stream.bytes(8)
+                val nameLength = readU16Le(e, 6) + 1
+                listing.left -= 8 + nameLength
+                if (listing.left < 0) fail("directory entry name runs past its listing")
+                val raw = listing.stream.bytes(nameLength)
+                if (raw.any { it == '/'.code.toByte() || it.toInt() == 0 }) fail("directory entry name contains '/' or NUL")
+                val name = nameDecoder.decodeStoredName(raw, directoryTable + listing.inode.listing)
+                val child = inode(listing.inodeBlock, readU16Le(e, 0))
+                add(child, listing.prefix + name, listing.depth)
+            }
+        }
+
+        /** Start reading [inode]'s listing; its entries come before the rest of its parent's. */
+        private fun enter(inode: Inode, prefix: String, depth: Int) {
             if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep")
             if (inode.size < 3) fail("directory listing size ${inode.size} is below 3")
-            var left = inode.size - 3
-            if (left == 0L) return
+            if (inode.size == 3L) return
             // Empty directories share a listing position; others never do.
             if (!visited.add((inode.listing shl 16) or inode.listingOffset.toLong())) fail("a directory is reached twice")
-            val stream = MetadataStream(directoryTable + inode.listing, inode.listingOffset)
-            while (left > 0) {
-                if (left < 12) fail("directory header runs past its listing")
-                val header = stream.bytes(12)
-                left -= 12
-                val count = readU32Le(header, 0) + 1
-                if (count > 256) fail("directory header counts $count entries")
-                val inodeBlock = readU32Le(header, 4)
-                repeat(count.toInt()) {
-                    if (left < 8) fail("directory entry runs past its listing")
-                    val e = stream.bytes(8)
-                    val nameLength = readU16Le(e, 6) + 1
-                    left -= 8 + nameLength
-                    if (left < 0) fail("directory entry name runs past its listing")
-                    val raw = stream.bytes(nameLength)
-                    if (raw.any { it == '/'.code.toByte() || it.toInt() == 0 }) fail("directory entry name contains '/' or NUL")
-                    val name = nameDecoder.decodeStoredName(raw, directoryTable + inode.listing)
-                    val child = inode(inodeBlock, readU16Le(e, 0))
-                    add(child, prefix + name, depth)
-                }
-            }
+            open.add(Listing(inode, prefix, depth))
         }
 
         private fun add(inode: Inode, path: String, depth: Int) {
@@ -497,7 +521,7 @@ public class SquashfsReader(
                 xattrs = xattrs(inode.xattr)
             }.let { if (inode.type == FILE) it.locatedAt(inode.blocksStart) else it })
             items.add(Item(inode.blocksStart, inode.fragment, inode.fragmentOffset, inode.blockList, inode.blockListOffset, inode.target))
-            if (isDirectory) directory(inode, "$path/", depth + 1)
+            if (isDirectory) enter(inode, "$path/", depth + 1)
         }
     }
 
