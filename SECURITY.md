@@ -7,8 +7,12 @@ a flaw in a decoder or a reader can be a security problem in every app that uses
 
 | Version | Supported |
 | --- | --- |
-| 0.2.0 (unreleased, `0.2.0-SNAPSHOT`) | Yes |
+| 0.2.x (`io.github.yuroyami:archivekodec`, the current release line) | Yes |
 | 0.1.0 (`io.github.yuroyami:kitearchive`) | No |
+
+From 1.0, the latest minor release of the current major version is supported, and the last
+minor release of the previous major version gets security fixes for six months after the next
+major release.
 
 Fixes land on `main` and ship in the next release.
 
@@ -23,8 +27,10 @@ Include:
 - what happens (a crash, a hang, memory use, a file written outside the target folder) and on
   which platform.
 
-You should get a first answer within a week. Once a fix is released, the advisory is published
-with credit to the reporter, unless they ask otherwise.
+You should get a first answer within a week. A confirmed problem that breaks one of the
+properties below is fixed and released within 30 days for a crash, hang or limit bypass, and
+within 90 days for anything else; the advisory says if it needs longer. Once a fix is released,
+the advisory is published with credit to the reporter, unless they ask otherwise.
 
 ## What counts
 
@@ -44,3 +50,17 @@ The library promises these properties, so any input that breaks one is in scope:
 Out of scope: slow but bounded decoding of inputs the limits allow, denial of service through
 limits the caller raised or disabled (`ArchiveLimits.UNBOUNDED`), and the security of
 algorithms the formats prescribe, such as ZipCrypto, which is weak by design.
+
+## Verify a release
+
+Each release's jars, klibs, module files and POMs carry a build provenance attestation from the
+publish workflow, and its CycloneDX SBOM (`archivekodec-<version>.cdx.json`) is attached to the
+GitHub release. The SBOM lists the Kotlin standard library as the core's only dependency, and
+kotlinx and cryptography-kotlin for the optional modules. To check a downloaded artifact:
+
+```bash
+gh attestation verify archivekodec-jvm-<version>.jar --repo yuroyami/ArchiveKodec
+```
+
+The publish workflow also builds the JVM jars twice from clean checkouts and stops if they
+differ (`scripts/reproducible.py`).

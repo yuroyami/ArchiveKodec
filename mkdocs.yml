@@ -97,4 +97,5 @@ nav:
       - Compliance matrix: compliance.md
       - Limits: limits.md
       - Benchmarks: benchmarks.md
+      - Security review package: review.md
       - API reference: https://yuroyami.github.io/ArchiveKodec/api/

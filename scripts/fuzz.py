@@ -10,6 +10,7 @@ output folder; keep each one as a test fixture once it is fixed.
   python3 scripts/fuzz.py archive --format zip       # one format, chosen by id
   python3 scripts/fuzz.py codec --codec zstd --seconds 3600
   python3 scripts/fuzz.py list                       # every target, as a CI matrix in JSON
+  python3 scripts/fuzz.py classpath                  # the harnesses' class path, for fuzz/oss-fuzz/build.sh
 """
 import importlib.util
 import json
@@ -112,7 +113,7 @@ def kotlin_stdlib():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=("archive", "codec", "list"))
+    parser.add_argument("target", choices=("archive", "codec", "list", "classpath"))
     parser.add_argument("--format", help="archive: a format id such as zip or seven_zip (default: detect)")
     parser.add_argument("--codec", default="deflate", help="codec: a codec id such as zstd (default: deflate)")
     parser.add_argument("--seconds", type=int, default=600, help="how long to run (default: 600)")
@@ -134,6 +135,11 @@ def main():
     classes.mkdir(parents=True)
     sources = sorted((ROOT / "fuzz/src").glob("*.java"))
     run("javac", "-d", classes, "-cp", os.pathsep.join(map(str, (*CORE_JARS, stdlib, api))), *sources)
+
+    if args.target == "classpath":
+        # The jars and the compiled harnesses, without Jazzer, which OSS-Fuzz supplies.
+        print(os.pathsep.join(map(str, (*CORE_JARS, stdlib, classes))))
+        return
 
     if args.target == "list":
         listed = subprocess.run(["java", "-cp", os.pathsep.join(map(str, (*CORE_JARS, stdlib, classes))), "Targets"],

@@ -1,0 +1,10 @@
+# OSS-Fuzz project file for projects/archivekodec (design/stage-8-hardening.md D5).
+# The owner fills in primary_contact and submits this folder to google/oss-fuzz.
+homepage: "https://github.com/yuroyami/ArchiveKodec"
+language: jvm
+primary_contact: "OWNER_EMAIL"
+main_repo: "https://github.com/yuroyami/ArchiveKodec"
+fuzzing_engines:
+  - libfuzzer
+sanitizers:
+  - address

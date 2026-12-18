@@ -25,8 +25,26 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
+  reproducible:
+    name: Build the jars twice and compare them
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      # Two builds of the release commit in clean worktrees must give the same jar bytes.
+      - name: Check the JVM jars are reproducible
+        run: python3 scripts/reproducible.py
+
   publish:
     name: Publish to Maven Central
+    needs: reproducible
+    # Provenance attestations sign with the workflow's OIDC token; the SBOM is attached to the release.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     # Apple platforms build only on a Mac, and a release publishes every platform from one build.
     runs-on: macos-26
     # The build and the signing take about 95 minutes, and the wait for Central to publish can take over an hour.
@@ -96,6 +114,31 @@ jobs:
 
       - name: List the signed artifacts
         run: find ~/.m2/repository/io/github/yuroyami -type f | sort
+
+      - name: Write the SBOM
+        run: python3 scripts/sbom.py --output build/release-artifacts/archivekodec-${{ steps.version.outputs.version }}.cdx.json
+
+      # Every jar, klib, module file and POM of the release, gathered for the attestation.
+      - name: Gather the release artifacts
+        run: |
+          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
+            -exec cp {} build/release-artifacts/ \;
+          ls build/release-artifacts
+
+      # The owner pins this action to a commit SHA, as the other actions here are pinned.
+      - name: Attest the build provenance
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: build/release-artifacts/*
+
+      - name: Attach the SBOM to the release
+        if: ${{ github.event_name == 'release' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh release upload "$TAG" "build/release-artifacts/archivekodec-$VERSION.cdx.json" --repo "$GITHUB_REPOSITORY"
 
       - name: Publish to Maven Central
         if: ${{ github.event_name == 'release' || !inputs.dry_run }}
