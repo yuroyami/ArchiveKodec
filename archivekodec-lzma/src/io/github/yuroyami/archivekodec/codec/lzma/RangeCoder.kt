@@ -62,12 +62,14 @@ internal class RangeDecoder private constructor(
     /** True when the stream ended cleanly: no pending code. */
     val isFinishedOk: Boolean get() = code == 0
 
+    /**
+     * Shift in a byte once the range falls below 2^24. Callers test that first
+     * (`range ushr 24 == 0`): Kotlin/Native does not inline this, and most bits need no byte.
+     */
     private fun normalize() {
-        if (Integer.compareUnsigned(range, TOP) < 0) {
-            if (position >= end && !refill()) throw ArchiveFormatException("LZMA: truncated compressed data", offset)
-            range = range shl 8
-            code = code shl 8 or (input[position++].toInt() and 0xFF)
-        }
+        if (position >= end && !refill()) throw ArchiveFormatException("LZMA: truncated compressed data", offset)
+        range = range shl 8
+        code = code shl 8 or (input[position++].toInt() and 0xFF)
     }
 
     fun bit(probs: ShortArray, index: Int): Int {
@@ -76,13 +78,13 @@ internal class RangeDecoder private constructor(
         return if (Integer.compareUnsigned(code, bound) < 0) {
             range = bound
             probs[index] = (p + (((1 shl PROB_BITS) - p) ushr MOVE_BITS)).toShort()
-            normalize()
+            if (range ushr 24 == 0) normalize()
             0
         } else {
             range -= bound
             code -= bound
             probs[index] = (p - (p ushr MOVE_BITS)).toShort()
-            normalize()
+            if (range ushr 24 == 0) normalize()
             1
         }
     }
@@ -95,7 +97,7 @@ internal class RangeDecoder private constructor(
             val t = -(code ushr 31) // all ones when code went negative
             code += range and t
             if (code == range) throw ArchiveFormatException("LZMA: corrupted direct bits", offset)
-            normalize()
+            if (range ushr 24 == 0) normalize()
             result = result shl 1 or (t + 1)
         }
         return result

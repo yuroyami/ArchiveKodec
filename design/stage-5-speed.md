@@ -134,3 +134,6 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   keeping the last two bytes in locals changed nothing measurable, so both were dropped.
 - Reasons for the rows still over the bar after step 7 are in `benchmarks/speed-reasons.json`:
   LZ4 decode, zstd decode and encode at levels 1 and 3, brotli decode, CRC-32 on linuxX64.
+- Step 7, xz decode on linuxX64: the range decoder called `normalize` after every bit, and
+  Kotlin/Native does not inline it; the bit now tests `range ushr 24 == 0` itself. linuxX64
+  decode went from 2.10 to 1.72 times native; the JVM is unchanged within noise (1.6 to 1.7).
