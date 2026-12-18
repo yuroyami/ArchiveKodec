@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.archive.StagedArchiveWrite
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
@@ -449,8 +450,7 @@ public object ZipWriter {
     @JvmStatic
     @JvmOverloads
     public fun writeEntries(entries: List<EntrySpec>, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray =
-        write(entries.map { fileSpec(it, options.strict, readWhole = true)!!.first }, options.comment?.let { encodeComment(it, "archive comment") } ?: ByteArray(0),
-            null, options.codecs ?: METHODS)
+        staged(entries, options).writeInOrder()
 
     /**
      * The methods a ZIP writer encodes without being given a registry, beyond its built-in STORED
@@ -553,33 +553,76 @@ public object ZipWriter {
         return out
     }
 
-    private fun write(files: List<FileSpec>, archiveComment: ByteArray, encryption: ZipEncryption? = null, codecs: CodecRegistry = METHODS): ByteArray {
-        // Include both headers and the end records before constructing any output.
-        var plannedSize = 22L + archiveComment.size + (if (files.size > 0xFFFF) 76 else 0) + files.size.toLong() * 76
-        checkedArraySize(plannedSize)
-        val prepared = ArrayList<PreparedFile>(files.size)
-        for (f in files) {
-            val nameBytes = encodeName(f.name)
-            // Resolve and check the method before anything is compressed.
-            encoderFor(codecs, f.method)?.check(f.options)
-            plannedSize += nameBytes.size * 2L + extendedTimestamp(f.lastModifiedEpochSeconds).size * 2L + (f.commentBytes?.size ?: 0) +
-                when {
-                    encryption == null -> 0L
-                    encryption.zipCrypto -> ZIP_CRYPTO_HEADER.toLong()
-                    else -> 2L * AES_EXTRA_SIZE + WinZipAes.overhead(encryption.strength)
-                }
-            if (f.method == ZipMethod.STORED) plannedSize += f.payload.size
-            checkedArraySize(plannedSize)
-            prepared.add(PreparedFile(f, nameBytes))
-        }
-        val out = ByteArrayBuilder(1024)
-        val recs = ArrayList<Rec>(prepared.size)
+    private fun write(files: List<FileSpec>, archiveComment: ByteArray, encryption: ZipEncryption? = null, codecs: CodecRegistry = METHODS): ByteArray =
+        Staged(files, archiveComment, encryption, codecs).writeInOrder()
 
-        for (file in prepared) {
-            val f = file.spec
+    /**
+     * [entries] written as [writeEntries] writes them, as a [StagedArchiveWrite] whose pieces are
+     * the entries: each is compressed on its own, then [StagedArchiveWrite.assemble] lays out the
+     * local headers, the data and the central directory. The bytes are [writeEntries]'s, whatever
+     * order or threads the pieces are encoded on. archivekodec-parallel encodes them at once.
+     *
+     * The entries are read and checked here, as [writeEntries] does before writing; each piece is
+     * then compressed when it is encoded.
+     *
+     * @throws ArchiveFormatException as [writeEntries] throws it for names, types and dropped metadata.
+     * @throws ArchiveUnsupportedException if the registry has no encoder for an entry's method.
+     * @throws IllegalArgumentException if an entry's options do not suit its method, or the comment is invalid.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun staged(entries: List<EntrySpec>, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): StagedArchiveWrite =
+        Staged(
+            entries.map { fileSpec(it, options.strict, readWhole = true)!!.first },
+            options.comment?.let { encodeComment(it, "archive comment") } ?: ByteArray(0),
+            null, options.codecs ?: METHODS,
+        )
+
+    /** One entry compressed and, when asked, encrypted: what its local header and data need. */
+    private class Piece(val crc: Long, val zipMethod: ZipMethod, val comp: ByteArray, val uncompressed: Int)
+
+    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    private class Staged(
+        files: List<FileSpec>,
+        private val archiveComment: ByteArray,
+        private val encryption: ZipEncryption?,
+        private val codecs: CodecRegistry,
+    ) : StagedArchiveWrite {
+        private val prepared: List<PreparedFile>
+        private var plannedSize: Long
+        private val pieces: Array<Piece?>
+
+        init {
+            // Include both headers and the end records before constructing any output.
+            var plannedSize = 22L + archiveComment.size + (if (files.size > 0xFFFF) 76 else 0) + files.size.toLong() * 76
+            checkedArraySize(plannedSize)
+            val prepared = ArrayList<PreparedFile>(files.size)
+            for (f in files) {
+                val nameBytes = encodeName(f.name)
+                // Resolve and check the method before anything is compressed.
+                encoderFor(codecs, f.method)?.check(f.options)
+                plannedSize += nameBytes.size * 2L + extendedTimestamp(f.lastModifiedEpochSeconds).size * 2L + (f.commentBytes?.size ?: 0) +
+                    when {
+                        encryption == null -> 0L
+                        encryption.zipCrypto -> ZIP_CRYPTO_HEADER.toLong()
+                        else -> 2L * AES_EXTRA_SIZE + WinZipAes.overhead(encryption.strength)
+                    }
+                if (f.method == ZipMethod.STORED) plannedSize += f.payload.size
+                checkedArraySize(plannedSize)
+                prepared.add(PreparedFile(f, nameBytes))
+            }
+            this.prepared = prepared
+            this.plannedSize = plannedSize
+            pieces = arrayOfNulls(prepared.size)
+        }
+
+        override val pieceCount: Int get() = prepared.size
+
+        override fun encodePiece(index: Int) {
+            val f = prepared[index].spec
             val data = f.payload
-            val offset = out.size.toLong()
-            val nameBytes = file.nameBytes
+            val encryption = encryption
             val encrypt = encryption != null && !f.name.endsWith('/')
             val aes = encrypt && !encryption!!.zipCrypto
             // AE-2 stores no CRC: the authentication code covers the data instead. ZipCrypto keeps it.
@@ -593,10 +636,7 @@ public object ZipWriter {
                 encoder != null -> encoder.encodeToArray(data, if (zipMethod == ZipMethod.DEFLATED) f.deflateOptions else f.options)
                 else -> Deflate.encode(data, f.deflateOptions ?: DeflateOptions.DEFAULT)
             }
-            if (f.method != ZipMethod.STORED) {
-                plannedSize += compressed.size
-                checkedArraySize(plannedSize)
-            }
+            if (f.method != ZipMethod.STORED) checkedArraySize(plannedSize + compressed.size)
             val comp = if (encrypt) {
                 val password = encryption!!.password()
                 try {
@@ -614,76 +654,101 @@ public object ZipWriter {
                     password.fill('\u0000')
                 }
             } else compressed
-            val method = if (aes) AES_METHOD else zipMethod.code
-            val flags = (if (encrypt) UTF8_FLAG or ENCRYPTED_FLAG else UTF8_FLAG) or zipMethod.flags
-            val versionNeeded = if (aes) maxOf(51, zipMethod.versionNeeded) else zipMethod.versionNeeded
-            val dosDateTime = dosDateTime(f.lastModifiedEpochSeconds)
-            val extra = extendedTimestamp(f.lastModifiedEpochSeconds) +
-                (if (aes) aesExtra(encryption!!.strength, zipMethod.code) else ByteArray(0))
-            out.le32(ZipFormat.LOC)
-            out.le16(versionNeeded)
-            out.le16(flags)                    // UTF-8 name, and encryption
-            out.le16(method)
-            out.le16(dosDateTime and 0xFFFF); out.le16(dosDateTime ushr 16) // DOS time, then date
-            out.le32(crc)
-            out.le32(comp.size.toLong()); out.le32(data.size.toLong())
-            out.le16(nameBytes.size)
-            out.le16(extra.size)
-            out.append(nameBytes)
-            out.append(extra)
-            out.append(comp)
-
-            recs.add(Rec(nameBytes, method, crc, comp.size.toLong(), data.size.toLong(), offset, f, dosDateTime, extra, flags, versionNeeded))
+            pieces[index] = Piece(crc, zipMethod, comp, data.size)
         }
 
-        val cdStart = out.size.toLong()
-        for (r in recs) {
-            val mode = r.spec.unixMode
-            val comment = r.spec.commentBytes ?: ByteArray(0)
-            out.le32(ZipFormat.CEN)
-            out.le16(versionMadeBy(r.versionNeeded, mode))
-            out.le16(r.versionNeeded)
-            out.le16(r.flags)                  // UTF-8 name and comment, and encryption
-            out.le16(r.method)
-            out.le16(r.dosDateTime and 0xFFFF); out.le16(r.dosDateTime ushr 16)
-            out.le32(r.crc)
-            out.le32(r.comp); out.le32(r.uncomp)
-            out.le16(r.nameBytes.size)
-            out.le16(r.extra.size)
-            out.le16(comment.size)
-            out.le16(0)                        // disk start
-            out.le16(0)                        // internal attrs
-            out.le32(externalAttributes(r.spec.name, mode))
-            out.le32(r.offset)
-            out.append(r.nameBytes)
-            out.append(r.extra)
-            out.append(comment)
-        }
-        val cdSize = out.size.toLong() - cdStart
-        val count = recs.size
+        override fun assemble(): ByteArray {
+            val encryption = encryption
+            // Every compressed size, as the one-pass writer counted them, before any output.
+            for (index in prepared.indices) {
+                val piece = pieces[index] ?: throw IllegalStateException("piece $index of the ZIP write was not encoded")
+                if (prepared[index].spec.method != ZipMethod.STORED) plannedSize += piece.comp.size
+            }
+            checkedArraySize(plannedSize)
+            val out = ByteArrayBuilder(1024)
+            val recs = ArrayList<Rec>(prepared.size)
 
-        // Sizes and offsets fit in a ByteArray's Int range; only the entry count
-        // can overflow its classic ZIP field.
-        if (count > 0xFFFF) {
-            val z64Pos = out.size.toLong()
-            out.le32(ZipFormat.Z64_EOCD)
-            out.le64(44L)                      // size of remaining record
-            out.le16(45); out.le16(45)
-            out.le32(0); out.le32(0)           // this disk, cd start disk
-            out.le64(count.toLong()); out.le64(count.toLong())
-            out.le64(cdSize); out.le64(cdStart)
-            out.le32(ZipFormat.Z64_LOC)
-            out.le32(0)                        // disk of zip64 eocd
-            out.le64(z64Pos)
-            out.le32(1)                        // total disks
-        }
+            for ((index, file) in prepared.withIndex()) {
+                val f = file.spec
+                val piece = pieces[index]!!
+                val crc = piece.crc
+                val zipMethod = piece.zipMethod
+                val comp = piece.comp
+                val offset = out.size.toLong()
+                val nameBytes = file.nameBytes
+                val encrypt = encryption != null && !f.name.endsWith('/')
+                val aes = encrypt && !encryption!!.zipCrypto
+                val method = if (aes) AES_METHOD else zipMethod.code
+                val flags = (if (encrypt) UTF8_FLAG or ENCRYPTED_FLAG else UTF8_FLAG) or zipMethod.flags
+                val versionNeeded = if (aes) maxOf(51, zipMethod.versionNeeded) else zipMethod.versionNeeded
+                val dosDateTime = dosDateTime(f.lastModifiedEpochSeconds)
+                val extra = extendedTimestamp(f.lastModifiedEpochSeconds) +
+                    (if (aes) aesExtra(encryption!!.strength, zipMethod.code) else ByteArray(0))
+                out.le32(ZipFormat.LOC)
+                out.le16(versionNeeded)
+                out.le16(flags)                    // UTF-8 name, and encryption
+                out.le16(method)
+                out.le16(dosDateTime and 0xFFFF); out.le16(dosDateTime ushr 16) // DOS time, then date
+                out.le32(crc)
+                out.le32(comp.size.toLong()); out.le32(piece.uncompressed.toLong())
+                out.le16(nameBytes.size)
+                out.le16(extra.size)
+                out.append(nameBytes)
+                out.append(extra)
+                out.append(comp)
 
-        out.le32(ZipFormat.EOCD)
-        out.le16(0); out.le16(0)
-        out.le16(minOf(count, 0xFFFF)); out.le16(minOf(count, 0xFFFF))
-        out.le32(cdSize); out.le32(cdStart)
-        out.le16(archiveComment.size)
-        out.append(archiveComment)
-        return out.toByteArray()
+                recs.add(Rec(nameBytes, method, crc, comp.size.toLong(), piece.uncompressed.toLong(), offset, f, dosDateTime, extra, flags, versionNeeded))
+            }
+
+            val cdStart = out.size.toLong()
+            for (r in recs) {
+                val mode = r.spec.unixMode
+                val comment = r.spec.commentBytes ?: ByteArray(0)
+                out.le32(ZipFormat.CEN)
+                out.le16(versionMadeBy(r.versionNeeded, mode))
+                out.le16(r.versionNeeded)
+                out.le16(r.flags)                  // UTF-8 name and comment, and encryption
+                out.le16(r.method)
+                out.le16(r.dosDateTime and 0xFFFF); out.le16(r.dosDateTime ushr 16)
+                out.le32(r.crc)
+                out.le32(r.comp); out.le32(r.uncomp)
+                out.le16(r.nameBytes.size)
+                out.le16(r.extra.size)
+                out.le16(comment.size)
+                out.le16(0)                        // disk start
+                out.le16(0)                        // internal attrs
+                out.le32(externalAttributes(r.spec.name, mode))
+                out.le32(r.offset)
+                out.append(r.nameBytes)
+                out.append(r.extra)
+                out.append(comment)
+            }
+            val cdSize = out.size.toLong() - cdStart
+            val count = recs.size
+
+            // Sizes and offsets fit in a ByteArray's Int range; only the entry count
+            // can overflow its classic ZIP field.
+            if (count > 0xFFFF) {
+                val z64Pos = out.size.toLong()
+                out.le32(ZipFormat.Z64_EOCD)
+                out.le64(44L)                      // size of remaining record
+                out.le16(45); out.le16(45)
+                out.le32(0); out.le32(0)           // this disk, cd start disk
+                out.le64(count.toLong()); out.le64(count.toLong())
+                out.le64(cdSize); out.le64(cdStart)
+                out.le32(ZipFormat.Z64_LOC)
+                out.le32(0)                        // disk of zip64 eocd
+                out.le64(z64Pos)
+                out.le32(1)                        // total disks
+            }
+
+            out.le32(ZipFormat.EOCD)
+            out.le16(0); out.le16(0)
+            out.le16(minOf(count, 0xFFFF)); out.le16(minOf(count, 0xFFFF))
+            out.le32(cdSize); out.le32(cdStart)
+            out.le16(archiveComment.size)
+            out.append(archiveComment)
+            return out.toByteArray()
+        }
     }
 }

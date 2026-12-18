@@ -2,6 +2,8 @@ public final class io/github/yuroyami/archivekodec/parallel/ParallelArchives {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/parallel/ParallelArchives;
 	public final fun read (Lio/github/yuroyami/archivekodec/archive/FormatSpec;[BLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/parallel/ParallelArchives;Lio/github/yuroyami/archivekodec/archive/FormatSpec;[BLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun write (Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun write$default (Lio/github/yuroyami/archivekodec/parallel/ParallelArchives;Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class io/github/yuroyami/archivekodec/parallel/ParallelCodecs {

@@ -119,6 +119,15 @@ abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSource { 
     open fun read(kotlin/Long, kotlin/ByteArray): kotlin/Int // io.github.yuroyami.archivekodec.archive/RandomAccessSource.read|read(kotlin.Long;kotlin.ByteArray){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.archive/StagedArchiveWrite { // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite|null[0]
+    abstract val pieceCount // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite.pieceCount|{}pieceCount[0]
+        abstract fun <get-pieceCount>(): kotlin/Int // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite.pieceCount.<get-pieceCount>|<get-pieceCount>(){}[0]
+
+    abstract fun assemble(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite.assemble|assemble(){}[0]
+    abstract fun encodePiece(kotlin/Int) // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite.encodePiece|encodePiece(kotlin.Int){}[0]
+    open fun writeInOrder(): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/StagedArchiveWrite.writeInOrder|writeInOrder(){}[0]
+}
+
 final class <#A: kotlin/Any> io.github.yuroyami.archivekodec.archive/ReaderSource { // io.github.yuroyami.archivekodec.archive/ReaderSource|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive/ReaderSource.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
 

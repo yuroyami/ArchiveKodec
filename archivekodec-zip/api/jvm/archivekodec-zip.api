@@ -144,6 +144,9 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter {
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public static final fun staged (Ljava/util/List;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
+	public static final fun staged (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
+	public static synthetic fun staged$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
 	public static final fun write (Ljava/util/List;)[B
 	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;)[B
 	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)[B

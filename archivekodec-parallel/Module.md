@@ -18,6 +18,9 @@ kotlinx-coroutines.
   decoded once. An `ExtractionBudget` caps the total; if any entry fails, the entries are read
   again on one reader, so the result or the error is that of a loop of `read`.
 
+- `ParallelArchives.write` writes a ZIP or 7z from `ZipWriter.staged` or `SevenZipWriter.staged`:
+  the entries or folders are compressed at once, and the archive is the writer's own bytes.
+
 All are `suspend` functions that take the number of pieces in work at a time and a
 dispatcher, `Dispatchers.Default` by default. Builds for the same targets as the core; on JS
 and Wasm the default dispatcher is one thread, so the results are the same without the speed.

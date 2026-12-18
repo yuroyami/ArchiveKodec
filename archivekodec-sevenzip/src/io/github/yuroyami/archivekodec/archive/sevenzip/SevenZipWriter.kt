@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.archive.sevenzip
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.StagedArchiveWrite
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.RandomAccessSink
@@ -111,6 +112,28 @@ public object SevenZipWriter {
         for (entry in entries) writer.put(entry)
         return writer.finish()
     }
+
+    /**
+     * [entries] as the in-memory [writeEntries] writes them, as a [StagedArchiveWrite] whose pieces
+     * are the folders: each is encoded on its own, then [StagedArchiveWrite.assemble] lays them out
+     * and writes the header. The bytes are [writeEntries]'s, whatever order or threads the pieces
+     * are encoded on; archivekodec-parallel encodes them at once. Encrypted folders share one key,
+     * as [writeEntries] writes them, and each takes its own random IV.
+     *
+     * Every entry is checked here; its data is read when its folder is encoded. A staged write
+     * keeps every encoded folder in memory until [StagedArchiveWrite.assemble].
+     *
+     * @throws ArchiveFormatException, ArchiveUnsupportedException or IllegalArgumentException as
+     *   [writeEntries] throws them.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun staged(
+        entries: List<EntrySpec>,
+        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        sevenZip: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
+    ): StagedArchiveWrite = SevenZipStreamWriter.Staged(entries, options, sevenZip)
 }
 
 /**
@@ -366,6 +389,105 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
         val folder = open ?: return
         open = null
         folders += folder.finish()
+    }
+
+    /**
+     * The staged form of [SevenZipWriter.writeEntries]: every entry checked and its folder chosen
+     * by [put]'s rules here, each folder encoded on its own by [encodePiece] (a writer of its own
+     * over its own sink, sharing this writer's key and salt), and [assemble] laying the folders
+     * out in order and finishing as [finish] does. The bytes are [SevenZipWriter.writeEntries]'s.
+     */
+    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    internal class Staged(
+        private val entries: List<EntrySpec>,
+        private val options: ArchiveWriteOptions,
+        private val sevenZip: SevenZipWriteOptions,
+    ) : io.github.yuroyami.archivekodec.archive.StagedArchiveWrite {
+        private val out = ByteArrayRandomAccessSink()
+        private val main = SevenZipStreamWriter(out, options, sevenZip)
+        private val prepared = entries.map { main.prepare(it) }
+
+        /** Each entry's folder, or -1 for an entry with no stream. */
+        private val folderOf = IntArray(entries.size)
+        private val members: List<List<Int>>
+        private val encoded: Array<Pair<ByteArray, FolderRecord>?>
+
+        init {
+            val groups = ArrayList<MutableList<Int>>()
+            var chain: List<SevenZipCoder>? = null
+            var files = 0
+            var size = 0L
+            for ((index, entry) in entries.withIndex()) {
+                val p = prepared[index]
+                val next = p.chain
+                if (next == null) {
+                    folderOf[index] = -1
+                    continue
+                }
+                val length = p.linkData?.size?.toLong() ?: entry.size
+                // put's rule for closing the open folder.
+                if (chain != null && (!sevenZip.solid || chain != next || files >= sevenZip.solidBlockFiles || length > sevenZip.solidBlockSize - size)) {
+                    chain = null
+                }
+                if (chain == null) {
+                    groups += mutableListOf<Int>()
+                    chain = next
+                    files = 0
+                    size = 0
+                }
+                groups.last() += index
+                folderOf[index] = groups.size - 1
+                files++
+                size += length
+            }
+            members = groups
+            encoded = arrayOfNulls(groups.size)
+            // The salt is drawn before any folder's IV, as the one-pass writer draws them.
+            if (main.password != null && groups.isNotEmpty()) main.key()
+        }
+
+        override val pieceCount: Int get() = members.size
+
+        override fun encodePiece(index: Int) {
+            val sink = ByteArrayRandomAccessSink()
+            val worker = SevenZipStreamWriter(sink, options, sevenZip)
+            worker.key = main.key?.copyOf()
+            worker.salt = main.salt
+            try {
+                for (entry in members[index]) {
+                    val p = prepared[entry]
+                    val folder = worker.open ?: worker.OpenFolder(p.chain!!).also { worker.open = it }
+                    if (p.linkData != null) folder.add(p.linkData) else folder.add(entries[entry])
+                }
+                worker.closeFolder()
+                val bytes = sink.toByteArray().copyOfRange(SIGNATURE_SIZE.toInt(), worker.position.toInt())
+                encoded[index] = bytes to worker.folders.single()
+            } finally {
+                worker.key?.fill(0)
+                worker.open = null
+            }
+        }
+
+        override fun assemble(): ByteArray {
+            for (index in encoded.indices) check(encoded[index] != null) { "folder $index of the 7z write was not encoded" }
+            try {
+                for ((index, p) in prepared.withIndex()) {
+                    val folder = folderOf[index]
+                    if (folder >= 0 && members[folder].first() == index) {
+                        val (bytes, record) = encoded[folder]!!
+                        out.write(main.position, bytes)
+                        main.position += bytes.size
+                        main.folders += record
+                    }
+                    main.files += p.record
+                }
+            } catch (error: Throwable) {
+                main.state = FAILED
+                throw error
+            }
+            main.finish()
+            return out.toByteArray()
+        }
     }
 
     /** The AES key, derived once per writer from the password and a random salt. */

@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FormatSpec
+import io.github.yuroyami.archivekodec.archive.StagedArchiveWrite
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -17,6 +18,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
@@ -34,8 +37,37 @@ public class ReadEntry(
  * Entries that share a decode stay together: the files of one 7z folder (solid block) are
  * read in order by one worker, so each folder is decoded once, and different folders by
  * different workers. ZIP entries, and those of any other format, are each read alone.
+ *
+ * Archives are written from a [StagedArchiveWrite], such as `ZipWriter.staged` or
+ * `SevenZipWriter.staged` give: the pieces (ZIP entries, 7z folders) are encoded at once and
+ * then assembled, the same bytes as the writer's one-thread output.
  */
 public object ParallelArchives {
+    /**
+     * The archive [staged] describes: its pieces encoded at once, at most [parallelism] at a time,
+     * then assembled. The bytes are those of [StagedArchiveWrite.writeInOrder], and so of the
+     * writer that made [staged], except where the writer draws random bytes per piece (7z AES
+     * IVs): those are drawn in whatever order the pieces run. A piece that fails cancels the others and its error is thrown;
+     * when several fail, which one is thrown depends on timing. [staged] is used up either way.
+     *
+     * @throws IllegalArgumentException if [parallelism] is not positive, or as a piece throws it.
+     * @throws ArchiveException as the writer throws it for a piece or the assembly.
+     */
+    public suspend fun write(
+        staged: StagedArchiveWrite,
+        parallelism: Int = ParallelCodecs.DEFAULT_PARALLELISM,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    ): ByteArray {
+        require(parallelism > 0) { "parallelism must be positive, not $parallelism" }
+        val permits = Semaphore(parallelism)
+        coroutineScope {
+            (0 until staged.pieceCount).map { index ->
+                async(dispatcher) { permits.withPermit { staged.encodePiece(index) } }
+            }.awaitAll()
+        }
+        return withContext(dispatcher) { staged.assemble() }
+    }
+
     /**
      * The data of the [selected] entries of the archive [data] in [format], in listing order.
      *

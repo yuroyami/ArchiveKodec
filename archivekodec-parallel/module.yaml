@@ -26,8 +26,8 @@ product:
 description: >-
   Parallel compression and decompression for ArchiveKodec on coroutines: the chunks of zstd, LZ4, lzip, bzip2 and
   xz encoder sessions encoded at once, byte for byte the session's output; zstd frames, xz blocks and bzip2
-  blocks decoded at once; and the entries of ZIP, 7z and other archives read at once, one 7z folder per worker.
-  Every platform.
+  blocks decoded at once; the entries of ZIP, 7z and other archives read at once, one 7z folder per worker;
+  and ZIP and 7z archives written from staged writes, the writer's own bytes. Every platform.
 
 apply:
   - ../library.module-template.yaml

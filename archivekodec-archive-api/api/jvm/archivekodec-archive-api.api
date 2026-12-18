@@ -647,6 +647,17 @@ public final class io/github/yuroyami/archivekodec/archive/SignaturesKt {
 	public static final fun u8 ([BI)I
 }
 
+public abstract interface class io/github/yuroyami/archivekodec/archive/StagedArchiveWrite {
+	public abstract fun assemble ()[B
+	public abstract fun encodePiece (I)V
+	public abstract fun getPieceCount ()I
+	public fun writeInOrder ()[B
+}
+
+public final class io/github/yuroyami/archivekodec/archive/StagedArchiveWrite$DefaultImpls {
+	public static fun writeInOrder (Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;)[B
+}
+
 public abstract interface class io/github/yuroyami/archivekodec/archive/VolumeResolver {
 	public fun name (I)Ljava/lang/String;
 	public abstract fun volume (I)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;

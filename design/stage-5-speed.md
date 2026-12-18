@@ -174,8 +174,15 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   worker, so each folder is still decoded once. Eight 2.8 MB files, 4 cores, JVM: 7z with a
   folder per file 299 to 91 ms, ZIP 63 to 28 ms. Any failure reads the entries again on one
   reader, as for the codecs.
-- Step 8, archive writes: not done. Neither writer can take pre-compressed entries or encode
-  a 7z folder on its own; both compress and assemble in one private loop. The plan is a staged
-  write in each writer (encode the pieces, then assemble), which the one-thread path uses too,
-  so a parallel write is the same bytes. That adds public API to `archivekodec-zip` and
-  `archivekodec-sevenzip`, so it waits for the owner.
+- Step 8, archive writes (the owner approved the public API): a new `StagedArchiveWrite` in
+  `archivekodec-archive-api` cuts a write into pieces that encode independently and an assembly
+  (`encodePiece` for each index, in any order and on any thread, then `assemble`; `writeInOrder`
+  is the one-thread path). `ZipWriter.staged` makes each entry a piece, and `writeEntries` now
+  runs through it. `SevenZipWriter.staged` makes each folder a piece: it chooses the folders by
+  `put`'s rules, encodes each with a writer of its own that shares the key and salt, and lays
+  them out and finishes as the streaming writer does; `writeEntries` still streams, and the
+  tests show the staged bytes are its bytes, BCJ2, filters, unsolid and size-limited folders
+  included. `ParallelArchives.write` encodes the pieces at once. Eight 2.8 MB files, 4 cores,
+  JVM: ZIP 1,262 to 354 ms, 7z with a folder per file 10,929 to 3,007 ms. Encrypted 7z folders
+  draw their IVs in whatever order they run, so only the in-order write matches a fixed random
+  source byte for byte. Step 8 is done.
