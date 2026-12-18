@@ -173,7 +173,7 @@ review itself is external; its findings land as issues and are closed here.
   the published JVM jars twice in clean worktrees and compares them byte for byte. The publish
   workflow runs that check first, writes the SBOM, attests the provenance of every jar, klib,
   module file and POM, and attaches the SBOM to the release. `actions/attest-build-provenance`
-  is referenced by its tag until the owner pins its commit, as the other actions are.
+  is pinned to `e8998f9` (v2.4.0, the commit the `v2` tag names), as the other actions are.
   `SECURITY.md` names the supported versions, the response times and how to verify a release.
 - Step 7: `docs/review.md` is the review package: threat model, trust boundaries, how each
   limit is enforced, the cryptography with its sources and vectors, and the parsers by risk.

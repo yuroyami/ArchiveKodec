@@ -127,10 +127,9 @@ jobs:
             -exec cp {} build/release-artifacts/ \;
           ls build/release-artifacts
 
-      # The owner pins this action to a commit SHA, as the other actions here are pinned.
       - name: Attest the build provenance
         if: ${{ github.event_name == 'release' || !inputs.dry_run }}
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-path: build/release-artifacts/*
 
