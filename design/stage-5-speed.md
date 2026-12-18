@@ -94,10 +94,20 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
 - Step 5, LZ4 decode: decoding straight into a reserved output buffer gave no measurable gain
   and broke the rule that a bad checksum does not copy the expanded output, so it was dropped.
   LZ4 decode stays about 5 times native on the JVM and 11 on linuxX64 (step 7).
-- Step 6, bzip2 sort: a block whose rotations are all distinct is sorted by SA-IS (ported from
-  the AtCoder Library, CC0) on the block written twice, keeping the suffixes that start in the
-  first copy; a block that is one string repeated keeps prefix doubling, so equal rotations
-  stay in the same order and every output byte is unchanged (the golden tests pass, and
-  `RotationSortTest` compares both sorts, ties included). bzip2 -9 encode went from 3.36 to
-  2.61 times native on the JVM (within the bar) and from 4.32 to 4.12 on linuxX64, where SA-IS
-  on twice the block is most of the time.
+- Step 6, bzip2 sort: a block whose rotations are all distinct, which is every block that is
+  not one string repeated, is turned to its least rotation (found in O(n) by two racing
+  candidates). That rotation is a Lyndon word, whose rotations sort as its suffixes do, so
+  SA-IS (ported from the AtCoder Library, CC0) sorts n suffixes in linear time. A repeated
+  block keeps prefix doubling, so equal rotations stay in the same order and every output
+  byte is unchanged (the golden tests pass, and `RotationSortTest` compares both sorts, ties
+  included). bzip2 -9 encode went from 3.36 to 1.72 times native on the JVM and from 4.32 to
+  2.41 on linuxX64, both within the bar. A first version sorted the suffixes of the block
+  written twice; it needed twice the memory and failed the 32 MiB heap test, so it was replaced.
+- Step 7, Snappy: the decoder no longer scans a stream once before decoding it. It scans
+  first only when the declared size is more than 64 / 3 of the input, more than any stream
+  can expand to, so a false declaration still allocates nothing. The encoder extends matches
+  four bytes per compare, rolls its hash word forward on a miss, and writes tags straight
+  into its buffer. Output bytes are unchanged. Decode went from 2.04 to 1.13 times native on
+  the JVM and from 2.39 to 1.55 on linuxX64; encode from 2.82 to 2.38 and from 3.89 to 3.05.
+  Snappy's skipping after 32 misses was tried and dropped: no gain on Canterbury, 20 bytes
+  larger.

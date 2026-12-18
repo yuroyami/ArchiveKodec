@@ -306,37 +306,50 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
      * Start positions of [block]'s first [n] bytes' cyclic rotations in sorted order.
      *
      * When no two rotations are equal, which is every block that is not one string repeated,
-     * the order is that of the suffixes of the block written twice that start in its first
-     * copy: each such suffix begins with its rotation and is longer than [n], so two of them
-     * part within [n] bytes. SA-IS sorts them in linear time. A repeated block has equal
+     * the least rotation is a Lyndon word, and a Lyndon word's rotations sort as its suffixes
+     * do: SA-IS sorts those in linear time and n words of index. A repeated block has equal
      * rotations, and [sortRotationsByDoubling] keeps the order of the ties it has always given.
      */
     internal fun sortRotations(block: ByteArray, n: Int): IntArray {
-        if (n < 2 || isRepeated(block, n)) return sortRotationsByDoubling(block, n)
-        val doubled = IntArray(2 * n)
+        if (n < 2) return sortRotationsByDoubling(block, n)
+        val least = leastRotation(block, n)
+        if (least < 0) return sortRotationsByDoubling(block, n)
+        val text = IntArray(n)
         for (i in 0 until n) {
-            val c = block[i].toInt() and 0xFF
-            doubled[i] = c
-            doubled[i + n] = c
+            val from = i + least
+            text[i] = block[if (from >= n) from - n else from].toInt() and 0xFF
         }
-        val suffixes = suffixArray(doubled, 255)
-        val order = IntArray(n)
-        var k = 0
-        for (start in suffixes) if (start < n) order[k++] = start
+        val order = suffixArray(text, 255)
+        for (k in 0 until n) {
+            val start = order[k] + least
+            order[k] = if (start >= n) start - n else start
+        }
         return order
     }
 
-    /** Whether [block]'s first [n] bytes are a shorter string repeated, by the prefix function. */
-    private fun isRepeated(block: ByteArray, n: Int): Boolean {
-        val border = IntArray(n)
+    /**
+     * Where [block]'s least rotation of its first [n] bytes starts, or -1 when two rotations
+     * are equal (the block is one string repeated). Two candidates race in O(n) time: a
+     * mismatch k bytes in rules out the loser and the k starts after it.
+     */
+    private fun leastRotation(block: ByteArray, n: Int): Int {
+        var i = 0
+        var j = 1
         var k = 0
-        for (i in 1 until n) {
-            while (k > 0 && block[i] != block[k]) k = border[k - 1]
-            if (block[i] == block[k]) k++
-            border[i] = k
+        while (i < n && j < n && k < n) {
+            val ik = i + k
+            val jk = j + k
+            val a = block[if (ik >= n) ik - n else ik]
+            val b = block[if (jk >= n) jk - n else jk]
+            if (a == b) {
+                k++
+                continue
+            }
+            if ((a.toInt() and 0xFF) > (b.toInt() and 0xFF)) i += k + 1 else j += k + 1
+            if (i == j) j++
+            k = 0
         }
-        val period = n - border[n - 1]
-        return period < n && n % period == 0
+        return if (k == n) -1 else minOf(i, j)
     }
 
     /**

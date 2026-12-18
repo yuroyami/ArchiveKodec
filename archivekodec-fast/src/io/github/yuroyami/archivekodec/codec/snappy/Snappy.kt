@@ -7,10 +7,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
-import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
-import io.github.yuroyami.archivekodec.util.le16
-import io.github.yuroyami.archivekodec.util.le32
-import io.github.yuroyami.archivekodec.util.leBytes
+import io.github.yuroyami.archivekodec.util.byteArrayCapacity
 import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readUIntLe
 
@@ -57,14 +54,17 @@ public object Snappy {
             throw DecompressionBombException("snappy: declared output $length exceeds ByteArray maximum ${Int.MAX_VALUE}")
         }
         val size = length.toInt()
-        decode(src, p, end, size, null)
+        // No tag expands its bytes more than 64 / 3 times (a 3-byte copy of 64), so a larger
+        // declaration cannot be met: scan without writing, which reports where it falls
+        // short, before allocating anything for it.
+        if (size.toLong() * 3 > (end - p).toLong() * 64) decode(src, p, end, size, null)
         val out = ByteArray(size)
         decode(src, p, end, size, out)
         return out
     }
 
     /**
-     * Scan once without writes, then decode using exactly the same validated tag rules.
+     * Decode into [out], or with [out] null only scan, by the same validated tag rules.
      * The loop keeps to Int arithmetic and no captured locals, which Kotlin/JS runs far faster.
      */
     private fun decode(src: ByteArray, start: Int, end: Int, size: Int, out: ByteArray?) {
@@ -149,12 +149,13 @@ public object Snappy {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun compress(data: ByteArray): ByteArray {
-        val out = ByteArrayBuilder(minOf(data.size, 64 * 1024) + 8)
+        val out = Output(minOf(data.size, 64 * 1024) + 8)
         var v = data.size
         while (true) {
             val b = v and 0x7F
             v = v ushr 7
-            if (v != 0) out.append((b or 0x80).toByte()) else { out.append(b.toByte()); break }
+            out.room(1)
+            if (v != 0) out.put(b or 0x80) else { out.put(b); break }
         }
         var anchor = 0
         if (data.size >= 4) {
@@ -170,18 +171,32 @@ public object Snappy {
 
             val lastStart = data.size - 4
             var position = 0
+            var word = readI32Le(data, 0)
             while (position <= lastStart) {
-                val slot = hash(position)
+                val slot = (word * -1640531535) ushr shift
                 val candidate = table[slot]
                 table[slot] = position
-                if (candidate < 0 || readI32Le(data, candidate) != readI32Le(data, position)) {
+                if (candidate < 0 || readI32Le(data, candidate) != word) {
+                    // A miss moves one byte on: shift the next byte into the word.
                     position++
+                    if (position <= lastStart) word = (word ushr 8) or ((data[position + 3].toInt() and 0xFF) shl 24)
                     continue
                 }
 
                 var length = 4
                 val remaining = data.size - position
-                while (length < remaining && data[candidate + length] == data[position + length]) length++
+                // Four bytes a compare while four remain; the first differing byte ends the match.
+                while (length <= remaining - 4) {
+                    val difference = readI32Le(data, candidate + length) xor readI32Le(data, position + length)
+                    if (difference != 0) {
+                        length += difference.countTrailingZeroBits() ushr 3
+                        break
+                    }
+                    length += 4
+                }
+                if (length > remaining - 4) {
+                    while (length < remaining && data[candidate + length] == data[position + length]) length++
+                }
                 literal(out, data, anchor, position - anchor)
                 copy(out, position - candidate, length)
                 position += length
@@ -192,10 +207,11 @@ public object Snappy {
                 for (previous in position - 2 until position) {
                     if (previous <= lastStart) table[hash(previous)] = previous
                 }
+                if (position <= lastStart) word = readI32Le(data, position)
             }
         }
         literal(out, data, anchor, data.size - anchor)
-        return out.toByteArray()
+        return out.bytes.copyOf(out.size)
     }
 
     /**
@@ -225,22 +241,24 @@ public object Snappy {
     @JvmStatic
     public fun frameCompress(data: ByteArray): ByteArray = SnappyFraming.compress(data)
 
-    private fun literal(out: ByteArrayBuilder, data: ByteArray, offset: Int, length: Int) {
+    private fun literal(out: Output, data: ByteArray, offset: Int, length: Int) {
         if (length == 0) return
+        out.room(5 + length)
         val encodedLength = length - 1
         if (encodedLength < 60) {
-            out.append((encodedLength shl 2).toByte())
+            out.put(encodedLength shl 2)
         } else {
             var byteCount = 1
             var remaining = encodedLength
             while (remaining >= 256) { byteCount++; remaining = remaining ushr 8 }
-            out.append(((59 + byteCount) shl 2).toByte())
-            out.leBytes(encodedLength.toLong(), byteCount)
+            out.put((59 + byteCount) shl 2)
+            for (k in 0 until byteCount) out.put(encodedLength ushr (8 * k))
         }
-        out.append(data, offset, length)
+        data.copyInto(out.bytes, out.size, offset, offset + length)
+        out.size += length
     }
 
-    private fun copy(out: ByteArrayBuilder, offset: Int, length: Int) {
+    private fun copy(out: Output, offset: Int, length: Int) {
         var remaining = length
         while (remaining >= 68) {
             copyTag(out, offset, 64)
@@ -254,20 +272,39 @@ public object Snappy {
         copyTag(out, offset, remaining)
     }
 
-    private fun copyTag(out: ByteArrayBuilder, offset: Int, length: Int) {
+    private fun copyTag(out: Output, offset: Int, length: Int) {
+        out.room(5)
         when {
             offset < 2048 && length <= 11 -> {
-                out.append((1 or ((length - 4) shl 2) or ((offset ushr 8) shl 5)).toByte())
-                out.append(offset.toByte())
+                out.put(1 or ((length - 4) shl 2) or ((offset ushr 8) shl 5))
+                out.put(offset)
             }
             offset <= 0xffff -> {
-                out.append((2 or ((length - 1) shl 2)).toByte())
-                out.le16(offset)
+                out.put(2 or ((length - 1) shl 2))
+                out.put(offset)
+                out.put(offset ushr 8)
             }
             else -> {
-                out.append((3 or ((length - 1) shl 2)).toByte())
-                out.le32(offset.toLong())
+                out.put(3 or ((length - 1) shl 2))
+                out.put(offset)
+                out.put(offset ushr 8)
+                out.put(offset ushr 16)
+                out.put(offset ushr 24)
             }
+        }
+    }
+
+    /** The compressor's output: [room] makes space for a tag and its bytes, [put] writes one. */
+    private class Output(capacity: Int) {
+        var bytes = ByteArray(capacity)
+        var size = 0
+
+        fun room(extra: Int) {
+            if (extra > bytes.size - size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra))
+        }
+
+        fun put(value: Int) {
+            bytes[size++] = value.toByte()
         }
     }
 }
