@@ -5,7 +5,7 @@ import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import kotlin.text.CharacterCodingException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Decode stored filename bytes after container framing has been removed.
@@ -61,7 +61,7 @@ public fun interface ArchiveNameDecoder {
     }
 }
 
-@InternalArchiveKodecApi public fun ArchiveNameDecoder.decodeStoredName(bytes: ByteArray, offset: Long): String = try {
+@ArchiveKodecSpi public fun ArchiveNameDecoder.decodeStoredName(bytes: ByteArray, offset: Long): String = try {
     decode(bytes.copyOf())
 } catch (error: ArchiveException) {
     throw error.withEntryContext(bytes.decodeToString(), offset)

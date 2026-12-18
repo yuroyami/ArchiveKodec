@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdZip
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -40,7 +40,7 @@ internal object PpmdEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object PpmdCodec : Codec, BuiltinCodec, Decoder by PpmdDecoding, Encoder by PpmdEncoding {
+@ArchiveKodecSpi public object PpmdCodec : Codec, BuiltinCodec, Decoder by PpmdDecoding, Encoder by PpmdEncoding {
     override val id: CodecId = CodecId.PPMD
     override val decoding: Decoder get() = PpmdDecoding
     override val encoding: Encoder get() = PpmdEncoding

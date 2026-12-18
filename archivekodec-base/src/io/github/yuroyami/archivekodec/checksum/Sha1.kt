@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** SHA-1 (FIPS 180-4), for WIM's resource hashes and for HMAC-SHA1 in WinZip AES. */
-@InternalArchiveKodecApi public class Sha1 private constructor(private val h: IntArray, private var total: Long) {
+@ArchiveKodecSpi public class Sha1 private constructor(private val h: IntArray, private var total: Long) {
     public constructor() : this(INITIAL.copyOf(), 0L)
 
     private val block = ByteArray(64)

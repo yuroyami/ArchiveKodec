@@ -4,7 +4,7 @@ import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
@@ -14,7 +14,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * A crc record whose body fails its sum refuses reads of its group, not the listing, as
  * [CpioReader] refuses them. Feed it with [sink], then call [finish].
  */
-@InternalArchiveKodecApi public class CpioForwardListing(limits: ArchiveLimits, nameDecoder: ArchiveNameDecoder, sequence: Boolean = false) {
+@ArchiveKodecSpi public class CpioForwardListing(limits: ArchiveLimits, nameDecoder: ArchiveNameDecoder, sequence: Boolean = false) {
     private val entries = ArrayList<ArchiveEntry>()
     private val payloads = HashMap<String, Int>()
     private val members = HashMap<String, MutableList<Int>>()
@@ -91,7 +91,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * at [target] (counted from 0 in archive order) goes to [out]; the pass ends with [StopRead] once
  * the entry after it begins.
  */
-@InternalArchiveKodecApi public class CpioForwardRead(
+@ArchiveKodecSpi public class CpioForwardRead(
     private val target: Int, private val out: ByteSink,
     limits: ArchiveLimits, nameDecoder: ArchiveNameDecoder, sequence: Boolean = false,
 ) {
@@ -128,4 +128,4 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 }
 
 /** Ends a forward read pass early; see [CpioForwardRead]. */
-@InternalArchiveKodecApi public class StopRead : ArchiveException("read pass stopped")
+@ArchiveKodecSpi public class StopRead : ArchiveException("read pass stopped")

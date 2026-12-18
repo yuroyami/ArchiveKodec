@@ -21,10 +21,10 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** Constants of brotli's format the encoder uses: constants.h. */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliConstants {
     public const val NUM_LITERAL_SYMBOLS: Int = 256
     public const val NUM_COMMAND_SYMBOLS: Int = 704

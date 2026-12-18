@@ -29,14 +29,14 @@
 
 package io.github.yuroyami.archivekodec.crypto.builtin
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * AES (FIPS 197) in BearSSL's bitsliced form: no lookup tables and no branch on the key or the
  * data. Two blocks go through the rounds together, and the S-box is the circuit of Boyar and
  * Peralta.
  */
-@InternalArchiveKodecApi public class ConstantTimeAes(key: ByteArray) {
+@ArchiveKodecSpi public class ConstantTimeAes(key: ByteArray) {
     private val rounds: Int
     private val roundKeys: IntArray
 

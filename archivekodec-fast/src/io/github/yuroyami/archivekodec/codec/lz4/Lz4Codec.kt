@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lz4
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
@@ -57,7 +57,7 @@ internal object Lz4Encoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object Lz4Codec : Codec, BuiltinCodec, Decoder by Lz4Decoding, Encoder by Lz4Encoding {
+@ArchiveKodecSpi public object Lz4Codec : Codec, BuiltinCodec, Decoder by Lz4Decoding, Encoder by Lz4Encoding {
     override val id: CodecId = CodecId.LZ4
     override val decoding: Decoder get() = Lz4Decoding
     override val encoding: Encoder get() = Lz4Encoding

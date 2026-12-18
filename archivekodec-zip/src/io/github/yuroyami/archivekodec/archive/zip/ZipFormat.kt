@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** ZIP signatures. Codec method bindings belong to CodecRegistry. */
-@InternalArchiveKodecApi public object ZipFormat {
+@ArchiveKodecSpi public object ZipFormat {
     public const val LOC: Long = 0x04034b50L          // local file header
     public const val CEN: Long = 0x02014b50L          // central directory header
     public const val CEN_SIGNATURE: Long = 0x05054b50L // optional central directory digital signature

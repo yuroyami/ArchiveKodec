@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdDecoder
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdEncoder
@@ -61,7 +61,7 @@ internal object ZstdEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object ZstdCodec : Codec, BuiltinCodec, Decoder by ZstdDecoding, Encoder by ZstdEncoding, SplittableDecoder {
+@ArchiveKodecSpi public object ZstdCodec : Codec, BuiltinCodec, Decoder by ZstdDecoding, Encoder by ZstdEncoding, SplittableDecoder {
     override val id: CodecId = CodecId.ZSTD
     override fun parts(data: ByteArray): List<StreamPart>? = ZstdFrames.parts(data)
     override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray =

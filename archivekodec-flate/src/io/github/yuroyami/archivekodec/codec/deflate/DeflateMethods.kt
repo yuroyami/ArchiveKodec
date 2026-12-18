@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecOptions
@@ -12,10 +12,10 @@ import io.github.yuroyami.archivekodec.codec.EncoderMethod
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
 import io.github.yuroyami.archivekodec.wrapper.Zlib
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** The archive wire methods that DEFLATE and Deflate64 decode and encode. */
-@InternalArchiveKodecApi public object DeflateMethods {
+@ArchiveKodecSpi public object DeflateMethods {
     /** ZIP method 9 for writing: one raw Deflate64 stream. It takes no options. */
     public val ZIP_DEFLATE64_ENCODER: MethodEncoder = EncoderMethod(Deflate64Encoding)
 
@@ -49,7 +49,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 }
 
 /** SquashFS's gzip compressor (1): a zlib stream per block, and its eight-byte compressor options. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SquashfsZlibEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.ZLIB
 

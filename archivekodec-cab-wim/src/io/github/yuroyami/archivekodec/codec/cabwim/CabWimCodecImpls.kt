@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.cabwim
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.BuiltinCodec
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -114,7 +114,7 @@ internal object LzxEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object LzxCodec : Codec, BuiltinCodec, Decoder by LzxDecoding.DEFAULT, Encoder by LzxEncoding {
+@ArchiveKodecSpi public object LzxCodec : Codec, BuiltinCodec, Decoder by LzxDecoding.DEFAULT, Encoder by LzxEncoding {
     override val id: CodecId = CodecId.LZX
     override val decoding: Decoder get() = LzxDecoding.DEFAULT
     override val encoding: Encoder get() = LzxEncoding
@@ -138,7 +138,7 @@ internal object XpressHuffmanEncoding : Encoder {
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = XpressEncoder.Session(level(options), sink)
 }
 
-@InternalArchiveKodecApi public object XpressHuffmanCodec : Codec, BuiltinCodec, Decoder by XpressHuffmanDecoding, Encoder by XpressHuffmanEncoding {
+@ArchiveKodecSpi public object XpressHuffmanCodec : Codec, BuiltinCodec, Decoder by XpressHuffmanDecoding, Encoder by XpressHuffmanEncoding {
     override val id: CodecId = CodecId.XPRESS_HUFFMAN
     override val decoding: Decoder get() = XpressHuffmanDecoding
     override val encoding: Encoder get() = XpressHuffmanEncoding
@@ -157,7 +157,7 @@ internal object Lznt1Encoding : Encoder {
     override fun encoder(sink: ByteSink): EncoderSession = ChunkedEncoderSession(16 * Lznt1.CHUNK, Lznt1::compress, sink)
 }
 
-@InternalArchiveKodecApi public object Lznt1Codec : Codec, BuiltinCodec, Decoder by Lznt1Decoding, Encoder by Lznt1Encoding {
+@ArchiveKodecSpi public object Lznt1Codec : Codec, BuiltinCodec, Decoder by Lznt1Decoding, Encoder by Lznt1Encoding {
     override val id: CodecId = CodecId.LZNT1
     override val decoding: Decoder get() = Lznt1Decoding
     override val encoding: Encoder get() = Lznt1Encoding

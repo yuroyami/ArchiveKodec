@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * SHA-512 (FIPS 180-4), or SHA-384 when [bits] is 384 (its own initial values, the digest cut to
  * 48 bytes), for the XAR checksum styles and RPM file digests that name them.
  */
-@InternalArchiveKodecApi public class Sha512(private val bits: Int = 512) {
+@ArchiveKodecSpi public class Sha512(private val bits: Int = 512) {
     init {
         require(bits == 512 || bits == 384) { "SHA-2 with 64-bit words is SHA-512 or SHA-384 here, not $bits bits" }
     }

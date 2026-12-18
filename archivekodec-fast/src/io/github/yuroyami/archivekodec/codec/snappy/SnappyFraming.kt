@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.snappy
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -14,7 +14,7 @@ import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readUIntLe
 
 /** Standard Snappy framing: independent 64 KiB chunks with masked CRC-32C. */
-@InternalArchiveKodecApi public object SnappyFraming {
+@ArchiveKodecSpi public object SnappyFraming {
     private const val MAX_CHUNK_OUTPUT = 65536
     /** The checksum and the longest compressed form of a full chunk: 32 + n + n / 6 bytes. */
     private const val MAX_PAYLOAD = 4 + 32 + MAX_CHUNK_OUTPUT + MAX_CHUNK_OUTPUT / 6

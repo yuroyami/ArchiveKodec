@@ -21,7 +21,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants.CODE_LENGTH_CODES
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants.NUM_COMMAND_SYMBOLS
 
@@ -29,7 +29,7 @@ import io.github.yuroyami.archivekodec.codec.brotli.BrotliConstants.NUM_COMMAND_
  * The prefix-code writers of brotli's brotli_bit_stream.c that every quality uses: simple and
  * complex prefix codes, the fast builder's, and the stream header.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliTreeWriter {
     private const val MAX_HUFFMAN_TREE_SIZE = 2 * NUM_COMMAND_SYMBOLS + 1
     private val STORAGE_ORDER = intArrayOf(1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15)

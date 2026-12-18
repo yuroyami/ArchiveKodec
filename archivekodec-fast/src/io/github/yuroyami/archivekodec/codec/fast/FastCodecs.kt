@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.fast
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
@@ -69,7 +70,7 @@ public object FastCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(LZ4).with(SNAPPY).with(SNAPPY_FRAMED).with(LZOP).with(LZO1X)
+        SpiVersion.checked("archivekodec-fast", SpiVersion.CURRENT, registry).with(LZ4).with(SNAPPY).with(SNAPPY_FRAMED).with(LZOP).with(LZO1X)
             .withMethod("squashfs", "3", LzoMethods.SQUASHFS_LZO)
             .withMethod("squashfs", "5", Lz4Methods.SQUASHFS_LZ4)
             .withMethodEncoder("squashfs", "3", LzoMethods.SQUASHFS_LZO_ENCODER)

@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.packbits
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.packbits.PackBits
 import io.github.yuroyami.archivekodec.codec.packbits.PackBitsOptions
@@ -37,7 +37,7 @@ internal object PackbitsEncoding : Encoder {
         options as? PackBitsOptions ?: throw IllegalArgumentException("$id takes PackBitsOptions, not ${options::class.simpleName}")
 }
 
-@InternalArchiveKodecApi public object PackbitsCodec : Codec, BuiltinCodec, Decoder by PackbitsDecoding, Encoder by PackbitsEncoding {
+@ArchiveKodecSpi public object PackbitsCodec : Codec, BuiltinCodec, Decoder by PackbitsDecoding, Encoder by PackbitsEncoding {
     override val id: CodecId = CodecId.PACKBITS
     override val decoding: Decoder get() = PackbitsDecoding
     override val encoding: Encoder get() = PackbitsEncoding

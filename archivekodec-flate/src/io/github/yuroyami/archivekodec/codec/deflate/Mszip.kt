@@ -1,14 +1,14 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * CAB's MSZIP method: one DEFLATE stream per data block, after a `CK` signature, with the
  * history carried from block to block. The CAB reader checks the signatures, block sizes and
  * offsets; this holds the shared history and the output.
  */
-@InternalArchiveKodecApi public class Mszip(limits: ArchiveLimits, packed: Int, sizeHint: Long) {
+@ArchiveKodecSpi public class Mszip(limits: ArchiveLimits, packed: Int, sizeHint: Long) {
     private val output = Inflate.Output(limits, packed, sizeHint = sizeHint)
 
     /** The bytes decoded so far. */

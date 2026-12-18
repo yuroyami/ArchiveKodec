@@ -3,8 +3,8 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -30,9 +30,9 @@ import kotlin.native.HiddenFromObjC
  * contract. Supply the registry to [io.github.yuroyami.archivekodec.ArchiveKodec.open].
  *
  * Calling a reader is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface ArchiveReader {
     /** The container format this reader handles. */
     public val format: ArchiveFormat
@@ -266,7 +266,7 @@ public fun interface EntrySinks {
  * so two members with equal metadata stay apart.
  * @throws IllegalArgumentException if an entry is not in the listing.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public fun List<ArchiveEntry>.inArchiveOrder(selection: Collection<ArchiveEntry>): List<ArchiveEntry> {
     val listing = this
     val chosen = BooleanArray(listing.size)

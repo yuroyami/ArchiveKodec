@@ -19,7 +19,7 @@ test-dependencies:
 
 settings:
   kotlin:
-    optIns: [ io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi, io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation ]
+    optIns: [ io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi, io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi ]
   publishing:
     pom:
       name: ArchiveKodec Accel Node

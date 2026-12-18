@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
@@ -135,7 +136,7 @@ public class SevenZipReader(
 
     /** File-data folder decodes so far; tests use it to show that a solid folder is decoded once. */
     @get:JvmSynthetic
-    @io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+    @io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public var folderDecodes: Int = 0
         private set
 
@@ -148,7 +149,7 @@ public class SevenZipReader(
     override fun entries(): List<ArchiveEntry> = directory().entries
 
     /** The folder holding [entry]'s data, or -1 for an entry with none. */
-    @io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+    @io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     @Throws(ArchiveException::class)
     override fun decodeGroup(entry: ArchiveEntry): Int {
         val directory = directory()

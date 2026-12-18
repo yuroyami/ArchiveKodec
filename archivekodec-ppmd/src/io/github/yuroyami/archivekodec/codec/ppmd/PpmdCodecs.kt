@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
@@ -28,7 +29,7 @@ public object PpmdCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(PPMD, zipMethod = 98)
+        SpiVersion.checked("archivekodec-ppmd", SpiVersion.CURRENT, registry).with(PPMD, zipMethod = 98)
             .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
             .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
             .withMethodEncoder("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD_ENCODER)

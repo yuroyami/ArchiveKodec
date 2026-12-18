@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /**
  * An archive write cut into pieces that encode independently, such as the entries of a ZIP or
@@ -15,9 +15,9 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
  * A staged write is used once.
  *
  * Calling a staged write is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface StagedArchiveWrite {
     /** The pieces to encode. */
     public val pieceCount: Int

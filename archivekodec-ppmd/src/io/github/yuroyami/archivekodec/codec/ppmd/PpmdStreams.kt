@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -35,7 +35,7 @@ private inline fun <T> guarded(block: () -> T): T = try {
  * order - 1 (4 bits), memory in MiB - 1 (8 bits) and the restore method (4 bits), then the
  * range-coded symbols and an end marker.
  */
-@InternalArchiveKodecApi public object PpmdZip {
+@ArchiveKodecSpi public object PpmdZip {
     public fun decompress(data: ByteArray, limits: ArchiveLimits, expectedSize: Long? = null, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
         if (data.size < 2) throw ArchiveFormatException("PPMd: missing header")
         val header = (data[0].toInt() and 0xFF) or ((data[1].toInt() and 0xFF) shl 8)
@@ -258,7 +258,7 @@ private inline fun <T> guarded(block: () -> T): T = try {
 }
 
 /** PPMd var.H as 7z stores it (method 03 04 01): properties are the order and a 32-bit memory size. */
-@InternalArchiveKodecApi public object Ppmd7z {
+@ArchiveKodecSpi public object Ppmd7z {
     /** The 5 coder properties 7z stores for [compress] of [size] bytes at [options]: the order and the memory, little-endian. */
     public fun properties(options: PpmdOptions, size: Long): ByteArray {
         val memory = options.sevenZipMemory(size)

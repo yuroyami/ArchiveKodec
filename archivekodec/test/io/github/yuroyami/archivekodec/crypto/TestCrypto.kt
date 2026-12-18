@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /**
  * A plain-Kotlin [CryptoProvider] for tests only: table-driven AES, SHA-1, HMAC and PBKDF2
@@ -8,7 +8,7 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
  * time, so the library ships a bitsliced engine instead, and the tests compare the two. The
  * JVM tests check both against javax.crypto.
  */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
     override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
         val out = ByteArray(length)

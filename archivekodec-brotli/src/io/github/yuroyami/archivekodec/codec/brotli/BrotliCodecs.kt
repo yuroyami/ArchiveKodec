@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
@@ -41,5 +42,5 @@ public object BrotliCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(BROTLI)
+        SpiVersion.checked("archivekodec-brotli", SpiVersion.CURRENT, registry).with(BROTLI)
 }

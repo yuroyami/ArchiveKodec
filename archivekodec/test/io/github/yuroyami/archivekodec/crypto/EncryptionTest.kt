@@ -3,7 +3,7 @@ package io.github.yuroyami.archivekodec.crypto
 import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.use
@@ -264,7 +264,7 @@ class EncryptionTest {
         }
     }
 
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     private class CountingDeflate : Codec {
         var calls = 0
         override val id = CodecId.DEFLATE

@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.security.PathGuard
 import kotlin.jvm.JvmOverloads
 import io.github.yuroyami.archivekodec.archive.isRootDirectory
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Writes a cpio archive to a [ByteSink] one member at a time, so the archive and its members
@@ -179,7 +179,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
      * For [CpioStreamSink]: the hard-link group of [current], as its device and inode, or null
      * when the record has a single link. Groups are scoped to one archive of a sequence.
      */
-    @InternalArchiveKodecApi public val currentLinkKey: String? get() = linkKey
+    @ArchiveKodecSpi public val currentLinkKey: String? get() = linkKey
 
     /** The entry [next] returned last, or null before the first and after the end. */
     public var current: ArchiveEntry? = null
@@ -510,12 +510,12 @@ public class CpioStreamSink @JvmOverloads public constructor(
      * set, a crc record with a body that does not match its sum is reported here, after its data
      * passed, instead of failing the sink. A record without a body still fails it.
      */
-    @InternalArchiveKodecApi public var onChecksumMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)?
+    @ArchiveKodecSpi public var onChecksumMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)?
         get() = reader.onMismatch
         set(value) { reader.onMismatch = value }
 
     /** The hard-link group of the entry [CpioStreamVisitor.onEntry] was last called with; see [CpioStreamReader.currentLinkKey]. */
-    @InternalArchiveKodecApi public val currentLinkKey: String? get() = reader.currentLinkKey
+    @ArchiveKodecSpi public val currentLinkKey: String? get() = reader.currentLinkKey
 
     override fun write(bytes: ByteArray, offset: Int, length: Int): Unit = failure.guarded {
         if (ended) return@guarded

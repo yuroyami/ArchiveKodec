@@ -2,6 +2,37 @@
 
 ## 0.2.1 - unreleased
 
+- Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
+  (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
+  package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable
+  within a major version for modules of the same release. `ExperimentalArchiveImplementation`
+  is now `ArchiveKodecImplementationApi`, with the same rule: calling is stable, implementing
+  may need source changes in a minor release. Replace the names in `@OptIn` and in compiler
+  `optIns`. `docs/api-stability.md` states what 1.0 freezes.
+- Added: `SpiVersion`. Each built-in registrar (`FlateCodecs.register` and the others) checks
+  that its module was built for the same SPI version as `archivekodec-base`, and fails naming
+  both, instead of failing later with a missing method.
+- Added: `extractTo(directory, options)` in `archivekodec-io` writes entries into a folder,
+  creating files exclusively and never following a link below it (`openat` and `O_NOFOLLOW` on
+  Apple, Linux and Android native, `java.nio.file` on the JVM and Android 8+, `CREATE_NEW` on
+  Windows, Node's `fs` on Kotlin/JS). `ExtractOptions` sets what a taken name does (fail, skip,
+  rename), Windows-portable names, and symbolic links, which are off by default and created
+  last with their resolved target.
+- Added: `PortableNames` in `archivekodec-base`: whether a path can be created on Windows, and
+  an escaped form that can.
+- Added: `ArchiveLimits.checkDecoderMemory(bytes, what)`. LZ4 frames and legacy blocks, LZOP
+  blocks, CAB folders in LZX and WIM chunks of every method now declare their memory against
+  `maxDecoderMemory` before allocating, and a 7z folder's intermediate coder outputs count
+  against `maxUncompressedBytes`.
+- Changed: TAR global pax headers may set at most 1,024 keywords together
+  (`ArchiveUnsupportedException` beyond), so every member costs the same to read.
+- Fixed: SquashFS directories nested 1,025 deep overflowed the JVM stack before the depth
+  check; the walk keeps its own stack.
+- Added: `archivekodec-accel-node`, the Node.js zlib and brotli codecs for Kotlin/JS
+  (`NodeCodecs.register`), byte-identical in what they decode.
+- Added: staged ZIP and 7z writing (`StagedArchiveWrite`, `ZipWriter.staged`,
+  `SevenZipWriter.staged`) and `ParallelArchives.write`, whose output matches the one-thread
+  writers byte for byte.
 - Added: self-extracting LHA archives are read: when the input does not start with a header,
   `LhaReader` reads from the first header that parses in the first MiB. The sniffer still looks
   only at the start, so open them as `lha`. Before, they were refused.

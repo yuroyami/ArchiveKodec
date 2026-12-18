@@ -43,7 +43,7 @@ test-dependencies:
 
 settings:
   kotlin:
-    optIns: [ io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi ]
+    optIns: [ io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi ]
   android:
     namespace: io.github.yuroyami.archivekodec.parallel
   publishing:

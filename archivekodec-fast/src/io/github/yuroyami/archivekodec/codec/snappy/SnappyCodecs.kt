@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.snappy
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.snappy.Snappy
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -24,7 +24,7 @@ internal object SnappyEncoding : Encoder {
     override fun compress(data: ByteArray): ByteArray = Snappy.compress(data)
 }
 
-@InternalArchiveKodecApi public object SnappyCodec : Codec, BuiltinCodec, Decoder by SnappyDecoding, Encoder by SnappyEncoding {
+@ArchiveKodecSpi public object SnappyCodec : Codec, BuiltinCodec, Decoder by SnappyDecoding, Encoder by SnappyEncoding {
     override val id: CodecId = CodecId.SNAPPY
     override val decoding: Decoder get() = SnappyDecoding
     override val encoding: Encoder get() = SnappyEncoding
@@ -45,7 +45,7 @@ internal object SnappyFramedEncoding : Encoder {
     override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = SnappyFraming.Session(sink)
 }
 
-@InternalArchiveKodecApi public object SnappyFramedCodec : Codec, BuiltinCodec, Decoder by SnappyFramedDecoding, Encoder by SnappyFramedEncoding {
+@ArchiveKodecSpi public object SnappyFramedCodec : Codec, BuiltinCodec, Decoder by SnappyFramedDecoding, Encoder by SnappyFramedEncoding {
     override val id: CodecId = CodecId.SNAPPY_FRAMED
     override val decoding: Decoder get() = SnappyFramedDecoding
     override val encoding: Encoder get() = SnappyFramedEncoding

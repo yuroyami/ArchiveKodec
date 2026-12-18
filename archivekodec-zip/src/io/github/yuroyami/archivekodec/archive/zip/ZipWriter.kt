@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -582,7 +583,7 @@ public object ZipWriter {
     /** One entry compressed and, when asked, encrypted: what its local header and data need. */
     private class Piece(val crc: Long, val zipMethod: ZipMethod, val comp: ByteArray, val uncompressed: Int)
 
-    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    @OptIn(io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi::class)
     private class Staged(
         files: List<FileSpec>,
         private val archiveComment: ByteArray,

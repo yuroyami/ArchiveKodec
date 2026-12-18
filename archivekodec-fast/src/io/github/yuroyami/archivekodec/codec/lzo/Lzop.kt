@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzo
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -18,7 +18,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * data, which is LZO1X unless both sizes are equal; a zero size ends the file. Filters and
  * multi-part files are refused.
  */
-@InternalArchiveKodecApi public object Lzop {
+@ArchiveKodecSpi public object Lzop {
     private val MAGIC = byteArrayOf(0x89.toByte(), 0x4C, 0x5A, 0x4F, 0x00, 0x0D, 0x0A, 0x1A, 0x0A)
     private const val F_ADLER32_D = 0x0001
     private const val F_ADLER32_C = 0x0002

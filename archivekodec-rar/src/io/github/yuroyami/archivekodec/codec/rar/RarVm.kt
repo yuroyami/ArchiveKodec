@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 
@@ -496,7 +497,7 @@ private fun writesFirst(instruction: Int) = FLAGS[instruction] and 32 != 0
 private fun writesSecond(instruction: Int) = FLAGS[instruction] and 64 != 0
 
 /** Test switches of the RAR VM. */
-@io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+@io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 public object RarVmTesting {
     /** Runs the standard filters (delta, audio, E8, E8E9) in the VM instead of natively, so tests can compare the two. */
     public var interpretStandardFilters: Boolean

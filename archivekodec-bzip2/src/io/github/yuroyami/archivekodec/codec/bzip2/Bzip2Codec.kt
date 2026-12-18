@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Decoder
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Encoder
@@ -44,7 +44,7 @@ internal object Bzip2Encoding : Encoder {
         io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(level(options), sink)
 }
 
-@InternalArchiveKodecApi public object Bzip2Codec : Codec, BuiltinCodec, Decoder by Bzip2Decoding, Encoder by Bzip2Encoding, SplittableDecoder {
+@ArchiveKodecSpi public object Bzip2Codec : Codec, BuiltinCodec, Decoder by Bzip2Decoding, Encoder by Bzip2Encoding, SplittableDecoder {
     override val id: CodecId = CodecId.BZIP2
     override fun parts(data: ByteArray): List<StreamPart>? = Bzip2Blocks.parts(data)
     override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray =

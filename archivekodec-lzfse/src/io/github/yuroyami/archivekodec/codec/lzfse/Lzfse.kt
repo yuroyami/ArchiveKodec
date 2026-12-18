@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzfse
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -166,5 +167,5 @@ public object LzfseCodecs {
 
     /** [registry] with the LZFSE and LZVN codecs added. */
     @JvmStatic
-    public fun register(registry: CodecRegistry): CodecRegistry = registry.with(LZFSE).with(LZVN)
+    public fun register(registry: CodecRegistry): CodecRegistry = SpiVersion.checked("archivekodec-lzfse", SpiVersion.CURRENT, registry).with(LZFSE).with(LZVN)
 }

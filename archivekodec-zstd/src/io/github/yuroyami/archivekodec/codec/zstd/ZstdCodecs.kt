@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
@@ -43,7 +44,7 @@ public object ZstdCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(ZSTD, zipMethod = 20).with(ZSTD, zipMethod = 93).withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
+        SpiVersion.checked("archivekodec-zstd", SpiVersion.CURRENT, registry).with(ZSTD, zipMethod = 20).with(ZSTD, zipMethod = 93).withMethod("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD)
             .withMethod("7z", "04f71101", ZstdMethods.SEVEN_ZIP_ZSTD)
             .withMethodEncoder("7z", "04f71101", ZstdMethods.SEVEN_ZIP_ZSTD_ENCODER)
             .withMethodEncoder("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD_ENCODER)

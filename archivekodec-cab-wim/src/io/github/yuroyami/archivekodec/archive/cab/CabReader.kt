@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.cab
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -130,7 +131,7 @@ public class CabReader(
 
     /** Folder decodes so far; tests use it to show that a folder is decoded once. */
     @get:JvmSynthetic
-    @io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+    @io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public var folderDecodes: Int = 0
         private set
 

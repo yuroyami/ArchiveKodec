@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -14,7 +14,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
  * UTF-16LE password and a 64-bit round counter; the properties carry the cycle count,
  * salt and IV. 7z adds no authentication: a wrong password shows up as undecodable data.
  */
-@InternalArchiveKodecApi public object SevenZipAes {
+@ArchiveKodecSpi public object SevenZipAes {
     /** 7-Zip writes 19; each step doubles the work, so a hostile header cannot ask for more than this. */
     private const val MAX_CYCLES_POWER = 24
 

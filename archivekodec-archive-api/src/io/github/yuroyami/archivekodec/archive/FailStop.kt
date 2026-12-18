@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Makes a forward-only stream reader or writer fail-stop: a kept failure is rethrown by every
@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * failure once the call has handed any byte to the sink, and leaves the writer usable after one
  * that came before, such as a refused argument or name.
  */
-@InternalArchiveKodecApi public class FailStop {
+@ArchiveKodecSpi public class FailStop {
     private var failure: Throwable? = null
 
     /** For a writer: true once the current [guardedWrite] call handed bytes to the sink. */

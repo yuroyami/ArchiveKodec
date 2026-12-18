@@ -13,16 +13,16 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.security.PathGuard
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** Attach known source context without losing the failure category or original cause. */
-@InternalArchiveKodecApi public inline fun <T> withEntryContext(name: String, offset: Long, operation: () -> T): T = try {
+@ArchiveKodecSpi public inline fun <T> withEntryContext(name: String, offset: Long, operation: () -> T): T = try {
     operation()
 } catch (error: ArchiveException) {
     throw error.withEntryContext(name, offset)
 }
 
-@InternalArchiveKodecApi public fun ArchiveException.withEntryContext(name: String, fallbackOffset: Long, relativeOffset: Boolean = false): ArchiveException {
+@ArchiveKodecSpi public fun ArchiveException.withEntryContext(name: String, fallbackOffset: Long, relativeOffset: Boolean = false): ArchiveException {
     if (entryName != null && offset != null || this is ArchivePathException) return this
     val known = offset
     val position = if (relativeOffset && known != null) fallbackOffset + known else known ?: fallbackOffset
@@ -50,7 +50,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * name when [ArchiveLimits.rejectUnsafeNames] is set, or a repeated one when
  * [ArchiveLimits.rejectDuplicateNames] is.
  */
-@InternalArchiveKodecApi public fun List<ArchiveEntry>.issuedBy(owner: Any, limits: ArchiveLimits): List<ArchiveEntry> {
+@ArchiveKodecSpi public fun List<ArchiveEntry>.issuedBy(owner: Any, limits: ArchiveLimits): List<ArchiveEntry> {
     if (limits.rejectUnsafeNames) {
         for (entry in this) if (!PathGuard.isRootDirectory(entry)) PathGuard.sanitize(entry.name)
     }
@@ -70,7 +70,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * Return [owner]'s listed entry for [entry]. Entries built by hand, issued by another
  * reader, or copied with changed metadata fail with an exception naming the entry.
  */
-@InternalArchiveKodecApi public fun List<ArchiveEntry>.resolveIssued(owner: Any, entry: ArchiveEntry, format: String): ArchiveEntry {
+@ArchiveKodecSpi public fun List<ArchiveEntry>.resolveIssued(owner: Any, entry: ArchiveEntry, format: String): ArchiveEntry {
     val listed = getOrNull(entry.slotIn(owner))
         ?: throw ArchiveFormatException("$format: entry '${entry.name}' was not listed by this reader", null, entry.name)
     if (listed != entry) {
@@ -84,7 +84,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * every entry with it is a directory. Holds one map entry per distinct name, which
  * [ArchiveLimits.maxEntries] bounds.
  */
-@InternalArchiveKodecApi public class DuplicateNames {
+@ArchiveKodecSpi public class DuplicateNames {
     // Name -> whether every entry with it so far was a directory.
     private val seen = HashMap<String, Boolean>()
 

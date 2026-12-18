@@ -21,7 +21,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -32,7 +32,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * fed in 512 KiB reads), a [Session] as on a pipe. Qualities 2 to 11 are in
  * `archivekodec-brotli-encoder`, which uses the window rule and read size here.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliCompressor {
     /** The tool's read size (`kFileBufferSize`). */
     public const val FILE_BUFFER_SIZE: Int = 1 shl 19

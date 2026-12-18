@@ -1,13 +1,13 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import kotlin.jvm.JvmStatic
 
 /**
  * Which artifact implements each built-in codec (design/stage-3-module-split.md, D3), so a reader
  * whose registry lacks a method can name the module to add. One table for every format.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object MethodModules {
     /** The Maven group of every ArchiveKodec artifact. */
     public const val GROUP: String = "io.github.yuroyami"

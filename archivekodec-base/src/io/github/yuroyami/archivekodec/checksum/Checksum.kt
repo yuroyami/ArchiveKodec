@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A streaming, unkeyed integrity check (CRC / Adler family), implemented in pure
@@ -46,7 +46,7 @@ public interface Checksum {
 }
 
 /** Validate with subtraction before computing an end that could otherwise overflow. */
-@InternalArchiveKodecApi public fun checkedChecksumEnd(size: Int, offset: Int, length: Int): Int {
+@ArchiveKodecSpi public fun checkedChecksumEnd(size: Int, offset: Int, length: Int): Int {
     require(offset >= 0 && length >= 0 && offset <= size && length <= size - offset) {
         "invalid checksum slice: offset $offset, length $length, size $size"
     }

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.accel.node
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
@@ -53,7 +54,7 @@ public object NodeCodecs {
 
     /** [registry] with the four codecs here in place of its own for the same ids. */
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(DEFLATE).with(ZLIB).with(GZIP).with(BROTLI)
+        SpiVersion.checked("archivekodec-accel-node", SpiVersion.CURRENT, registry).with(DEFLATE).with(ZLIB).with(GZIP).with(BROTLI)
 }
 
 internal enum class Kind(val decode: String, val encode: String) {

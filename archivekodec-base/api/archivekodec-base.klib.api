@@ -6,12 +6,12 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-base>
-open annotation class io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation : kotlin/Annotation { // io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation|null[0]
-    constructor <init>() // io.github.yuroyami.archivekodec.base/ExperimentalArchiveImplementation.<init>|<init>(){}[0]
+open annotation class io.github.yuroyami.archivekodec.base/ArchiveKodecImplementationApi : kotlin/Annotation { // io.github.yuroyami.archivekodec.base/ArchiveKodecImplementationApi|null[0]
+    constructor <init>() // io.github.yuroyami.archivekodec.base/ArchiveKodecImplementationApi.<init>|<init>(){}[0]
 }
 
-open annotation class io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi : kotlin/Annotation { // io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi|null[0]
-    constructor <init>() // io.github.yuroyami.archivekodec.base/InternalArchiveKodecApi.<init>|<init>(){}[0]
+open annotation class io.github.yuroyami.archivekodec.spi/ArchiveKodecSpi : kotlin/Annotation { // io.github.yuroyami.archivekodec.spi/ArchiveKodecSpi|null[0]
+    constructor <init>() // io.github.yuroyami.archivekodec.spi/ArchiveKodecSpi.<init>|<init>(){}[0]
 }
 
 abstract fun interface io.github.yuroyami.archivekodec.codec/ByteSink { // io.github.yuroyami.archivekodec.codec/ByteSink|null[0]
@@ -734,6 +734,14 @@ final object io.github.yuroyami.archivekodec.security/PortableNames { // io.gith
     final fun escape(kotlin/String): kotlin/String // io.github.yuroyami.archivekodec.security/PortableNames.escape|escape(kotlin.String){}[0]
     final fun isPortable(kotlin/String): kotlin/Boolean // io.github.yuroyami.archivekodec.security/PortableNames.isPortable|isPortable(kotlin.String){}[0]
     final fun problem(kotlin/String): kotlin/String? // io.github.yuroyami.archivekodec.security/PortableNames.problem|problem(kotlin.String){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.spi/SpiVersion { // io.github.yuroyami.archivekodec.spi/SpiVersion|null[0]
+    final const val CURRENT // io.github.yuroyami.archivekodec.spi/SpiVersion.CURRENT|{}CURRENT[0]
+        final fun <get-CURRENT>(): kotlin/Int // io.github.yuroyami.archivekodec.spi/SpiVersion.CURRENT.<get-CURRENT>|<get-CURRENT>(){}[0]
+
+    final fun <#A1: kotlin/Any?> checked(kotlin/String, kotlin/Int, #A1): #A1 // io.github.yuroyami.archivekodec.spi/SpiVersion.checked|checked(kotlin.String;kotlin.Int;0:0){0§<kotlin.Any?>}[0]
+    final fun check(kotlin/String, kotlin/Int) // io.github.yuroyami.archivekodec.spi/SpiVersion.check|check(kotlin.String;kotlin.Int){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.util/DosTime { // io.github.yuroyami.archivekodec.util/DosTime|null[0]

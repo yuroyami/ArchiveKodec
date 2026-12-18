@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -16,7 +16,7 @@ import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /** The archive wire methods that zstd decodes and encodes. */
-@InternalArchiveKodecApi public object ZstdMethods {
+@ArchiveKodecSpi public object ZstdMethods {
     /**
      * The zstd coder of 7-Zip-zstd and NanaZip (`04F71101`): zstd frames, skippable frames
      * between them, held to the folder's declared size. Its properties (the zstd version and
@@ -48,7 +48,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 }
 
 /** SquashFS's zstd compressor (6): a frame per block, and the level option. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SquashfsZstdEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.ZSTD
 
@@ -108,7 +108,7 @@ private object SquashfsZstdEncoder : MethodEncoder {
 }
 
 /** 7-Zip-zstd's zstd coder: [ZstdCodec]'s frames, and the version and level as properties. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipZstdEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.ZSTD
 

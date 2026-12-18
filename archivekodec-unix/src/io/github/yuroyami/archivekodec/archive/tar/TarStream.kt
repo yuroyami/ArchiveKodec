@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -433,7 +433,7 @@ public class TarStreamSink @JvmOverloads public constructor(
     private val failure = FailStop()
 
     /** The stored link target of the entry [TarStreamVisitor.onEntry] was last called with, for a link; null otherwise. */
-    @InternalArchiveKodecApi public var currentLinkBytes: ByteArray? = null
+    @ArchiveKodecSpi public var currentLinkBytes: ByteArray? = null
         private set
 
     override fun write(bytes: ByteArray, offset: Int, length: Int): Unit = failure.guarded { push(bytes, offset, length) }

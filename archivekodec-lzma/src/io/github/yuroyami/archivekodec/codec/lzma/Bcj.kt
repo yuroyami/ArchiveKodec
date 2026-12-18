@@ -1,13 +1,13 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * The x86 branch-call-jump filter, as the LZMA SDK's `Bra86.c` defines it for 7z and xz:
  * E8/E9 call and jump targets are made absolute when encoding and relative again when
  * decoding. The last four bytes of a stream are never converted.
  */
-@InternalArchiveKodecApi public object Bcj {
+@ArchiveKodecSpi public object Bcj {
     private val ALLOWED = booleanArrayOf(true, true, true, false, true, false, false, false)
     private val BIT_NUMBER = intArrayOf(0, 1, 2, 2, 3, 3, 3, 3)
 

@@ -1,10 +1,10 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** Shared source ownership and clearable, typed metadata cache for built-in readers. */
-@InternalArchiveKodecApi public class ReaderSource<T : Any>(source: RandomAccessSource) {
+@ArchiveKodecSpi public class ReaderSource<T : Any>(source: RandomAccessSource) {
     private var owned: RandomAccessSource? = source
     private var cached: T? = null
 

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
@@ -180,7 +181,7 @@ class ExtractionTest {
     }
 
     /** A reader that writes its entries in one readEach pass, or fails before the first. */
-    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    @OptIn(io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi::class)
     private class OnePass(private val failFirst: Boolean) : io.github.yuroyami.archivekodec.archive.ArchiveReader {
         private val listing = listOf("a", "b", "c").map { io.github.yuroyami.archivekodec.archive.ArchiveEntry(it, 2, false) }
         var passes = 0

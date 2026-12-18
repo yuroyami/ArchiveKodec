@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzw
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -17,7 +17,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * of eight, n bytes for n-bit codes: when the width grows or block mode clears the table (code
  * 256), the rest of the current group is padding. Both directions follow ncompress.
  */
-@InternalArchiveKodecApi public object UnixCompress {
+@ArchiveKodecSpi public object UnixCompress {
     private const val CLEAR = 256
     private const val FIRST = 257
     private const val INIT_BITS = 9

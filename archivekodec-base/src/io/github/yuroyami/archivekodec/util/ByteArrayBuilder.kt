@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.util
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A minimal growable byte buffer. It is the pure-Kotlin equivalent of a
@@ -12,7 +12,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * Instances are mutable and not thread-safe; confine each builder to one thread
  * or externally serialize all access, including snapshots.
  */
-@InternalArchiveKodecApi public class ByteArrayBuilder(initialCapacity: Int = 64) {
+@ArchiveKodecSpi public class ByteArrayBuilder(initialCapacity: Int = 64) {
     private var buf = ByteArray(if (initialCapacity < 16) 16 else initialCapacity)
     private var len = 0
     private var maximum = Int.MAX_VALUE

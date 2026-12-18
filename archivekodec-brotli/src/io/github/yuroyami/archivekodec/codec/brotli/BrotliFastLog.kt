@@ -26,13 +26,13 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * The logarithms and entropies of brotli's encoder (fast_log.h and the entropy helpers of
  * bit_cost.h), on `Double` only and without libm, so every platform computes the same bits.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliFastLog {
     private const val SPLITTER = 134217729.0
     private const val INV_LN2_HI = 1.4426950407214463

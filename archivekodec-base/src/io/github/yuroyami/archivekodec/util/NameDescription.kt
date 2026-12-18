@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.util
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Escaped name for a bounded `toString`: quotes, backslashes and controls are
  * escaped, lone surrogates are shown as `\uXXXX`, and output stops at 96 characters.
  */
-@InternalArchiveKodecApi public fun describeName(name: String): String = buildString {
+@ArchiveKodecSpi public fun describeName(name: String): String = buildString {
     var at = 0
     while (at < name.length) {
         val char = name[at]

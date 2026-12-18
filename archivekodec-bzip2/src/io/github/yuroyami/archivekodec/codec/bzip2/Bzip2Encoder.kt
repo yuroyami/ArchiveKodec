@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -10,7 +10,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * prefix doubling over cyclic rotations, move-to-front with RUNA/RUNB zero runs, and
  * two to six Huffman tables refined over four passes, as libbzip2 chooses them.
  */
-@InternalArchiveKodecApi public object Bzip2Encoder {
+@ArchiveKodecSpi public object Bzip2Encoder {
     private const val GROUP_SIZE = 50
     private const val MAX_CODE_LENGTH = 15
     private const val RUN_A = 0

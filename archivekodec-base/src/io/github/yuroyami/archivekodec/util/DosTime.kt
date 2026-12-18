@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.util
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * MS-DOS date and time fields, as used by ZIP (APPNOTE 4.4.6). They carry no time zone;
  * this library reads and writes them as UTC so results do not depend on the machine.
  */
-@InternalArchiveKodecApi public object DosTime {
+@ArchiveKodecSpi public object DosTime {
     /** 1980-01-01 00:00:00 UTC, the earliest DOS time. */
     public const val MIN_EPOCH_SECONDS: Long = 315_532_800L
 

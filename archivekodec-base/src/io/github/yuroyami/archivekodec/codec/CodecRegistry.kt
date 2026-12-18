@@ -3,7 +3,7 @@ package io.github.yuroyami.archivekodec.codec
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmSynthetic
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Immutable codec and ZIP-method bindings. Start with [EMPTY], or with `Codecs.REGISTRY` from the umbrella artifact,, then use [with]
@@ -191,7 +191,7 @@ public class CodecRegistry private constructor(
 }
 
 /** A built-in codec made of a separate decoder object and encoder object. */
-@InternalArchiveKodecApi public interface BuiltinCodec {
+@ArchiveKodecSpi public interface BuiltinCodec {
     public val decoding: Decoder
     public val encoding: Encoder
 }

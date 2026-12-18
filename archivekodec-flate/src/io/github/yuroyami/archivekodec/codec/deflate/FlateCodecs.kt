@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateMethods
@@ -41,7 +42,7 @@ public object FlateCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(DEFLATE, zipMethod = 8).with(DEFLATE64, zipMethod = 9).with(GZIP).with(ZLIB)
+        SpiVersion.checked("archivekodec-flate", SpiVersion.CURRENT, registry).with(DEFLATE, zipMethod = 8).with(DEFLATE64, zipMethod = 9).with(GZIP).with(ZLIB)
             .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
             .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
             .withMethodEncoder("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE_ENCODER)

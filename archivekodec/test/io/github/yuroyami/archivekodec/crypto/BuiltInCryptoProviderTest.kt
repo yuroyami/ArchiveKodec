@@ -19,7 +19,7 @@ import kotlin.test.assertSame
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes
 import io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /** The built-in provider: published vectors, agreement with the table-driven [TestCrypto], and archives. */
 class BuiltInCryptoProviderTest {
@@ -118,7 +118,7 @@ class BuiltInCryptoProviderTest {
     }
 
     /** A provider with only the required members: [aesCbcEncrypt] is the interface's default. */
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     private object EcbOnly : CryptoProvider {
         override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int) =
             BuiltInCryptoProvider.pbkdf2HmacSha1(password, salt, iterations, length)

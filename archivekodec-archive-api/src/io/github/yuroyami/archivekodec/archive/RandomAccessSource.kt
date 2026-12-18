@@ -6,7 +6,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import kotlin.jvm.JvmName
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
@@ -71,14 +71,14 @@ public interface RandomAccessSource {
 public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
     readFullyChecked(offset, length.toLong())
 
-@InternalArchiveKodecApi public fun RandomAccessSource.requireRange(offset: Long, length: Long) {
+@ArchiveKodecSpi public fun RandomAccessSource.requireRange(offset: Long, length: Long) {
     val total = size
     if (total < 0 || offset < 0 || length < 0 || offset > total || length > total - offset) {
         throw ArchiveFormatException("source range at $offset of $length bytes exceeds source size $total", offset)
     }
 }
 
-@InternalArchiveKodecApi public fun RandomAccessSource.readFullyChecked(offset: Long, length: Long): ByteArray {
+@ArchiveKodecSpi public fun RandomAccessSource.readFullyChecked(offset: Long, length: Long): ByteArray {
     requireRange(offset, length)
     if (length > Int.MAX_VALUE) {
         throw ArchiveFormatException("range of $length bytes cannot fit in a ByteArray", offset)
@@ -93,7 +93,7 @@ public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
  * [readFullyChecked], but data too large for one ByteArray is an [ArchiveSizeException], as
  * [ArchiveReader.read] promises, rather than the format error a declared structure gets.
  */
-@InternalArchiveKodecApi public fun RandomAccessSource.readEntryChecked(offset: Long, length: Long): ByteArray {
+@ArchiveKodecSpi public fun RandomAccessSource.readEntryChecked(offset: Long, length: Long): ByteArray {
     requireRange(offset, length)
     requireByteArraySize(length, offset)
     return readFullyChecked(offset, length)
@@ -103,7 +103,7 @@ public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
  * @throws ArchiveSizeException when a read's result of [length] bytes, the entry data at
  *   [offset] when known, cannot fit in one ByteArray.
  */
-@InternalArchiveKodecApi public fun requireByteArraySize(length: Long, offset: Long? = null) {
+@ArchiveKodecSpi public fun requireByteArraySize(length: Long, offset: Long? = null) {
     if (length > Int.MAX_VALUE) throw ArchiveSizeException("result of $length bytes cannot fit in one ByteArray (maximum ${Int.MAX_VALUE})", offset)
 }
 
@@ -112,7 +112,7 @@ public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
  * whole range, and return [length]: how a reader streams stored data without holding it.
  * [scratch], when given, is the piece buffer and sets the piece size.
  */
-@InternalArchiveKodecApi public fun RandomAccessSource.copyRangeTo(offset: Long, length: Long, sink: ByteSink, scratch: ByteArray?): Long {
+@ArchiveKodecSpi public fun RandomAccessSource.copyRangeTo(offset: Long, length: Long, sink: ByteSink, scratch: ByteArray?): Long {
     requireRange(offset, length)
     if (length == 0L) return 0L
     val buffer = scratch ?: ByteArray(minOf(length, 1L shl 20).toInt())
@@ -127,7 +127,7 @@ public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
 }
 
 /** Fill `into[0, count)` from [offset], which the caller has range-checked. */
-@InternalArchiveKodecApi public fun RandomAccessSource.readFullyInto(offset: Long, into: ByteArray, count: Int, intoOffset: Int = 0) {
+@ArchiveKodecSpi public fun RandomAccessSource.readFullyInto(offset: Long, into: ByteArray, count: Int, intoOffset: Int = 0) {
     var got = 0
     while (got < count) {
         val n = read(offset + got, into, intoOffset + got, count - got)

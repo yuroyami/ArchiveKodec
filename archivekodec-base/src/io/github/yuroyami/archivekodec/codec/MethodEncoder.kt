@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
@@ -16,9 +16,9 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * Output is a function of the data and the options alone: no clock and no random source.
  *
  * Calling one is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface MethodEncoder {
     /** The codec this method encodes with, which names it in listings and errors. */
     public val id: CodecId
@@ -71,8 +71,8 @@ public interface MethodEncoderSession : EncoderSession {
  * A method encoder that runs a plain [Encoder]: the binding of a codec whose stream is the
  * method's bytes, such as ZIP's bzip2 (12), zstd (93), xz (95) and PPMd (98). It has no properties.
  */
-@InternalArchiveKodecApi
-@OptIn(ExperimentalArchiveImplementation::class)
+@ArchiveKodecSpi
+@OptIn(ArchiveKodecImplementationApi::class)
 public class EncoderMethod(private val encoder: Encoder) : MethodEncoder {
     override val id: CodecId get() = encoder.id
 

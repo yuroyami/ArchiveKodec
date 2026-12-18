@@ -5,7 +5,7 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.wrapper.GzipHeader
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Streaming DEFLATE: input is encoded in chunks of [CHUNK] bytes (levels 10 to 12: libdeflate's
@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * output is one valid DEFLATE stream; it is slightly larger than a whole-array encode because
  * each chunk starts its own blocks.
  */
-@InternalArchiveKodecApi public open class DeflateEncoderSession(
+@ArchiveKodecSpi public open class DeflateEncoderSession(
     private val options: DeflateOptions,
     private val sink: ByteSink,
 ) : EncoderSession {

@@ -64,16 +64,34 @@ method number.
 
 ## Implement the interfaces
 
-You can call `Codec` and `ArchiveReader` freely, but a later release can add members to them.
+You can call `Codec` and `ArchiveReader` freely: calling them is stable. A minor release can
+add members to them, with defaults where it can, so an implementation may need source changes.
 A Kotlin implementation must opt in, or the compiler reports an error:
 
 ```kotlin
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 class ZstdCodec : Codec { /* ... */ }
 ```
 
 Java and Swift do not check Kotlin opt-in markers, but the same caveat applies.
 `RandomAccessSource` carries no marker, so implement it freely.
+
+## The service-provider interface
+
+The modules share a set of declarations marked `@ArchiveKodecSpi`, in and around the package
+`io.github.yuroyami.archivekodec.spi`: method tables such as `MethodDecoder`, the decoders'
+output windows, the registrars' helpers. A third-party codec may use them after
+`@OptIn(ArchiveKodecSpi::class)`. They are stable within a major version, but only for modules
+of the same release: build against one ArchiveKodec version and use the BOM, so every module
+resolves to it. Each built-in registrar (`FlateCodecs.register` and the others) checks
+`SpiVersion` when it runs and fails, naming both versions, if its module was built for another
+`archivekodec-base`. A registrar of your own can do the same:
+
+```kotlin
+@OptIn(ArchiveKodecSpi::class)
+fun register(registry: CodecRegistry): CodecRegistry =
+    SpiVersion.checked("my-codecs", SpiVersion.CURRENT, registry).with(MyCodec)
+```
 
 ## Add a container format
 

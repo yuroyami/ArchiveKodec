@@ -1,10 +1,10 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** How often a PPMd model restarted and, for var.I, was cut off or froze; tests check these paths ran. */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public interface PpmdModelStats {
     public val restarts: Int
     public val cutOffs: Int

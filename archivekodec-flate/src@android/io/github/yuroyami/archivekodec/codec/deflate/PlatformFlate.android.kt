@@ -3,11 +3,11 @@ package io.github.yuroyami.archivekodec.codec.deflate
 import java.util.zip.DataFormatException
 import java.util.zip.Deflater
 import java.util.zip.Inflater
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 private const val MAX_ARRAY = Int.MAX_VALUE - 8
 
-@InternalArchiveKodecApi public actual fun platformInflate(
+@ArchiveKodecSpi public actual fun platformInflate(
     input: ByteArray, offset: Int, length: Int, zlib: Boolean, sizeHint: Int, maxOutput: Long,
 ): PlatformInflated? {
     // One byte over the limit is room enough to see that the output passes it.

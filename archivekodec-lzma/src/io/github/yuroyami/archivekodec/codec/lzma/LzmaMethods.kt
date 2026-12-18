@@ -1,10 +1,10 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -19,7 +19,7 @@ import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /** The archive wire methods that LZMA, LZMA2 and the 7z filters decode. */
-@InternalArchiveKodecApi public object LzmaMethods {
+@ArchiveKodecSpi public object LzmaMethods {
     /** ZIP method 14: ZIP's own LZMA header, then one LZMA stream of the entry's size. */
     public val ZIP_LZMA: MethodDecoder = StreamingMethod(
         CodecId.LZMA,
@@ -158,7 +158,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 }
 
 /** SquashFS's LZMA compressor (2): `.lzma` streams with the size in the header. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SquashfsLzmaEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.LZMA
 
@@ -200,7 +200,7 @@ private object SquashfsLzmaEncoder : MethodEncoder {
 }
 
 /** SquashFS's xz compressor (4): CRC-32 `.xz` streams, the best of the branch filters given, and their options. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SquashfsXzEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.XZ
 
@@ -295,7 +295,7 @@ private object SquashfsXzEncoder : MethodEncoder {
  * A method decoder with an array route for whole reads and a streaming one for reads to a sink,
  * whose memory is the method's window rather than its output.
  */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private class StreamingMethod(
     override val id: CodecId,
     private val array: (MethodInput, ByteArray) -> ByteArray,
@@ -307,7 +307,7 @@ private class StreamingMethod(
 }
 
 /** ZIP method 14's encoder: [ZipLzma.compress] whole, [LzmaAlone.EncoderSession] with ZIP's header streaming. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object ZipLzmaEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.LZMA
 
@@ -344,7 +344,7 @@ private fun sevenZipLzmaProperties(dictionary: Int): ByteArray = ByteArray(5).al
 }
 
 /** 7z's LZMA coder: whole streams without an end marker, long sessions with one. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipLzmaEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.LZMA
 
@@ -409,7 +409,7 @@ private object SevenZipLzmaEncoder : MethodEncoder {
 }
 
 /** 7z's LZMA2 coder: blocks of the preset's dictionary size, each with a dictionary reset. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipLzma2Encoder : MethodEncoder {
     override val id: CodecId get() = CodecId.LZMA2
 
@@ -479,7 +479,7 @@ private object SevenZipLzma2Encoder : MethodEncoder {
  * A 7z filter coder for writing, through [FilterSink.encoderOf]: delta when [architecture] is
  * null, else the branch filter of that architecture.
  */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private class FilterEncoder(private val method: String, private val architecture: BranchArchitecture?) : MethodEncoder {
     override val id: CodecId get() = CodecId.STORE
 

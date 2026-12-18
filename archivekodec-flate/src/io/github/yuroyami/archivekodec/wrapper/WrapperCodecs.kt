@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.deflate.deflateOptions
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
@@ -41,7 +41,7 @@ internal object GzipEncoding : Encoder {
         io.github.yuroyami.archivekodec.codec.deflate.GzipEncoderSession(deflateOptions(id, options), GzipHeader.DEFAULT, sink)
 }
 
-@InternalArchiveKodecApi public object GzipCodec : Codec, BuiltinCodec, Decoder by GzipDecoding, Encoder by GzipEncoding {
+@ArchiveKodecSpi public object GzipCodec : Codec, BuiltinCodec, Decoder by GzipDecoding, Encoder by GzipEncoding {
     override val id: CodecId = CodecId.GZIP
     override val decoding: Decoder get() = GzipDecoding
     override val encoding: Encoder get() = GzipEncoding
@@ -67,7 +67,7 @@ internal object ZlibEncoding : Encoder {
         io.github.yuroyami.archivekodec.codec.deflate.ZlibEncoderSession(deflateOptions(id, options), sink)
 }
 
-@InternalArchiveKodecApi public object ZlibCodec : Codec, BuiltinCodec, Decoder by ZlibDecoding, Encoder by ZlibEncoding {
+@ArchiveKodecSpi public object ZlibCodec : Codec, BuiltinCodec, Decoder by ZlibDecoding, Encoder by ZlibEncoding {
     override val id: CodecId = CodecId.ZLIB
     override val decoding: Decoder get() = ZlibDecoding
     override val encoding: Encoder get() = ZlibEncoding

@@ -4,7 +4,7 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 import io.github.yuroyami.archivekodec.util.readI32Le
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * xxHash32 (Yann Collet): the checksum used by the LZ4 frame format for its header
@@ -76,7 +76,7 @@ public object XxHash32 {
 }
 
 /** xxHash32 with seed 0 over data given in pieces: what [XxHash32.hash] gives for all of it. */
-@InternalArchiveKodecApi public class XxHash32Streaming {
+@ArchiveKodecSpi public class XxHash32Streaming {
     private val P1 = -1640531535
     private val P2 = -2048144777
     private val P3 = -1028477379

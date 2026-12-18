@@ -96,6 +96,8 @@ nav:
       - Format support: formats.md
       - Compliance matrix: compliance.md
       - Limits: limits.md
+      - API stability: api-stability.md
       - Benchmarks: benchmarks.md
       - Security review package: review.md
+      - Mutation testing: mutation.md
       - API reference: https://yuroyami.github.io/ArchiveKodec/api/

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
@@ -397,7 +398,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
      * over its own sink, sharing this writer's key and salt), and [assemble] laying the folders
      * out in order and finishing as [finish] does. The bytes are [SevenZipWriter.writeEntries]'s.
      */
-    @OptIn(io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation::class)
+    @OptIn(io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi::class)
     internal class Staged(
         private val entries: List<EntrySpec>,
         private val options: ArchiveWriteOptions,

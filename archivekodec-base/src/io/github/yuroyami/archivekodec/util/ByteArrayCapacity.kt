@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.util
 
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
-@InternalArchiveKodecApi public fun checkedArraySize(required: Long): Int {
+@ArchiveKodecSpi public fun checkedArraySize(required: Long): Int {
     if (required < 0 || required > Int.MAX_VALUE) {
         throw ArchiveSizeException("result of $required bytes cannot fit in a ByteArray (maximum ${Int.MAX_VALUE})")
     }
@@ -11,7 +11,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 }
 
 /** Grow geometrically; use a size hint only within twice the space already required. */
-@InternalArchiveKodecApi public fun byteArrayCapacity(current: Int, used: Int, extra: Int, maximum: Int = Int.MAX_VALUE, sizeHint: Int = 0): Int {
+@ArchiveKodecSpi public fun byteArrayCapacity(current: Int, used: Int, extra: Int, maximum: Int = Int.MAX_VALUE, sizeHint: Int = 0): Int {
     require(current >= 0 && used in 0..current && extra >= 0 && maximum >= 0 && sizeHint >= 0)
     val needed = checkedArraySize(used.toLong() + extra)
     if (needed > maximum) throw ArchiveSizeException("result of $needed bytes exceeds buffer maximum $maximum")

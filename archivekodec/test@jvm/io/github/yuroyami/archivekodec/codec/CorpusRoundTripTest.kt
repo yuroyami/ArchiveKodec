@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
@@ -41,7 +41,7 @@ class CorpusRoundTripTest {
 
     private val unbounded = ArchiveLimits.UNBOUNDED
 
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     private fun roundTrips(files: List<Pair<String, ByteArray>>) {
         for (id in Codecs.implemented) {
             val codec = Codecs.byId(id)!!

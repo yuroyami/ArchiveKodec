@@ -2,14 +2,14 @@ package io.github.yuroyami.archivekodec.util
 
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.byteArrayCapacity
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * The decoded output, which is also the dictionary. Growth is bounded by the caller's
  * limits; [dictionaryStart] marks the last LZMA2 dictionary reset, before which no match
  * may reach.
  */
-@InternalArchiveKodecApi public class LzOutput(
+@ArchiveKodecSpi public class LzOutput(
     private val limits: ArchiveLimits, private val compressedSize: Int,
     /**
      * With a sink, the output slides: bytes older than [window] are written to the sink and

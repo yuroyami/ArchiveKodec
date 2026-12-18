@@ -21,7 +21,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * LSB-first bit writer over [storage] at bit position [pos]: write_bits.h. Each write stores eight
@@ -29,7 +29,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * always zero, which the rewinding and patching of the fast qualities rely on. The array grows
  * on demand.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public class BrotliBitWriter(capacity: Int) {
     public var storage: ByteArray = ByteArray(capacity + 16)
         private set

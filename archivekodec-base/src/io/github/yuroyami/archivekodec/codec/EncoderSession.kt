@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A streaming encoder: [write] uncompressed bytes in pieces of any size, and the compressed
@@ -80,7 +80,7 @@ internal class BufferingEncoderSession(
  * as it is full, so memory stays near one chunk. Matches do not reach across frames, which costs
  * a little compression against one frame of everything. Empty input still gets one frame.
  */
-@InternalArchiveKodecApi public class ChunkedEncoderSession(
+@ArchiveKodecSpi public class ChunkedEncoderSession(
     private val chunk: Int,
     private val encode: (ByteArray) -> ByteArray,
     private val sink: ByteSink,

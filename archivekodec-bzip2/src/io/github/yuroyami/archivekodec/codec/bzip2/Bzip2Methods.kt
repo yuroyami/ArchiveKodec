@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -12,10 +12,10 @@ import io.github.yuroyami.archivekodec.codec.CodecOptions
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.checkedLevel
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /** The archive wire methods that bzip2 decodes and encodes. */
-@InternalArchiveKodecApi public object Bzip2Methods {
+@ArchiveKodecSpi public object Bzip2Methods {
     /**
      * 7z's bzip2 coder (`040202`) for writing: one bzip2 stream, no properties, as `compress`
      * writes it; a session streams that same single stream, since 7z's decoder reads only one.
@@ -30,7 +30,7 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
 }
 
 /** 7z's bzip2 encoder: [Bzip2Encoder.compress] whole, [Bzip2Encoder.SingleStreamSession] streaming. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipBzip2Encoder : MethodEncoder {
     override val id: CodecId get() = CodecId.BZIP2
 

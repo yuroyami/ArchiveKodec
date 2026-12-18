@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A compression level, which every encoder with levels accepts as well as its own options class:
@@ -27,7 +27,7 @@ public class LevelOptions(
  * [options]' level, checked against [Encoder.levels].
  * @throws IllegalArgumentException if this encoder has no levels or the level is out of range.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public fun Encoder.checkedLevel(options: LevelOptions): Int {
     val range = levels ?: throw IllegalArgumentException("$id has no compression levels")
     require(options.level in range) { "$id levels are ${range.first} to ${range.last}, not ${options.level}" }

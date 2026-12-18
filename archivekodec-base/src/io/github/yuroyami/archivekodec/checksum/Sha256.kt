@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * SHA-256 (FIPS 180-4), for xz's type-10 integrity check, or SHA-224 when [bits] is 224 (its own
  * initial values, the digest cut to 28 bytes), for XAR and RPM digests.
  */
-@InternalArchiveKodecApi public class Sha256(private val bits: Int = 256) {
+@ArchiveKodecSpi public class Sha256(private val bits: Int = 256) {
     init {
         require(bits == 256 || bits == 224) { "SHA-2 with 32-bit words is SHA-256 or SHA-224, not $bits bits" }
     }

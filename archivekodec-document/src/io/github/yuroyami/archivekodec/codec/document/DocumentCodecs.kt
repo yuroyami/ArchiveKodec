@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.document
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.lzw.CompressCodec
@@ -47,5 +48,5 @@ public object DocumentCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(LZW).with(COMPRESS).with(PACKBITS).with(PALMDOC)
+        SpiVersion.checked("archivekodec-document", SpiVersion.CURRENT, registry).with(LZW).with(COMPRESS).with(PACKBITS).with(PALMDOC)
 }

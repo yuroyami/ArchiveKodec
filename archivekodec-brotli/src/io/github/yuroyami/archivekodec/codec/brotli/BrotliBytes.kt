@@ -21,10 +21,10 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** Little-endian loads and match lengths over byte arrays: platform.h's loads and find_match_length.h. */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliBytes {
     /** `BrotliUnalignedRead32`, as an Int. */
     public fun load32(b: ByteArray, p: Int): Int =

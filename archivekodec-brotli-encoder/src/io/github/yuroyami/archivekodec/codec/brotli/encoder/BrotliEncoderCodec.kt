@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.BuiltinCodec
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.Codec
@@ -49,7 +49,7 @@ internal object BrotliFullEncoding : Encoder {
  * Brotli with the encoder at every quality: the decoder of `archivekodec-brotli` and this
  * module's encoder. The core's `Codecs.BROTLI` is this codec.
  */
-@InternalArchiveKodecApi public object BrotliEncoderCodec : Codec, BuiltinCodec, Decoder by BrotliCodec, Encoder by BrotliFullEncoding {
+@ArchiveKodecSpi public object BrotliEncoderCodec : Codec, BuiltinCodec, Decoder by BrotliCodec, Encoder by BrotliFullEncoding {
     override val id: CodecId = CodecId.BROTLI
     override val decoding: Decoder get() = BrotliCodec.decoding
     override val encoding: Encoder get() = BrotliFullEncoding

@@ -6,7 +6,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamReader
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -121,7 +121,7 @@ class ZipLegacyMethodsTest {
         }
     }
 
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     @Test
     fun aRegistryBindingReplacesTheBuiltInDecoder() {
         val data = "replaced".encodeToByteArray()

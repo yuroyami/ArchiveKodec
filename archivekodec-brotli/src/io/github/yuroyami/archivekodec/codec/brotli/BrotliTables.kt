@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.io.encoding.Base64
@@ -9,7 +9,7 @@ import kotlin.io.encoding.Base64
 // transform.c. The tables are those of RFC 7932 appendices A and B and section 7.1.
 
 /** The RFC 7932 static dictionary, kept raw-DEFLATE packed and inflated on first use. */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliDictionary {
     /** Words of each length 0..24 hold 2^bits entries; zero means no words of that length. */
     public val SIZE_BITS: IntArray = intArrayOf(0, 0, 0, 0, 10, 10, 11, 11, 10, 10, 10, 10, 10, 9, 9, 8, 7, 7, 8, 7, 7, 6, 6, 5, 5)

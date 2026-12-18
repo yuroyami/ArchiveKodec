@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.cabwim
 
+import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
@@ -53,5 +54,5 @@ public object CabWimCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        registry.with(LZX).with(XPRESS_HUFFMAN).with(LZNT1)
+        SpiVersion.checked("archivekodec-cab-wim", SpiVersion.CURRENT, registry).with(LZX).with(XPRESS_HUFFMAN).with(LZNT1)
 }

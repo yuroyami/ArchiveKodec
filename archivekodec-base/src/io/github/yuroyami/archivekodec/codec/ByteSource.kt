@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Where streamed input comes from: the pull-side partner of [ByteSink]. Streaming decoders
@@ -57,7 +57,7 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
  * not used, so the bytes after a compressed stream (a gzip trailer, the next member) are not
  * lost.
  */
-@InternalArchiveKodecApi public class SourceBuffer(private val source: ByteSource, capacity: Int = 64 * 1024) {
+@ArchiveKodecSpi public class SourceBuffer(private val source: ByteSource, capacity: Int = 64 * 1024) {
     public var buffer: ByteArray = ByteArray(capacity)
         private set
     /** Next unread byte in [buffer]. */

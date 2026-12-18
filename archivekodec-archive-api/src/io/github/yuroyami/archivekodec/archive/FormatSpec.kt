@@ -105,6 +105,7 @@ public class FormatSpec private constructor(
         factory?.let { open -> FormatReaderFactory { source, options -> open.open(source, if (options.codecs == null) options.copy { this.codecs = codecs } else options) } },
         layer, fallback)
 
+    /** Whether this format detects [source]; [header] gives its first bytes, read once for every format tried. */
     @JvmSynthetic
     public fun matches(header: () -> ByteArray, source: RandomAccessSource): Boolean = when {
         matcher != null -> matcher.matches(source)
@@ -112,6 +113,10 @@ public class FormatSpec private constructor(
         else -> false
     }
 
+    /**
+     * Open [source] with this format's reader.
+     * @throws ArchiveUnsupportedException if the descriptor has no reader.
+     */
     @JvmSynthetic
     public fun open(source: RandomAccessSource, options: ArchiveOpenOptions): ArchiveReader =
         factory?.open(source, options) ?: throw ArchiveUnsupportedException("no container reader for $id", offset = 0)

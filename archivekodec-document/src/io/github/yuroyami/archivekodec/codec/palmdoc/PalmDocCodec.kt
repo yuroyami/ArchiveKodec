@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.palmdoc
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.palmdoc.PalmDoc
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -27,7 +27,7 @@ internal object PalmdocEncoding : Encoder {
     override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = PalmDoc.Session(sink)
 }
 
-@InternalArchiveKodecApi public object PalmdocCodec : Codec, BuiltinCodec, Decoder by PalmdocDecoding, Encoder by PalmdocEncoding {
+@ArchiveKodecSpi public object PalmdocCodec : Codec, BuiltinCodec, Decoder by PalmdocDecoding, Encoder by PalmdocEncoding {
     override val id: CodecId = CodecId.PALMDOC
     override val decoding: Decoder get() = PalmdocDecoding
     override val encoding: Encoder get() = PalmdocEncoding

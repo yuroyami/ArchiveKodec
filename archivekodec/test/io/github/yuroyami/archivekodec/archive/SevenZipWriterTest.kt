@@ -11,7 +11,7 @@ import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -87,7 +87,7 @@ class SevenZipWriterTest {
     )
 
     /** Random bytes from a counter, so encrypted archives are reproducible. */
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     private class FixedRandom : CryptoProvider by BuiltInCryptoProvider {
         private var counter = 0
         override fun randomBytes(count: Int): ByteArray = ByteArray(count) { (counter++ * 37 + 11).toByte() }

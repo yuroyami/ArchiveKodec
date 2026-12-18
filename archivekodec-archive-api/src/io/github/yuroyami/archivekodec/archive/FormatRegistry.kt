@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import kotlin.jvm.JvmField
@@ -84,7 +84,7 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
 
         /** The first 512 bytes of [source], or all of it when shorter. */
         @JvmSynthetic
-        @InternalArchiveKodecApi public fun readHeader(source: RandomAccessSource): ByteArray {
+        @ArchiveKodecSpi public fun readHeader(source: RandomAccessSource): ByteArray {
             val size = source.size
             if (size < 0) throw ArchiveFormatException("negative source size $size", 0)
             if (size == 0L) return ByteArray(0)

@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.jvm.JvmField
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A decoder for one wire method of one archive format: ZIP's method 14, 7z's coder `030101`,
@@ -17,9 +17,9 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * enforce [MethodInput.limits] while it produces output and throw [ArchiveException]s.
  *
  * Calling one is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface MethodDecoder {
     /** The codec this method decodes with, which names it in listings and errors. */
     public val id: CodecId
@@ -90,7 +90,7 @@ public class MethodInput(
 }
 
 /** A method decoder backed by a function from the whole input to the whole output. */
-@InternalArchiveKodecApi public class ArrayMethod(override val id: CodecId, private val run: (MethodInput, ByteArray) -> ByteArray) : MethodDecoder {
+@ArchiveKodecSpi public class ArrayMethod(override val id: CodecId, private val run: (MethodInput, ByteArray) -> ByteArray) : MethodDecoder {
     override fun decode(input: MethodInput, sink: ByteSink): Long {
         val out = decodeToArray(input)
         if (out.isNotEmpty()) sink.write(out, 0, out.size)

@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.huffman
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Optimal length-limited Huffman lengths using binary package-merge. At each
@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
  * An encoder that builds many trees passes one [Workspace], so the node arrays are
  * allocated once rather than per block.
  */
-@InternalArchiveKodecApi public object LengthLimitedHuffman {
+@ArchiveKodecSpi public object LengthLimitedHuffman {
     /** Reusable node arrays; not thread-safe, so keep one per encoder. */
     public class Workspace {
         internal var weights = LongArray(0)

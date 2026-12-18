@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
@@ -9,7 +9,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * then [end] over every chunk's result. Written through the session, the same input gives the
  * same bytes. archivekodec-parallel encodes the chunks at once.
  */
-@InternalArchiveKodecApi public interface IndependentChunks {
+@ArchiveKodecSpi public interface IndependentChunks {
     /** Input bytes per chunk; only the last chunk is shorter. */
     public val chunkSize: Int
 
@@ -27,7 +27,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 }
 
 /** One chunk's output, and the [record] (if any) that [IndependentChunks.end] needs of it. */
-@InternalArchiveKodecApi public class EncodedChunk(
+@ArchiveKodecSpi public class EncodedChunk(
     public val bytes: ByteArray,
     public val inputSize: Int,
     public val record: Long = 0,
@@ -38,7 +38,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * declares it decodes to, without decoding them. archivekodec-parallel decodes the parts at once,
  * and decodes the whole stream as usual if any part fails, so a wrong split costs time only.
  */
-@InternalArchiveKodecApi public interface SplittableDecoder {
+@ArchiveKodecSpi public interface SplittableDecoder {
     /**
      * The parts of [data], in order, or null when it cannot split them: the caller then decodes
      * the whole stream as usual. A part that is malformed makes this null too, so the usual
@@ -56,7 +56,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * ([UNKNOWN_SIZE] when the format does not say), and the [record] (if any) the decoder needs
  * to decode them, such as an xz block's unpadded size.
  */
-@InternalArchiveKodecApi public class StreamPart(
+@ArchiveKodecSpi public class StreamPart(
     public val start: Int,
     public val end: Int,
     public val decodedSize: Long,

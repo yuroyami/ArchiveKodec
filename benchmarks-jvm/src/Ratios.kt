@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.benchmarks
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.checksum.Crc32
@@ -213,7 +214,7 @@ private fun singleEntryZip(codec: String, name: String, original: ByteArray, pac
 }
 
 /** 7z's PPMd (var.H), which has no codec of its own: the stream, and a one-file 7z archive of it for 7-Zip. */
-@OptIn(io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi::class)
+@OptIn(io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi::class)
 private fun ppmd7zJob(variant: String, input: File, output: File, archiveOutput: File?): Long {
     val data = input.readBytes()
     val options = PpmdOptions { level = variant.removePrefix("level=").toInt() }

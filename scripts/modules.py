@@ -29,7 +29,7 @@ PLATFORMS = [
 WEB = ["js", "wasmJs", "wasmWasi"]
 NATIVE = [p for p in PLATFORMS if p not in ["jvm", "android"] + WEB]
 KLIB = sorted(p for p in PLATFORMS if p not in ("jvm", "android"))
-OPT_INS = "io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation, io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi"
+OPT_INS = "io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi, io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi"
 
 
 def load():

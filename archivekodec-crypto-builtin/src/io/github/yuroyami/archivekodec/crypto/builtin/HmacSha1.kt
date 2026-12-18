@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.crypto.builtin
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.checksum.Sha1
 
 /** HMAC-SHA1 (RFC 2104) and PBKDF2-HMAC-SHA1 (RFC 8018) on the core's SHA-1. */
-@InternalArchiveKodecApi public object HmacSha1 {
+@ArchiveKodecSpi public object HmacSha1 {
     /** The SHA-1 states after the inner and the outer key block of one key. */
     public class Key(key: ByteArray) {
         public val inner: IntArray

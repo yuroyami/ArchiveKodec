@@ -1,16 +1,16 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /**
  * The encoding half of a [Codec]. A writer that only encodes holds an [Encoder]. Register one
  * with [CodecRegistry.withEncoder].
  *
  * Calling an encoder is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface Encoder {
     /** Which codec this encodes. */
     public val id: CodecId

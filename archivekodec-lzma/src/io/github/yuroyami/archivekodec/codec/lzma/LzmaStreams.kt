@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -17,7 +17,7 @@ internal val DEFAULT_PROPERTIES = LzmaProperties(3, 0, 2)
  * the tools' default output, whatever the input size. Levels 7 to 9 declare the tools' larger
  * dictionaries (up to 64 MiB for xz, 32 MiB for lzip), never larger than the input rounded up.
  */
-@InternalArchiveKodecApi public const val WRITER_MAX_DICTIONARY: Int = 8 shl 20
+@ArchiveKodecSpi public const val WRITER_MAX_DICTIONARY: Int = 8 shl 20
 
 /** Dictionary for writing: the input size rounded up to an LZMA2-encodable size, within 4 KiB and the preset's dictionary. */
 internal fun writerDictionarySize(dataSize: Int, preset: LzmaPreset = LzmaPreset.DEFAULT): Int {
@@ -28,7 +28,7 @@ internal fun writerDictionarySize(dataSize: Int, preset: LzmaPreset = LzmaPreset
 }
 
 /** The LZMA2 dictionary-size property: `(2 | (bits & 1)) << (bits / 2 + 11)`, or 4 GiB - 1 at 40. */
-@InternalArchiveKodecApi public fun lzma2DictionarySize(bits: Int): Long =
+@ArchiveKodecSpi public fun lzma2DictionarySize(bits: Int): Long =
     if (bits == 40) 0xFFFFFFFFL else (2L or (bits and 1).toLong()) shl (bits / 2 + 11)
 
 internal fun lzma2DictionaryBits(size: Int): Int {

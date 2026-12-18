@@ -14,14 +14,14 @@ import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
 /** The DEFLATE levels: zlib's 0 to 9, then libdeflate's near-optimal 10 to 12. */
-@InternalArchiveKodecApi public val DEFLATE_LEVELS: IntRange = 0..12
+@ArchiveKodecSpi public val DEFLATE_LEVELS: IntRange = 0..12
 
-@InternalArchiveKodecApi public fun deflateOptions(id: CodecId, options: CodecOptions): DeflateOptions = when (options) {
+@ArchiveKodecSpi public fun deflateOptions(id: CodecId, options: CodecOptions): DeflateOptions = when (options) {
     is DeflateOptions -> options
     is io.github.yuroyami.archivekodec.codec.LevelOptions -> {
         require(options.level in DEFLATE_LEVELS) { "$id levels are 0 to 12, not ${options.level}" }
@@ -31,7 +31,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 }
 
 /** The implementation of `Codecs.DEFLATE`. */
-@InternalArchiveKodecApi public object DeflateDecoding : Decoder {
+@ArchiveKodecSpi public object DeflateDecoding : Decoder {
     override val id: CodecId = CodecId.DEFLATE
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Inflate.inflate(data, limits)
@@ -45,7 +45,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     }
 }
 
-@InternalArchiveKodecApi public object DeflateEncoding : Encoder {
+@ArchiveKodecSpi public object DeflateEncoding : Encoder {
     override val id: CodecId = CodecId.DEFLATE
     override val levels: IntRange get() = DEFLATE_LEVELS
     override fun compress(data: ByteArray): ByteArray = Deflate.encode(data)
@@ -56,14 +56,14 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         io.github.yuroyami.archivekodec.codec.deflate.DeflateEncoderSession(deflateOptions(id, options), sink)
 }
 
-@InternalArchiveKodecApi public object DeflateCodec : Codec, BuiltinCodec, Decoder by DeflateDecoding, Encoder by DeflateEncoding {
+@ArchiveKodecSpi public object DeflateCodec : Codec, BuiltinCodec, Decoder by DeflateDecoding, Encoder by DeflateEncoding {
     override val id: CodecId = CodecId.DEFLATE
     override val decoding: Decoder get() = DeflateDecoding
     override val encoding: Encoder get() = DeflateEncoding
 }
 
 /** The implementation of `Codecs.DEFLATE64`. */
-@InternalArchiveKodecApi public object Deflate64Decoding : Decoder {
+@ArchiveKodecSpi public object Deflate64Decoding : Decoder {
     override val id: CodecId = CodecId.DEFLATE64
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Inflate.inflate64(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Inflate.inflateTo(data, limits, sink, deflate64 = true)
@@ -82,7 +82,7 @@ internal object Deflate64Encoding : Encoder {
     override fun encoder(sink: ByteSink): EncoderSession = Deflate64EncoderSession(sink)
 }
 
-@InternalArchiveKodecApi public object Deflate64Codec : Codec, BuiltinCodec, Decoder by Deflate64Decoding, Encoder by Deflate64Encoding {
+@ArchiveKodecSpi public object Deflate64Codec : Codec, BuiltinCodec, Decoder by Deflate64Decoding, Encoder by Deflate64Encoding {
     override val id: CodecId = CodecId.DEFLATE64
     override val decoding: Decoder get() = Deflate64Decoding
     override val encoding: Encoder get() = Deflate64Encoding

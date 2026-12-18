@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzo
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.codec.BuiltinCodec
@@ -36,7 +36,7 @@ internal object LzopEncoding : Encoder {
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Lzop.Session(sink, level(options))
 }
 
-@InternalArchiveKodecApi public object LzopCodec : Codec, BuiltinCodec, Decoder by LzopDecoding, Encoder by LzopEncoding {
+@ArchiveKodecSpi public object LzopCodec : Codec, BuiltinCodec, Decoder by LzopDecoding, Encoder by LzopEncoding {
     override val id: CodecId = CodecId.LZOP
     override val decoding: Decoder get() = LzopDecoding
     override val encoding: Encoder get() = LzopEncoding
@@ -58,7 +58,7 @@ internal object Lzo1xEncoding : Encoder {
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzo1xLevels.compress(data, level(options))
 }
 
-@InternalArchiveKodecApi public object Lzo1xCodec : Codec, BuiltinCodec, Decoder by Lzo1xDecoding, Encoder by Lzo1xEncoding {
+@ArchiveKodecSpi public object Lzo1xCodec : Codec, BuiltinCodec, Decoder by Lzo1xDecoding, Encoder by Lzo1xEncoding {
     override val id: CodecId = CodecId.LZO1X
     override val decoding: Decoder get() = Lzo1xDecoding
     override val encoding: Encoder get() = Lzo1xEncoding

@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.codec.ppmd
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
@@ -15,7 +15,7 @@ import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.checkedLevel
 
 /** The archive wire methods that PPMd decodes. */
-@InternalArchiveKodecApi public object PpmdMethods {
+@ArchiveKodecSpi public object PpmdMethods {
     /** ZIP method 98: PPMd var.I revision 1 in ZIP's framing. */
     public val ZIP_PPMD: MethodDecoder = StreamingMethod(
         CodecId.PPMD,
@@ -40,7 +40,7 @@ import io.github.yuroyami.archivekodec.codec.checkedLevel
  * A method decoder with an array route for whole reads and a streaming one for reads to a sink,
  * whose memory is the method's window rather than its output.
  */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private class StreamingMethod(
     override val id: CodecId,
     private val array: (MethodInput, ByteArray) -> ByteArray,
@@ -52,7 +52,7 @@ private class StreamingMethod(
 }
 
 /** 7z's PPMd var.H encoder, through [Ppmd7z.EncoderSession]. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipPpmdEncoder : MethodEncoder {
     override val id: CodecId get() = CodecId.PPMD
 

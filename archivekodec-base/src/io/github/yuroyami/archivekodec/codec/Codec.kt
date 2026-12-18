@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /**
  * A single compression codec: a reversible byte transform. Codecs take a whole array;
@@ -16,9 +16,9 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
  * A codec is a [Decoder] and an [Encoder] for the same [id].
  *
  * Calling a codec is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface Codec : Decoder, Encoder {
     /** Which codec this is. */
     override val id: CodecId

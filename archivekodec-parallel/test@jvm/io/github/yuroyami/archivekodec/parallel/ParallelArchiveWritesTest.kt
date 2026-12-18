@@ -12,7 +12,7 @@ import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
@@ -80,7 +80,7 @@ class ParallelArchiveWritesTest {
     }
 
     /** Random bytes from a counter, so encrypted output can be compared. */
-    @OptIn(ExperimentalArchiveImplementation::class)
+    @OptIn(ArchiveKodecImplementationApi::class)
     private class CountingRandom : CryptoProvider by BuiltInCryptoProvider {
         private var next = 0
         override fun randomBytes(count: Int): ByteArray = synchronized(this) { ByteArray(count) { (next++).toByte() } }

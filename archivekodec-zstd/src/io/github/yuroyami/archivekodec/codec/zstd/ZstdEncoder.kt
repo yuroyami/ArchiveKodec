@@ -26,7 +26,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.zstd
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.checksum.XxHash64
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -36,7 +36,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  * 8 MiB, the most RFC 8878 (section 3.1.1.1.2) asks every decoder to support. With
  * `ZstdOptions.longDistance` the window is up to 128 MiB, as `zstd --long`'s.
  */
-@InternalArchiveKodecApi public const val ZSTD_WRITER_MAX_WINDOW: Int = 1 shl MAX_WINDOW_LOG
+@ArchiveKodecSpi public const val ZSTD_WRITER_MAX_WINDOW: Int = 1 shl MAX_WINDOW_LOG
 
 /**
  * Zstandard encoder: one frame with a content size and checksum, parsed by zstd's strategy for

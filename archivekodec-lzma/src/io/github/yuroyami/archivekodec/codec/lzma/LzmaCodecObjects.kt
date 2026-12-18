@@ -2,7 +2,7 @@ package io.github.yuroyami.archivekodec.codec.lzma
 
 import io.github.yuroyami.archivekodec.codec.SplittableDecoder
 import io.github.yuroyami.archivekodec.codec.StreamPart
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.codec.lzma.Lzma2
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaAlone
 import io.github.yuroyami.archivekodec.codec.lzma.Xz
@@ -53,7 +53,7 @@ internal object LzmaEncoding : Encoder {
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = LzmaAlone.EncoderSession(sink, lzmaPreset(options))
 }
 
-@InternalArchiveKodecApi public object LzmaCodec : Codec, BuiltinCodec, Decoder by LzmaDecoding, Encoder by LzmaEncoding {
+@ArchiveKodecSpi public object LzmaCodec : Codec, BuiltinCodec, Decoder by LzmaDecoding, Encoder by LzmaEncoding {
     override val id: CodecId = CodecId.LZMA
     override val decoding: Decoder get() = LzmaDecoding
     override val encoding: Encoder get() = LzmaEncoding
@@ -75,7 +75,7 @@ internal object Lzma2Encoding : Encoder {
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Lzma2.EncoderSession(sink, lzmaPreset(options))
 }
 
-@InternalArchiveKodecApi public object Lzma2Codec : Codec, BuiltinCodec, Decoder by Lzma2Decoding, Encoder by Lzma2Encoding {
+@ArchiveKodecSpi public object Lzma2Codec : Codec, BuiltinCodec, Decoder by Lzma2Decoding, Encoder by Lzma2Encoding {
     override val id: CodecId = CodecId.LZMA2
     override val decoding: Decoder get() = Lzma2Decoding
     override val encoding: Encoder get() = Lzma2Encoding
@@ -104,7 +104,7 @@ internal object XzEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding, SplittableDecoder {
+@ArchiveKodecSpi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding, SplittableDecoder {
     override val id: CodecId = CodecId.XZ
     override fun parts(data: ByteArray): List<StreamPart>? = Xz.blocks(data)
     override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray = Xz.decodePart(data, part, limits)
@@ -134,7 +134,7 @@ internal object LzipEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object LzipCodec : Codec, BuiltinCodec, Decoder by LzipDecoding, Encoder by LzipEncoding {
+@ArchiveKodecSpi public object LzipCodec : Codec, BuiltinCodec, Decoder by LzipDecoding, Encoder by LzipEncoding {
     override val id: CodecId = CodecId.LZIP
     override val decoding: Decoder get() = LzipDecoding
     override val encoding: Encoder get() = LzipEncoding

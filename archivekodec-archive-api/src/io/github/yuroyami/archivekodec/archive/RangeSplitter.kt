@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 
@@ -12,7 +12,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
  * output reaches it; [close] hears its CRC-32 once it is whole. Bytes outside every range are
  * dropped, so a reader decodes the folder once whatever it keeps.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public class RangeSplitter(
     private val offsets: LongArray,
     private val sizes: LongArray,

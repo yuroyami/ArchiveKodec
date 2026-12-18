@@ -21,13 +21,13 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * A pool of Huffman tree nodes (`HuffmanTree` of entropy_encode.h): a 32-bit unsigned count, the
  * left child (or -1 for a leaf) and the right child or, for a leaf, the symbol.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public class HuffmanTreePool(size: Int) {
     public val count: LongArray = LongArray(size)
     public val left: IntArray = IntArray(size)
@@ -53,7 +53,7 @@ public class HuffmanTreePool(size: Int) {
  * length-limited tree builder, run-length tuning of counts, the code-length run coder and the
  * canonical code assignment.
  */
-@InternalArchiveKodecApi
+@ArchiveKodecSpi
 public object BrotliEntropyEncode {
     private const val UINT32_MAX = 0xFFFFFFFFL
     private val SHELL_GAPS = intArrayOf(132, 57, 23, 10, 4, 1)

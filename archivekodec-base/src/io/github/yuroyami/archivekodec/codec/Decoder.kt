@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
@@ -9,9 +9,9 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * keeps an encoder. Register one with [CodecRegistry.withDecoder].
  *
  * Calling a decoder is stable. Implementing one requires opting in to
- * [ExperimentalArchiveImplementation], because members may be added to this interface.
+ * [ArchiveKodecImplementationApi], because members may be added to this interface.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface Decoder {
     /** Which codec this decodes. */
     public val id: CodecId

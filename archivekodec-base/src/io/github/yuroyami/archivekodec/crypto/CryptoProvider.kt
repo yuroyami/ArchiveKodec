@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.crypto
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 
 /**
  * The cryptographic primitives encrypted archives need. `BuiltInCryptoProvider`, from the
@@ -15,10 +15,10 @@ import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
  * iterated SHA-256, which the library computes itself. ZipCrypto needs no provider.
  *
  * Implementations must be thread-safe if shared between readers on different threads.
- * Calling is stable; implementing requires opting in to [ExperimentalArchiveImplementation],
+ * Calling is stable; implementing requires opting in to [ArchiveKodecImplementationApi],
  * because members may be added.
  */
-@SubclassOptInRequired(ExperimentalArchiveImplementation::class)
+@SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface CryptoProvider {
     /**
      * PBKDF2 with HMAC-SHA1 (RFC 8018), returning [length] bytes of key material. The library

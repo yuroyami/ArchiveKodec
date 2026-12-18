@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.security.PathGuard
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.util.describeName
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmSynthetic
@@ -335,12 +336,16 @@ public class ArchiveEntry private constructor(builder: Builder) {
         public fun build(): ArchiveEntry = ArchiveEntry(this)
     }
 
+    /** Keep the name's stored bytes, for a reader whose format stores them undecoded; only called while parsing. */
+    @ArchiveKodecSpi
     public fun withNameBytes(bytes: ByteArray): ArchiveEntry {
         check(storedNameBytes == null)
         storedNameBytes = bytes.copyOf()
         return this
     }
 
+    /** Record the member's ZIP compression method, for [zipMethod]; only called while parsing. */
+    @ArchiveKodecSpi
     public fun withZipMethod(method: Int): ArchiveEntry {
         check(storedZipMethod == null && method in 0..65535)
         storedZipMethod = method
@@ -348,6 +353,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
     }
 
     /** Record where a built-in reader found this member; only called while parsing. */
+    @ArchiveKodecSpi
     public fun locatedAt(offset: Long): ArchiveEntry {
         dataOffset = offset
         return this

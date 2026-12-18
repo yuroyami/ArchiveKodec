@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -19,7 +19,7 @@ import io.github.yuroyami.archivekodec.crypto.utf8
  * congruence. It is broken, and written only when a caller asks for it by name, for tools
  * that read nothing else.
  */
-@InternalArchiveKodecApi public class ZipCrypto(password: ByteArray) {
+@ArchiveKodecSpi public class ZipCrypto(password: ByteArray) {
     private var k0 = 0x12345678
     private var k1 = 0x23456789
     private var k2 = 0x34567890

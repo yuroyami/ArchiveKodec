@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -67,7 +67,7 @@ internal object ZipLegacy {
     }
 }
 
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private class Legacy(override val id: CodecId, private val run: (MethodInput, ByteSink) -> Long) : MethodDecoder {
     override fun decode(input: MethodInput, sink: ByteSink): Long = run(input, sink)
 }

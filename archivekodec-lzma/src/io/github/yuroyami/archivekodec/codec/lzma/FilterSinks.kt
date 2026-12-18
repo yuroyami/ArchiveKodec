@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -12,7 +12,7 @@ import io.github.yuroyami.archivekodec.util.readI32Le
  * the coder before it produces goes in through [write], the filtered bytes come out of [out], and
  * [finish] writes what the filter still holds. Memory is one piece.
  */
-@InternalArchiveKodecApi public abstract class FilterSink(protected val out: ByteSink) : ByteSink {
+@ArchiveKodecSpi public abstract class FilterSink(protected val out: ByteSink) : ByteSink {
     public abstract fun finish()
 
     public companion object {

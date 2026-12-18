@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzw
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.lzw.Lzw
 import io.github.yuroyami.archivekodec.codec.lzw.LzwOptions
@@ -37,7 +37,7 @@ internal object LzwEncoding : Encoder {
         options as? LzwOptions ?: throw IllegalArgumentException("$id takes LzwOptions, not ${options::class.simpleName}")
 }
 
-@InternalArchiveKodecApi public object LzwCodec : Codec, BuiltinCodec, Decoder by LzwDecoding, Encoder by LzwEncoding {
+@ArchiveKodecSpi public object LzwCodec : Codec, BuiltinCodec, Decoder by LzwDecoding, Encoder by LzwEncoding {
     override val id: CodecId = CodecId.LZW
     override val decoding: Decoder get() = LzwDecoding
     override val encoding: Encoder get() = LzwEncoding
@@ -56,7 +56,7 @@ internal object CompressEncoding : Encoder {
     override fun encoder(sink: ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = UnixCompress.Session(sink)
 }
 
-@InternalArchiveKodecApi public object CompressCodec : Codec, BuiltinCodec, Decoder by CompressDecoding, Encoder by CompressEncoding {
+@ArchiveKodecSpi public object CompressCodec : Codec, BuiltinCodec, Decoder by CompressDecoding, Encoder by CompressEncoding {
     override val id: CodecId = CodecId.COMPRESS
     override val decoding: Decoder get() = CompressDecoding
     override val encoding: Encoder get() = CompressEncoding

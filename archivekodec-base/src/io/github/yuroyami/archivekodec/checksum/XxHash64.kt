@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** xxHash64 with seed 0, for the zstd content checksum (its low 32 bits). */
-@InternalArchiveKodecApi public object XxHash64 {
+@ArchiveKodecSpi public object XxHash64 {
     private const val P1 = -7046029288634856825L // 11400714785074694791
     private const val P2 = -4417276706812531889L // 14029467366897019727
     private const val P3 = 1609587929392839161L

@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.codec.BuiltinCodec
@@ -73,7 +73,7 @@ internal object BrotliEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object BrotliCodec : Codec, BuiltinCodec, Decoder by BrotliDecoding, Encoder by BrotliEncoding {
+@ArchiveKodecSpi public object BrotliCodec : Codec, BuiltinCodec, Decoder by BrotliDecoding, Encoder by BrotliEncoding {
     override val id: CodecId = CodecId.BROTLI
     override val decoding: Decoder get() = BrotliDecoding
     override val encoding: Encoder get() = BrotliEncoding

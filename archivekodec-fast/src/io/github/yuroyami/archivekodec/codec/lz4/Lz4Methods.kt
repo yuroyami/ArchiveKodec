@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.lz4
 
-import io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation
-import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -14,7 +14,7 @@ import io.github.yuroyami.archivekodec.codec.MethodEncoderSession
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /** The archive wire methods that LZ4 decodes and encodes. */
-@InternalArchiveKodecApi public object Lz4Methods {
+@ArchiveKodecSpi public object Lz4Methods {
     /** SquashFS compressor 5: one raw LZ4 block, at most the limits' output size. */
     public val SQUASHFS_LZ4: MethodDecoder = ArrayMethod(CodecId("lz4-block")) { input, bytes ->
         val maximum = input.limits.maxUncompressedBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -31,7 +31,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 }
 
 /** SquashFS's LZ4 compressor (5): raw blocks, and the version and flags options. */
-@OptIn(ExperimentalArchiveImplementation::class)
+@OptIn(ArchiveKodecImplementationApi::class)
 private object SquashfsLz4Encoder : MethodEncoder {
     override val id: CodecId get() = CodecId("lz4-block")
 
