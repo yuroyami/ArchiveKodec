@@ -43,7 +43,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [wim](#wim) | 11 | 0 | 0 |
 | [squashfs](#squashfs) | 10 | 0 | 0 |
 | [xar](#xar) | 6 | 0 | 0 |
-| [lha](#lha) | 9 | 1 | 0 |
+| [lha](#lha) | 10 | 1 | 0 |
 | [rpm](#rpm) | 6 | 1 | 0 |
 | [dmg](#dmg) | 4 | 1 | 0 |
 | [hfs](#hfs) | 8 | 2 | 0 |
@@ -449,6 +449,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | -lh2- members (adaptive Huffman, 8 KiB window) | Accepted | `LhaReaderTest.lh2MembersDecode` |
 | -lh3- members | Refused | `LhaReaderTest.lh3MembersAreRefused` |
 | PMarc's -pm1- and -pm2- members | Accepted | `LhaFixturesTest.everyArchiveReadsAsLhasaExtractsIt`, `LhaReaderTest.pmarcMembers` |
+| Self-extracting archives, read from the first header past the stub | Accepted | `LhaReaderTest.selfExtractingArchivesAreReadPastTheirStub` |
 | Write -lh5-, -lh6-, -lh7- and stored members at header levels 0 to 2, with directories, symbolic links, modes, owners and times | Accepted | `LhaWriterInteropTest.bsdtarListsAndExtractsWhatTheWriterWrites`, `LhaWriterInteropTest.lhasaTestsAndExtractsWhatTheWriterWrites`, `LhaWriterTest.anEntryChoosesItsMethod`, and 3 more |
 
 ## rpm

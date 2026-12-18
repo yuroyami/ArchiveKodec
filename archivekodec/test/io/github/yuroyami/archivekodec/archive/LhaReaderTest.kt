@@ -497,4 +497,22 @@ class LhaReaderTest {
         assertEquals("d/\u00E9/\u30C6\u30B9\u30C8.txt", entry.name)
         assertEquals(0, data.size)
     }
+
+    @Feature("lha", "sfx")
+    @Test
+    fun selfExtractingArchivesAreReadPastTheirStub() {
+        // An executable stub, holding a method-like string that is no header, then the archive.
+        val stub = ByteArray(40_000) { (it * 31 + 7).toByte() }
+        stub[0] = 'M'.code.toByte(); stub[1] = 'Z'.code.toByte()
+        "xx-lh5-".encodeToByteArray().copyInto(stub, 1000)
+        stub[1020] = 2
+        for (archive in listOf(H0_LH5, H2_LH7)) {
+            val (plain, data) = single(archive)
+            val (found, foundData) = single(stub + archive)
+            assertEquals(plain.name, found.name)
+            assertEquals(plain.dataOffset + stub.size, found.dataOffset)
+            assertContentEquals(data, foundData)
+        }
+        assertFailsWith<ArchiveFormatException> { LhaReader(ByteArrayRandomAccessSource(stub)).use { it.entries() } }
+    }
 }

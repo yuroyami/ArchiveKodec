@@ -53,8 +53,9 @@ import kotlin.jvm.JvmField
  * symbolic link (`-lhd-` with a link mode, named `link|target`) is listed with its
  * [ArchiveEntry.linkTarget] and reads as its target text. Times are the DOS time of level 0 and
  * 1 headers (read as UTC), the Unix time of level 2 and 3 headers or of the Unix extension, and
- * the Windows times when present; Unix modes, owners and names are exposed. Self-extracting
- * archives, whose first header is not at the start, are not found.
+ * the Windows times when present; Unix modes, owners and names are exposed. A self-extracting
+ * archive, whose first header follows an executable, is read from the first header that parses
+ * in its first MiB; the sniffer does not look past the start, so open it as `lha`.
  *
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
@@ -195,7 +196,7 @@ public class LhaReader(
         val entries = ArrayList<ArchiveEntry>()
         val items = ArrayList<Item>()
         val size = source.size
-        var at = 0L
+        var at = if (size >= COMMON && !looksLikeHeader(source.readFully(0, COMMON))) firstHeader() else 0L
         while (at < size) {
             val first = source.readFully(at, 1)[0].toInt() and 0xFF
             if (first == 0) break
@@ -210,6 +211,24 @@ public class LhaReader(
             at = header.dataOffset + header.compressedLength
         }
         return Listing(entries.issuedBy(this, limits), items)
+    }
+
+    /**
+     * Where a self-extracting archive's first header is: the first place in the first
+     * [SFX_SEARCH] bytes where a header that parses starts.
+     */
+    private fun firstHeader(): Long {
+        val window = source.readFully(0, minOf(source.size, SFX_SEARCH + COMMON).toInt())
+        for (p in 0..window.size - COMMON) {
+            if (window[p + 2] != '-'.code.toByte() || !looksLikeHeader(window.copyOfRange(p, p + COMMON))) continue
+            try {
+                Header(p.toLong()).read()
+                return p.toLong()
+            } catch (_: ArchiveException) {
+                // Not a header after all: keep looking.
+            }
+        }
+        fail("no LHA header in the first $SFX_SEARCH bytes", 0)
     }
 
     private inner class Header(val start: Long) {
@@ -491,6 +510,8 @@ public class LhaReader(
 
         private const val COMMON = 22
         private const val MAX_HEADER = 1L shl 20
+        /** How far into a self-extracting archive its first header is looked for. */
+        private const val SFX_SEARCH = 1L shl 20
 
         private fun looksLikeHeader(h: ByteArray): Boolean {
             if (h.size < COMMON) return false

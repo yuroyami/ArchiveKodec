@@ -2,6 +2,9 @@
 
 ## 0.2.1 - unreleased
 
+- Added: self-extracting LHA archives are read: when the input does not start with a header,
+  `LhaReader` reads from the first header that parses in the first MiB. The sniffer still looks
+  only at the start, so open them as `lha`. Before, they were refused.
 - Added: interleaved ISO 9660 files (a file unit size and interleave gap in their directory
   record) are read from their file units. Before, they were listed and refused on read.
 - Added: 7z folders of 7-Zip-zstd's (and NanaZip's) zstd coder, `04F71101`, read and written
