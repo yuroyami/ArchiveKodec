@@ -29,9 +29,7 @@ class Bzip2BlocksTest {
     private fun splitAndJoin(packed: ByteArray, blocks: Int): ByteArray {
         val parts = Bzip2Blocks.parts(packed)!!
         assertEquals(blocks, parts.size)
-        val out = java.io.ByteArrayOutputStream()
-        for (part in parts) out.write(Bzip2Blocks.decodePart(packed, part, ArchiveLimits.UNBOUNDED))
-        return out.toByteArray()
+        return parts.fold(ByteArray(0)) { out, part -> out + Bzip2Blocks.decodePart(packed, part, ArchiveLimits.UNBOUNDED) }
     }
 
     @Test
