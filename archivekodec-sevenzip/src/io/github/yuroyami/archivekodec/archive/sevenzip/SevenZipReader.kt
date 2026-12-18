@@ -481,6 +481,12 @@ public class SevenZipReader(
         val packedTotal = folder.packedStreams.indices.sumOf { streams.packSizes[folder.firstPackStream + it] }
         limits.checkOutputSize(folder.size)
         limits.checkRatio(packedTotal, folder.size)
+        // Decoded whole, a folder holds every coder's output until the last coder runs. Each is
+        // checked against the limits as it runs; together they may hold no more than one output
+        // may, so a folder of many coders cannot multiply what the limits allow.
+        var held = 0L
+        for (i in folder.unpackSizes.indices) if (i != folder.mainOutput) held = saturatingAdd(held, folder.unpackSizes[i])
+        limits.checkOutputSize(held)
         if (folder.size > Int.MAX_VALUE - 8) {
             // A folder that streams never comes here; one that does not (BCJ2, several packed
             // streams) is decoded whole, which an array cannot hold above 2 GiB.
@@ -1002,3 +1008,4 @@ public class SevenZipReader(
     }
 }
 
+private fun saturatingAdd(a: Long, b: Long): Long = if (b > 0 && a > Long.MAX_VALUE - b) Long.MAX_VALUE else a + b

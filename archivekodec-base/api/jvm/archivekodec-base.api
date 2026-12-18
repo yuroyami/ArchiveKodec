@@ -619,6 +619,7 @@ public final class io/github/yuroyami/archivekodec/security/ArchiveLimits {
 	public static final field Companion Lio/github/yuroyami/archivekodec/security/ArchiveLimits$Companion;
 	public static final field DEFAULT Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
 	public static final field UNBOUNDED Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public final fun checkDecoderMemory (JLjava/lang/String;)V
 	public final fun checkEntryCount (I)V
 	public final fun checkOutputSize (J)V
 	public final fun checkRatio (JJ)V

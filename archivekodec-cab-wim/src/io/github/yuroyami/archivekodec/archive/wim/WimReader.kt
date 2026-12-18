@@ -511,7 +511,7 @@ public class WimReader(
     /** Pass a compressed resource's chunks to [emit] in order, reading and expanding one at a time. */
     private fun chunkData(resource: Resource, limits: ArchiveLimits, emit: (ByteArray, Int, Int) -> Unit) {
         if (compression == NONE) fail("compressed resource in an uncompressed WIM", resource.offset)
-        if (compression == LZMS) declareChunk(LZMS, chunkSize, limits, resource.offset)
+        declareChunk(compression, chunkSize, limits, resource.offset)
         val size = resource.size
         val countLong = (size + chunkSize - 1) / chunkSize
         if (countLong > Int.MAX_VALUE / 8) fail("resource of $size bytes has too many chunks", resource.offset)

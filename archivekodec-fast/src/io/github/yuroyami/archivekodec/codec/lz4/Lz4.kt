@@ -716,6 +716,8 @@ public object Lz4 {
                     if (member && (size == 0L || size > LEGACY_BOUND)) break
                     input.position += 4
                     if (size == 0L || size > LEGACY_BOUND) throw ArchiveFormatException("lz4: invalid legacy block size $size", input.streamPosition - 4)
+                    // The block and its output, at most LEGACY_BLOCK bytes, are held at once.
+                    limits.checkDecoderMemory(size + LEGACY_BLOCK, "lz4: a $size B legacy block")
                     val block = ByteArray(size.toInt())
                     input.readFully(block, 0, block.size, "lz4 legacy block")
                     val out = ByteArrayBuilder(64 * 1024)
@@ -734,6 +736,8 @@ public object Lz4 {
                         else -> throw ArchiveFormatException("lz4: invalid block maximum descriptor", frameStart + 5)
                     }
                     if (bd and 0x8F != 0) throw ArchiveFormatException("lz4: reserved BD bits are set", frameStart + 5)
+                    // A block, its output and the history of linked blocks are held at once.
+                    limits.checkDecoderMemory(2L * blockMaximum + 2 * HISTORY_WINDOW, "lz4: a frame of $blockMaximum B blocks")
                     val blockChecksum = flg and 0x10 != 0
                     val linked = flg and 0x20 == 0
                     val optional = (if (flg and 0x08 != 0) 8 else 0) + (if (flg and 0x01 != 0) 4 else 0)

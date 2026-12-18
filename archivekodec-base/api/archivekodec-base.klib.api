@@ -536,6 +536,7 @@ final class io.github.yuroyami.archivekodec.security/ArchiveLimits { // io.githu
     final val rejectUnsafeNames // io.github.yuroyami.archivekodec.security/ArchiveLimits.rejectUnsafeNames|{}rejectUnsafeNames[0]
         final fun <get-rejectUnsafeNames>(): kotlin/Boolean // io.github.yuroyami.archivekodec.security/ArchiveLimits.rejectUnsafeNames.<get-rejectUnsafeNames>|<get-rejectUnsafeNames>(){}[0]
 
+    final fun checkDecoderMemory(kotlin/Long, kotlin/String) // io.github.yuroyami.archivekodec.security/ArchiveLimits.checkDecoderMemory|checkDecoderMemory(kotlin.Long;kotlin.String){}[0]
     final fun checkEntryCount(kotlin/Int) // io.github.yuroyami.archivekodec.security/ArchiveLimits.checkEntryCount|checkEntryCount(kotlin.Int){}[0]
     final fun checkOutputSize(kotlin/Long) // io.github.yuroyami.archivekodec.security/ArchiveLimits.checkOutputSize|checkOutputSize(kotlin.Long){}[0]
     final fun checkRatio(kotlin/Long, kotlin/Long) // io.github.yuroyami.archivekodec.security/ArchiveLimits.checkRatio|checkRatio(kotlin.Long;kotlin.Long){}[0]

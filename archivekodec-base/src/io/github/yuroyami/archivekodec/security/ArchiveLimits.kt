@@ -199,6 +199,20 @@ public class ArchiveLimits private constructor(builder: Builder) {
         }
     }
 
+    /**
+     * Checks the memory a decoder will hold, worked out from a header before it allocates.
+     * [what] names the decoder and the field, such as "LZ4: a 4194304 B block".
+     * @throws DecompressionBombException if [bytes] exceeds [maxDecoderMemory].
+     */
+    @Throws(ArchiveException::class)
+    public fun checkDecoderMemory(bytes: Long, what: String) {
+        if (bytes > maxDecoderMemory) {
+            throw DecompressionBombException(
+                "$what needs $bytes B, above the decoder memory limit $maxDecoderMemory B",
+            )
+        }
+    }
+
     /** @throws DecompressionBombException if an entry count exceeds [maxEntries]. */
     @Throws(ArchiveException::class)
     public fun checkEntryCount(count: Int) {

@@ -111,6 +111,8 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
             if (size > MAX_BLOCK) throw ArchiveFormatException("lzop: block of $size bytes is larger than 64 MiB", blockStart)
             val packed = u32()
             if (packed > size) throw ArchiveFormatException("lzop: compressed block is larger than its data", blockStart + 4)
+            // The compressed block and its output are held at once.
+            limits.checkDecoderMemory(size + packed, "lzop: a $size B block")
             val dataAdler = if (flags and F_ADLER32_D != 0) u32() else null
             val dataCrc = if (flags and F_CRC32_D != 0) u32() else null
             val isCompressed = packed < size

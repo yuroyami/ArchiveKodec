@@ -18,7 +18,12 @@ import kotlin.test.assertEquals
 class Rar20AudioInteropTest {
     private fun tool(vararg names: String) = names.map(::File).firstOrNull { it.canExecute() }
     private val unar = tool("/usr/bin/unar", "/usr/local/bin/unar")
-    private val sevenZip = tool("/usr/bin/7z", "/usr/bin/7zz", "/usr/bin/7za")
+    // Debian's 7zip package lists the RAR format but leaves out its decoders (they are in 7zip-rar).
+    private val sevenZip = tool("/usr/bin/7z", "/usr/bin/7zz", "/usr/bin/7za")?.takeIf { tool ->
+        val process = ProcessBuilder(tool.path, "i").redirectErrorStream(true).start()
+        val codecs = process.inputStream.readBytes().decodeToString()
+        process.waitFor() == 0 && Regex("\\bRar2\\b").containsMatchIn(codecs)
+    }
 
     private fun extract(archive: ByteArray, command: (File, File) -> List<String>): Map<String, ByteArray> {
         val dir = Files.createTempDirectory("rar20").toFile()

@@ -275,7 +275,7 @@ public class CabReader(
         }
         folderDecodes++
         if (folder.method == METHOD_LZX) {
-            lzx(folder, wanted, range)
+            lzx(folder, wanted, limits, range)
             return length
         }
         if (folder.method == METHOD_QUANTUM) {
@@ -685,7 +685,7 @@ public class CabReader(
             METHOD_LZX -> {
                 val out = ByteArray(wanted.toInt())
                 var at = 0
-                lzx(folder, wanted) { bytes, offset, length ->
+                lzx(folder, wanted, limits) { bytes, offset, length ->
                     val n = minOf(length, out.size - at)
                     bytes.copyInto(out, at, offset, offset + n)
                     at += n
@@ -735,10 +735,11 @@ public class CabReader(
     }
 
     /**
-     * Decode [folder]'s LZX stream to [sink] through the frame that reaches [wanted] bytes. One
-     * stream runs through the folder, its 32 KiB frames read a data block at a time.
+     * Decode [folder]'s LZX stream to [sink] through the frame that reaches [wanted] bytes, after
+     * declaring its window to [ArchiveLimits.maxDecoderMemory]. One stream runs through the
+     * folder, its 32 KiB frames read a data block at a time.
      */
-    private fun lzx(folder: Folder, wanted: Long, sink: ByteSink) {
+    private fun lzx(folder: Folder, wanted: Long, limits: ArchiveLimits, sink: ByteSink) {
         var i = 0
         var blockError: ArchiveException? = null
         val blocks = {
@@ -751,6 +752,9 @@ public class CabReader(
             }
         }
         try {
+            Lzx.positionSlots(folder.windowBits)
+            // The window, a frame and a frame's E8 copy, at most; a short folder holds less.
+            limits.checkDecoderMemory(Lzx.streamMemory(folder.windowBits) + 32768, "CAB: an LZX window of 2^${folder.windowBits} bytes")
             Lzx.decodeCabinet(folder.windowBits, folder.unpacked, wanted, blocks, sink)
         } catch (error: ArchiveFormatException) {
             if (error === blockError || error.message?.startsWith("LZX") != true) throw error

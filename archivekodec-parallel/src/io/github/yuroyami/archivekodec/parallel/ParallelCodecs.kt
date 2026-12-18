@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
  * [Codec.decompress] gives. Other streams are decoded on one thread.
  *
  * At most [parallelism] pieces are in work at a time, which bounds the memory beyond the
- * input and the output. On JavaScript and Wasm, [Dispatchers.Default] is one thread: the work
+ * input and the output: each piece's decoder holds up to [ArchiveLimits.maxDecoderMemory], so
+ * a call holds up to [parallelism] times that. Lower either to hold less. On JavaScript and Wasm, [Dispatchers.Default] is one thread: the work
  * is the same and the result too, without the speed.
  */
 public object ParallelCodecs {
