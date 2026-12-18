@@ -37,6 +37,24 @@ final class DataTests: XCTestCase {
         XCTAssertThrowsError(try kodec.decompress(codec: kodec.zlib, data: zeros, limits: small))
     }
 
+    /// The failures of facades.toml's fixtures, with the same kinds as the JVM and JavaScript checks.
+    func testFailuresHaveTheirKind() throws {
+        func kind(_ call: () throws -> Void) -> ArchiveErrorKind? {
+            do {
+                try call()
+            } catch {
+                return ((error as NSError).kotlinException as? ArchiveException)?.kind
+            }
+            XCTFail("expected a failure")
+            return nil
+        }
+        let small = try ArchiveLimits.companion.DEFAULT.doCopy { $0.maxUncompressedBytes = 100 }
+        let zeros = try kodec.compress(codec: kodec.gzip, data: Data(count: 5000))
+        XCTAssertEqual(kind { _ = try kodec.decompress(codec: kodec.gzip, data: zeros, limits: small) }, ArchiveErrorKind.limit)
+        XCTAssertEqual(kind { _ = try kodec.decompress(codec: kodec.gzip, data: Data([0x1f, 0x8b, 8, 0, 0])) }, ArchiveErrorKind.format)
+        XCTAssertEqual(kind { _ = try kodec.open(data: Data(count: 64)) }, ArchiveErrorKind.format)
+    }
+
     func testEmptyData() throws {
         XCTAssertEqual(kodec.data(bytes: try kodec.bytes(data: Data())), Data())
     }

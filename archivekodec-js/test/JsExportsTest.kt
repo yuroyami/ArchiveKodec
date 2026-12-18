@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
@@ -31,6 +32,22 @@ class JsExportsTest {
             }
             assertTrue(compress(name, data, 0).size > compress(name, data, 9).size, name)
         }
+    }
+
+    @Test
+    fun failuresCarryTheirKind() {
+        fun kindOf(block: () -> Unit): Any? = assertFails(block).asDynamic().kind
+        assertEquals("limit", kindOf { gunzip(gzip(ByteArray(5000)), 100.0) })
+        assertEquals("format", kindOf { open(ByteArray(64) { 0x50 }, "zip") })
+        assertEquals("format", kindOf { gunzip(byteArrayOf(0x1f, 0x8b.toByte(), 8, 0, 0)) })
+        assertEquals("unsupported", kindOf { compress("no-such-codec", hello) })
+        val locked = zip(arrayOf(ZipMember("a.txt", hello)), password = "secret")
+        assertEquals("password", kindOf { open(locked).read("a.txt") })
+        assertEquals("password", kindOf { open(locked, password = "wrong").read("a.txt") })
+        val archive = open(zip(arrayOf(ZipMember("a.txt", hello))))
+        archive.close()
+        assertEquals("closed", kindOf { archive.read("a.txt") })
+        assertEquals(null, kindOf { gunzip(gzip(hello), -1.0) })
     }
 
     @Test

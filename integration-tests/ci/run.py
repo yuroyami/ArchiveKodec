@@ -194,11 +194,13 @@ def portable():
     verify_reports(("jvm", "android"))
     script("integration-tests/web-tests/run.py")
     script("scripts/modules.py", "--check")
+    script("scripts/facades.py", "--check")
     kotlin("check", "abi", "version")
     check_readme_version()
     verify_bytecode()
     script("integration-tests/module-path/run.py")
     script("integration-tests/js-consumer/run.py")
+    script("integration-tests/npm-bundles/run.py", "--skip-build")
 
 
 def apple():

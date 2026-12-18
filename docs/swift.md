@@ -77,8 +77,11 @@ do {
     let failure = (error as NSError).kotlinException as? ArchiveException
     print(failure?.message ?? String(describing: error))
     print(failure?.entryName as Any, failure?.offset as Any)
+    if failure?.kind == ArchiveErrorKind.limit { print("over the limit") }
 }
 ```
+
+`kind` is the same in every facade; [Facades](facades.md#failures) lists the kinds.
 
 [Reading archives](reading.md#errors) lists the exception classes.
 

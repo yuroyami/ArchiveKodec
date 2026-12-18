@@ -2,6 +2,7 @@
 import * as ak from "./ArchiveKodec-KMP-archivekodec.mjs";
 import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 
 const hello = new Int8Array([104, 101, 108, 108, 111]);
 assert.deepEqual(ak.gunzip(ak.gzip(hello)), hello);
@@ -88,5 +89,36 @@ assert.deepEqual(sevenZip.entries.map((e) => [e.name, e.size, e.isEncrypted]), [
 assert.equal(sevenZip.read("in.txt").length, 3000);
 sevenZip.close();
 assert.throws(() => ak.open(new Int8Array(aesHeaders7z.buffer, aesHeaders7z.byteOffset, aesHeaders7z.length), null, "wrong"), /wrong password/);
+
+// Every JavaScript name of facades.toml is exported, and failures carry the kinds it lists.
+const facades = JSON.parse(readFileSync(new URL("./facades.json", import.meta.url), "utf8"));
+for (const name of facades.names) {
+  if (name.includes(".mjs:")) {
+    const [file, exported] = name.split(".mjs:");
+    const subpath = await import(`./${file}.mjs`);
+    assert.equal(typeof subpath[exported], "function", `facades.toml names ${name}, which the subpath does not export`);
+    continue;
+  }
+  const [owner, member] = name.split("#");
+  assert.ok(owner in ak, `facades.toml names ${owner}, which the module does not export`);
+  if (member) {
+    const described = Object.getOwnPropertyDescriptor(ak[owner].prototype, member);
+    assert.ok(described, `facades.toml names ${name}, which ${owner} lacks`);
+  }
+}
+const kindOf = (call) => {
+  try {
+    call();
+  } catch (error) {
+    return error.kind;
+  }
+  assert.fail("expected a failure");
+};
+assert.equal(kindOf(() => ak.gunzip(ak.gzip(new Int8Array(5000)), 100)), "limit");
+assert.equal(kindOf(() => ak.open(new Int8Array(64).fill(0x50), "zip")), "format");
+assert.equal(kindOf(() => ak.compress("no-such-codec", hello)), "unsupported");
+assert.equal(kindOf(() => ak.open(ak.zip([new ak.ZipMember("a", hello)], "pw")).read("a")), "password");
+assert.equal(kindOf(() => ak.gunzip(ak.gzip(hello), -1)), undefined);
+for (const kind of ["limit", "format", "unsupported", "password"]) assert.ok(facades.kinds.includes(kind), kind);
 
 console.log("plain.mjs: ok");

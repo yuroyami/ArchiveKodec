@@ -55,20 +55,27 @@ TEST_ARTIFACTS = (
     "org/junit/platform/junit-platform-engine", "org/opentest4j/opentest4j", "org/apiguardian/apiguardian-api",
 )
 
-# id: (module, classes to mutate, tests to run). The tests are the umbrella's, by package.
+# id: (module, classes to mutate, tests to run). The umbrella's tests are named after their
+# codec, whatever package they sit in, so tests are chosen by name; the corpus round trips and
+# the decoder memory checks cover every codec.
+def _tests(*names):
+    return [f"{PACKAGE}.*{name}*" for name in (*names, "CorpusSlice", "DecoderMemory")]
+
+
 TARGETS = {
     "deflate": ("archivekodec-flate", [f"{PACKAGE}.codec.deflate.*", f"{PACKAGE}.wrapper.*"],
-                [f"{PACKAGE}.codec.deflate.*", f"{PACKAGE}.wrapper.*"]),
-    "zstd": ("archivekodec-zstd", [f"{PACKAGE}.codec.zstd.*"], [f"{PACKAGE}.codec.zstd.*"]),
-    "lzma": ("archivekodec-lzma", [f"{PACKAGE}.codec.lzma.*"], [f"{PACKAGE}.codec.lzma.*", f"{PACKAGE}.codec.xz.*"]),
-    "bzip2": ("archivekodec-bzip2", [f"{PACKAGE}.codec.bzip2.*"], [f"{PACKAGE}.codec.bzip2.*"]),
-    "brotli": ("archivekodec-brotli", [f"{PACKAGE}.codec.brotli.*"], [f"{PACKAGE}.codec.brotli.*"]),
+                _tests("Deflate", "Inflate", "Gzip", "Zlib")),
+    "zstd": ("archivekodec-zstd", [f"{PACKAGE}.codec.zstd.*"], _tests("Zstd")),
+    "lzma": ("archivekodec-lzma", [f"{PACKAGE}.codec.lzma.*"], _tests("Lzma", "Xz", "Lzip", "Bcj")),
+    "bzip2": ("archivekodec-bzip2", [f"{PACKAGE}.codec.bzip2.*"], _tests("Bzip2")),
+    "brotli": ("archivekodec-brotli", [f"{PACKAGE}.codec.brotli.*"], _tests("Brotli")),
     "fast": ("archivekodec-fast", [f"{PACKAGE}.codec.{p}.*" for p in ("fast", "lz4", "lzo", "snappy")],
-             [f"{PACKAGE}.codec.{p}.*" for p in ("fast", "lz4", "lzo", "snappy")]),
-    "ppmd": ("archivekodec-ppmd", [f"{PACKAGE}.codec.ppmd.*"], [f"{PACKAGE}.codec.ppmd.*"]),
-    "lzfse": ("archivekodec-lzfse", [f"{PACKAGE}.codec.lzfse.*"], [f"{PACKAGE}.codec.lzfse.*"]),
+             _tests("Lz4", "Snappy", "Lzo", "Fast")),
+    "ppmd": ("archivekodec-ppmd", [f"{PACKAGE}.codec.ppmd.*"], _tests("Ppmd")),
+    "lzfse": ("archivekodec-lzfse", [f"{PACKAGE}.codec.lzfse.*"], _tests("Lzfse", "Lzvn")),
     # The limit checks and path guards every reader relies on.
-    "limits": ("archivekodec-base", [f"{PACKAGE}.security.*"], [f"{PACKAGE}.security.*", f"{PACKAGE}.archive.*Limit*"]),
+    "limits": ("archivekodec-base", [f"{PACKAGE}.security.*"],
+               [f"{PACKAGE}.security.*", f"{PACKAGE}.*Limit*", f"{PACKAGE}.*Bomb*", f"{PACKAGE}.*Budget*"]),
 }
 # Test classes share their packages with the code; they are never mutated.
 EXCLUDED = "*Test,*Test$*,*Tests,*Tests$*"

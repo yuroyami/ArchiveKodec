@@ -5,7 +5,10 @@
 # packages and dependencies from here. A module without a `dir` still lives in the umbrella.
 #
 # Packages are relative to io.github.yuroyami.archivekodec; a package not listed belongs to its
-# closest listed parent. `depends` names the modules a module may use directly.
+# closest listed parent. `depends` names the modules a module may use directly. `npm` names the
+# subpaths of the npm package (`archivekodec/<name>`) that import only this module; each has a
+# facade file archivekodec-js/src/subpaths/<name>.kt (7z: sevenzip.kt), and scripts/js_package.py
+# writes its entry and its line of `exports`.
 
 [umbrella]
 packages = [""]
@@ -25,6 +28,7 @@ jvm = "io.github.yuroyami.archivekodec.flate"
 description = "DEFLATE, Deflate64, gzip and zlib for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.deflate", "wrapper"]
+npm = ["gzip", "zlib", "deflate"]
 
 [archive-api]
 dir = "archivekodec-archive-api"
@@ -42,6 +46,7 @@ jvm = "io.github.yuroyami.archivekodec.unix"
 description = "TAR, ar and cpio for ArchiveKodec: readers, streaming readers and writers. kotlin-stdlib only."
 depends = ["archive-api"]
 packages = ["archive.tar", "archive.cpio", "archive.ar"]
+npm = ["tar"]
 
 [document]
 dir = "archivekodec-document"
@@ -59,6 +64,7 @@ jvm = "io.github.yuroyami.archivekodec.brotli"
 description = "Brotli (RFC 7932) for ArchiveKodec: whole-array and streaming decode, and encode at qualities 0 and 1. kotlin-stdlib only."
 depends = ["base", "flate"]
 packages = ["codec.brotli"]
+npm = ["brotli"]
 
 # Brotli qualities 2 to 11, kept apart so the decoder alone stays small.
 [brotli-encoder]
@@ -76,6 +82,7 @@ jvm = "io.github.yuroyami.archivekodec.zstd"
 description = "Zstandard (RFC 8878) for ArchiveKodec: whole-array and streaming encode and decode, concatenated and skippable frames. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.zstd"]
+npm = ["zstd"]
 
 [bzip2]
 dir = "archivekodec-bzip2"
@@ -84,6 +91,7 @@ jvm = "io.github.yuroyami.archivekodec.bzip2"
 description = "bzip2 for ArchiveKodec: whole-array and streaming encode and decode, multi-stream files included. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.bzip2"]
+npm = ["bzip2"]
 
 [ppmd]
 dir = "archivekodec-ppmd"
@@ -100,6 +108,7 @@ jvm = "io.github.yuroyami.archivekodec.lzma"
 description = "LZMA, LZMA2, xz, lzip and the BCJ and delta filters for ArchiveKodec: whole-array and streaming encode and decode. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.lzma"]
+npm = ["lzma", "xz"]
 
 [fast]
 dir = "archivekodec-fast"
@@ -108,6 +117,7 @@ jvm = "io.github.yuroyami.archivekodec.fast"
 description = "The fast codecs for ArchiveKodec: LZ4 (block and frame), Snappy (raw and framed) and LZO1X, raw or in the lzop container, at lzop's levels 1 to 9. kotlin-stdlib only."
 depends = ["base"]
 packages = ["codec.fast", "codec.lz4", "codec.snappy", "codec.lzo"]
+npm = ["lz4", "snappy"]
 
 [lzfse]
 dir = "archivekodec-lzfse"
@@ -132,6 +142,7 @@ jvm = "io.github.yuroyami.archivekodec.zip"
 description = "ZIP for ArchiveKodec: the reader, the forward stream reader and the writers, ZIP64, ZipCrypto and WinZip AES. kotlin-stdlib only."
 depends = ["archive-api", "flate", "crypto-builtin"]
 packages = ["archive.zip"]
+npm = ["zip"]
 
 [sevenzip]
 dir = "archivekodec-sevenzip"
@@ -140,6 +151,7 @@ jvm = "io.github.yuroyami.archivekodec.sevenzip"
 description = "The 7z reader and writer for ArchiveKodec: solid folders, LZMA and LZMA2 with the branch, delta and BCJ2 filters, other coders through a codec registry, and AES-256. kotlin-stdlib only."
 depends = ["archive-api", "lzma", "crypto-builtin"]
 packages = ["archive.sevenzip"]
+npm = ["7z"]
 
 # RAR 2.9 blocks may be PPMd var.H; encrypted members use the built-in AES.
 [rar]

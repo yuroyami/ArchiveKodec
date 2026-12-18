@@ -62,6 +62,10 @@ def main():
         shutil.copytree(LIBRARY, work)
         for name in ("plain.mjs", "typed.mts", "tsconfig.json"):
             shutil.copy(HERE / name, work / name)
+        # The JavaScript names of facades.toml, which plain.mjs checks the module exports.
+        facades = subprocess.run([sys.executable, ROOT / "scripts/facades.py", "--js-json"], check=True,
+                                 capture_output=True, text=True).stdout
+        (work / "facades.json").write_text(facades)
         run(executable, "plain.mjs", cwd=work)
         run(executable, TSC, "-p", "tsconfig.json", cwd=work)
         run(executable, "typed.mjs", cwd=work)

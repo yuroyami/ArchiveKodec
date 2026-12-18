@@ -11,6 +11,7 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4BlockSize
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Options
+import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.test.Test
@@ -47,6 +48,25 @@ class DecoderMemoryTest {
             refused("$size") { streamed(Codecs.LZ4, frame, limit(memory - 1)) }
             assertContentEquals(text, streamed(Codecs.LZ4, frame, limit(memory)), "$size")
         }
+    }
+
+    @Test
+    fun bzip2DeclaresItsBlockTable() {
+        val stream = Codecs.BZIP2.compress(text)
+        val memory = 4L * (stream[3] - '0'.code.toByte()) * 100_000
+        refused("bzip2") { Codecs.BZIP2.decompress(stream, limit(memory - 1)) }
+        assertContentEquals(text, Codecs.BZIP2.decompress(stream, limit(memory)))
+    }
+
+    @Test
+    fun lzfseDeclaresItsTables() {
+        val stream = Lzfse.compress(text)
+        // The decoder's need is internal to its module; the refusal names it.
+        val needed = assertFailsWith<DecompressionBombException> { Lzfse.decompress(stream, limit(1)) }
+            .message.orEmpty().let { Regex("""needs (\d+) B""").find(it)?.groupValues?.get(1)?.toLong() }
+        assertTrue(needed != null && needed > 1, "the refusal names the memory it needs")
+        refused("lzfse") { Lzfse.decompress(stream, limit(needed - 1)) }
+        assertContentEquals(text, Lzfse.decompress(stream, limit(needed)))
     }
 
     @Test

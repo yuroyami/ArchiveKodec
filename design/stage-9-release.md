@@ -106,3 +106,29 @@ result in the release checklist.
 6. **Install checks** (M): the release-candidate workflow (D6), run against a `1.0.0-rc1`.
 7. **Consumer checks** (S): D7, by the owner or in those repositories.
 8. **Release 1.0**: owner's go, after Stages 0 to 8 are closed on their evidence.
+
+## Progress
+
+- **Step 1** (this branch): `ArchiveKodecSpi` and `SpiVersion` in `archivekodec-base`,
+  `ArchiveKodecImplementationApi`, each registrar's version check, `docs/api-stability.md`.
+- **Step 2** (this branch): `facades.toml` and `scripts/facades.py`, which renders
+  `docs/facades.md` and checks it in the portable CI lane. `ArchiveException.kind`
+  (`ArchiveErrorKind`) is the one mapping of failures; the JavaScript exports copy it onto the
+  thrown `Error` as a lower-case string. The parity checks: `FacadeParityTest` (JVM: every
+  `jvm` member resolves, the kinds match the enum, the fixtures fail with the same kinds),
+  `JsExportsTest` and the npm consumer (every `js` name is exported, the same fixtures), and
+  `DataTests.testFailuresHaveTheirKind` in the Swift package, which needs a Mac to run.
+  Swift uses the exported Kotlin enum rather than a separate `ArchiveKodecError`, so the kinds
+  cannot drift. Gaps the table records: JavaScript has no streaming, `readEach` or folder
+  extraction; `extractTo` is a suspending Kotlin call.
+- **Step 3** (this branch): the subpaths are the `npm` names in `modules.toml`, each with a
+  facade file in `archivekodec-js/src/subpaths` (package `js.subpath.<name>`: an exported
+  package named like a root function clashes with it). Kotlin/JS already writes one ES module
+  per source file, so `scripts/js_package.py` only writes each subpath's entry and its line of
+  `exports`, and makes each per-file `.d.mts` stand alone (imports of `Archive`, `Entry` and
+  `ZipMember`, and `export {}` so the helper types stay private). `npm-bundles/run.py`, in the
+  portable lane: with esbuild 0.25.0 and Rollup 4.30.1, `archivekodec/zlib` alone is 527 and
+  570 KiB against 3,871 and 4,169 KiB for the root, holds no `ZIP: ` or `zstd: ` string, and
+  `zlib` with `zstd` has one Kotlin runtime. `SubpathsTest` (Kotlin/JS) and the npm consumer
+  check each subpath.
+- **Step 5** (part): `docs/modules.md`, `docs/threads.md` and `docs/migrating.md`.

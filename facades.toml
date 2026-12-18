@@ -1,0 +1,218 @@
+# Every operation of the library and its name in each facade. scripts/facades.py renders this
+# into docs/facades.md and checks the page is current; the parity tests read it too:
+#   - FacadeParityTest (JVM) resolves each `jvm` member by reflection, as Java sees it;
+#   - integration-tests/js-consumer checks each `js` export exists in the npm module;
+#   - the Swift package tests call the `swift` names (a Mac is needed to run them).
+# An empty name means the facade does not offer the operation; `note` says why.
+#
+# `jvm` is "class#member" with the class fully qualified. `js` is an export name of the root
+# module, "Class#member" for a member of an exported class, or "name (archivekodec/<subpath>)" for
+# an export of a subpath.
+
+[[operation]]
+id = "compress"
+what = "Compress bytes with one codec"
+kotlin = "ArchiveKodec.gzip.compress(data)"
+java = "ArchiveKodec.getGzip().compress(data)"
+jvm = "io.github.yuroyami.archivekodec.codec.Encoder#compress"
+js = "compress"
+swift = "kodec.compress(codec: kodec.gzip, data: data)"
+
+[[operation]]
+id = "decompress"
+what = "Decompress bytes with one codec, within limits"
+kotlin = "ArchiveKodec.gzip.decompress(data, limits)"
+java = "ArchiveKodec.getGzip().decompress(data, limits)"
+jvm = "io.github.yuroyami.archivekodec.codec.Decoder#decompress"
+js = "decompress"
+swift = "kodec.decompress(codec: kodec.gzip, data: data, limits: limits)"
+
+[[operation]]
+id = "decompress-any"
+what = "Decompress bytes, detecting the codec"
+kotlin = "ArchiveKodec.decompress(data, limits)"
+java = "ArchiveKodec.decompress(data, limits)"
+jvm = "io.github.yuroyami.archivekodec.ArchiveKodec#decompress"
+js = "decompressAny"
+swift = "kodec.decompress(data: data, limits: limits)"
+
+[[operation]]
+id = "codec-by-name"
+what = "Look up a codec by name"
+kotlin = "ArchiveKodec.codec(\"zstd\")"
+java = "ArchiveKodec.codec(\"zstd\")"
+jvm = "io.github.yuroyami.archivekodec.ArchiveKodec#codec"
+js = "codecs"
+swift = "kodec.codec(name: \"zstd\")"
+note = "JavaScript names the codec in each call instead, and `codecs()` lists the names."
+
+[[operation]]
+id = "stream-encode"
+what = "Compress a stream piece by piece"
+kotlin = "codec.encoder(sink)"
+java = "codec.encoder(sink)"
+jvm = "io.github.yuroyami.archivekodec.codec.Encoder#encoder"
+js = ""
+swift = "codec.encoder(sink: sink)"
+note = "JavaScript takes whole arrays; stream with the Kotlin API from Kotlin/JS."
+
+[[operation]]
+id = "stream-decode"
+what = "Decompress a stream piece by piece"
+kotlin = "codec.decompress(source, sink, limits)"
+java = "codec.decompress(source, sink, limits)"
+jvm = "io.github.yuroyami.archivekodec.codec.Decoder#decompress"
+js = ""
+swift = "codec.decompress(source: source, sink: sink, limits: limits)"
+note = "JavaScript takes whole arrays; stream with the Kotlin API from Kotlin/JS."
+
+[[operation]]
+id = "sniff"
+what = "Detect the format from the first bytes"
+kotlin = "ArchiveKodec.sniff(header)"
+java = "ArchiveKodec.sniff(header)"
+jvm = "io.github.yuroyami.archivekodec.ArchiveKodec#sniff"
+js = "sniff"
+swift = "kodec.sniff(header: header)"
+
+[[operation]]
+id = "open"
+what = "Open an archive held in memory"
+kotlin = "ArchiveKodec.open(bytes, limits)"
+java = "ArchiveKodec.open(bytes, limits)"
+jvm = "io.github.yuroyami.archivekodec.ArchiveKodec#open"
+js = "open"
+swift = "kodec.open(data: data, limits: limits)"
+
+[[operation]]
+id = "open-options"
+what = "Open with a format, a password and limits"
+kotlin = "ArchiveKodec.open(bytes, format, ArchiveOpenOptions { ... })"
+java = "ArchiveKodec.open(bytes, format, options)"
+jvm = "io.github.yuroyami.archivekodec.ArchiveKodec#open"
+js = "open"
+swift = "kodec.open(data: data, format: format, options: options)"
+
+[[operation]]
+id = "list"
+what = "List the entries"
+kotlin = "reader.entries()"
+java = "reader.entries()"
+jvm = "io.github.yuroyami.archivekodec.archive.ArchiveReader#entries"
+js = "Archive#entries"
+swift = "reader.entries()"
+
+[[operation]]
+id = "read-entry"
+what = "Read one entry's contents"
+kotlin = "reader.read(entry)"
+java = "reader.read(entry)"
+jvm = "io.github.yuroyami.archivekodec.archive.ArchiveReader#read"
+js = "Archive#read"
+swift = "kodec.read(reader: reader, entry: entry)"
+
+[[operation]]
+id = "read-entry-at"
+what = "Read an entry whose name repeats"
+kotlin = "reader.read(reader.entries()[i])"
+java = "reader.read(reader.entries().get(i))"
+jvm = "io.github.yuroyami.archivekodec.archive.ArchiveReader#read"
+js = "Archive#readAt"
+swift = "kodec.read(reader: reader, entry: entries[i])"
+
+[[operation]]
+id = "read-each"
+what = "Read many entries in one pass"
+kotlin = "reader.readEach(entries, sinks)"
+java = "reader.readEach(entries, sinks)"
+jvm = "io.github.yuroyami.archivekodec.archive.ArchiveReader#readEach"
+js = ""
+swift = "reader.readEach(entries: entries, sinks: sinks)"
+note = "JavaScript reads one member at a time."
+
+[[operation]]
+id = "close"
+what = "Close an archive"
+kotlin = "reader.close()"
+java = "reader.close()"
+jvm = "io.github.yuroyami.archivekodec.archive.ArchiveReader#close"
+js = "Archive#close"
+swift = "reader.close()"
+
+[[operation]]
+id = "extract"
+what = "Extract into a folder safely"
+kotlin = "reader.extractTo(directory, options)"
+java = ""
+jvm = ""
+js = ""
+swift = ""
+note = "A suspending call in archivekodec-io; Java and Swift call it through a coroutine scope of their own, and JavaScript has no file system in the browser."
+
+[[operation]]
+id = "write-zip"
+what = "Write a ZIP archive"
+kotlin = "ZipWriter.writeEntries(entries, options)"
+java = "ZipWriter.writeEntries(entries, options)"
+jvm = "io.github.yuroyami.archivekodec.archive.zip.ZipWriter#writeEntries"
+js = "zip"
+swift = "ZipWriter.shared.writeEntries(entries: entries, options: options)"
+
+[[operation]]
+id = "write-zip-encrypted"
+what = "Write a ZIP archive with WinZip AES"
+kotlin = "ZipWriter.write(files, ZipEncryption(password, 256))"
+java = "ZipWriter.write(files, new ZipEncryption(password, 256))"
+jvm = "io.github.yuroyami.archivekodec.archive.zip.ZipWriter#write"
+js = "zip"
+swift = "ZipWriter.shared.write(files: files, encryption: encryption)"
+
+[[operation]]
+id = "write-tar"
+what = "Write a TAR archive"
+kotlin = "TarWriter.writeEntries(entries, options)"
+java = "TarWriter.writeEntries(entries, options)"
+jvm = "io.github.yuroyami.archivekodec.archive.tar.TarWriter#writeEntries"
+js = "write (archivekodec/tar)"
+swift = "TarWriter.shared.writeEntries(entries: entries, options: options)"
+
+[[operation]]
+id = "write-7z"
+what = "Write a 7z archive"
+kotlin = "SevenZipWriter.writeEntries(entries, options, sevenZip)"
+java = "SevenZipWriter.writeEntries(entries, options, sevenZip)"
+jvm = "io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter#writeEntries"
+js = "write (archivekodec/7z)"
+swift = "SevenZipWriter.shared.writeEntries(entries: entries, options: options, sevenZip: sevenZip)"
+
+[[operation]]
+id = "limits"
+what = "Bound the work an input may cause"
+kotlin = "ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = n }"
+java = "new ArchiveLimits.Builder() ... .build()"
+jvm = "io.github.yuroyami.archivekodec.security.ArchiveLimits$Builder#build"
+js = "decompress"
+swift = "ArchiveLimits.companion.DEFAULT.doCopy { $0.maxUncompressedBytes = n }"
+note = "JavaScript takes the output cap as `maxBytes` on each call; the other limits stay at their defaults."
+
+[[operation]]
+id = "error-kind"
+what = "Tell failures apart"
+kotlin = "(e as ArchiveException).kind"
+java = "e.getKind()"
+jvm = "io.github.yuroyami.archivekodec.base.ArchiveException#getKind"
+js = "error.kind"
+swift = "((error as NSError).kotlinException as? ArchiveException)?.kind"
+
+# The kinds, the same in every facade. JavaScript spells each in lower case.
+[kinds]
+format = "Malformed, truncated or inconsistent data"
+unsupported = "A format, method or operation that is not implemented"
+limit = "A limit of ArchiveLimits was reached"
+size = "A result too large for one array"
+password = "A password is missing or wrong"
+authentication = "Encrypted data failed its authentication"
+path = "An unsafe or unportable entry name"
+io = "The source or sink failed"
+closed = "The reader was used after it was closed"
+other = "Any other failure of the library"

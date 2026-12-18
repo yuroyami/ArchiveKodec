@@ -1,5 +1,7 @@
 // TypeScript against the generated declarations, compiled with --strict and then run.
 import { Archive, Entry, ZipMember, gunzip, gzip, open, zip } from "./ArchiveKodec-KMP-archivekodec.mjs";
+import * as zstd from "./zstd.mjs";
+import * as tar from "./tar.mjs";
 
 const hello: Int8Array = new Int8Array([104, 101, 108, 108, 111]);
 const packed: Int8Array = gzip(hello, 9);
@@ -31,5 +33,14 @@ export function rejected(): void {
     // @ts-expect-error: the key size is a number of bits, not a string.
     zip([], "secret", "256");
 }
+
+// The subpaths, typed: archivekodec/zstd and archivekodec/tar.
+const sample: Int8Array = new Int8Array(400).fill(3);
+const zstdRound: Int8Array = zstd.decompress(zstd.compress(sample), 400);
+if (zstdRound.length !== 400) throw new Error("zstd round trip failed");
+const tarred: Int8Array = tar.write([new tar.ZipMember("t.bin", sample)]);
+const untarred: tar.Archive = tar.open(tarred);
+if (untarred.entries.map((e: tar.Entry) => e.name).join() !== "t.bin") throw new Error("tar listing failed");
+untarred.close();
 
 console.log("typed.mts: ok");

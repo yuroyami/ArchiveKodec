@@ -14,6 +14,25 @@ open annotation class io.github.yuroyami.archivekodec.spi/ArchiveKodecSpi : kotl
     constructor <init>() // io.github.yuroyami.archivekodec.spi/ArchiveKodecSpi.<init>|<init>(){}[0]
 }
 
+final enum class io.github.yuroyami.archivekodec.base/ArchiveErrorKind : kotlin/Enum<io.github.yuroyami.archivekodec.base/ArchiveErrorKind> { // io.github.yuroyami.archivekodec.base/ArchiveErrorKind|null[0]
+    enum entry AUTHENTICATION // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.AUTHENTICATION|null[0]
+    enum entry CLOSED // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.CLOSED|null[0]
+    enum entry FORMAT // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.FORMAT|null[0]
+    enum entry IO // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.IO|null[0]
+    enum entry LIMIT // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.LIMIT|null[0]
+    enum entry OTHER // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.OTHER|null[0]
+    enum entry PASSWORD // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.PASSWORD|null[0]
+    enum entry PATH // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.PATH|null[0]
+    enum entry SIZE // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.SIZE|null[0]
+    enum entry UNSUPPORTED // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.UNSUPPORTED|null[0]
+
+    final val entries // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.base/ArchiveErrorKind> // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.base/ArchiveErrorKind // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.base/ArchiveErrorKind> // io.github.yuroyami.archivekodec.base/ArchiveErrorKind.values|values#static(){}[0]
+}
+
 abstract fun interface io.github.yuroyami.archivekodec.codec/ByteSink { // io.github.yuroyami.archivekodec.codec/ByteSink|null[0]
     abstract fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec/ByteSink.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
@@ -671,6 +690,8 @@ open class io.github.yuroyami.archivekodec.base/ArchiveException : kotlin/Except
         final fun <get-entryName>(): kotlin/String? // io.github.yuroyami.archivekodec.base/ArchiveException.entryName.<get-entryName>|<get-entryName>(){}[0]
     final val offset // io.github.yuroyami.archivekodec.base/ArchiveException.offset|{}offset[0]
         final fun <get-offset>(): kotlin/Long? // io.github.yuroyami.archivekodec.base/ArchiveException.offset.<get-offset>|<get-offset>(){}[0]
+    open val kind // io.github.yuroyami.archivekodec.base/ArchiveException.kind|{}kind[0]
+        open fun <get-kind>(): io.github.yuroyami.archivekodec.base/ArchiveErrorKind // io.github.yuroyami.archivekodec.base/ArchiveException.kind.<get-kind>|<get-kind>(){}[0]
 
     open fun toString(): kotlin/String // io.github.yuroyami.archivekodec.base/ArchiveException.toString|toString(){}[0]
 }

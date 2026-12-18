@@ -81,6 +81,8 @@ extra:
 nav:
   - Home: index.md
   - Guides:
+      - Choosing modules: modules.md
+      - Coming from another library: migrating.md
       - Compression: compression.md
       - Reading archives: reading.md
       - Entry names and Zip-Slip: entry-names.md
@@ -88,10 +90,12 @@ nav:
       - Writing archives: writing.md
       - Files and extraction: files.md
       - Custom codecs and formats: extending.md
+      - Threads and ownership: threads.md
   - Other languages:
       - Java: java.md
       - Swift: swift.md
       - JavaScript and TypeScript: javascript.md
+      - The four facades side by side: facades.md
   - Reference:
       - Format support: formats.md
       - Compliance matrix: compliance.md

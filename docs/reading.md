@@ -245,18 +245,22 @@ Every failure that the input data causes is an `ArchiveException`. Its `offset` 
 The exception types are in the `io.github.yuroyami.archivekodec.base` package.
 An entry read reports offsets in the archive, not in the entry.
 
-| Exception | Cause |
-| --- | --- |
-| `ArchiveFormatException` | Damaged or inconsistent data, or a failed checksum |
-| `ArchiveUnsupportedException` | A valid feature that ArchiveKodec does not read |
-| `DecompressionBombException` | A violated [limit](limits.md) |
-| `ArchivePathException` | An unsafe entry name |
-| `ArchivePasswordException` | A missing or wrong password |
-| `ArchiveAuthenticationException` | A WinZip AES entry whose authentication tag does not match |
-| `InflateException` | Damaged DEFLATE data |
-| `ArchiveSizeException` | A result that cannot fit one `ByteArray` |
-| `ArchiveIOException` | A failure of the source |
-| `ArchiveClosedException` | A call on a closed reader |
+| Exception | `kind` | Cause |
+| --- | --- | --- |
+| `ArchiveFormatException` | `FORMAT` | Damaged or inconsistent data, or a failed checksum |
+| `InflateException` | `FORMAT` | Damaged DEFLATE data |
+| `ArchiveUnsupportedException` | `UNSUPPORTED` | A valid feature that ArchiveKodec does not read |
+| `DecompressionBombException` | `LIMIT` | A violated [limit](limits.md) |
+| `ArchiveSizeException` | `SIZE` | A result that cannot fit one `ByteArray` |
+| `ArchivePasswordException` | `PASSWORD` | A missing or wrong password |
+| `ArchiveAuthenticationException` | `AUTHENTICATION` | A WinZip AES entry whose authentication tag does not match |
+| `ArchivePathException` | `PATH` | An unsafe entry name |
+| `ArchiveIOException` | `IO` | A failure of the source |
+| `ArchiveClosedException` | `CLOSED` | A call on a closed reader |
+
+`kind` (an `ArchiveErrorKind`) tells the failures apart without naming the classes, and is the
+same in Java (`getKind()`), JavaScript (`error.kind`, in lower case) and Swift; see
+[Facades](facades.md#failures).
 
 A wrong argument, such as a negative slice, throws `IllegalArgumentException`. A custom
 `RandomAccessSource` or `Codec` must report its expected failures as `ArchiveException`

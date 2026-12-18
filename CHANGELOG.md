@@ -12,6 +12,17 @@
 - Added: `SpiVersion`. Each built-in registrar (`FlateCodecs.register` and the others) checks
   that its module was built for the same SPI version as `archivekodec-base`, and fails naming
   both, instead of failing later with a missing method.
+- Added: `ArchiveException.kind`, an `ArchiveErrorKind` (format, unsupported, limit, size,
+  password, authentication, path, I/O, closed, other) that tells failures apart the same way
+  in every facade. JavaScript errors thrown by the npm module carry it as a lower-case `kind`.
+  `docs/facades.md`, generated from `facades.toml`, lists every operation's name in Kotlin,
+  Java, JavaScript and Swift.
+- Added: npm subpaths. `archivekodec/gzip`, `/zlib`, `/deflate`, `/zstd`, `/brotli`, `/bzip2`,
+  `/xz`, `/lzma`, `/lz4`, `/snappy`, `/zip`, `/tar` and `/7z` each import only their module, so
+  a bundle with `archivekodec/zlib` alone is about a seventh of one with the root. The package
+  is now `"type": "module"` with an `exports` map; the root import is unchanged.
+- Docs: new pages on choosing modules, threads and ownership, and moving from java.util.zip,
+  Commons Compress, pako, fflate, JSZip or ZIPFoundation.
 - Added: `extractTo(directory, options)` in `archivekodec-io` writes entries into a folder,
   creating files exclusively and never following a link below it (`openat` and `O_NOFOLLOW` on
   Apple, Linux and Android native, `java.nio.file` on the JVM and Android 8+, `CREATE_NEW` on

@@ -2,7 +2,9 @@
 
 The Kotlin/JS build is also an ES module for plain JavaScript and TypeScript, with a generated
 `.d.mts`. It exports a small surface of types that JavaScript has: bytes are `Int8Array`
-(Kotlin's `ByteArray`), sizes are numbers, and a failure throws an `Error` with a message. The
+(Kotlin's `ByteArray`), sizes are numbers, and a failure throws an `Error` with a message and,
+for a failure of the data, a `kind` such as `"format"`, `"limit"` or `"password"`
+([the list](facades.md#failures)). The
 Kotlin API is not exported as it is, because Kotlin collections, `Long` and interface default
 arguments have no JavaScript form.
 
@@ -64,6 +66,36 @@ numbers, so JavaScript callers use the JS build.
 
 `python3 integration-tests/js-consumer/run.py` runs a plain JavaScript file and a `--strict`
 TypeScript file against the built module.
+
+## Subpaths
+
+The root module (`archivekodec`) pulls in every format. An app that needs one codec or one
+archive format imports its subpath instead, and a bundler then includes only that module's
+code and one shared Kotlin runtime:
+
+```js
+import { compress, decompress } from "archivekodec/zstd";
+import * as zip from "archivekodec/zip";
+
+const packed = compress(data);
+const archive = zip.open(bytes, null, 64 * 1024 * 1024);
+```
+
+| Subpath | Exports |
+| --- | --- |
+| `archivekodec/gzip`, `/zlib`, `/deflate` | `compress(data, level?)`, `decompress(data, maxBytes?)` |
+| `archivekodec/zstd`, `/brotli`, `/bzip2`, `/xz`, `/lzma`, `/lz4`, `/snappy` | `compress(data)`, `decompress(data, maxBytes?)` (`/snappy` is the framed format) |
+| `archivekodec/zip` | `open(data, password?, maxBytes?)`, `write(members, password?, keyBits?)`, `Archive`, `Entry`, `ZipMember` |
+| `archivekodec/7z` | `open(data, password?, maxBytes?)`, `write(members)` (solid LZMA2), `Archive`, `Entry`, `ZipMember` |
+| `archivekodec/tar` | `open(data, maxBytes?)`, `write(members)`, `Archive`, `Entry`, `ZipMember` |
+
+The archive subpaths read the methods their module holds: ZIP's STORE, DEFLATE and Deflate64,
+and 7z's LZMA, LZMA2, BCJ filters and Delta. A ZIP with zstd members, or a 7z with PPMd, needs
+the root `open`. A `.tar.gz` is a gzip member: decompress it with `archivekodec/gzip` first.
+
+Bundled with esbuild, `archivekodec/zlib` alone is about a seventh of the root module, and
+`integration-tests/npm-bundles/run.py` checks in CI that it holds no ZIP or zstd code and that
+two subpaths share one runtime.
 
 ## Node's zlib from Kotlin/JS
 

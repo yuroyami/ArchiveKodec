@@ -13,7 +13,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
  * header, output-size and CRC validation; it cannot bound a custom engine that
  * ignores the decoding limits.
  *
- * A codec is a [Decoder] and an [Encoder] for the same [id].
+ * A codec is a [Decoder] and an [Encoder] for the same [id]. The built-in codecs hold no
+ * state, so threads may share them; each call keeps its own.
  *
  * Calling a codec is stable. Implementing one requires opting in to
  * [ArchiveKodecImplementationApi], because members may be added to this interface.
