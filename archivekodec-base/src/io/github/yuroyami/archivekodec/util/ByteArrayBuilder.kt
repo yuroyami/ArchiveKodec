@@ -102,6 +102,22 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
         len = end
     }
 
+    /**
+     * The storage, with room for [extra] bytes past [size], for a decoder that writes in place
+     * and then calls [setSize]. A later call that grows the builder replaces the storage with
+     * a larger copy of all of it, bytes past [size] included.
+     */
+    public fun storage(extra: Int): ByteArray {
+        ensure(extra)
+        return buf
+    }
+
+    /** Set how many bytes of [storage] are written; at most its size. */
+    public fun setSize(size: Int) {
+        require(size in 0..buf.size)
+        len = size
+    }
+
     /** Inspect written bytes without copying; [calculate] must not retain or modify storage. */
     public fun checksum(calculate: (ByteArray, Int) -> Long): Long = calculate(buf, len)
 }

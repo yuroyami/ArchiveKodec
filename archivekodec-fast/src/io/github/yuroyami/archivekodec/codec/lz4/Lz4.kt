@@ -18,6 +18,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.le64
 import io.github.yuroyami.archivekodec.util.le16
 import io.github.yuroyami.archivekodec.util.le32
+import io.github.yuroyami.archivekodec.util.byteArrayCapacity
 import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readI64Le
 import io.github.yuroyami.archivekodec.util.readU16Le
@@ -99,10 +100,15 @@ public object Lz4 {
         var s = sOff
         var hasMatch = false
         val historySize = if (linkedBlocks) minOf(frameOutputBase, HISTORY_WINDOW) else 0
-        fun ensure(n: Int) {
-            val required = (out.size - outputBase).toLong() + n
+        // The block is written in place into the builder's storage, from outputBase to o, and
+        // committed with setSize when it ends; room grows only when a sequence needs it.
+        var buf = out.storage(0)
+        var o = outputBase
+        // Takes the positions as arguments: a local function that captured the vars would box them.
+        fun ensure(n: Int, written: Int, at: Int) {
+            val required = (written - outputBase).toLong() + n
             if (required > blockMaximum) {
-                throw ArchiveFormatException("lz4: decoded block exceeds maximum $blockMaximum", s.toLong())
+                throw ArchiveFormatException("lz4: decoded block exceeds maximum $blockMaximum", at.toLong())
             }
             checkContentSize(frameOutputBase.toLong() + required, declaredSize, sizeOffset)
             limits.checkOutputSize(outputBase.toLong() + required)
@@ -132,16 +138,21 @@ public object Lz4 {
             if (litLen == sEnd - s && hasMatch && litLen < LAST_LITERALS) {
                 throw ArchiveFormatException("lz4: final literals after a match must contain at least $LAST_LITERALS bytes", tokenAt.toLong())
             }
-            if (litLen > budget - (out.size - outputBase)) ensure(litLen)
-            out.append(src, s, litLen)
+            if (litLen > budget - (o - outputBase)) ensure(litLen, o, s)
+            if (litLen > buf.size - o) buf = out.storage(o - out.size + litLen)
+            src.copyInto(buf, o, s, s + litLen)
+            o += litLen
             s += litLen
-            if (s == sEnd) return // last sequence: literals only
+            if (s == sEnd) { // last sequence: literals only
+                out.setSize(o)
+                return
+            }
 
             if (2 > sEnd - s) throw ArchiveFormatException("lz4: truncated block", s.toLong())
             val offset = (src[s].toInt() and 0xFF) or ((src[s + 1].toInt() and 0xFF) shl 8)
             s += 2
             if (offset == 0) throw ArchiveFormatException("lz4: invalid match offset 0", (s - 2).toLong())
-            val availableHistory = out.size - outputBase + historySize
+            val availableHistory = o - outputBase + historySize
             // The bytes of the match that come from the dictionary, which precedes the history.
             val fromDictionary = offset - availableHistory
             if (fromDictionary > 0 && (dictionary == null || fromDictionary > dictionary.size)) {
@@ -173,19 +184,36 @@ public object Lz4 {
                 } while (b == 255)
             }
             matchLen += MIN_MATCH
-            if (matchLen > budget - (out.size - outputBase)) ensure(matchLen)
+            if (matchLen > budget - (o - outputBase)) ensure(matchLen, o, s)
+            if (matchLen > buf.size - o) buf = out.storage(o - out.size + matchLen)
             // History and this block share one buffer. The distance check above
             // still excludes prior blocks in independent frames and prior frames.
             if (fromDictionary > 0) {
                 val head = minOf(matchLen, fromDictionary)
-                out.append(dictionary!!, dictionary.size - fromDictionary, head)
-                if (matchLen > head) out.copyBack(offset, matchLen - head)
+                dictionary!!.copyInto(buf, o, dictionary.size - fromDictionary, dictionary.size - fromDictionary + head)
+                o += head
+                if (matchLen > head) o = copyMatch(buf, o, offset, matchLen - head)
             } else {
-                out.copyBack(offset, matchLen)
+                o = copyMatch(buf, o, offset, matchLen)
             }
             hasMatch = true
         }
         throw ArchiveFormatException("lz4: missing final literal sequence", sEnd.toLong())
+    }
+
+    /** Copy [length] bytes from [distance] back to [o] in [buf], overlapping forward; returns the new end. */
+    private fun copyMatch(buf: ByteArray, o: Int, distance: Int, length: Int): Int {
+        val end = o + length
+        var from = o - distance
+        if (distance >= length) {
+            buf.copyInto(buf, o, from, from + length)
+        } else if (distance == 1) {
+            buf.fill(buf[from], o, end)
+        } else {
+            var to = o
+            while (to < end) buf[to++] = buf[from++]
+        }
+        return end
     }
 
     /**
@@ -200,10 +228,10 @@ public object Lz4 {
             "lz4: invalid input slice"
         }
         val end = offset + length
-        val out = ByteArrayBuilder(maxOf(16, length / 2))
+        val out = BlockOutput(maxOf(16, length / 2))
         if (length < MF_LIMIT + 1) {
             emitLastLiterals(out, data, offset, end)
-            return out.toByteArray()
+            return out.bytes.copyOf(out.size)
         }
         val table = sharedTable ?: EncoderMatchTable(HASH_BITS, length, offset)
         val mfLimit = end - MF_LIMIT
@@ -212,9 +240,9 @@ public object Lz4 {
         var i = offset
         var misses = 0
         while (i < mfLimit) {
-            val h = hash(readI32Le(data, i))
-            val ref = table.put(h, i)
-            if (ref >= 0 && i - ref <= 0xFFFF && readI32Le(data, ref) == readI32Le(data, i)) {
+            val word = readI32Le(data, i)
+            val ref = table.put(hash(word), i)
+            if (ref >= 0 && i - ref <= 0xFFFF && readI32Le(data, ref) == word) {
                 val len = matchLength(data, ref, i, matchLimit - i)
                 emitSequence(out, data, anchor, i, i - ref, len)
                 i += len
@@ -229,7 +257,7 @@ public object Lz4 {
             }
         }
         emitLastLiterals(out, data, anchor, end)
-        return out.toByteArray()
+        return out.bytes.copyOf(out.size)
     }
 
     /**
@@ -300,31 +328,50 @@ public object Lz4 {
         return length
     }
 
-    private fun emitSequence(out: ByteArrayBuilder, data: ByteArray, anchor: Int, matchPos: Int, offset: Int, matchLen: Int) {
+    private fun emitSequence(out: BlockOutput, data: ByteArray, anchor: Int, matchPos: Int, offset: Int, matchLen: Int) {
         val litLen = matchPos - anchor
         val mlen = matchLen - MIN_MATCH
+        // Token, lengths (one byte per 255), literals, offset.
+        out.room(litLen + litLen / 255 + mlen / 255 + 6)
         val token = ((if (litLen >= 15) 15 else litLen) shl 4) or (if (mlen >= 15) 15 else mlen)
-        out.append(token.toByte())
+        out.put(token)
         writeLength(out, litLen)
-        out.append(data, anchor, litLen)
-        out.le16(offset)
+        data.copyInto(out.bytes, out.size, anchor, anchor + litLen)
+        out.size += litLen
+        out.put(offset)
+        out.put(offset ushr 8)
         writeLength(out, mlen)
     }
 
-    private fun emitLastLiterals(out: ByteArrayBuilder, data: ByteArray, anchor: Int, end: Int) {
+    private fun emitLastLiterals(out: BlockOutput, data: ByteArray, anchor: Int, end: Int) {
         val litLen = end - anchor
-        val token = (if (litLen >= 15) 15 else litLen) shl 4
-        out.append(token.toByte())
+        out.room(litLen + litLen / 255 + 2)
+        out.put((if (litLen >= 15) 15 else litLen) shl 4)
         writeLength(out, litLen)
-        out.append(data, anchor, litLen)
+        data.copyInto(out.bytes, out.size, anchor, end)
+        out.size += litLen
     }
 
-    /** Write the 255-chunked extension bytes for a length >= 15. */
-    private fun writeLength(out: ByteArrayBuilder, length: Int) {
+    /** Write the 255-chunked extension bytes for a length >= 15, into room already made. */
+    private fun writeLength(out: BlockOutput, length: Int) {
         if (length < 15) return
         var r = length - 15
-        while (r >= 255) { out.append(255.toByte()); r -= 255 }
-        out.append(r.toByte())
+        while (r >= 255) { out.put(255); r -= 255 }
+        out.put(r)
+    }
+
+    /** The block compressor's output: [room] makes space for a sequence, [put] writes a byte. */
+    private class BlockOutput(capacity: Int) {
+        var bytes = ByteArray(capacity)
+        var size = 0
+
+        fun room(extra: Int) {
+            if (extra > bytes.size - size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra))
+        }
+
+        fun put(value: Int) {
+            bytes[size++] = value.toByte()
+        }
     }
 
     private fun hash(v: Int): Int = (v * -1640531535) ushr (32 - HASH_BITS)

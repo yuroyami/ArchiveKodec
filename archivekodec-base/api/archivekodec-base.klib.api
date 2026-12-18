@@ -566,6 +566,8 @@ final class io.github.yuroyami.archivekodec.util/ByteArrayBuilder { // io.github
     final fun checksum(kotlin/Function2<kotlin/ByteArray, kotlin/Int, kotlin/Long>): kotlin/Long // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.checksum|checksum(kotlin.Function2<kotlin.ByteArray,kotlin.Int,kotlin.Long>){}[0]
     final fun copyBack(kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.copyBack|copyBack(kotlin.Int;kotlin.Int){}[0]
     final fun limitGrowth(kotlin/Int, kotlin/Int = ...) // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.limitGrowth|limitGrowth(kotlin.Int;kotlin.Int){}[0]
+    final fun setSize(kotlin/Int) // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.setSize|setSize(kotlin.Int){}[0]
+    final fun storage(kotlin/Int): kotlin/ByteArray // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.storage|storage(kotlin.Int){}[0]
     final fun takeByteArray(): kotlin/ByteArray // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.takeByteArray|takeByteArray(){}[0]
     final fun toByteArray(): kotlin/ByteArray // io.github.yuroyami.archivekodec.util/ByteArrayBuilder.toByteArray|toByteArray(){}[0]
 }

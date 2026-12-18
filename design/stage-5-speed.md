@@ -111,3 +111,10 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   the JVM and from 2.39 to 1.55 on linuxX64; encode from 2.82 to 2.38 and from 3.89 to 3.05.
   Snappy's skipping after 32 misses was tried and dropped: no gain on Canterbury, 20 bytes
   larger.
+- Step 7, LZ4: the encoder (level 1) reuses the word it hashed for the match check and writes
+  sequences straight into its buffer, output unchanged: linuxX64 3.19 to 2.63 times native,
+  JVM about 2.4. The decoder writes each block in place into the builder's storage (new
+  `ByteArrayBuilder.storage` and `setSize`), and its limit check no longer captures the
+  positions, which Kotlin boxed: linuxX64 decode 11 to 8 to 10 times native, the JVM 6.5 to
+  5.8. Still over the bar; the reason is in `benchmarks/speed-reasons.json` (no unaligned wide
+  copies in common Kotlin).

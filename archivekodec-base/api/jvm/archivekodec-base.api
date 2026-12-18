@@ -664,6 +664,8 @@ public final class io/github/yuroyami/archivekodec/util/ByteArrayBuilder {
 	public final fun getSize ()I
 	public final fun limitGrowth (II)V
 	public static synthetic fun limitGrowth$default (Lio/github/yuroyami/archivekodec/util/ByteArrayBuilder;IIILjava/lang/Object;)V
+	public final fun setSize (I)V
+	public final fun storage (I)[B
 	public final fun takeByteArray ()[B
 	public final fun toByteArray ()[B
 }
