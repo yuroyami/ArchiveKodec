@@ -1,0 +1,9 @@
+public final class io/github/yuroyami/archivekodec/parallel/ParallelCodecs {
+	public static final field DEFAULT_PARALLELISM I
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;
+	public final fun compress (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun compress$default (Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+

@@ -45,7 +45,7 @@ def load():
 
 
 # The hand-written modules published beside the core: they depend on it, it does not depend on them.
-OPTIONAL = ("archivekodec-io", "archivekodec-crypto")
+OPTIONAL = ("archivekodec-io", "archivekodec-crypto", "archivekodec-parallel")
 UMBRELLA_JVM = "io.github.yuroyami.archivekodec"
 
 

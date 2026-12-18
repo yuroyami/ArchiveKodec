@@ -244,11 +244,16 @@ public final class io/github/yuroyami/archivekodec/codec/ByteSource$Companion {
 	public static synthetic fun of$default (Lio/github/yuroyami/archivekodec/codec/ByteSource$Companion;[BIIILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
-public final class io/github/yuroyami/archivekodec/codec/ChunkedEncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
+public final class io/github/yuroyami/archivekodec/codec/ChunkedEncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession, io/github/yuroyami/archivekodec/codec/IndependentChunks {
 	public fun <init> (ILkotlin/jvm/functions/Function1;Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
+	public fun encodeChunk ([B)Lio/github/yuroyami/archivekodec/codec/EncodedChunk;
+	public fun end (Ljava/util/List;)[B
 	public fun finish ()V
 	public fun flush ()V
 	public fun fullFlush ()V
+	public fun getChunkSize ()I
+	public fun getEncodesEmptyInput ()Z
+	public fun start ()[B
 	public fun write ([B)V
 	public fun write ([BII)V
 }
@@ -362,6 +367,14 @@ public final class io/github/yuroyami/archivekodec/codec/Decoder$DefaultImpls {
 	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/Decoder;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)[B
 }
 
+public final class io/github/yuroyami/archivekodec/codec/EncodedChunk {
+	public fun <init> ([BIJ)V
+	public synthetic fun <init> ([BIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getBytes ()[B
+	public final fun getInputSize ()I
+	public final fun getRecord ()J
+}
+
 public abstract interface class io/github/yuroyami/archivekodec/codec/Encoder {
 	public abstract fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
@@ -410,6 +423,14 @@ public abstract interface class io/github/yuroyami/archivekodec/codec/EncoderSes
 public final class io/github/yuroyami/archivekodec/codec/EncoderSession$DefaultImpls {
 	public static fun fullFlush (Lio/github/yuroyami/archivekodec/codec/EncoderSession;)V
 	public static fun write (Lio/github/yuroyami/archivekodec/codec/EncoderSession;[B)V
+}
+
+public abstract interface class io/github/yuroyami/archivekodec/codec/IndependentChunks {
+	public abstract fun encodeChunk ([B)Lio/github/yuroyami/archivekodec/codec/EncodedChunk;
+	public abstract fun end (Ljava/util/List;)[B
+	public abstract fun getChunkSize ()I
+	public abstract fun getEncodesEmptyInput ()Z
+	public abstract fun start ()[B
 }
 
 public final class io/github/yuroyami/archivekodec/codec/LevelOptions : io/github/yuroyami/archivekodec/codec/CodecOptions {
@@ -497,6 +518,11 @@ public final class io/github/yuroyami/archivekodec/codec/SourceBuffer {
 	public final fun setPosition (I)V
 }
 
+public abstract interface class io/github/yuroyami/archivekodec/codec/SplittableDecoder {
+	public abstract fun decodePart ([BLio/github/yuroyami/archivekodec/codec/StreamPart;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
+	public abstract fun parts ([B)Ljava/util/List;
+}
+
 public final class io/github/yuroyami/archivekodec/codec/Store : io/github/yuroyami/archivekodec/codec/Codec {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/Store;
 	public fun compress ([B)[B
@@ -509,6 +535,15 @@ public final class io/github/yuroyami/archivekodec/codec/Store : io/github/yuroy
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+}
+
+public final class io/github/yuroyami/archivekodec/codec/StreamPart {
+	public fun <init> (IIJJ)V
+	public synthetic fun <init> (IIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getDecodedSize ()J
+	public final fun getEnd ()I
+	public final fun getRecord ()J
+	public final fun getStart ()I
 }
 
 public final class io/github/yuroyami/archivekodec/codec/huffman/HuffmanCode {

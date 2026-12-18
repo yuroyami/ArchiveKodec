@@ -5,6 +5,7 @@ modules:
   - archivekodec-crypto
   - archivekodec-flate
   - archivekodec-io
+  - archivekodec-parallel
   - archivekodec-js
   - archivekodec-unix
   - archivekodec-document

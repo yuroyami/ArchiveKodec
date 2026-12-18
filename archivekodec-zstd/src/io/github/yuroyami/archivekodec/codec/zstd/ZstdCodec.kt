@@ -17,6 +17,8 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.SplittableDecoder
+import io.github.yuroyami.archivekodec.codec.StreamPart
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
@@ -59,8 +61,11 @@ internal object ZstdEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object ZstdCodec : Codec, BuiltinCodec, Decoder by ZstdDecoding, Encoder by ZstdEncoding {
+@InternalArchiveKodecApi public object ZstdCodec : Codec, BuiltinCodec, Decoder by ZstdDecoding, Encoder by ZstdEncoding, SplittableDecoder {
     override val id: CodecId = CodecId.ZSTD
+    override fun parts(data: ByteArray): List<StreamPart>? = ZstdFrames.parts(data)
+    override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray =
+        ZstdDecoder.decompress(data.copyOfRange(part.start, part.end), limits)
     override val decoding: Decoder get() = ZstdDecoding
     override val encoding: Encoder get() = ZstdEncoding
 }

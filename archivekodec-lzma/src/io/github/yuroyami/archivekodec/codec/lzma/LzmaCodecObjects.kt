@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.SplittableDecoder
+import io.github.yuroyami.archivekodec.codec.StreamPart
 import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
 import io.github.yuroyami.archivekodec.codec.lzma.Lzma2
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaAlone
@@ -102,8 +104,10 @@ internal object XzEncoding : Encoder {
     }
 }
 
-@InternalArchiveKodecApi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding {
+@InternalArchiveKodecApi public object XzCodec : Codec, BuiltinCodec, Decoder by XzDecoding, Encoder by XzEncoding, SplittableDecoder {
     override val id: CodecId = CodecId.XZ
+    override fun parts(data: ByteArray): List<StreamPart>? = Xz.blocks(data)
+    override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray = Xz.decodePart(data, part, limits)
     override val decoding: Decoder get() = XzDecoding
     override val encoding: Encoder get() = XzEncoding
 }

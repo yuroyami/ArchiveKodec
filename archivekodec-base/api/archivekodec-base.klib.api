@@ -89,6 +89,17 @@ abstract interface io.github.yuroyami.archivekodec.codec/EncoderSession { // io.
     open fun write(kotlin/ByteArray) // io.github.yuroyami.archivekodec.codec/EncoderSession.write|write(kotlin.ByteArray){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.codec/IndependentChunks { // io.github.yuroyami.archivekodec.codec/IndependentChunks|null[0]
+    abstract val chunkSize // io.github.yuroyami.archivekodec.codec/IndependentChunks.chunkSize|{}chunkSize[0]
+        abstract fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/IndependentChunks.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+    abstract val encodesEmptyInput // io.github.yuroyami.archivekodec.codec/IndependentChunks.encodesEmptyInput|{}encodesEmptyInput[0]
+        abstract fun <get-encodesEmptyInput>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec/IndependentChunks.encodesEmptyInput.<get-encodesEmptyInput>|<get-encodesEmptyInput>(){}[0]
+
+    abstract fun encodeChunk(kotlin/ByteArray): io.github.yuroyami.archivekodec.codec/EncodedChunk // io.github.yuroyami.archivekodec.codec/IndependentChunks.encodeChunk|encodeChunk(kotlin.ByteArray){}[0]
+    abstract fun end(kotlin.collections/List<io.github.yuroyami.archivekodec.codec/EncodedChunk>): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/IndependentChunks.end|end(kotlin.collections.List<io.github.yuroyami.archivekodec.codec.EncodedChunk>){}[0]
+    abstract fun start(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/IndependentChunks.start|start(){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.codec/MemberDecoder { // io.github.yuroyami.archivekodec.codec/MemberDecoder|null[0]
     abstract fun decodeMember(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec/MemberDecoder.decodeMember|decodeMember(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
@@ -114,6 +125,11 @@ abstract interface io.github.yuroyami.archivekodec.codec/MethodEncoder { // io.g
 abstract interface io.github.yuroyami.archivekodec.codec/MethodEncoderSession : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec/MethodEncoderSession|null[0]
     abstract val properties // io.github.yuroyami.archivekodec.codec/MethodEncoderSession.properties|{}properties[0]
         abstract fun <get-properties>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/MethodEncoderSession.properties.<get-properties>|<get-properties>(){}[0]
+}
+
+abstract interface io.github.yuroyami.archivekodec.codec/SplittableDecoder { // io.github.yuroyami.archivekodec.codec/SplittableDecoder|null[0]
+    abstract fun decodePart(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/StreamPart, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/SplittableDecoder.decodePart|decodePart(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.StreamPart;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    abstract fun parts(kotlin/ByteArray): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/StreamPart>? // io.github.yuroyami.archivekodec.codec/SplittableDecoder.parts|parts(kotlin.ByteArray){}[0]
 }
 
 abstract interface io.github.yuroyami.archivekodec.crypto/CryptoProvider { // io.github.yuroyami.archivekodec.crypto/CryptoProvider|null[0]
@@ -247,12 +263,20 @@ final class io.github.yuroyami.archivekodec.codec/ArrayMethod : io.github.yuroya
     final fun decodeToArray(io.github.yuroyami.archivekodec.codec/MethodInput): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/ArrayMethod.decodeToArray|decodeToArray(io.github.yuroyami.archivekodec.codec.MethodInput){}[0]
 }
 
-final class io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession : io.github.yuroyami.archivekodec.codec/EncoderSession { // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession|null[0]
+final class io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession : io.github.yuroyami.archivekodec.codec/EncoderSession, io.github.yuroyami.archivekodec.codec/IndependentChunks { // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession|null[0]
     constructor <init>(kotlin/Int, kotlin/Function1<kotlin/ByteArray, kotlin/ByteArray>, io.github.yuroyami.archivekodec.codec/ByteSink) // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.<init>|<init>(kotlin.Int;kotlin.Function1<kotlin.ByteArray,kotlin.ByteArray>;io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
 
+    final val chunkSize // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.chunkSize|{}chunkSize[0]
+        final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+    final val encodesEmptyInput // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.encodesEmptyInput|{}encodesEmptyInput[0]
+        final fun <get-encodesEmptyInput>(): kotlin/Boolean // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.encodesEmptyInput.<get-encodesEmptyInput>|<get-encodesEmptyInput>(){}[0]
+
+    final fun encodeChunk(kotlin/ByteArray): io.github.yuroyami.archivekodec.codec/EncodedChunk // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.encodeChunk|encodeChunk(kotlin.ByteArray){}[0]
+    final fun end(kotlin.collections/List<io.github.yuroyami.archivekodec.codec/EncodedChunk>): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.end|end(kotlin.collections.List<io.github.yuroyami.archivekodec.codec.EncodedChunk>){}[0]
     final fun finish() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.finish|finish(){}[0]
     final fun flush() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.flush|flush(){}[0]
     final fun fullFlush() // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.fullFlush|fullFlush(){}[0]
+    final fun start(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.start|start(){}[0]
     final fun write(kotlin/ByteArray, kotlin/Int, kotlin/Int) // io.github.yuroyami.archivekodec.codec/ChunkedEncoderSession.write|write(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 
@@ -364,6 +388,17 @@ final class io.github.yuroyami.archivekodec.codec/DecodeResult { // io.github.yu
     final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.codec/DecodeResult.toString|toString(){}[0]
 }
 
+final class io.github.yuroyami.archivekodec.codec/EncodedChunk { // io.github.yuroyami.archivekodec.codec/EncodedChunk|null[0]
+    constructor <init>(kotlin/ByteArray, kotlin/Int, kotlin/Long = ...) // io.github.yuroyami.archivekodec.codec/EncodedChunk.<init>|<init>(kotlin.ByteArray;kotlin.Int;kotlin.Long){}[0]
+
+    final val bytes // io.github.yuroyami.archivekodec.codec/EncodedChunk.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec/EncodedChunk.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val inputSize // io.github.yuroyami.archivekodec.codec/EncodedChunk.inputSize|{}inputSize[0]
+        final fun <get-inputSize>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/EncodedChunk.inputSize.<get-inputSize>|<get-inputSize>(){}[0]
+    final val record // io.github.yuroyami.archivekodec.codec/EncodedChunk.record|{}record[0]
+        final fun <get-record>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/EncodedChunk.record.<get-record>|<get-record>(){}[0]
+}
+
 final class io.github.yuroyami.archivekodec.codec/EncoderMatchTable { // io.github.yuroyami.archivekodec.codec/EncoderMatchTable|null[0]
     constructor <init>(kotlin/Int, kotlin/Int, kotlin/Int = ...) // io.github.yuroyami.archivekodec.codec/EncoderMatchTable.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
 
@@ -439,6 +474,19 @@ final class io.github.yuroyami.archivekodec.codec/SourceBuffer { // io.github.yu
     final fun ensure(kotlin/Int): kotlin/Boolean // io.github.yuroyami.archivekodec.codec/SourceBuffer.ensure|ensure(kotlin.Int){}[0]
     final fun read(): kotlin/Int // io.github.yuroyami.archivekodec.codec/SourceBuffer.read|read(){}[0]
     final fun readFully(kotlin/ByteArray, kotlin/Int, kotlin/Int, kotlin/String) // io.github.yuroyami.archivekodec.codec/SourceBuffer.readFully|readFully(kotlin.ByteArray;kotlin.Int;kotlin.Int;kotlin.String){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.codec/StreamPart { // io.github.yuroyami.archivekodec.codec/StreamPart|null[0]
+    constructor <init>(kotlin/Int, kotlin/Int, kotlin/Long, kotlin/Long = ...) // io.github.yuroyami.archivekodec.codec/StreamPart.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Long){}[0]
+
+    final val decodedSize // io.github.yuroyami.archivekodec.codec/StreamPart.decodedSize|{}decodedSize[0]
+        final fun <get-decodedSize>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/StreamPart.decodedSize.<get-decodedSize>|<get-decodedSize>(){}[0]
+    final val end // io.github.yuroyami.archivekodec.codec/StreamPart.end|{}end[0]
+        final fun <get-end>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/StreamPart.end.<get-end>|<get-end>(){}[0]
+    final val record // io.github.yuroyami.archivekodec.codec/StreamPart.record|{}record[0]
+        final fun <get-record>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/StreamPart.record.<get-record>|<get-record>(){}[0]
+    final val start // io.github.yuroyami.archivekodec.codec/StreamPart.start|{}start[0]
+        final fun <get-start>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/StreamPart.start.<get-start>|<get-start>(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.crypto/ArchiveEncryption { // io.github.yuroyami.archivekodec.crypto/ArchiveEncryption|null[0]

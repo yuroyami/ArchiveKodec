@@ -62,7 +62,8 @@ class CiFailureCanaryTest {
 """
 # Java 8, the floor of kotlin-stdlib and kotlinx-io. See Install in docs/index.md.
 MAX_CLASS_MAJOR = 52
-MODULE_NAMES = {**_modules().jvm_names(), "archivekodec-io": "io.github.yuroyami.archivekodec.io"}
+MODULE_NAMES = {**_modules().jvm_names(), "archivekodec-io": "io.github.yuroyami.archivekodec.io",
+                "archivekodec-parallel": "io.github.yuroyami.archivekodec.parallel"}
 
 
 def run(*args):

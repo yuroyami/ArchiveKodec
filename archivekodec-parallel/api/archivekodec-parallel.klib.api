@@ -1,0 +1,15 @@
+// Klib ABI Dump
+// Targets: [androidNativeArm32, androidNativeArm64, androidNativeX64, androidNativeX86, iosArm64, iosSimulatorArm64, iosX64, js, linuxArm64, linuxX64, macosArm64, mingwX64, tvosArm64, tvosSimulatorArm64, wasmJs, wasmWasi, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64]
+// Rendering settings:
+// - Signature version: 2
+// - Show manifest properties: true
+// - Show declarations: true
+
+// Library unique name: <io.github.yuroyami:archivekodec-parallel>
+final object io.github.yuroyami.archivekodec.parallel/ParallelCodecs { // io.github.yuroyami.archivekodec.parallel/ParallelCodecs|null[0]
+    final const val DEFAULT_PARALLELISM // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.DEFAULT_PARALLELISM|{}DEFAULT_PARALLELISM[0]
+        final fun <get-DEFAULT_PARALLELISM>(): kotlin/Int // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.DEFAULT_PARALLELISM.<get-DEFAULT_PARALLELISM>|<get-DEFAULT_PARALLELISM>(){}[0]
+
+    final suspend fun compress(io.github.yuroyami.archivekodec.codec/Codec, kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions? = ..., kotlin/Int = ..., kotlinx.coroutines/CoroutineDispatcher = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.compress|compress(io.github.yuroyami.archivekodec.codec.Codec;kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions?;kotlin.Int;kotlinx.coroutines.CoroutineDispatcher){}[0]
+    final suspend fun decompress(io.github.yuroyami.archivekodec.codec/Codec, kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., kotlin/Int = ..., kotlinx.coroutines/CoroutineDispatcher = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.decompress|decompress(io.github.yuroyami.archivekodec.codec.Codec;kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits;kotlin.Int;kotlinx.coroutines.CoroutineDispatcher){}[0]
+}

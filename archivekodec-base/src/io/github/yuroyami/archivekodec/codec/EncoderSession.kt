@@ -84,7 +84,18 @@ internal class BufferingEncoderSession(
     private val chunk: Int,
     private val encode: (ByteArray) -> ByteArray,
     private val sink: ByteSink,
-) : EncoderSession {
+) : EncoderSession, IndependentChunks {
+    override val chunkSize: Int get() = chunk
+
+    /** [finish] writes one empty frame for empty input. */
+    override val encodesEmptyInput: Boolean get() = true
+
+    override fun start(): ByteArray = ByteArray(0)
+
+    override fun encodeChunk(data: ByteArray): EncodedChunk = EncodedChunk(encode(data), data.size)
+
+    override fun end(chunks: List<EncodedChunk>): ByteArray = ByteArray(0)
+
     // Grows by doubling up to [chunk], so a large chunk costs nothing until input fills it.
     private var buffer = ByteArray(minOf(chunk, 1 shl 16))
     private var size = 0

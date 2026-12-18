@@ -263,5 +263,5 @@ plugins:
     sourceLinkUrl: https://github.com/yuroyami/ArchiveKodec/blob/main/archivekodec/src
     # `./kotlin do dokkaSite` merges the pages of these modules into build/dokka/html.
     siteName: ArchiveKodec
-    siteModules: [ archivekodec, archivekodec-base, archivekodec-flate, archivekodec-archive-api, archivekodec-unix, archivekodec-io, archivekodec-crypto ]
-    siteIncludes: [ ../archivekodec-base/Module.md, ../archivekodec-flate/Module.md, ../archivekodec-archive-api/Module.md, ../archivekodec-unix/Module.md, ../archivekodec-io/Module.md, ../archivekodec-crypto/Module.md ]
+    siteModules: [ archivekodec, archivekodec-base, archivekodec-flate, archivekodec-archive-api, archivekodec-unix, archivekodec-io, archivekodec-crypto, archivekodec-parallel ]
+    siteIncludes: [ ../archivekodec-base/Module.md, ../archivekodec-flate/Module.md, ../archivekodec-archive-api/Module.md, ../archivekodec-unix/Module.md, ../archivekodec-io/Module.md, ../archivekodec-crypto/Module.md, ../archivekodec-parallel/Module.md ]

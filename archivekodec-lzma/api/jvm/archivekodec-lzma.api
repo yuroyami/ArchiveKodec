@@ -181,10 +181,11 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/LzmaStreamsKt {
 	public static final fun lzma2DictionarySize (I)J
 }
 
-public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
+public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder, io/github/yuroyami/archivekodec/codec/SplittableDecoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/lzma/XzCodec;
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
+	public fun decodePart ([BLio/github/yuroyami/archivekodec/codec/StreamPart;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun decompress ([B)[B
 	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -195,6 +196,7 @@ public final class io/github/yuroyami/archivekodec/codec/lzma/XzCodec : io/githu
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun parts ([B)Ljava/util/List;
 }
 
 public abstract class io/github/yuroyami/archivekodec/codec/lzma/XzFilter : io/github/yuroyami/archivekodec/codec/CodecOptions {

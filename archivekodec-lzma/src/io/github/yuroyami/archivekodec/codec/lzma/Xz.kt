@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.EncodedChunk
+import io.github.yuroyami.archivekodec.codec.IndependentChunks
+import io.github.yuroyami.archivekodec.codec.StreamPart
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Crc32
@@ -541,6 +544,47 @@ internal object Xz {
     }
 
     /**
+     * The blocks of [input], from its index, when it is one stream with no padding after it;
+     * otherwise, or when the index does not add up, null. Only the layout is read here: each
+     * block is checked when [decodePart] decodes it.
+     */
+    internal fun blocks(input: ByteArray): List<StreamPart>? {
+        if (input.size < 32 || !input.copyOfRange(0, 6).contentEquals(MAGIC)) return null
+        val footer = input.size - 12
+        if (input[footer + 10].toInt() != 'Y'.code || input[footer + 11].toInt() != 'Z'.code) return null
+        if (input[6] != input[footer + 8] || input[7] != input[footer + 9]) return null
+        val indexSize = ((readU32Le(input, footer + 4) + 1) * 4)
+        val indexStart = footer - indexSize
+        if (indexStart < 12 || input[indexStart.toInt()].toInt() != 0) return null
+        val c = Cursor(input, indexStart.toInt() + 1)
+        val parts = ArrayList<StreamPart>()
+        try {
+            val count = c.varint()
+            var at = 12L
+            for (i in 0 until count) {
+                val unpadded = c.varint()
+                val uncompressed = c.varint()
+                val end = at + ((unpadded + 3) and 3L.inv())
+                if (unpadded <= 0 || end > indexStart) return null
+                parts += StreamPart(at.toInt(), end.toInt(), uncompressed, unpadded)
+                at = end
+            }
+            if (at != indexStart) return null
+        } catch (e: ArchiveFormatException) {
+            return null
+        }
+        return parts
+    }
+
+    /** Decode [part] of [input] alone, as a one-block stream with [input]'s header and check. */
+    internal fun decodePart(input: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray {
+        val checkId = input[7].toInt() and 0x0F
+        val stream = input.copyOfRange(0, 12) + input.copyOfRange(part.start, part.end) +
+            indexAndFooter(listOf(longArrayOf(part.record, part.decodedSize)), checkId)
+        return decompress(stream, limits)
+    }
+
+    /**
      * Streaming xz: input is cut into blocks of [BLOCK] bytes (or the block size given), each compressed and written with
      * its CRC-64 as soon as it is full, and the index and footer follow at [EncoderSession.finish].
      * Memory stays near one block. Each block starts a fresh dictionary, which costs a little
@@ -551,17 +595,36 @@ internal object Xz {
         private val preset: LzmaPreset = LzmaPreset.STREAMING,
         private val filters: List<XzFilter> = emptyList(),
         blockSize: Int = 0,
-    ) : io.github.yuroyami.archivekodec.codec.EncoderSession {
+    ) : io.github.yuroyami.archivekodec.codec.EncoderSession, IndependentChunks {
         private val block = ByteArray(if (blockSize > 0) blockSize else BLOCK)
         private var size = 0
         private val records = ArrayList<LongArray>()
         private var finished = false
 
         init {
-            val flags = byteArrayOf(0, CHECK_CRC64.toByte())
-            val head = MAGIC + flags + le32(Crc32.of(flags))
+            val head = start()
             sink.write(head, 0, head.size)
         }
+
+        override val chunkSize: Int get() = block.size
+
+        /** Empty input gets no block at all, as xz writes it. */
+        override val encodesEmptyInput: Boolean get() = false
+
+        override fun start(): ByteArray {
+            val flags = byteArrayOf(0, CHECK_CRC64.toByte())
+            return MAGIC + flags + le32(Crc32.of(flags))
+        }
+
+        /** One block; its record is the unpadded size, which the index lists. */
+        override fun encodeChunk(data: ByteArray): EncodedChunk {
+            val out = ByteArrayBuilder(maxOf(64, data.size / 3))
+            val record = writeBlock(data, preset, filters, out)
+            return EncodedChunk(out.takeByteArray(), data.size, record[0])
+        }
+
+        override fun end(chunks: List<EncodedChunk>): ByteArray =
+            indexAndFooter(chunks.map { longArrayOf(it.record, it.inputSize.toLong()) })
 
         override fun write(bytes: ByteArray, offset: Int, length: Int) {
             check(!finished) { "the session is finished" }
@@ -595,10 +658,9 @@ internal object Xz {
         }
 
         private fun emit() {
-            val out = ByteArrayBuilder(maxOf(64, size / 3))
-            records.add(writeBlock(block.copyOf(size), preset, filters, out))
-            val bytes = out.takeByteArray()
-            sink.write(bytes, 0, bytes.size)
+            val chunk = encodeChunk(block.copyOf(size))
+            records.add(longArrayOf(chunk.record, chunk.inputSize.toLong()))
+            sink.write(chunk.bytes, 0, chunk.bytes.size)
             size = 0
         }
 

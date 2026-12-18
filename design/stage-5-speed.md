@@ -137,3 +137,17 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
 - Step 7, xz decode on linuxX64: the range decoder called `normalize` after every bit, and
   Kotlin/Native does not inline it; the bit now tests `range ushr 24 == 0` itself. linuxX64
   decode went from 2.10 to 1.72 times native; the JVM is unchanged within noise (1.6 to 1.7).
+- Step 8, first part: the new `archivekodec-parallel` module (kotlinx-coroutines, every target
+  of the core). `ParallelCodecs.compress` encodes at once the chunks the encoder sessions
+  already make independent: zstd, LZ4, lzip and LZNT1 frames or members (`ChunkedEncoderSession`)
+  and xz blocks. It goes through a new internal `IndependentChunks` interface on the session,
+  so the output is the session's, byte for byte, which the tests check over sizes around the
+  chunk boundaries. `ParallelCodecs.decompress` splits through a new internal
+  `SplittableDecoder`: zstd frames that declare their content size, and the blocks of a single
+  xz stream through its index. The declared total goes through `checkOutputSize` and
+  `checkRatio` before any part is decoded, and each part must give exactly its size. Other
+  codecs and layouts (several xz streams, padding, zstd frames without a size) run on one
+  thread. A 32 MiB Canterbury repeat on 4 cores, JVM: zstd encode 454 to 128 ms against the
+  session, decode 232 to 50 ms; LZ4 encode 158 to 59 ms. A stream written by `compress` in one
+  frame has nothing to split. Left for the rest of step 8: bzip2 blocks, gzip members on
+  decode, ZIP entries and 7z folders.
