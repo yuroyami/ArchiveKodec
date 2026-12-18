@@ -409,8 +409,29 @@ defaults move, so the defaults move once.
   bound against the 32 to 128 MiB those levels take; they write what 19 does) and Deflate64
   (4.3%). zstd at 16 to 19 is 0.5% to 0.6% larger, 12 to 15 up to 0.9% smaller; LZMA, xz and
   lzip are within 0.1% at every preset; brotli and PPMd write the reference's bytes.
-- Left in step 8: item 6 (speed baseline and sizes), then the close. A Silesia run over every
-  codec at once writes 44 GB of output; run it one codec at a time and delete each output
-  directory before the next. The
+- Step 8, item 6 (2026-12-18). The smoke baseline is re-recorded on all four platforms
+  (`benchmarks/baseline.json`, 2,325 measurements, at `1670665`, with the new defaults); the run
+  needed reasons in `benchmarks/reference/manifest.json` for LZO1X, LZX, XPRESS Huffman and
+  LZNT1, which Stage 6 added without one, and `docs/benchmarks.md` has the new table. The size
+  probes hold their budgets on JS, Wasm and linuxX64 (full 521,749, 1,280,075 and 4,253,456
+  bytes); the JVM probe needs the Android SDK, so `size-probes/baseline.json` is left to the
+  owner. D5, the JVM jars against Stage 3's (`87a9395`, built for this check): brotli 175,127
+  (1.55 times; its encoder is already the add-on), bzip2 53,301 (1.17), fast 120,489 (1.59),
+  flate 215,221 (1.65), lzma 235,150 (1.65), ppmd 96,615 (1.35) and **zstd 167,825 (3.58
+  times 46,938)**.
+- **Awaiting the owner's decision: the zstd encoder add-on.** zstd is past D5's twice. Zipping
+  subsets of today's classes shows where a cut can fall: the decoder with `ZstdOptions`,
+  `ZstdDictionary` and the method bindings is 55,036 bytes (1.17 times); adding only the entropy
+  writer and the fast parser (level 1 and below) is 91,559 (1.95, before the level driver), and
+  fast plus dfast (levels up to 4) 110,770 (2.36). So the brotli pattern, a core that keeps its
+  cheapest levels, does not fit: the cut that does leaves `archivekodec-zstd` decode-only, with
+  every level, long-distance matching, the dictionary trainer and the ZIP, 7z and SquashFS
+  method encoders in `archivekodec-zstd-encoder` (package `codec.zstd.encoder`), which the
+  umbrella depends on and exports, as brotli's. `archivekodec-zstd` alone would then no longer
+  encode: its `ZstdCodecs.ZSTD` would have to reject `compress` (today's `Encoder` contract
+  names no exception for that) or the module expose a `Decoder` in place of a `Codec`, an API
+  change. The other choice is to keep zstd whole and record it as the exception to D5, since
+  the reader probes (R8) do not grow. Stage 4 closes once this is decided; every other item of
+  step 8 is done. The
   speed baseline wants an idle machine (about 2 hours for the four platforms); size probes run
   with `python3 size-probes/run.py` (`--update-baseline` needs every platform).

@@ -250,6 +250,10 @@
     "snappy-framed": "no packaged command-line Snappy tool",
     "lzw": "no tool writes a bare TIFF/PDF LZW stream",
     "packbits": "no tool writes a bare PackBits stream",
-    "palmdoc": "no packaged PalmDoc compressor"
+    "palmdoc": "no packaged PalmDoc compressor",
+    "lzx": "no tool writes a bare LZX stream; CAB and WIM writers frame it",
+    "xpress-huffman": "no tool writes a bare XPRESS Huffman stream; wimlib frames it in WIM chunks",
+    "lznt1": "no tool writes a bare LZNT1 stream; it lives in NTFS compressed files",
+    "lzo1x": "no tool writes bare LZO1X blocks; lzop's container is the lzop codec's reference"
   }
 }
