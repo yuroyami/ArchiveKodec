@@ -1,0 +1,100 @@
+name: Mutation
+
+# PIT mutation testing of the codec modules and the limit checks, every week, as a report
+# (design/stage-8-hardening.md, D4). Each target's summary is an artifact; the report job
+# renders docs/mutation.md from them, to copy into the repository by hand. A target with a
+# gate in scripts/mutation-gates.json fails its job when its score falls under it.
+on:
+  schedule:
+    - cron: '41 3 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation
+  cancel-in-progress: false
+
+env:
+  KOTLIN_CLI_NO_WELCOME_BANNER: 1
+
+jobs:
+  targets:
+    name: List the mutation targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - id: list
+        run: echo "matrix=$(python3 scripts/mutation.py list)" >> "$GITHUB_OUTPUT"
+
+  mutation:
+    name: ${{ matrix.target }}
+    needs: targets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Cache the Kotlin Toolchain downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: kotlin-toolchain-${{ runner.os }}-
+      # The jobs start together, and Maven Central refuses some of their downloads with HTTP 429.
+      # scripts/mutation.py uses a cached jar only if its SHA-256 matches the pinned one.
+      - name: Cache the PIT jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mutation/jars
+          key: mutation-pit-${{ hashFiles('scripts/mutation.py') }}
+          restore-keys: mutation-pit-
+      - name: Run PIT
+        run: python3 scripts/mutation.py run "${{ matrix.target }}" --gate
+      - name: Keep the summary
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutation-${{ matrix.target }}
+          path: |
+            build/mutation/${{ matrix.target }}/summary.json
+            build/mutation/${{ matrix.target }}/mutations.xml
+          if-no-files-found: ignore
+
+  report:
+    name: Report
+    needs: mutation
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: mutation-*
+          path: build/mutation-artifacts
+      - name: Write docs/mutation.md
+        run: |
+          for folder in build/mutation-artifacts/mutation-*; do
+            target="${folder##*/mutation-}"
+            mkdir -p "build/mutation/$target"
+            cp "$folder"/* "build/mutation/$target/" 2>/dev/null || true
+          done
+          python3 scripts/mutation.py report
+          cat docs/mutation.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutation-report
+          path: docs/mutation.md

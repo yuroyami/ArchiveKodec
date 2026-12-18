@@ -101,6 +101,13 @@ The unpublished `benchmarks` module measures fixed corpora on the JVM and Node, 
 references. Run `python3 benchmarks/run.py --check` for the smoke comparison.
 [Benchmarks](docs/benchmarks.md) describes the method and the baseline.
 
+### Mutation testing
+
+`python3 scripts/mutation.py run <target>` runs PIT over one codec module (or `limits`, the
+checks in `security`) with the umbrella's JVM tests; `report` writes
+[Mutation testing](docs/mutation.md). The `Mutation` workflow runs every target each week. A
+mutant that survives in a limit check is a missing test: add one that kills it.
+
 ## ABI references
 
 Each published module keeps its ABI references in its own `api/` folder: a JVM dump and a

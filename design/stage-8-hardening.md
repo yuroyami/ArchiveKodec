@@ -157,6 +157,13 @@ review itself is external; its findings land as issues and are closed here.
   linuxX64 against real folders: links in the destination, links in a file's place, each
   collision policy, links out of the folder, a link named like a later folder, Windows names,
   long components and hard links. Not run here: Apple, Windows and Node.
+- Step 4: `scripts/mutation.py` runs PIT 1.30.2's command line, its jars pinned by SHA-256,
+  over each codec module's compiled classes with the umbrella's JVM tests of the same
+  packages, and over `security` (target `limits`). Test classes share their packages, so only
+  the module's own output is mutable. The weekly `Mutation` workflow runs one job per target
+  and renders `docs/mutation.md`; `scripts/mutation-gates.json` holds no gate yet, as a gate
+  needs four stable weeks. The first run found one surviving mutant in a limit check,
+  `ExtractionBudget.maxBytes`, whose getter no test read; `ExtractionBudgetTest` now does.
 - Step 5: `fuzz/oss-fuzz/` holds `project.yaml`, `Dockerfile` and `build.sh` for
   `projects/archivekodec`. `build.sh` builds through `scripts/fuzz.py classpath` and writes one
   target per entry of `scripts/fuzz.py list`, the nightly workflow's matrix. Submitting it, with

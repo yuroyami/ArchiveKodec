@@ -66,6 +66,7 @@ class ExtractionBudgetTest {
     @Test
     fun chargeIsAllOrNothing() {
         val budget = ExtractionBudget(10)
+        assertEquals(10L, budget.maxBytes)
         budget.charge(4)
         budget.charge(6)
         assertEquals(0L, budget.remainingBytes)
