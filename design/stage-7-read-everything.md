@@ -218,7 +218,42 @@ in). A fixture the CI cannot generate is checked in with its generating command 
   the volumes (`fsck.hfsplus` accepts them). About 84,000 damaged packages, images and volumes
   raised nothing but `ArchiveException`. Left: APFS, encrypted and sparse images, HFS journal
   replay, HFS (Mac OS Standard).
-- Left: step 11 (close). `docs/formats.md`'s "Refused on read" list still holds items that are
+- Step 11, first pass (2026-12-18):
+  - WIM symbolic links and junctions are listed as links with their targets, matching
+    `wimlib-imagex apply` 1.14.4 (uncompressed, LZX and solid). Other reparse data stays unexposed.
+  - Interleaved ISO 9660 files are read from their file units, and self-extracting LHA archives
+    from the first header past the stub (opened as `lha`; not sniffed).
+  - The conformance run found two more gaps, now closed: 7-Zip-zstd's 7z coder `04F71101`
+    (read and written; bsdtar extracts what `SevenZipWriter` writes) and LHA's UTF-16 names
+    (extended headers 0x44 and 0x45). `ARCHIVEKODEC_CONFORMANCE_RECORD=1`: 436 of 505 files
+    match, up from 411; what differs is listed in `conformance/status.tsv` with its reason.
+  - The JVM and klib ABI dumps cover everything since `1afeafd` (Apple targets inferred).
+  - Size probes (`python3 size-probes/run.py --platforms js,wasm,native`) are within budget: the
+    full probe grew by 1% (JS gzip 521,749 B, wasm 1,280,075 B, linuxX64 4,253,456 B). The JVM
+    row needs the Android SDK and the baseline every platform, so neither was recorded again.
+  - The Stage 3 table already has a row for each module this stage added.
+- Awaiting the owner's decision on "Out of scope": the rest of `docs/formats.md`'s "Refused on
+  read" list, each of which lacks a permissive reference, a fixture or tool to check against, or
+  is a policy choice:
+  - zisofs2 files compressed with anything but zlib (no tool writes them; the algorithm bytes
+    and framing are unverified);
+  - UDF named streams and extended attributes (no tool on Linux writes them);
+  - RAR 1.5 and 2.0 encryption (whether the XADMaster permission covers its crypto handles),
+    RAR 7 dictionaries over 4 GiB, RAR5 key derivations over 2^24 rounds (a time limit);
+  - LHA `-lh3-` (no permissively licensed description or decoder);
+  - XAR and RPM signature verification (RSA, X.509 and OpenPGP, and a trust policy), and
+    checksum styles no tool writes (SHA-3 file digests);
+  - DMG: APFS, encrypted images, sparse images and bundles, images before Mac OS X 10.2;
+  - HFS+: journal replay, extended attributes in extents, `decmpfs` types beyond those read,
+    directory hard links, and HFS (Mac OS Standard);
+  - SquashFS extended attributes outside `user.`, `trusted.` and `security.`;
+  - by design rather than gaps: CAB spans, split WIMs and RAR volumes without a
+    `VolumeResolver`, ZIP masked headers and patched data (bit 13 and bit 5, alongside PKWARE
+    strong encryption, already out of scope), MacBinary-wrapped LHA members, delta RPMs and
+    `%ghost` files, RPM payload compressors beyond gzip, bzip2, xz, LZMA and zstd, and DMG
+    sniffing of images that start with raw data.
+- Left in step 11: the owner's decision above; then the stage closes.
+- Earlier note, before step 11 began: step 11 (close). `docs/formats.md`'s "Refused on read" list still holds items that are
   not under the issue's "Out of scope": interleaved ISO files and zisofs2 with other
   compressors, UDF named streams and extended attributes, WIM reparse data, RAR 1.5 and 2.0
   encryption, LHA `-lh3-` (no permissive description found), XAR and RPM signatures and
