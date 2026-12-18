@@ -82,7 +82,7 @@ public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCode
 	public static synthetic fun zstd$default (Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder$Companion;Lio/github/yuroyami/archivekodec/codec/CodecOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 }
 
-public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader, io/github/yuroyami/archivekodec/archive/DecodeGroups {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
@@ -90,6 +90,7 @@ public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipRead
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun close ()V
+	public fun decodeGroup (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)I
 	public fun entries ()Ljava/util/List;
 	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public final synthetic fun getFolderDecodes ()I

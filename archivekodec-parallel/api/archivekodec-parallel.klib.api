@@ -6,6 +6,19 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-parallel>
+final class io.github.yuroyami.archivekodec.parallel/ReadEntry { // io.github.yuroyami.archivekodec.parallel/ReadEntry|null[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/ByteArray) // io.github.yuroyami.archivekodec.parallel/ReadEntry.<init>|<init>(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.ByteArray){}[0]
+
+    final val data // io.github.yuroyami.archivekodec.parallel/ReadEntry.data|{}data[0]
+        final fun <get-data>(): kotlin/ByteArray // io.github.yuroyami.archivekodec.parallel/ReadEntry.data.<get-data>|<get-data>(){}[0]
+    final val entry // io.github.yuroyami.archivekodec.parallel/ReadEntry.entry|{}entry[0]
+        final fun <get-entry>(): io.github.yuroyami.archivekodec.archive/ArchiveEntry // io.github.yuroyami.archivekodec.parallel/ReadEntry.entry.<get-entry>|<get-entry>(){}[0]
+}
+
+final object io.github.yuroyami.archivekodec.parallel/ParallelArchives { // io.github.yuroyami.archivekodec.parallel/ParallelArchives|null[0]
+    final suspend fun read(io.github.yuroyami.archivekodec.archive/FormatSpec, kotlin/ByteArray, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions = ..., io.github.yuroyami.archivekodec.security/ExtractionBudget? = ..., kotlin/Int = ..., kotlinx.coroutines/CoroutineDispatcher = ..., kotlin/Function1<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Boolean> = ...): kotlin.collections/List<io.github.yuroyami.archivekodec.parallel/ReadEntry> // io.github.yuroyami.archivekodec.parallel/ParallelArchives.read|read(io.github.yuroyami.archivekodec.archive.FormatSpec;kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions;io.github.yuroyami.archivekodec.security.ExtractionBudget?;kotlin.Int;kotlinx.coroutines.CoroutineDispatcher;kotlin.Function1<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlin.Boolean>){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.parallel/ParallelCodecs { // io.github.yuroyami.archivekodec.parallel/ParallelCodecs|null[0]
     final const val DEFAULT_PARALLELISM // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.DEFAULT_PARALLELISM|{}DEFAULT_PARALLELISM[0]
         final fun <get-DEFAULT_PARALLELISM>(): kotlin/Int // io.github.yuroyami.archivekodec.parallel/ParallelCodecs.DEFAULT_PARALLELISM.<get-DEFAULT_PARALLELISM>|<get-DEFAULT_PARALLELISM>(){}[0]

@@ -166,3 +166,16 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   with the previous 32 KiB and ended by a sync flush) is not that member's bytes, so gzip stays
   on one thread both ways until a session writes that layout. A member's decoded size is only
   known after its DEFLATE data, so members cannot be found without decoding.
+- Step 8, archive reads: `ParallelArchives.read` takes a `FormatSpec` (`ZipReader.FORMAT`,
+  `SevenZipReader.FORMAT` or one from a registry) and the archive's bytes, and reads the chosen
+  entries on one reader per worker over a shared `ByteArrayRandomAccessSource`, whose reads may
+  run at once; readers themselves are not thread-safe. A new internal `DecodeGroups`, which
+  `SevenZipReader` implements with each file's folder, keeps the files of one folder on one
+  worker, so each folder is still decoded once. Eight 2.8 MB files, 4 cores, JVM: 7z with a
+  folder per file 299 to 91 ms, ZIP 63 to 28 ms. Any failure reads the entries again on one
+  reader, as for the codecs.
+- Step 8, archive writes: not done. Neither writer can take pre-compressed entries or encode
+  a 7z folder on its own; both compress and assemble in one private loop. The plan is a staged
+  write in each writer (encode the pieces, then assemble), which the one-thread path uses too,
+  so a parallel write is the same bytes. That adds public API to `archivekodec-zip` and
+  `archivekodec-sevenzip`, so it waits for the owner.

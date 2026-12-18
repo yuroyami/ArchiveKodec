@@ -96,6 +96,10 @@ abstract interface io.github.yuroyami.archivekodec.archive/ArchiveReader { // io
     open fun readPrefix(io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Int, io.github.yuroyami.archivekodec.security/ArchiveLimits = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive/ArchiveReader.readPrefix|readPrefix(io.github.yuroyami.archivekodec.archive.ArchiveEntry;kotlin.Int;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
+abstract interface io.github.yuroyami.archivekodec.archive/DecodeGroups { // io.github.yuroyami.archivekodec.archive/DecodeGroups|null[0]
+    abstract fun decodeGroup(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Int // io.github.yuroyami.archivekodec.archive/DecodeGroups.decodeGroup|decodeGroup(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
+}
+
 abstract interface io.github.yuroyami.archivekodec.archive/RandomAccessSink { // io.github.yuroyami.archivekodec.archive/RandomAccessSink|null[0]
     abstract val size // io.github.yuroyami.archivekodec.archive/RandomAccessSink.size|{}size[0]
         abstract fun <get-size>(): kotlin/Long // io.github.yuroyami.archivekodec.archive/RandomAccessSink.size.<get-size>|<get-size>(){}[0]

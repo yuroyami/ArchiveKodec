@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -76,7 +77,7 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 public class SevenZipReader(
     source: RandomAccessSource,
     override val limits: ArchiveLimits,
-) : ArchiveReader {
+) : ArchiveReader, DecodeGroups {
     public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
 
     /** Read with [options]' limits, plus the password and crypto provider encrypted archives need. */
@@ -145,6 +146,15 @@ public class SevenZipReader(
 
     @Throws(ArchiveException::class)
     override fun entries(): List<ArchiveEntry> = directory().entries
+
+    /** The folder holding [entry]'s data, or -1 for an entry with none. */
+    @io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
+    @Throws(ArchiveException::class)
+    override fun decodeGroup(entry: ArchiveEntry): Int {
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "7z")
+        return directory.locations[listed.slotIn(this)]?.folder ?: -1
+    }
 
     private fun directory(): Directory = ownedSource.metadata { parse() }
 

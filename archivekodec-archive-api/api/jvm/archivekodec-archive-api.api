@@ -358,6 +358,10 @@ public final class io/github/yuroyami/archivekodec/archive/CrcPolicy : java/lang
 	public static fun values ()[Lio/github/yuroyami/archivekodec/archive/CrcPolicy;
 }
 
+public abstract interface class io/github/yuroyami/archivekodec/archive/DecodeGroups {
+	public abstract fun decodeGroup (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)I
+}
+
 public final class io/github/yuroyami/archivekodec/archive/DuplicateNames {
 	public fun <init> ()V
 	public final fun add (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)V

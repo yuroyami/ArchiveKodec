@@ -1,7 +1,8 @@
 # Module archivekodec-parallel
 
 Compression and decompression on several threads, for the formats whose pieces are
-independent. It depends on the core's `archivekodec-base` and on kotlinx-coroutines.
+independent. It depends on the core's `archivekodec-base` and `archivekodec-archive-api`, and on
+kotlinx-coroutines.
 
 - `ParallelCodecs.compress` encodes the chunks of zstd, LZ4, lzip and LZNT1 streams, the
   streams of bzip2 and the blocks of xz at once, and gives the bytes the codec's own encoder session writes, byte
@@ -12,6 +13,11 @@ independent. It depends on the core's `archivekodec-base` and on kotlinx-corouti
   the whole stream is decoded on one thread, so the result or the error is the usual one.
   Other streams are decoded on one thread.
 
-Both are `suspend` functions that take the number of pieces in work at a time and a
+- `ParallelArchives.read` reads the entries of a ZIP, 7z or other archive held in memory on
+  one reader per worker. The files of one 7z folder stay on one worker, so each folder is
+  decoded once. An `ExtractionBudget` caps the total; if any entry fails, the entries are read
+  again on one reader, so the result or the error is that of a loop of `read`.
+
+All are `suspend` functions that take the number of pieces in work at a time and a
 dispatcher, `Dispatchers.Default` by default. Builds for the same targets as the core; on JS
 and Wasm the default dispatcher is one thread, so the results are the same without the speed.

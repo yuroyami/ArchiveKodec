@@ -1,3 +1,9 @@
+public final class io/github/yuroyami/archivekodec/parallel/ParallelArchives {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/parallel/ParallelArchives;
+	public final fun read (Lio/github/yuroyami/archivekodec/archive/FormatSpec;[BLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/parallel/ParallelArchives;Lio/github/yuroyami/archivekodec/archive/FormatSpec;[BLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;Lio/github/yuroyami/archivekodec/security/ExtractionBudget;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
 public final class io/github/yuroyami/archivekodec/parallel/ParallelCodecs {
 	public static final field DEFAULT_PARALLELISM I
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;
@@ -5,5 +11,11 @@ public final class io/github/yuroyami/archivekodec/parallel/ParallelCodecs {
 	public static synthetic fun compress$default (Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/codec/CodecOptions;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun decompress (Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/parallel/ParallelCodecs;Lio/github/yuroyami/archivekodec/codec/Codec;[BLio/github/yuroyami/archivekodec/security/ArchiveLimits;ILkotlinx/coroutines/CoroutineDispatcher;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/yuroyami/archivekodec/parallel/ReadEntry {
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;[B)V
+	public final fun getData ()[B
+	public final fun getEntry ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 }
 

@@ -24,15 +24,17 @@ product:
     - androidNativeX64
 
 description: >-
-  Parallel compression and decompression for ArchiveKodec on coroutines: the chunks of zstd, LZ4, lzip and xz
-  encoder sessions encoded at once, byte for byte the session's output, and zstd frames and xz blocks decoded
-  at once with every limit checked before any output is made. Every platform.
+  Parallel compression and decompression for ArchiveKodec on coroutines: the chunks of zstd, LZ4, lzip, bzip2 and
+  xz encoder sessions encoded at once, byte for byte the session's output; zstd frames, xz blocks and bzip2
+  blocks decoded at once; and the entries of ZIP, 7z and other archives read at once, one 7z folder per worker.
+  Every platform.
 
 apply:
   - ../library.module-template.yaml
 
 dependencies:
   - //archivekodec-base: exported
+  - //archivekodec-archive-api: exported
   - $libs.kotlinx.coroutines.core: exported
 
 test-dependencies:
@@ -209,7 +211,7 @@ plugins:
   jvm-module:
     enabled: true
     name: io.github.yuroyami.archivekodec.parallel
-    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, kotlinx.coroutines.core ]
+    requires: [ kotlin.stdlib, io.github.yuroyami.archivekodec.base, io.github.yuroyami.archivekodec.archive.api, kotlinx.coroutines.core ]
     sourceDirs: [ src ]
   abi-check:
     enabled: true
