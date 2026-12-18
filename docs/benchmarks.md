@@ -123,7 +123,9 @@ With `--corpus canterbury --check` it runs on the committed Canterbury Corpus in
 and fails when an encoder's size, relative to its reference tool's, is above the
 `allowed` ratio in `benchmarks/ratio-targets.json`; the CI differential lane runs it. `goal` is
 the ratio each encoder aims for. `--write-targets` records a run's ratios, which an encoder
-change that improves a ratio does in the same commit, so the gate holds the gain.
+change that improves a ratio does in the same commit, so the gate holds the gain. On Silesia,
+`--check` and `--write-targets` use `benchmarks/ratio-targets-silesia.json` instead; CI does not
+run it, since the corpus takes hours.
 
 ## Encryption
 

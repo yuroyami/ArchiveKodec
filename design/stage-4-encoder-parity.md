@@ -402,8 +402,15 @@ defaults move, so the defaults move once.
   LZMA, LZMA2 and xz, lzip -6, brotli quality 11 and 7-Zip's PPMd level 5; streaming sessions
   without options keep bounded memory (LZMA preset 3, brotli quality 1), and the lean
   `archivekodec-brotli` uses quality 1, its highest. Golden tables and Canterbury targets moved.
-- Left in step 8: item 4 (Silesia) and item 6 (speed baseline and sizes), then the close. A
-  first Silesia run over every codec and level wrote 44 GB of output and filled the session's
-  disk; run it one codec at a time and delete each output directory before the next. The
+- Step 8, item 4 (Silesia) is done (2026-12-18, at `d21d98f`): 154 rows over every codec and
+  level, run one codec at a time, 3,389 cross-decodes byte-exact, `docs/compression.md`
+  regenerated and the targets written to `benchmarks/ratio-targets-silesia.json`. Every level
+  is within 1% of its reference except zstd 20 to 22 (1.3% to 1.4% larger: the 8 MiB window
+  bound against the 32 to 128 MiB those levels take; they write what 19 does) and Deflate64
+  (4.3%). zstd at 16 to 19 is 0.5% to 0.6% larger, 12 to 15 up to 0.9% smaller; LZMA, xz and
+  lzip are within 0.1% at every preset; brotli and PPMd write the reference's bytes.
+- Left in step 8: item 6 (speed baseline and sizes), then the close. A Silesia run over every
+  codec at once writes 44 GB of output; run it one codec at a time and delete each output
+  directory before the next. The
   speed baseline wants an idle machine (about 2 hours for the four platforms); size probes run
   with `python3 size-probes/run.py` (`--update-baseline` needs every platform).

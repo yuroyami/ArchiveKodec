@@ -8,7 +8,8 @@ reference command-line tools, and check that each tool and ArchiveKodec decode e
 The Silesia Corpus is fetched into WORK/silesia by scripts/fetch-silesia.sh and checked by SHA-256.
 The Canterbury Corpus is the committed copy in archivekodec/testResources@jvm/canterbury, and with
 --check each ArchiveKodec / reference ratio is held to benchmarks/ratio-targets.json (the ratio gate
-of design/stage-4-encoder-parity.md; --write-targets records today's ratios there).
+of design/stage-4-encoder-parity.md; --write-targets records today's ratios there). Silesia's targets
+are kept apart, in benchmarks/ratio-targets-silesia.json, and checked only when asked.
 ArchiveKodec runs in the benchmarks-jvm app (BENCHMARK_SUITE=ratios). The report goes to
 WORK/ratios.json and WORK/ratios.md. Sizes do not depend on speed; no time is measured.
 See docs/benchmarks.md#compression-ratios.
@@ -43,7 +44,7 @@ SILESIA = {
 }
 
 CANTERBURY_DIR = ROOT / "archivekodec/testResources@jvm/canterbury"
-TARGETS = ROOT / "benchmarks/ratio-targets.json"
+TARGETS = {"canterbury": ROOT / "benchmarks/ratio-targets.json", "silesia": ROOT / "benchmarks/ratio-targets-silesia.json"}
 
 
 def canterbury():
@@ -326,9 +327,9 @@ def main():
     parser.add_argument("--files", nargs="+", choices=sorted(set(SILESIA) | set(CORPORA["canterbury"])),
                         help="A subset of the corpus")
     parser.add_argument("--check", action="store_true",
-                        help="Fail when an ArchiveKodec / reference ratio is above benchmarks/ratio-targets.json")
+                        help="Fail when an ArchiveKodec / reference ratio is above the corpus's benchmarks/ratio-targets*.json")
     parser.add_argument("--write-targets", action="store_true",
-                        help="Record each ratio of this run in benchmarks/ratio-targets.json, keeping the goals")
+                        help="Record each ratio of this run in the corpus's benchmarks/ratio-targets*.json, keeping the goals")
     parser.add_argument("--codecs", nargs="+", choices=list(CODECS), default=list(CODECS), help="A subset of the codecs")
     parser.add_argument("--threads", type=int, default=2, help="Parallel jobs, for the tools and the JVM (default 2)")
     parser.add_argument("--heap", default="2g", help="JVM -Xmx (default 2g)")
@@ -508,13 +509,13 @@ def main():
         print(f"{len(failed)} interoperability failures; see {work / 'ratios.json'}", file=sys.stderr)
         sys.exit(1)
     if args.write_targets:
-        write_targets(rows, args.codecs)
+        write_targets(rows, args.codecs, args.corpus)
     if args.check:
-        over = check_targets(rows, args.codecs)
+        over = check_targets(rows, args.codecs, args.corpus)
         if over:
-            print("Ratios above benchmarks/ratio-targets.json:\n" + "\n".join(over), file=sys.stderr)
+            print(f"Ratios above {TARGETS[args.corpus].name}:\n" + "\n".join(over), file=sys.stderr)
             sys.exit(1)
-        print("Every ratio is within benchmarks/ratio-targets.json.")
+        print(f"Every ratio is within {TARGETS[args.corpus].name}.")
 
 
 # The largest ArchiveKodec / reference ratio each codec aims for (design/stage-4-encoder-parity.md, D4).
@@ -528,27 +529,28 @@ def gated(rows):
             for row in rows if row["archivekodec_bytes"] and row["reference_bytes"]}
 
 
-def write_targets(rows, codecs):
+def write_targets(rows, codecs, corpus="canterbury"):
     """Each row's allowed ratio: its goal where today's ratio meets it, else today's ratio rounded up
     to three places, so the gate stops a regression and each encoder step tightens its rows. The
     targets of codecs outside this run are kept."""
-    targets = {key: value for key, value in json.loads(TARGETS.read_text())["targets"].items()
-               if key.split()[0] not in codecs} if TARGETS.is_file() else {}
+    path = TARGETS[corpus]
+    targets = {key: value for key, value in json.loads(path.read_text())["targets"].items()
+               if key.split()[0] not in codecs} if path.is_file() else {}
     for key, ratio in gated(rows).items():
         goal = GOALS.get(key.split()[0], DEFAULT_GOAL)
         targets[key] = {"goal": goal, "allowed": max(goal, math.ceil(ratio * 1000) / 1000)}
     targets = dict(sorted(targets.items()))
-    TARGETS.write_text(json.dumps({
-        "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / "
-                 "reference size allowed (allowed) and the one aimed for (goal). Written by "
-                 "scripts/compression-ratios.py --corpus canterbury --write-targets; see "
+    path.write_text(json.dumps({
+        "about": f"The {corpus.capitalize()} ratio gate: per codec, setting and reference tool, the largest "
+                 "ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by "
+                 f"scripts/compression-ratios.py --corpus {corpus} --write-targets; see "
                  "design/stage-4-encoder-parity.md, D3.",
         "targets": targets}, indent=2) + "\n")
-    print(f"Wrote {len(targets)} targets to {TARGETS}")
+    print(f"Wrote {len(targets)} targets to {path}")
 
 
-def check_targets(rows, codecs):
-    targets = {key: value for key, value in json.loads(TARGETS.read_text())["targets"].items() if key.split()[0] in codecs}
+def check_targets(rows, codecs, corpus="canterbury"):
+    targets = {key: value for key, value in json.loads(TARGETS[corpus].read_text())["targets"].items() if key.split()[0] in codecs}
     measured = gated(rows)
     problems = [f"  {key}: no measurement" for key in sorted(set(targets) - set(measured))]
     problems += [f"  {key}: no target; record one with --write-targets" for key in sorted(set(measured) - set(targets))]

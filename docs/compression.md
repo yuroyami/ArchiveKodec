@@ -400,126 +400,234 @@ val book = HuffCdic.encode(textRecords)                              // book.huf
 
 ## Compression ratios
 
-The encoders are correct but not tuned to match the reference tools; matching them is a goal
-for 1.0. The table gives the total compressed size of the 12 files of the
+The table gives the total compressed size of the 12 files of the
 [Silesia Corpus](https://sun.aei.polsl.pl//~sdeor/index.php?page=silesia), 211,938,580 bytes,
-each file compressed on its own. Ratio is input bytes over output bytes. The last column is
-ArchiveKodec's size over the reference's, so 1.100 means 10% larger.
+each file compressed on its own, at every level each encoder takes, next to the reference
+tool at the same level. Ratio is input bytes over output bytes. The last column is
+ArchiveKodec's size over the reference's, so 1.010 means 1% larger.
 
-Measured on 2026-11-20 at commit `e0e70ab` (0.2.0-SNAPSHOT) on OpenJDK 21.0.13, and the zstd,
-LZMA2, xz, `.lzma` and lzip rows again with the window bound below, on top of `13d2db1`; no
-other encoder changed between the two. The encoders
+Measured on 2026-12-18 at commit `d21d98f` (0.2.1-SNAPSHOT) on OpenJDK 21.0.13. The encoders
 are common Kotlin, so the sizes do not depend on the platform. The references are gzip 1.12,
-zlib 1.3 (through Python's `zlib` module), bzip2 1.0.8, XZ Utils 5.4.5, lzip 1.24.1, zstd
-1.5.5, lz4 1.9.4, lzop 1.04 with LZO 2.10, ncompress 5.0 and 7-Zip 23.01. `xz` ran with `-T1`,
-so it wrote one block. `encoder(sink)` is the streaming `EncoderSession`, written in 64 KiB
-pieces. The ZIP rows count the member data only.
+libdeflate 1.19, Zopfli 1.0.3, zlib 1.3 (through Python's `zlib` module), bzip2 1.0.8, XZ
+Utils 5.4.5, lzip 1.24.1, zstd 1.5.5, brotli 1.1.0, lz4 1.9.4, lzop 1.04 with LZO 2.10,
+ncompress 5.0 and 7-Zip 23.01. `xz` ran with `-T1`, so it wrote one block. `encoder(sink)` is
+the streaming `EncoderSession`, written in 64 KiB pieces, and "level N" a `LevelOptions(N)`.
+The ZIP rows count the member data only, and the 7z rows (`ppmd7z`) the packed stream.
 
-| Codec | ArchiveKodec | Bytes | Ratio | Reference | Bytes | ArchiveKodec / reference |
-| --- | --- | ---: | ---: | --- | ---: | ---: |
-| gzip | default (level 6) | 68,190,490 | 3.108 | `gzip -6` (default) | 68,227,893 | 0.999 |
-| gzip | level 1 | 77,233,473 | 2.744 | `gzip -1` | 77,366,636 | 0.998 |
-| gzip | level 2 | 74,979,144 | 2.827 | `gzip -2` | 75,111,953 | 0.998 |
-| gzip | level 3 | 72,939,378 | 2.906 | `gzip -3` | 73,039,598 | 0.999 |
-| gzip | level 4 | 70,974,705 | 2.986 | `gzip -4` | 71,045,043 | 0.999 |
-| gzip | level 5 | 69,125,619 | 3.066 | `gzip -5` | 69,143,908 | 1.000 |
-| gzip | level 7 | 67,904,536 | 3.121 | `gzip -7` | 67,930,298 | 1.000 |
-| gzip | level 8 | 67,653,179 | 3.133 | `gzip -8` | 67,678,859 | 1.000 |
-| gzip | level 9 | 67,605,824 | 3.135 | `gzip -9` | 67,631,918 | 1.000 |
-| gzip | `encoder(sink)` | 68,192,557 | 3.108 | `gzip -6` (default) | 68,227,893 | 0.999 |
-| zlib | default (level 6) | 68,190,346 | 3.108 | zlib, level 6 | 68,220,487 | 1.000 |
-| deflate | default (level 6) | 68,190,274 | 3.108 | zlib, raw, level 6 | 68,220,415 | 1.000 |
-| deflate64 | default | 66,531,775 | 3.186 | `7z a -tzip -mm=Deflate64` (level 5) | 63,809,169 | 1.043 |
-| bzip2 | default (level 9) | 54,512,292 | 3.888 | `bzip2 -9` (default) | 54,506,769 | 1.000 |
-| bzip2 | level 1 | 60,503,814 | 3.503 | `bzip2 -1` | 60,509,041 | 1.000 |
-| bzip2 | `encoder(sink)` | 54,570,380 | 3.884 | `bzip2 -9` (default) | 54,506,769 | 1.001 |
-| lzma | default | 59,180,544 | 3.581 | `xz --format=lzma -6` (default) | 49,221,276 | 1.202 |
-| lzma | default | 59,180,544 | 3.581 | `xz --format=lzma -9` | 48,780,457 | 1.213 |
-| lzma2 | default | 59,469,205 | 3.564 | `xz --format=raw --lzma2=preset=6` | 49,232,609 | 1.208 |
-| lzma2 | default | 59,469,205 | 3.564 | `xz --format=raw --lzma2=preset=9` | 48,794,742 | 1.219 |
-| xz | default | 59,469,944 | 3.564 | `xz -6` (default) | 49,233,340 | 1.208 |
-| xz | default | 59,469,944 | 3.564 | `xz -9` | 48,795,480 | 1.219 |
-| xz | `encoder(sink)` | 59,767,652 | 3.546 | `xz -6` (default) | 49,233,340 | 1.214 |
-| lzip | default | 59,180,774 | 3.581 | `lzip -6` (default) | 49,787,570 | 1.189 |
-| lzip | default | 59,180,774 | 3.581 | `lzip -9` | 48,335,267 | 1.224 |
-| lzip | `encoder(sink)` | 59,494,583 | 3.562 | `lzip -6` (default) | 49,787,570 | 1.195 |
-| zstd | default | 73,895,648 | 2.868 | `zstd -3` (default) | 66,547,664 | 1.110 |
-| zstd | default | 73,895,648 | 2.868 | `zstd -1` | 73,448,492 | 1.006 |
-| zstd | default | 73,895,648 | 2.868 | `zstd -19` | 53,024,573 | 1.394 |
-| zstd | `encoder(sink)` | 76,821,374 | 2.759 | `zstd -3` (default) | 66,547,664 | 1.154 |
-| lz4 | default | 98,396,721 | 2.154 | `lz4 -1` (default) | 100,934,427 | 0.975 |
-| lz4 | default | 98,396,721 | 2.154 | `lz4 -9` | 77,992,601 | 1.262 |
-| lz4 | `linkedBlocks = true` | 98,349,451 | 2.155 | `lz4 -1 -BD` | 100,883,728 | 0.975 |
-| lz4 | `encoder(sink)` | 98,397,216 | 2.154 | `lz4 -1` (default) | 100,934,427 | 0.975 |
-| lzop | default | 101,158,272 | 2.095 | `lzop -3` (default) | 101,036,657 | 1.001 |
-| lzop | default | 101,158,272 | 2.095 | `lzop -1` | 101,914,918 | 0.993 |
-| lzop | default | 101,158,272 | 2.095 | `lzop -9` | 76,317,298 | 1.325 |
-| compress | default | 88,446,916 | 2.396 | `compress -b16` (default) | 93,573,664 | 0.945 |
-| ppmd | default | 50,159,523 | 4.225 | `7z a -tzip -mm=PPMd:o=6:mem=16m` | 50,159,523 | 1.000 |
-| ppmd | default | 50,159,523 | 4.225 | `7z a -tzip -mm=PPMd` (level 5) | 50,286,473 | 0.997 |
-| brotli | default | 63,476,553 | 3.339 | none |  |  |
-| snappy | default | 97,121,259 | 2.182 | none |  |  |
-| snappy-framed | default | 100,156,136 | 2.116 | none |  |  |
-| lzw | default | 107,337,405 | 1.975 | none |  |  |
-| packbits | default | 201,554,993 | 1.052 | none |  |  |
-| palmdoc | 4,096-byte records | 117,958,837 | 1.797 | none |  |  |
+| Codec | ArchiveKodec setting | ArchiveKodec bytes | Ratio | Reference setting | Reference bytes | Ratio | ArchiveKodec / reference |
+| --- | --- | ---: | ---: | --- | ---: | ---: | ---: |
+| gzip | default | 68,190,490 | 3.108 | `gzip -6` (default) | 68,227,893 | 3.106 | 0.999 |
+| gzip | level 1 | 77,233,473 | 2.744 | `gzip -1` | 77,366,636 | 2.739 | 0.998 |
+| gzip | level 2 | 74,979,144 | 2.827 | `gzip -2` | 75,111,953 | 2.822 | 0.998 |
+| gzip | level 3 | 72,939,378 | 2.906 | `gzip -3` | 73,039,598 | 2.902 | 0.999 |
+| gzip | level 4 | 70,974,705 | 2.986 | `gzip -4` | 71,045,043 | 2.983 | 0.999 |
+| gzip | level 5 | 69,125,619 | 3.066 | `gzip -5` | 69,143,908 | 3.065 | 1.000 |
+| gzip | level 7 | 67,904,536 | 3.121 | `gzip -7` | 67,930,298 | 3.120 | 1.000 |
+| gzip | level 8 | 67,653,179 | 3.133 | `gzip -8` | 67,678,859 | 3.132 | 1.000 |
+| gzip | level 9 | 67,605,824 | 3.135 | `gzip -9` | 67,631,918 | 3.134 | 1.000 |
+| gzip | level 10 | 64,797,993 | 3.271 | `libdeflate-gzip -10` | 64,797,993 | 3.271 | 1.000 |
+| gzip | level 11 | 64,694,787 | 3.276 | `libdeflate-gzip -11` | 64,694,787 | 3.276 | 1.000 |
+| gzip | level 12 | 64,681,844 | 3.277 | `libdeflate-gzip -12` | 64,681,844 | 3.277 | 1.000 |
+| gzip | Zopfli, 15 iterations | 64,713,222 | 3.275 | `zopfli` (15 iterations) | 64,713,222 | 3.275 | 1.000 |
+| gzip | `encoder(sink)` | 68,192,557 | 3.108 | `gzip -6` (default) | 68,227,893 | 3.106 | 0.999 |
+| zlib | default | 68,190,346 | 3.108 | zlib library, level 6 | 68,220,487 | 3.107 | 1.000 |
+| deflate | default | 68,190,274 | 3.108 | zlib library, raw, level 6 | 68,220,415 | 3.107 | 1.000 |
+| deflate64 | default | 66,531,775 | 3.186 | `7z -tzip -mm=Deflate64` (level 5) | 63,809,169 | 3.321 | 1.043 |
+| bzip2 | default | 54,512,292 | 3.888 | `bzip2 -9` (default) | 54,506,769 | 3.888 | 1.000 |
+| bzip2 | level 1 | 60,503,814 | 3.503 | `bzip2 -1` | 60,509,041 | 3.503 | 1.000 |
+| bzip2 | level 2 | 58,103,900 | 3.648 | `bzip2 -2` | 58,105,272 | 3.647 | 1.000 |
+| bzip2 | level 3 | 56,967,320 | 3.720 | `bzip2 -3` | 56,965,167 | 3.720 | 1.000 |
+| bzip2 | level 4 | 56,184,383 | 3.772 | `bzip2 -4` | 56,184,537 | 3.772 | 1.000 |
+| bzip2 | level 5 | 55,641,924 | 3.809 | `bzip2 -5` | 55,640,456 | 3.809 | 1.000 |
+| bzip2 | level 6 | 55,314,997 | 3.831 | `bzip2 -6` | 55,315,155 | 3.831 | 1.000 |
+| bzip2 | level 7 | 54,933,101 | 3.858 | `bzip2 -7` | 54,928,587 | 3.858 | 1.000 |
+| bzip2 | level 8 | 54,693,287 | 3.875 | `bzip2 -8` | 54,693,308 | 3.875 | 1.000 |
+| bzip2 | `encoder(sink)` | 54,570,380 | 3.884 | `bzip2 -9` (default) | 54,506,769 | 3.888 | 1.001 |
+| lz4 | default | 98,396,721 | 2.154 | `lz4 -1` (default) | 100,934,427 | 2.100 | 0.975 |
+| lz4 | level 2 | 98,396,721 | 2.154 | `lz4 -2` | 100,934,427 | 2.100 | 0.975 |
+| lz4 | level 3 | 81,434,776 | 2.603 | `lz4 -3` | 81,434,811 | 2.603 | 1.000 |
+| lz4 | level 4 | 79,906,508 | 2.652 | `lz4 -4` | 79,906,538 | 2.652 | 1.000 |
+| lz4 | level 5 | 78,998,224 | 2.683 | `lz4 -5` | 78,998,251 | 2.683 | 1.000 |
+| lz4 | level 6 | 78,491,177 | 2.700 | `lz4 -6` | 78,491,204 | 2.700 | 1.000 |
+| lz4 | level 7 | 78,209,239 | 2.710 | `lz4 -7` | 78,209,269 | 2.710 | 1.000 |
+| lz4 | level 8 | 78,065,144 | 2.715 | `lz4 -8` | 78,065,174 | 2.715 | 1.000 |
+| lz4 | level 9 | 78,000,397 | 2.717 | `lz4 -9` | 77,992,601 | 2.717 | 1.000 |
+| lz4 | level 10 | 77,965,165 | 2.718 | `lz4 -10` | 77,704,815 | 2.727 | 1.003 |
+| lz4 | level 11 | 77,481,680 | 2.735 | `lz4 -11` | 77,425,399 | 2.737 | 1.001 |
+| lz4 | level 12 | 77,375,390 | 2.739 | `lz4 -12` | 77,372,720 | 2.739 | 1.000 |
+| lz4 | default | 98,396,721 | 2.154 | `lz4 -9` | 77,992,601 | 2.717 | 1.262 |
+| lz4 | `linkedBlocks = true` | 98,349,451 | 2.155 | `lz4 -1 -BD` | 100,883,728 | 2.101 | 0.975 |
+| lz4 | `encoder(sink)` | 98,397,216 | 2.154 | `lz4 -1` (default) | 100,934,427 | 2.100 | 0.975 |
+| lzop | default | 101,158,272 | 2.095 | `lzop -3` (default) | 101,036,657 | 2.098 | 1.001 |
+| lzop | default | 101,158,272 | 2.095 | `lzop -1` | 101,914,918 | 2.080 | 0.993 |
+| lzop | default | 101,158,272 | 2.095 | `lzop -9` | 76,317,298 | 2.777 | 1.325 |
+| compress | default | 88,446,916 | 2.396 | `compress -b16` (default) | 93,573,664 | 2.265 | 0.945 |
+| lzw | default | 107,337,405 | 1.975 | none |  |  |  |
+| snappy | default | 97,121,259 | 2.182 | none |  |  |  |
+| snappy-framed | default | 100,156,136 | 2.116 | none |  |  |  |
+| packbits | default | 201,554,993 | 1.052 | none |  |  |  |
+| palmdoc | 4,096-byte records | 117,958,837 | 1.797 | none |  |  |  |
+| zstd | default | 66,435,476 | 3.190 | `zstd -3` (default) | 66,547,664 | 3.185 | 0.998 |
+| zstd | level -7 | 109,197,656 | 1.941 | `zstd --fast=7` | 109,492,172 | 1.936 | 0.997 |
+| zstd | level -6 | 106,351,536 | 1.993 | `zstd --fast=6` | 106,571,527 | 1.989 | 0.998 |
+| zstd | level -5 | 102,878,104 | 2.060 | `zstd --fast=5` | 103,121,703 | 2.055 | 0.998 |
+| zstd | level -4 | 98,573,922 | 2.150 | `zstd --fast=4` | 98,851,198 | 2.144 | 0.997 |
+| zstd | level -3 | 94,582,722 | 2.241 | `zstd --fast=3` | 94,706,552 | 2.238 | 0.999 |
+| zstd | level -2 | 90,407,590 | 2.344 | `zstd --fast=2` | 90,489,696 | 2.342 | 0.999 |
+| zstd | level -1 | 86,918,646 | 2.438 | `zstd --fast=1` | 87,010,944 | 2.436 | 0.999 |
+| zstd | level 1 | 73,351,768 | 2.889 | `zstd -1` | 73,448,492 | 2.886 | 0.999 |
+| zstd | level 2 | 69,411,752 | 3.053 | `zstd -2` | 69,542,409 | 3.048 | 0.998 |
+| zstd | level 4 | 65,226,825 | 3.249 | `zstd -4` | 65,379,309 | 3.242 | 0.998 |
+| zstd | level 5 | 63,223,006 | 3.352 | `zstd -5` | 63,098,042 | 3.359 | 1.002 |
+| zstd | level 6 | 61,634,209 | 3.439 | `zstd -6` | 61,607,167 | 3.440 | 1.000 |
+| zstd | level 7 | 60,624,958 | 3.496 | `zstd -7` | 60,646,883 | 3.495 | 1.000 |
+| zstd | level 8 | 60,098,928 | 3.526 | `zstd -8` | 60,078,954 | 3.528 | 1.000 |
+| zstd | level 9 | 59,448,306 | 3.565 | `zstd -9` | 59,429,344 | 3.566 | 1.000 |
+| zstd | level 10 | 58,694,178 | 3.611 | `zstd -10` | 58,739,362 | 3.608 | 0.999 |
+| zstd | level 11 | 58,336,727 | 3.633 | `zstd -11` | 58,327,547 | 3.634 | 1.000 |
+| zstd | level 12 | 58,055,130 | 3.651 | `zstd -12` | 58,274,415 | 3.637 | 0.996 |
+| zstd | level 13 | 57,496,056 | 3.686 | `zstd -13` | 58,038,021 | 3.652 | 0.991 |
+| zstd | level 14 | 57,338,492 | 3.696 | `zstd -14` | 57,632,324 | 3.677 | 0.995 |
+| zstd | level 15 | 57,042,751 | 3.715 | `zstd -15` | 57,255,833 | 3.702 | 0.996 |
+| zstd | level 16 | 55,649,760 | 3.808 | `zstd -16` | 55,326,610 | 3.831 | 1.006 |
+| zstd | level 17 | 54,586,703 | 3.883 | `zstd -17` | 54,276,461 | 3.905 | 1.006 |
+| zstd | level 18 | 53,718,823 | 3.945 | `zstd -18` | 53,451,032 | 3.965 | 1.005 |
+| zstd | level 19 | 53,289,955 | 3.977 | `zstd -19` | 53,024,573 | 3.997 | 1.005 |
+| zstd | level 20 | 53,289,824 | 3.977 | `zstd -20` | 52,631,363 | 4.027 | 1.013 |
+| zstd | level 21 | 53,273,193 | 3.978 | `zstd -21` | 52,537,954 | 4.034 | 1.014 |
+| zstd | level 22 | 53,264,742 | 3.979 | `zstd -22` | 52,528,526 | 4.035 | 1.014 |
+| zstd | `encoder(sink)` | 67,491,546 | 3.140 | `zstd -3` (default) | 66,547,664 | 3.185 | 1.014 |
+| brotli | default | 49,564,563 | 4.276 | `brotli -q 11` (default) | 49,564,563 | 4.276 | 1.000 |
+| brotli | default | 49,564,563 | 4.276 | `brotli -q 1` | 74,247,418 | 2.854 | 0.668 |
+| brotli | level 0 | 78,667,800 | 2.694 | `brotli -q 0` | 78,667,800 | 2.694 | 1.000 |
+| brotli | level 1 | 74,247,418 | 2.854 | `brotli -q 1` | 74,247,418 | 2.854 | 1.000 |
+| brotli | level 2 | 68,030,056 | 3.115 | `brotli -q 2` | 68,030,056 | 3.115 | 1.000 |
+| brotli | level 3 | 67,367,063 | 3.146 | `brotli -q 3` | 67,367,063 | 3.146 | 1.000 |
+| brotli | level 4 | 64,205,968 | 3.301 | `brotli -q 4` | 64,205,968 | 3.301 | 1.000 |
+| brotli | level 5 | 59,590,621 | 3.557 | `brotli -q 5` | 59,590,621 | 3.557 | 1.000 |
+| brotli | level 6 | 58,441,679 | 3.626 | `brotli -q 6` | 58,441,679 | 3.626 | 1.000 |
+| brotli | level 7 | 57,530,218 | 3.684 | `brotli -q 7` | 57,530,218 | 3.684 | 1.000 |
+| brotli | level 8 | 56,865,010 | 3.727 | `brotli -q 8` | 56,865,010 | 3.727 | 1.000 |
+| brotli | level 9 | 56,293,422 | 3.765 | `brotli -q 9` | 56,293,422 | 3.765 | 1.000 |
+| brotli | level 10 | 50,848,516 | 4.168 | `brotli -q 10` | 50,848,516 | 4.168 | 1.000 |
+| brotli | level 11 | 49,564,563 | 4.276 | `brotli -q 11` (default) | 49,564,563 | 4.276 | 1.000 |
+| brotli | `encoder(sink)` | 74,247,418 | 2.854 | `brotli -q 1 -w 22` on a pipe | 74,247,418 | 2.854 | 1.000 |
+| brotli | `encoder(sink)`, level 0 | 78,667,800 | 2.694 | `brotli -q 0 -w 22` on a pipe | 78,667,800 | 2.694 | 1.000 |
+| brotli | `encoder(sink)`, level 1 | 74,247,418 | 2.854 | `brotli -q 1 -w 22` on a pipe | 74,247,418 | 2.854 | 1.000 |
+| brotli | `encoder(sink)`, level 2 | 68,054,397 | 3.114 | `brotli -q 2 -w 22` on a pipe | 68,054,397 | 3.114 | 1.000 |
+| brotli | `encoder(sink)`, level 3 | 67,385,837 | 3.145 | `brotli -q 3 -w 22` on a pipe | 67,385,837 | 3.145 | 1.000 |
+| brotli | `encoder(sink)`, level 4 | 65,419,594 | 3.240 | `brotli -q 4 -w 22` on a pipe | 65,419,594 | 3.240 | 1.000 |
+| brotli | `encoder(sink)`, level 5 | 60,774,735 | 3.487 | `brotli -q 5 -w 22` on a pipe | 60,774,735 | 3.487 | 1.000 |
+| brotli | `encoder(sink)`, level 6 | 59,482,791 | 3.563 | `brotli -q 6 -w 22` on a pipe | 59,482,791 | 3.563 | 1.000 |
+| brotli | `encoder(sink)`, level 7 | 58,031,417 | 3.652 | `brotli -q 7 -w 22` on a pipe | 58,031,417 | 3.652 | 1.000 |
+| brotli | `encoder(sink)`, level 8 | 57,367,537 | 3.694 | `brotli -q 8 -w 22` on a pipe | 57,367,537 | 3.694 | 1.000 |
+| brotli | `encoder(sink)`, level 9 | 56,817,967 | 3.730 | `brotli -q 9 -w 22` on a pipe | 56,817,967 | 3.730 | 1.000 |
+| brotli | `encoder(sink)`, level 10 | 51,710,250 | 4.099 | `brotli -q 10 -w 22` on a pipe | 51,710,250 | 4.099 | 1.000 |
+| brotli | `encoder(sink)`, level 11 | 50,332,587 | 4.211 | `brotli -q 11 -w 22` on a pipe | 50,332,587 | 4.211 | 1.000 |
+| ppmd | default | 50,286,473 | 4.215 | `7z -tzip -mm=PPMd:o=6:mem=16m` | 50,159,523 | 4.225 | 1.003 |
+| ppmd | default | 50,286,473 | 4.215 | `7z -tzip -mm=PPMd` (level 5) | 50,286,473 | 4.215 | 1.000 |
+| ppmd | level 1 | 55,792,034 | 3.799 | `7z -tzip -mm=PPMd -mx=1` | 55,792,034 | 3.799 | 1.000 |
+| ppmd | level 2 | 53,630,773 | 3.952 | `7z -tzip -mm=PPMd -mx=2` | 53,630,773 | 3.952 | 1.000 |
+| ppmd | level 3 | 52,273,460 | 4.054 | `7z -tzip -mm=PPMd -mx=3` | 52,273,460 | 4.054 | 1.000 |
+| ppmd | level 4 | 51,154,613 | 4.143 | `7z -tzip -mm=PPMd -mx=4` | 51,154,613 | 4.143 | 1.000 |
+| ppmd | level 5 | 50,286,473 | 4.215 | `7z -tzip -mm=PPMd -mx=5` | 50,286,473 | 4.215 | 1.000 |
+| ppmd | level 6 | 49,329,444 | 4.296 | `7z -tzip -mm=PPMd -mx=6` | 49,329,444 | 4.296 | 1.000 |
+| ppmd | level 7 | 47,806,892 | 4.433 | `7z -tzip -mm=PPMd -mx=7` | 47,806,892 | 4.433 | 1.000 |
+| ppmd | level 8 | 47,648,902 | 4.448 | `7z -tzip -mm=PPMd -mx=8` | 47,648,902 | 4.448 | 1.000 |
+| ppmd | level 9 | 47,504,191 | 4.461 | `7z -tzip -mm=PPMd -mx=9` | 47,504,191 | 4.461 | 1.000 |
+| ppmd7z | level 1 | 55,828,437 | 3.796 | `7z -m0=PPMd -mx=1` | 55,828,437 | 3.796 | 1.000 |
+| ppmd7z | level 2 | 54,339,657 | 3.900 | `7z -m0=PPMd -mx=2` | 54,339,657 | 3.900 | 1.000 |
+| ppmd7z | level 3 | 52,280,976 | 4.054 | `7z -m0=PPMd -mx=3` | 52,280,976 | 4.054 | 1.000 |
+| ppmd7z | level 4 | 51,278,674 | 4.133 | `7z -m0=PPMd -mx=4` | 51,278,674 | 4.133 | 1.000 |
+| ppmd7z | level 5 | 50,198,139 | 4.222 | `7z -m0=PPMd -mx=5` | 50,198,139 | 4.222 | 1.000 |
+| ppmd7z | level 6 | 49,359,939 | 4.294 | `7z -m0=PPMd -mx=6` | 49,359,939 | 4.294 | 1.000 |
+| ppmd7z | level 7 | 48,797,189 | 4.343 | `7z -m0=PPMd -mx=7` | 48,797,189 | 4.343 | 1.000 |
+| ppmd7z | level 8 | 48,120,726 | 4.404 | `7z -m0=PPMd -mx=8` | 48,120,726 | 4.404 | 1.000 |
+| ppmd7z | level 9 | 47,683,256 | 4.445 | `7z -m0=PPMd -mx=9` | 47,683,256 | 4.445 | 1.000 |
+| lzma | default | 49,196,265 | 4.308 | `xz --format=lzma -6` (default) | 49,221,276 | 4.306 | 0.999 |
+| lzma | default | 49,196,265 | 4.308 | `xz --format=lzma -9` | 48,780,457 | 4.345 | 1.009 |
+| lzma2 | default | 49,201,067 | 4.308 | `xz --format=raw --lzma2=preset=6` | 49,232,609 | 4.305 | 0.999 |
+| lzma2 | default | 49,201,067 | 4.308 | `xz --format=raw --lzma2=preset=9` | 48,794,742 | 4.343 | 1.008 |
+| xz | default | 49,201,804 | 4.308 | `xz -6` (default) | 49,233,340 | 4.305 | 0.999 |
+| xz | level 0 | 60,326,924 | 3.513 | `xz -0` | 62,590,492 | 3.386 | 0.964 |
+| xz | level 1 | 58,409,788 | 3.628 | `xz -1` | 58,417,824 | 3.628 | 1.000 |
+| xz | level 2 | 56,708,924 | 3.737 | `xz -2` | 56,716,756 | 3.737 | 1.000 |
+| xz | level 3 | 55,751,452 | 3.801 | `xz -3` | 55,752,304 | 3.801 | 1.000 |
+| xz | level 4 | 52,140,744 | 4.065 | `xz -4` | 52,128,188 | 4.066 | 1.000 |
+| xz | level 5 | 49,984,332 | 4.240 | `xz -5` | 50,003,504 | 4.238 | 1.000 |
+| xz | level 7 | 48,934,060 | 4.331 | `xz -7` | 48,967,424 | 4.328 | 0.999 |
+| xz | level 8 | 48,776,172 | 4.345 | `xz -8` | 48,808,156 | 4.342 | 0.999 |
+| xz | level 9 | 48,761,736 | 4.346 | `xz -9` | 48,795,480 | 4.343 | 0.999 |
+| xz | `encoder(sink)` | 56,992,920 | 3.719 | `xz -6` (default) | 49,233,340 | 4.305 | 1.158 |
+| lzip | default | 49,810,131 | 4.255 | `lzip -6` (default) | 49,787,570 | 4.257 | 1.000 |
+| lzip | level 0 | 60,318,348 | 3.514 | `lzip -0` | 63,531,608 | 3.336 | 0.949 |
+| lzip | level 1 | 61,353,435 | 3.454 | `lzip -1` | 61,346,808 | 3.455 | 1.000 |
+| lzip | level 2 | 58,839,327 | 3.602 | `lzip -2` | 58,938,471 | 3.596 | 0.998 |
+| lzip | level 3 | 56,328,975 | 3.763 | `lzip -3` | 56,324,291 | 3.763 | 1.000 |
+| lzip | level 4 | 53,354,878 | 3.972 | `lzip -4` | 53,549,890 | 3.958 | 0.996 |
+| lzip | level 5 | 51,548,818 | 4.111 | `lzip -5` | 51,527,511 | 4.113 | 1.000 |
+| lzip | level 7 | 48,869,410 | 4.337 | `lzip -7` | 48,832,311 | 4.340 | 1.001 |
+| lzip | level 8 | 48,462,106 | 4.373 | `lzip -8` | 48,475,929 | 4.372 | 1.000 |
+| lzip | level 9 | 48,377,444 | 4.381 | `lzip -9` | 48,335,267 | 4.385 | 1.001 |
+| lzip | `encoder(sink)` | 56,985,269 | 3.719 | `lzip -6` (default) | 49,787,570 | 4.257 | 1.145 |
 
-- **Within 0.5% of the reference:** DEFLATE, zlib and gzip at every level are 0.0% to 0.2%
-  smaller than GNU gzip and zlib at the same level. bzip2 at levels 1 and 9 is within 0.01%
-  of `bzip2`. PPMd writes the same number of bytes as 7-Zip with the same order and memory,
-  50,159,523. lzop is 0.1% larger than `lzop -3`, and zstd 0.6% larger than `zstd -1`.
-- **Smaller than the reference in total:** LZ4 is 2.5% smaller than `lz4 -1` (per file, 0.868 to
-  1.098 of its size) and 26.2% larger than `lz4 -9`. Unix compress is 5.5% smaller than
-  ncompress in total, but per file it is 0.812 to 1.242 of ncompress's size: mozilla is
-  6,389,388 bytes smaller, and the other 11 files together are 1,262,640 bytes larger.
-- **Clearly weaker:** the LZMA encoder, which `.lzma`, LZMA2, xz and lzip share, is 18.9% to
-  20.8% larger than `xz -6` and `lzip -6`, and 21.3% to 22.4% larger than `-9`. zstd is 11.0%
-  larger than `zstd -3`, its default, and 39.4% larger than `zstd -19`. Deflate64 is 4.3% larger
-  than 7-Zip's. The zstd session writes a frame per 1 MiB, which costs 4.0% against one frame;
-  the bzip2, xz and lzip sessions cost 0.1% to 0.5%, and the gzip and LZ4 sessions less than
-  0.01%.
-- **No reference tool here:** brotli, Snappy, LZW, PackBits and PalmDOC. There is no brotli
-  command-line tool on the machine, so brotli's 63,476,553 bytes have no comparison; its encoder
-  writes no context modeling and no dictionary references.
+- **Within 1% of the reference at every level:** DEFLATE, zlib and gzip at 1 to 9 against GNU
+  gzip and zlib, at 10 to 12 against libdeflate and with Zopfli against `zopfli` (the same
+  bytes); bzip2 at 1 to 9; LZ4 at 1 to 12 (`-1` and `-2` 2.5% smaller, 10 and 11 at most
+  0.3% larger); zstd at `--fast=7` to 19, 0.9% smaller to 0.6% larger; brotli at every
+  quality, one-shot and on a pipe, and PPMd var.I and var.H at every level (the same bytes as
+  `brotli` and 7-Zip); xz, `.lzma`, LZMA2 and lzip at every preset, 5.1% smaller (preset 0) to
+  0.1% larger.
+- **Over 1%:** zstd 20 to 22 are 1.3% to 1.4% larger than `zstd -20` to `-22`, because this
+  library's frames never declare a window above 8 MiB (below), and those levels take 32 to
+  128 MiB; at 8 MiB they write what level 19 does. Deflate64 is 4.3% larger than 7-Zip's.
+  lzop is 0.1% larger than `lzop -3`, the level it writes, and has no other levels.
+- **Sessions:** the zstd session writes a frame per 1 MiB, which costs 1.6% against one frame.
+  The xz and lzip sessions without options use preset 3 in 2 MiB blocks or members to bound
+  memory, 14.5% to 15.8% larger than `-6`; with options they take the level given. The brotli
+  session without options uses quality 1, the same bytes as `brotli -q 1`. The gzip, bzip2
+  and LZ4 sessions cost 0.1% or less.
+- **No reference tool:** Snappy, LZW, PackBits and PalmDOC. Unix compress is 5.5% smaller than
+  ncompress in total, but per file it is 0.812 to 1.242 of ncompress's size.
 - **No encoder at all (decode only):** the methods that only appear inside
   archives the library reads but does not write: LZX (CAB, WIM), XPRESS (WIM), RAR 1.5, 2.0,
-  2.9 and RAR5 compression, PPMd var.H (7z) and the branch filters. [Format support](formats.md)
-  lists them.
+  2.9 and RAR5 compression and the branch filters. [Format support](formats.md) lists them.
 
 Each tool decoded ArchiveKodec's output of every row of its codec, and ArchiveKodec decoded each
-tool's output, for every file: 768 decodes, and 233 again for the five codecs the window bound
-changed, all byte-exact. For Deflate64 and PPMd the
-streams went through a ZIP member, which 7-Zip extracted and `ArchiveKodec.open` read. zlib and
-raw DEFLATE were checked against Python's `zlib`.
+tool's output, for every file: 3,389 decodes, all byte-exact. For Deflate64 and PPMd the
+streams went through a ZIP member, and for PPMd var.H a one-file 7z archive, which 7-Zip
+extracted and `ArchiveKodec.open` read. zlib and raw DEFLATE were checked against Python's
+`zlib`.
 
 By default no stream declares a window or dictionary above 8 MiB, whatever the input size: zstd
 frames declare at most 8 MiB at any level (2 MiB at the default, as `zstd -3`), the most RFC 8878
 asks a decoder to support, and the `.lzma`, LZMA2, xz and lzip writers at most 8 MiB up to level
-6, the dictionary of `xz -6` and `lzip -6` (levels 7 to 9 take the tools' larger dictionaries). Input up to 8 MiB
-gets the same bytes as before the bound. The script checks the bound on the 12 files
-concatenated in name order, 211,938,580 bytes, with each tool's memory held near it:
+6, the dictionary of `xz -6` and `lzip -6` (levels 7 to 9 take the tools' larger dictionaries).
+The script checks the bound on the 12 files concatenated in name order, 211,938,580 bytes, with
+each tool's memory held near it, at each codec's default:
 
-| Codec | Bytes | Ratio | Declared window | Decoded by |
+| Codec | ArchiveKodec bytes | Ratio | Declared window | Decoded by |
 | --- | ---: | ---: | ---: | --- |
-| zstd | 73,900,125 | 2.868 | 8,388,608 | `zstd -dc --memory=8MiB` |
-| xz | 59,518,528 | 3.561 | 8,388,608 | `xz -dc --memlimit=10MiB` |
-| lzma | 59,229,574 | 3.578 | 8,388,608 | `xz --format=lzma -dc --memlimit=10MiB` |
-| lzma2 | 59,518,466 | 3.561 | (not in the stream) | `xz --format=raw --lzma2=dict=8MiB -dc --memlimit=10MiB` |
-| lzip | 59,229,593 | 3.578 | 8,388,608 | `lzip -dc` |
+| zstd | 66,446,620 | 3.190 | 2,097,152 | `zstd -q -dc --memory=8MiB` |
+| lzma | 49,175,840 | 4.310 | 8,388,608 | `xz --format=lzma -dc --memlimit=10MiB` |
+| lzma2 | 49,187,163 | 4.309 | not in the stream | `xz --format=raw --lzma2=dict=8MiB -dc --memlimit=10MiB` |
+| xz | 49,187,224 | 4.309 | 8,388,608 | `xz -dc --memlimit=10MiB` |
+| lzip | 49,785,292 | 4.257 | 8,388,608 | `lzip -dc` |
 
-All five decoded byte-exact. The zstd, LZMA2, xz, `.lzma` and lzip rows of the first table were
-measured again after the bound: the LZMA streams became 0.2% smaller and the zstd streams 0.1%
-larger.
+All five decoded byte-exact.
 
-To reproduce the tables, with the reference tools on `PATH`:
+To reproduce the tables, with the reference tools on `PATH`, one codec at a time (all of them
+at once write about 44 GB):
 
 ```sh
-python3 scripts/compression-ratios.py --work /tmp/ratios
+python3 scripts/compression-ratios.py --work /tmp/ratios --codecs zstd
 ```
 
 The script downloads the corpus with `scripts/fetch-silesia.sh` and checks each file's SHA-256.
 It writes `ratios.md` with this table and `ratios.json` with the size of every file, and exits
-with an error if any decode differs. It measures no time.
+with an error if any decode differs. It measures no time. `--check` holds each ratio to
+`benchmarks/ratio-targets-silesia.json` (`benchmarks/ratio-targets.json` with `--corpus
+canterbury`, the gate CI runs).
 
 ## Memory
 
