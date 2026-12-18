@@ -711,6 +711,7 @@ public final class io/github/yuroyami/archivekodec/util/LzOutput {
 	public final fun getOnWrite ()Lkotlin/jvm/functions/Function3;
 	public final fun getProduced ()J
 	public final fun getSize ()I
+	public final fun getSizeHint ()I
 	public final fun getWindow ()I
 	public final fun hasDistance (I)Z
 	public final fun put (I)V
@@ -718,6 +719,7 @@ public final class io/github/yuroyami/archivekodec/util/LzOutput {
 	public final fun setCompressedProgress (Lkotlin/jvm/functions/Function0;)V
 	public final fun setDictionaryStart (I)V
 	public final fun setOnWrite (Lkotlin/jvm/functions/Function3;)V
+	public final fun setSizeHint (I)V
 	public final fun setWindow (I)V
 	public final fun take ()[B
 }

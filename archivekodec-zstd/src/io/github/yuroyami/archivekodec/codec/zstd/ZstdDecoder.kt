@@ -193,6 +193,7 @@ internal object ZstdDecoder {
             out.onWrite = hasher?.let { h -> { b, o, n -> h.update(b, o, n) } }
             if (contentSize >= 0) {
                 limits.checkOutputSize(out.produced + contentSize)
+                out.sizeHint = minOf(out.produced + contentSize, Int.MAX_VALUE.toLong()).toInt()
             } else if (contentSize < -1) fail("frame content size exceeds Long")
             val blockMaximum = minOf(windowSize, MAX_BLOCK_SIZE.toLong()).toInt()
             while (true) {
@@ -337,15 +338,27 @@ internal object ZstdDecoder {
             val of = table((modes ushr 4) and 3, OF_PREDEFINED, ofTable, 31, 8).also { ofTable = it }
             val ml = table((modes ushr 2) and 3, ML_PREDEFINED, mlTable, 52, 9).also { mlTable = it }
 
+            decodeSequences(p, end, count, ll, of, ml, literals, blockOutputStart, blockMaximum)
+        }
+
+        /** The sequences of a block, from its bitstream at input[[p] until [end]), with its [literals]. */
+        private fun decodeSequences(
+            p: Int, end: Int, count: Int, ll: FseTable, of: FseTable, ml: FseTable,
+            literals: ByteArray, blockOutputStart: Long, blockMaximum: Int,
+        ) {
+            fun failAt(message: String): Nothing = fail(message, p)
             val bits = BackwardBits(input, p, end)
+            val llSymbols = ll.symbols; val llBits = ll.bits; val llBase = ll.baselines
+            val ofSymbols = of.symbols; val ofBits = of.bits; val ofBase = of.baselines
+            val mlSymbols = ml.symbols; val mlBits = ml.bits; val mlBase = ml.baselines
             var llState = bits.read(ll.accuracyLog)
             var ofState = bits.read(of.accuracyLog)
             var mlState = bits.read(ml.accuracyLog)
             var literal = 0
             for (n in 0 until count) {
-                val ofCode = of.symbols[ofState]
-                val mlCode = ml.symbols[mlState]
-                val llCode = ll.symbols[llState]
+                val ofCode = ofSymbols[ofState]
+                val mlCode = mlSymbols[mlState]
+                val llCode = llSymbols[llState]
                 if (ofCode > 31) failAt("offset code $ofCode is too large")
                 if (llCode > 35 || mlCode > 52) failAt("invalid sequence code")
                 val offsetValue = (1L shl ofCode) + bits.read(ofCode).toLong()
@@ -369,9 +382,9 @@ internal object ZstdDecoder {
                     }
                 }
                 if (n != count - 1) {
-                    llState = ll.baselines[llState] + bits.read(ll.bits[llState])
-                    mlState = ml.baselines[mlState] + bits.read(ml.bits[mlState])
-                    ofState = of.baselines[ofState] + bits.read(of.bits[ofState])
+                    llState = llBase[llState] + bits.read(llBits[llState])
+                    mlState = mlBase[mlState] + bits.read(mlBits[mlState])
+                    ofState = ofBase[ofState] + bits.read(ofBits[ofState])
                 }
                 if (bits.overflowed) failAt("sequence bitstream is too short")
                 if (literalLength > literals.size - literal) failAt("sequence uses more literals than exist")
@@ -402,10 +415,13 @@ internal object ZstdDecoder {
 
         private fun decodeStream(table: HuffmanTable, start: Int, end: Int, target: ByteArray, offset: Int, count: Int) {
             val bits = BackwardBits(input, start, end)
-            for (i in offset until offset + count) {
-                target[i] = table.decode(bits).toByte()
-                if (bits.overflowed) fail("Huffman stream is too short", start)
-            }
+            for (i in offset until offset + count) target[i] = table.decode(bits).toByte()
+            // Reading past the start gives zeros, so checking once at the end finds the same streams.
+            checkEnd(bits, start)
+        }
+
+        private fun checkEnd(bits: BackwardBits, start: Int) {
+            if (bits.overflowed) fail("Huffman stream is too short", start)
             if (!bits.finished) fail("Huffman stream has unused bits", start)
         }
     }

@@ -31,6 +31,11 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     private var pending = 0
     /** Sees every byte on its way to the sink, as an xz block's check must. */
     public var onWrite: ((ByteArray, Int, Int) -> Unit)? = null
+    /**
+     * The output size a header declares, or 0: the last growth stops there, so [take] need not
+     * trim. Only a hint; nothing is reserved before the output comes near it.
+     */
+    public var sizeHint: Int = 0
     /** For streamed input, the compressed bytes read so far, for the ratio limit. */
     public var compressedProgress: (() -> Long)? = null
 
@@ -60,7 +65,7 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
             limits.checkOutputSize(needed)
             limits.checkRatio(compressedSize.toLong(), needed)
         }
-        if (needed > bytes.size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra, maximum))
+        if (needed > bytes.size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra, maximum, sizeHint))
     }
 
     /** Make room for [extra] more bytes: write what is pending, keep the last [window] bytes. */
@@ -127,13 +132,28 @@ import io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi
     /** Copy [length] bytes from [distance] + 1 back, overlapping forward as LZ77 requires. */
     public fun copy(distance: Int, length: Int) {
         ensure(length)
-        var from = size - distance - 1
-        if (distance + 1 >= length) {
-            bytes.copyInto(bytes, size, from, from + length)
-            size += length
+        val output = bytes
+        val period = distance + 1
+        var from = size - period
+        if (period >= length) {
+            output.copyInto(output, size, from, from + length)
+        } else if (period == 1) {
+            output.fill(output[from], size, size + length)
+        } else if (length >= 32) {
+            // Seed one period, then double the bytes already written: every copy is disjoint.
+            output.copyInto(output, size, from, size)
+            var copied = period
+            while (copied < length) {
+                val count = minOf(copied, length - copied)
+                output.copyInto(output, size + copied, size, size + count)
+                copied += count
+            }
         } else {
-            repeat(length) { bytes[size++] = bytes[from++] }
+            var to = size
+            val end = size + length
+            while (to < end) output[to++] = output[from++]
         }
+        size += length
     }
 
     public fun take(): ByteArray = if (size == bytes.size) bytes else bytes.copyOf(size)

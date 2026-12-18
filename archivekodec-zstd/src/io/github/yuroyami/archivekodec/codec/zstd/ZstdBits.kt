@@ -25,20 +25,35 @@ internal class BackwardBits(private val input: ByteArray, private val start: Int
     val overflowed: Boolean get() = position < 0
     val finished: Boolean get() = position == 0L
 
-    /** The [n] bits below the current position, as a little-endian field; missing low bits are zero. */
+    // Up to 64 bits of the stream, read from bytes [cacheBit / 8, cacheTop / 8), so most fields
+    // come from a shift and a mask instead of a byte loop.
+    private var cache = 0L
+    private var cacheBit = 0L
+    private var cacheTop = 0L
+
+    /** The [n] bits (at most 32) below the current position, as a little-endian field; missing low bits are zero. */
     fun peek(n: Int): Int {
         if (n == 0) return 0
         val low = position - n
-        var value = 0L
-        val from = maxOf(low, 0)
-        if (from < position) {
-            val firstByte = (from ushr 3).toInt()
-            val lastByte = ((position - 1) ushr 3).toInt()
-            for (b in lastByte downTo firstByte) value = value shl 8 or (input[start + b].toLong() and 0xFF)
-            value = value ushr (from and 7).toInt()
-            value = value and ((1L shl (position - from).toInt()) - 1)
+        if (low < cacheBit || position > cacheTop) {
+            if (low < 0) return peekPastStart(n)
+            val top = ((position - 1) ushr 3).toInt()
+            val base = maxOf(top - 7, 0)
+            var value = 0L
+            for (b in top downTo base) value = value shl 8 or (input[start + b].toLong() and 0xFF)
+            cache = value
+            cacheBit = base * 8L
+            cacheTop = (top + 1) * 8L
         }
-        return (if (low < 0) value shl (-low).toInt() else value).toInt()
+        return ((cache ushr (low - cacheBit).toInt()) and ((1L shl n) - 1)).toInt()
+    }
+
+    private fun peekPastStart(n: Int): Int {
+        if (position <= 0) return 0
+        var value = 0L
+        for (b in ((position - 1) ushr 3).toInt() downTo 0) value = value shl 8 or (input[start + b].toLong() and 0xFF)
+        value = value and ((1L shl position.toInt()) - 1)
+        return (value shl (n - position).toInt()).toInt()
     }
 
     fun read(n: Int): Int {
