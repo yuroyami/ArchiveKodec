@@ -200,3 +200,10 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
 - Step 9, Apple: `archivekodec-accel-apple` needs cinterop against the Compression framework,
   which builds only on macOS. This host is Linux, so it is not written here; it is left for a
   session on a Mac, under the same conditions and tests.
+- Step 10: `docs/speed.md` is regenerated on all four platforms from one run, and every row over
+  the bar on the JVM or linuxX64 has its reason in `benchmarks/speed-reasons.json`. The five
+  rows that a faster runner put just over the bar on linuxX64 (DEFLATE decode, brotli level 1
+  and Snappy encode, Adler-32, all within 6 percent of it) are explained as such.
+  `native.py --from-saved` writes the report again from the saved measurements after a reason
+  changes. The smoke baseline is re-recorded on all four platforms. Stage 5 is done, except
+  `archivekodec-accel-apple`, which needs a Mac.

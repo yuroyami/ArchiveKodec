@@ -109,3 +109,18 @@ review itself is external; its findings land as issues and are closed here.
 7. **D7 review package** (S), then the external review.
 8. **Close**: 30 nights of fuzzing with no open finding (the job's history is the evidence),
    review findings closed.
+
+## Progress
+
+- Step 1: `ArchiveLimits.checkDecoderMemory(bytes, what)` is the shared check; it throws
+  `DecompressionBombException` naming the decoder memory limit (no separate exception kind,
+  so callers that catch the bomb exception keep working). A survey of every decoder found
+  most already declared their window, dictionary or model; the gaps were LZ4 frame and
+  legacy blocks, LZOP blocks, CAB folders in LZX and WIM chunks in XPRESS and LZX, which now
+  declare before allocating. A 7z folder decoded whole may hold no more in its coders'
+  outputs together than one output may (`maxUncompressedBytes`), since a valid BCJ2 folder
+  holds an intermediate about its output's size and could not fit a memory cap of 256 MiB.
+  `archivekodec-parallel` holds up to `parallelism` times the limit, as its KDoc says.
+  `DecoderMemoryTest` checks each new bound one byte under and at the declared amount;
+  bzip2, LZMA, xz, lzip, zstd, brotli, PPMd, Quantum, LZMS and the readers keep their own
+  tests. Allocations bounded only by the output limits (whole-array outputs) are out of D1.
