@@ -167,6 +167,31 @@ same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
 `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD`, `KOTLIN_TOOLCHAIN_SIGNING_KEY` and
 `KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE`.
 
+### Release candidates
+
+From 1.0 on, a release goes through the `Release candidate` workflow (design/stage-9-release.md,
+D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a candidate such as
+`1.0.0-rc1`, or the release itself) as in steps 1 and 2, then run the workflow by hand. It:
+
+1. builds every platform on one Mac, signs every module and the BOM into Maven Local, and packs
+   the npm module and the two XCFramework zips;
+2. uploads the Maven bundle to the Central Portal as a `USER_MANAGED` deployment, which Central
+   validates but does not release (`scripts/stage.py`), publishes the npm package under the
+   `next` tag, and creates a GitHub pre-release `v<version>` with the XCFrameworks. `Publish`
+   skips pre-releases;
+3. installs each into a clean consumer (`integration-tests/install-check/run.py`): Gradle and
+   Maven projects that import the BOM, resolving ArchiveKodec only from the staged deployment
+   with empty caches; an npm project with Node and esbuild; a SwiftPM project with the
+   pre-release's zip as a binary target;
+4. waits for the owner to approve the `release` environment, then publishes the very bytes it
+   checked on Central, moves npm's `latest` tag, and marks the GitHub release as the latest. If a
+   check fails, it drops the Central deployment instead; delete the npm version within 72 hours
+   with `npm unpublish archivekodec@<version>` and the pre-release by hand.
+
+It reads the four secrets above and `NPM_TOKEN`, an npm automation token for the `archivekodec`
+package, and needs a `release` environment with the owner as required reviewer. The CI `versions`
+job runs the same Gradle and Maven consumers on every push to `main`, against Maven Local.
+
 ## CI
 
 Every pull request and every push to `main` runs the `CI` workflow. Its `Verification` check

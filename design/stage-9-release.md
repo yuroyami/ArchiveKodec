@@ -131,4 +131,12 @@ result in the release checklist.
   570 KiB against 3,871 and 4,169 KiB for the root, holds no `ZIP: ` or `zstd: ` string, and
   `zlib` with `zstd` has one Kotlin runtime. `SubpathsTest` (Kotlin/JS) and the npm consumer
   check each subpath.
+- **Step 6** (this branch, not yet run): `.github/workflows/release-candidate.yml`,
+  `scripts/stage.py` (a `USER_MANAGED` Central deployment: bundle, upload, publish, drop) and
+  `integration-tests/install-check/run.py` (Gradle and Maven with the BOM, npm with esbuild,
+  SwiftPM). The npm consumer passes here against the packed module; the Gradle and Maven
+  consumers run in CI's `versions` job against Maven Local, since publishing needs the Android
+  SDK; the Swift consumer and the workflow itself need a Mac and the owner's secrets
+  (`NPM_TOKEN` is new) and `release` environment. The first run against `1.0.0-rc1` is the
+  step's evidence.
 - **Step 5** (part): `docs/modules.md`, `docs/threads.md` and `docs/migrating.md`.

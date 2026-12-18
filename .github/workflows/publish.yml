@@ -27,6 +27,8 @@ env:
 jobs:
   reproducible:
     name: Build the jars twice and compare them
+    # A pre-release is a release candidate, which release-candidate.yml stages and promotes.
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

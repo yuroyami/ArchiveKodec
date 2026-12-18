@@ -326,6 +326,14 @@ jobs:
           export KOTLIN_TOOLCHAIN_SIGNING_KEY KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE=ci
           ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
           python3 integration-tests/versions/run.py
+      # The release candidate's consumers (release-candidate.yml), against a copy of Maven Local's
+      # ArchiveKodec artifacts as a file repository, with empty Gradle and Maven caches.
+      - name: Install the artifacts into clean Gradle and Maven consumers
+        run: |
+          candidate="$RUNNER_TEMP/candidate-repository"
+          mkdir -p "$candidate/io/github"
+          cp -R ~/.m2/repository/io/github/yuroyami "$candidate/io/github/"
+          python3 integration-tests/install-check/run.py maven --repo "file://$candidate"
 
   small-heap:
     name: Codecs and readers in a small heap

@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Stage a release candidate on Maven Central without releasing it (design/stage-9-release.md, D6).
+
+    scripts/stage.py bundle OUT.zip     zip every signed file of this version in Maven Local
+                                        (the modules and the BOM), adding missing checksums
+    scripts/stage.py upload OUT.zip     upload it as a USER_MANAGED deployment, wait until
+                                        Central has validated it, and print its id
+    scripts/stage.py publish ID         release a validated deployment, and wait for it
+    scripts/stage.py drop ID            delete a deployment that will not be released
+
+A validated deployment is not on Maven Central, but a consumer with the same Portal token can
+resolve it from DOWNLOAD (integration-tests/install-check/run.py maven --repo ... --token-env).
+The token is KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD, as for scripts/bom.py.
+When run in GitHub Actions, `upload` also writes `deployment=<id>` to GITHUB_OUTPUT.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import time
+import urllib.request
+import uuid
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bom  # noqa: E402
+
+PORTAL = bom.PORTAL
+DOWNLOAD = f"{PORTAL}/deployments/download/"
+CHECKSUMS = ("md5", "sha1", "sha256", "sha512")
+
+
+def token():
+    user = os.environ.get("KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME")
+    password = os.environ.get("KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD")
+    if not user or not password:
+        sys.exit("KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD must hold a Central Portal user token")
+    return base64.b64encode(f"{user}:{password}".encode()).decode()
+
+
+def call(url, method="POST", data=b"", headers=None):
+    request = urllib.request.Request(url, data=data if method != "DELETE" else None, method=method,
+                                     headers={"Authorization": f"Bearer {token()}", **(headers or {})})
+    with urllib.request.urlopen(request) as response:
+        return response.read().decode()
+
+
+def bundle(output, release):
+    base = Path.home() / ".m2/repository"
+    group = base / bom.GROUP.replace(".", "/")
+    folders = sorted(p for p in group.glob(f"*/{release}") if p.is_dir())
+    if not folders:
+        sys.exit(f"nothing of version {release} in {group}; publish to Maven Local and run scripts/bom.py install first")
+    count = 0
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+        for folder in folders:
+            files = sorted(p for p in folder.iterdir() if p.is_file() and not p.name.startswith("maven-metadata"))
+            for file in files:
+                if not file.name.endswith(".asc") and not file.name.endswith(tuple("." + c for c in CHECKSUMS)) \
+                        and not Path(f"{file}.asc").is_file():
+                    sys.exit(f"{file} has no signature; sign Maven Local first")
+            for file in files:
+                archive.write(file, file.relative_to(base).as_posix())
+                count += 1
+                if file.name.endswith(".asc") or file.name.endswith(tuple("." + c for c in CHECKSUMS)):
+                    continue
+                for algorithm in CHECKSUMS:
+                    if not Path(f"{file}.{algorithm}").is_file():
+                        digest = hashlib.new(algorithm, file.read_bytes()).hexdigest()
+                        archive.writestr(f"{file.relative_to(base).as_posix()}.{algorithm}", digest)
+                        count += 1
+    print(f"Wrote {output}: {len(folders)} artifacts, {count} files")
+
+
+def wait(deployment, wanted):
+    for _ in range(180):
+        state = json.loads(call(f"{PORTAL}/status?id={deployment}"))
+        current = state.get("deploymentState")
+        print(f"Deployment {deployment}: {current}", flush=True)
+        if current in wanted:
+            return
+        if current == "FAILED":
+            sys.exit(f"Central rejected deployment {deployment}: {json.dumps(state.get('errors'), indent=2)}")
+        time.sleep(20)
+    sys.exit(f"deployment {deployment} did not reach {' or '.join(wanted)} within an hour")
+
+
+def upload(path, release):
+    boundary = uuid.uuid4().hex
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"bundle.zip\"\r\n"
+            f"Content-Type: application/octet-stream\r\n\r\n").encode() + Path(path).read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+    deployment = call(f"{PORTAL}/upload?publishingType=USER_MANAGED&name=archivekodec-{release}", data=body,
+                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}).strip()
+    print(f"Uploaded; deployment {deployment}", flush=True)
+    wait(deployment, ("VALIDATED",))
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write(f"deployment={deployment}\n")
+    print(deployment)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("bundle").add_argument("output", type=Path)
+    commands.add_parser("upload").add_argument("bundle", type=Path)
+    commands.add_parser("publish").add_argument("deployment")
+    commands.add_parser("drop").add_argument("deployment")
+    args = parser.parse_args()
+    release = bom.version()
+    if args.command == "bundle":
+        bundle(args.output, release)
+    elif args.command == "upload":
+        upload(args.bundle, release)
+    elif args.command == "publish":
+        call(f"{PORTAL}/deployment/{args.deployment}")
+        wait(args.deployment, ("PUBLISHING", "PUBLISHED"))
+    else:
+        call(f"{PORTAL}/deployment/{args.deployment}", method="DELETE")
+        print(f"Dropped deployment {args.deployment}")
+
+
+if __name__ == "__main__":
+    main()

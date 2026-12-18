@@ -21,6 +21,9 @@
   `/xz`, `/lzma`, `/lz4`, `/snappy`, `/zip`, `/tar` and `/7z` each import only their module, so
   a bundle with `archivekodec/zlib` alone is about a seventh of one with the root. The package
   is now `"type": "module"` with an `exports` map; the root import is unchanged.
+- Build: a `Release candidate` workflow stages a version on Maven Central (validated, not
+  released), npm (`next`) and a GitHub pre-release, installs it into clean Gradle, Maven, npm
+  and SwiftPM consumers, and releases the checked bytes only after the owner approves.
 - Docs: new pages on choosing modules, threads and ownership, and moving from java.util.zip,
   Commons Compress, pako, fflate, JSZip or ZIPFoundation.
 - Added: `extractTo(directory, options)` in `archivekodec-io` writes entries into a folder,
