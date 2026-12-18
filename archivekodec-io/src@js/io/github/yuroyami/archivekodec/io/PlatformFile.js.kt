@@ -4,7 +4,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 /** Node's `fs` module, or null outside Node (a browser). */
-private val nodeFs: dynamic = js(
+internal val nodeFs: dynamic = js(
     "(typeof process !== 'undefined' && process.versions && process.versions.node) ? " +
         "(typeof process.getBuiltinModule === 'function' ? process.getBuiltinModule('fs') : eval('require')('fs')) : null",
 )
@@ -53,7 +53,7 @@ internal actual fun openWritableFile(path: String, truncate: Boolean): WritableF
     return NodeWritableFile(fs, fd, size)
 }
 
-private class NodeWritableFile(private val fs: dynamic, private val fd: Int, override val size: Long) : WritableFile {
+internal class NodeWritableFile(private val fs: dynamic, private val fd: Int, override val size: Long) : WritableFile {
     override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
         var done = 0
         while (done < length) {

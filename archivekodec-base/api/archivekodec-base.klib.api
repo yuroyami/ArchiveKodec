@@ -727,6 +727,15 @@ final object io.github.yuroyami.archivekodec.security/PathGuard { // io.github.y
     final fun sanitize(kotlin/String): kotlin/String // io.github.yuroyami.archivekodec.security/PathGuard.sanitize|sanitize(kotlin.String){}[0]
 }
 
+final object io.github.yuroyami.archivekodec.security/PortableNames { // io.github.yuroyami.archivekodec.security/PortableNames|null[0]
+    final const val MAX_COMPONENT_BYTES // io.github.yuroyami.archivekodec.security/PortableNames.MAX_COMPONENT_BYTES|{}MAX_COMPONENT_BYTES[0]
+        final fun <get-MAX_COMPONENT_BYTES>(): kotlin/Int // io.github.yuroyami.archivekodec.security/PortableNames.MAX_COMPONENT_BYTES.<get-MAX_COMPONENT_BYTES>|<get-MAX_COMPONENT_BYTES>(){}[0]
+
+    final fun escape(kotlin/String): kotlin/String // io.github.yuroyami.archivekodec.security/PortableNames.escape|escape(kotlin.String){}[0]
+    final fun isPortable(kotlin/String): kotlin/Boolean // io.github.yuroyami.archivekodec.security/PortableNames.isPortable|isPortable(kotlin.String){}[0]
+    final fun problem(kotlin/String): kotlin/String? // io.github.yuroyami.archivekodec.security/PortableNames.problem|problem(kotlin.String){}[0]
+}
+
 final object io.github.yuroyami.archivekodec.util/DosTime { // io.github.yuroyami.archivekodec.util/DosTime|null[0]
     final const val MAX_EPOCH_SECONDS // io.github.yuroyami.archivekodec.util/DosTime.MAX_EPOCH_SECONDS|{}MAX_EPOCH_SECONDS[0]
         final fun <get-MAX_EPOCH_SECONDS>(): kotlin/Long // io.github.yuroyami.archivekodec.util/DosTime.MAX_EPOCH_SECONDS.<get-MAX_EPOCH_SECONDS>|<get-MAX_EPOCH_SECONDS>(){}[0]

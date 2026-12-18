@@ -73,7 +73,7 @@ reader.use {
   that streams, so a large ZIP member stops promptly. Other entries are read whole and then
   written.
 - `extract` creates no files by itself. Join names with `PathGuard.sanitize`, as
-  [Entry names and Zip-Slip](entry-names.md) explains.
+  [Entry names and Zip-Slip](entry-names.md) explains, or let `extractTo` create them.
 
 `PromptedPasswords` asks for a password before each encrypted entry. Pass the same object to
 the reader and to `extract`. A `null` answer leaves the entry without a password, so its read
@@ -86,6 +86,49 @@ Symbolic links are skipped by default, because a link to `../..` followed by a f
 is the classic way out of an extraction folder. Pass `onLink` to get each link with its
 target, and check the target with `PathGuard.resolveLink(entry.name, target)` before you create
 anything. Hard links are written as ordinary files with the data of the member they name.
+
+## Extract into a folder
+
+`extractTo` writes entries into a folder that exists, and nothing outside it:
+
+```kotlin
+reader.use {
+    val result = reader.extractTo(outDir, ExtractOptions { collisions = NameCollision.RENAME })
+    for ((entry, path) in result.written) println("${entry.name} -> $path")
+}
+```
+
+It is the safe choice for an archive you did not make:
+
+- Every name passes `PathGuard.sanitize`, and each part of a name may be at most 255 bytes.
+- Files are created new. A name that is taken, by an earlier entry or a file already in the
+  folder, fails with `ArchivePathException`, or is skipped or renamed to `name (1).ext`, by
+  `collisions`. The file system itself reports a taken name, so names that differ only on it
+  (`README` and `readme` on a case-insensitive disk, two Unicode forms of one name on macOS)
+  are caught the same way.
+- No symbolic link inside the folder is followed. A folder on the way that is a link, or a
+  link in a file's place, fails, whoever made it.
+- Symbolic links are skipped unless `symbolicLinks = true`. They are then created after every
+  file, only if `PathGuard.resolveLink` keeps them inside the folder, with the target rewritten
+  to the path it resolves to. A link cannot redirect a later write, because nothing is
+  written after the links.
+- Hard links are written as copies. Devices, FIFOs and sockets are never created.
+- `portableNames = true` refuses names that Windows cannot create (`CON`, `a:b`, a trailing
+  dot) on every platform, so an archive extracts the same way everywhere; `escapeNames = true`
+  writes them as `PortableNames.escape` gives instead. On Windows these rules always apply.
+
+| Platform | How files are created |
+|---|---|
+| Apple, Linux and Android native | `openat` with `O_NOFOLLOW`, one folder at a time, and `O_EXCL` |
+| JVM, and Android 8 or later | `java.nio.file` with `NOFOLLOW_LINKS` and `CREATE_NEW` |
+| Windows | `CREATE_NEW`, with reparse points (links and junctions) refused. Links are not created |
+| Kotlin/JS on Node | `lstat` on each folder and the `wx` flag |
+| Browsers, Wasm, and Android before 8 | None: `ArchiveUnsupportedException` |
+
+With `openat`, another process changing the folder while the extraction runs cannot redirect
+a write. Elsewhere each folder is checked before it is used, so such a race is outside what
+`extractTo` guards against. An entry that fails leaves the files before it, and its own
+partial file is deleted.
 
 ## kotlinx-io adapters
 

@@ -96,7 +96,7 @@ internal actual fun openWritableFile(path: String, truncate: Boolean): WritableF
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private class WindowsWritableFile(private val handle: HANDLE, override val size: Long) : WritableFile {
+internal class WindowsWritableFile(private val handle: HANDLE, override val size: Long) : WritableFile {
     override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
         var done = 0
         while (done < length) {

@@ -692,6 +692,14 @@ public final class io/github/yuroyami/archivekodec/security/PathGuard {
 	public static final fun sanitize (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class io/github/yuroyami/archivekodec/security/PortableNames {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/security/PortableNames;
+	public static final field MAX_COMPONENT_BYTES I
+	public static final fun escape (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun isPortable (Ljava/lang/String;)Z
+	public static final fun problem (Ljava/lang/String;)Ljava/lang/String;
+}
+
 public final class io/github/yuroyami/archivekodec/util/ByteArrayBuilder {
 	public fun <init> ()V
 	public fun <init> (I)V

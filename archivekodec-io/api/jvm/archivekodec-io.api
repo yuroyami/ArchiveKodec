@@ -16,6 +16,49 @@ public final class io/github/yuroyami/archivekodec/io/ArchiveKodecIo {
 	public static final fun toRandomAccessSource (Lkotlinx/io/RawSource;)Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;
 }
 
+public final class io/github/yuroyami/archivekodec/io/ExtractOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/io/ExtractOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+	public final field collisions Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public final field escapeNames Z
+	public final field maxTotalBytes J
+	public final field portableNames Z
+	public final field symbolicLinks Z
+	public static final fun invoke ()Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/io/ExtractOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+	public final fun getCollisions ()Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public final fun getEscapeNames ()Z
+	public final fun getMaxTotalBytes ()J
+	public final fun getPortableNames ()Z
+	public final fun getSymbolicLinks ()Z
+	public final fun setCollisions (Lio/github/yuroyami/archivekodec/io/NameCollision;)V
+	public final fun setEscapeNames (Z)V
+	public final fun setMaxTotalBytes (J)V
+	public final fun setPortableNames (Z)V
+	public final fun setSymbolicLinks (Z)V
+}
+
+public final class io/github/yuroyami/archivekodec/io/ExtractOptions$Companion {
+	public final fun invoke ()Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/io/ExtractOptions$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/io/ExtractOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/io/ExtractToKt {
+	public static final fun extractTo (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/lang/String;Lio/github/yuroyami/archivekodec/io/ExtractOptions;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/io/ProgressSink;Lio/github/yuroyami/archivekodec/io/PromptedPasswords;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun extractTo$default (Lio/github/yuroyami/archivekodec/archive/ArchiveReader;Ljava/lang/String;Lio/github/yuroyami/archivekodec/io/ExtractOptions;Ljava/util/Collection;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/io/ProgressSink;Lio/github/yuroyami/archivekodec/io/PromptedPasswords;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class io/github/yuroyami/archivekodec/io/ExtractedFiles {
+	public final fun getSkipped ()Ljava/util/List;
+	public final fun getWritten ()Ljava/util/List;
+}
+
 public final class io/github/yuroyami/archivekodec/io/FileRandomAccessSink : io/github/yuroyami/archivekodec/archive/RandomAccessSink {
 	public fun <init> (Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Z)V
@@ -95,6 +138,15 @@ public final class io/github/yuroyami/archivekodec/io/FolderLinks : java/lang/En
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/io/FolderLinks;
 	public static fun values ()[Lio/github/yuroyami/archivekodec/io/FolderLinks;
+}
+
+public final class io/github/yuroyami/archivekodec/io/NameCollision : java/lang/Enum {
+	public static final field FAIL Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public static final field RENAME Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public static final field SKIP Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/io/NameCollision;
+	public static fun values ()[Lio/github/yuroyami/archivekodec/io/NameCollision;
 }
 
 public abstract interface class io/github/yuroyami/archivekodec/io/ProgressSink {

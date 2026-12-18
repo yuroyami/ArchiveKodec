@@ -79,7 +79,7 @@ internal expect fun pwriteAt(fd: Int, buffer: CPointer<ByteVar>, length: Int, of
 internal expect fun truncateAt(fd: Int, size: Long): Int
 
 @OptIn(ExperimentalForeignApi::class)
-private class PosixWritableFile(private val fd: Int, override val size: Long) : WritableFile {
+internal class PosixWritableFile(private val fd: Int, override val size: Long) : WritableFile {
     override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
         var done = 0
         while (done < length) {

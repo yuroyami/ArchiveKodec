@@ -143,6 +143,20 @@ review itself is external; its findings land as issues and are closed here.
   size, at most 20 times: one-byte runs of 32 MiB through DEFLATE, zstd, LZ4, LZMA and xz all
   decode faster than the text, and 65,535 ZIP records sharing one local header list in less
   time than 65,535 real entries.
+- Step 3: `extractTo(directory, options)` in `archivekodec-io` writes into a folder through a
+  platform layer that never follows a link below it: `openat` with `O_NOFOLLOW` and `O_EXCL`
+  on Apple, Linux (through `syscall`, as Kotlin/Native's glibc headers declare no `*at`
+  functions) and Android native; `java.nio.file` with `NOFOLLOW_LINKS` and `CREATE_NEW` on the
+  JVM and Android 8+; `CREATE_NEW` with reparse points refused on Windows; `lstat` and `wx` on
+  Node. Creating every file exclusively makes the file system report case and normalisation
+  collisions itself, so no probe file is needed. `ExtractOptions` sets the collision policy
+  (fail, skip, rename), `portableNames` and `escapeNames` (`PortableNames` in
+  `archivekodec-base`), and `symbolicLinks`, off by default; links are made last, with the
+  target `PathGuard.resolveLink` resolves to. Hard links are copies, as in `extract`, so they
+  always name data already inside the destination. `ExtractToTest` runs on the JVM and
+  linuxX64 against real folders: links in the destination, links in a file's place, each
+  collision policy, links out of the folder, a link named like a later folder, Windows names,
+  long components and hard links. Not run here: Apple, Windows and Node.
 - Step 5: `fuzz/oss-fuzz/` holds `project.yaml`, `Dockerfile` and `build.sh` for
   `projects/archivekodec`. `build.sh` builds through `scripts/fuzz.py classpath` and writes one
   target per entry of `scripts/fuzz.py list`, the nightly workflow's matrix. Submitting it, with

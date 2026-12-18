@@ -19,8 +19,69 @@ final enum class io.github.yuroyami.archivekodec.io/FolderLinks : kotlin/Enum<io
     final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.io/FolderLinks> // io.github.yuroyami.archivekodec.io/FolderLinks.values|values#static(){}[0]
 }
 
+final enum class io.github.yuroyami.archivekodec.io/NameCollision : kotlin/Enum<io.github.yuroyami.archivekodec.io/NameCollision> { // io.github.yuroyami.archivekodec.io/NameCollision|null[0]
+    enum entry FAIL // io.github.yuroyami.archivekodec.io/NameCollision.FAIL|null[0]
+    enum entry RENAME // io.github.yuroyami.archivekodec.io/NameCollision.RENAME|null[0]
+    enum entry SKIP // io.github.yuroyami.archivekodec.io/NameCollision.SKIP|null[0]
+
+    final val entries // io.github.yuroyami.archivekodec.io/NameCollision.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<io.github.yuroyami.archivekodec.io/NameCollision> // io.github.yuroyami.archivekodec.io/NameCollision.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.io/NameCollision // io.github.yuroyami.archivekodec.io/NameCollision.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.io/NameCollision> // io.github.yuroyami.archivekodec.io/NameCollision.values|values#static(){}[0]
+}
+
 abstract fun interface io.github.yuroyami.archivekodec.io/ProgressSink { // io.github.yuroyami.archivekodec.io/ProgressSink|null[0]
     abstract fun progress(kotlin/Long, kotlin/Long) // io.github.yuroyami.archivekodec.io/ProgressSink.progress|progress(kotlin.Long;kotlin.Long){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.io/ExtractOptions { // io.github.yuroyami.archivekodec.io/ExtractOptions|null[0]
+    final val collisions // io.github.yuroyami.archivekodec.io/ExtractOptions.collisions|{}collisions[0]
+        final fun <get-collisions>(): io.github.yuroyami.archivekodec.io/NameCollision // io.github.yuroyami.archivekodec.io/ExtractOptions.collisions.<get-collisions>|<get-collisions>(){}[0]
+    final val escapeNames // io.github.yuroyami.archivekodec.io/ExtractOptions.escapeNames|{}escapeNames[0]
+        final fun <get-escapeNames>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.escapeNames.<get-escapeNames>|<get-escapeNames>(){}[0]
+    final val maxTotalBytes // io.github.yuroyami.archivekodec.io/ExtractOptions.maxTotalBytes|{}maxTotalBytes[0]
+        final fun <get-maxTotalBytes>(): kotlin/Long // io.github.yuroyami.archivekodec.io/ExtractOptions.maxTotalBytes.<get-maxTotalBytes>|<get-maxTotalBytes>(){}[0]
+    final val portableNames // io.github.yuroyami.archivekodec.io/ExtractOptions.portableNames|{}portableNames[0]
+        final fun <get-portableNames>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.portableNames.<get-portableNames>|<get-portableNames>(){}[0]
+    final val symbolicLinks // io.github.yuroyami.archivekodec.io/ExtractOptions.symbolicLinks|{}symbolicLinks[0]
+        final fun <get-symbolicLinks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.symbolicLinks.<get-symbolicLinks>|<get-symbolicLinks>(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.<init>|<init>(){}[0]
+
+        final var collisions // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.collisions|{}collisions[0]
+            final fun <get-collisions>(): io.github.yuroyami.archivekodec.io/NameCollision // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.collisions.<get-collisions>|<get-collisions>(){}[0]
+            final fun <set-collisions>(io.github.yuroyami.archivekodec.io/NameCollision) // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.collisions.<set-collisions>|<set-collisions>(io.github.yuroyami.archivekodec.io.NameCollision){}[0]
+        final var escapeNames // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.escapeNames|{}escapeNames[0]
+            final fun <get-escapeNames>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.escapeNames.<get-escapeNames>|<get-escapeNames>(){}[0]
+            final fun <set-escapeNames>(kotlin/Boolean) // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.escapeNames.<set-escapeNames>|<set-escapeNames>(kotlin.Boolean){}[0]
+        final var maxTotalBytes // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.maxTotalBytes|{}maxTotalBytes[0]
+            final fun <get-maxTotalBytes>(): kotlin/Long // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.maxTotalBytes.<get-maxTotalBytes>|<get-maxTotalBytes>(){}[0]
+            final fun <set-maxTotalBytes>(kotlin/Long) // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.maxTotalBytes.<set-maxTotalBytes>|<set-maxTotalBytes>(kotlin.Long){}[0]
+        final var portableNames // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.portableNames|{}portableNames[0]
+            final fun <get-portableNames>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.portableNames.<get-portableNames>|<get-portableNames>(){}[0]
+            final fun <set-portableNames>(kotlin/Boolean) // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.portableNames.<set-portableNames>|<set-portableNames>(kotlin.Boolean){}[0]
+        final var symbolicLinks // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.symbolicLinks|{}symbolicLinks[0]
+            final fun <get-symbolicLinks>(): kotlin/Boolean // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.symbolicLinks.<get-symbolicLinks>|<get-symbolicLinks>(){}[0]
+            final fun <set-symbolicLinks>(kotlin/Boolean) // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.symbolicLinks.<set-symbolicLinks>|<set-symbolicLinks>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.io/ExtractOptions // io.github.yuroyami.archivekodec.io/ExtractOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.io/ExtractOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.io/ExtractOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.io/ExtractOptions // io.github.yuroyami.archivekodec.io/ExtractOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.io/ExtractOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.io/ExtractOptions // io.github.yuroyami.archivekodec.io/ExtractOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.io.ExtractOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.io/ExtractedFiles { // io.github.yuroyami.archivekodec.io/ExtractedFiles|null[0]
+    final val skipped // io.github.yuroyami.archivekodec.io/ExtractedFiles.skipped|{}skipped[0]
+        final fun <get-skipped>(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.io/ExtractedFiles.skipped.<get-skipped>|<get-skipped>(){}[0]
+    final val written // io.github.yuroyami.archivekodec.io/ExtractedFiles.written|{}written[0]
+        final fun <get-written>(): kotlin.collections/List<kotlin/Pair<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/String>> // io.github.yuroyami.archivekodec.io/ExtractedFiles.written.<get-written>|<get-written>(){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.io/FileRandomAccessSink : io.github.yuroyami.archivekodec.archive/RandomAccessSink { // io.github.yuroyami.archivekodec.io/FileRandomAccessSink|null[0]
@@ -124,4 +185,5 @@ final fun (kotlinx.io/RawSource).io.github.yuroyami.archivekodec.io/readAllBytes
 final fun (kotlinx.io/RawSource).io.github.yuroyami.archivekodec.io/toRandomAccessSource(): io.github.yuroyami.archivekodec.archive/RandomAccessSource // io.github.yuroyami.archivekodec.io/toRandomAccessSource|toRandomAccessSource@kotlinx.io.RawSource(){}[0]
 final fun io.github.yuroyami.archivekodec.io/folderEntries(kotlinx.io.files/Path, io.github.yuroyami.archivekodec.io/FolderArchiveOptions = ..., kotlinx.io.files/FileSystem = ...): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec> // io.github.yuroyami.archivekodec.io/folderEntries|folderEntries(kotlinx.io.files.Path;io.github.yuroyami.archivekodec.io.FolderArchiveOptions;kotlinx.io.files.FileSystem){}[0]
 final suspend fun (io.github.yuroyami.archivekodec.archive/ArchiveReader).io.github.yuroyami.archivekodec.io/extract(kotlin.collections/Collection<io.github.yuroyami.archivekodec.archive/ArchiveEntry>, io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.io/ProgressSink? = ..., io.github.yuroyami.archivekodec.io/PromptedPasswords? = ..., kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/String, kotlin/Unit>? = ..., kotlin/Long = ..., kotlin/Function2<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlin/Throwable, kotlin/Unit>? = ..., kotlin/Function1<io.github.yuroyami.archivekodec.archive/ArchiveEntry, kotlinx.io/RawSink>) // io.github.yuroyami.archivekodec.io/extract|extract@io.github.yuroyami.archivekodec.archive.ArchiveReader(kotlin.collections.Collection<io.github.yuroyami.archivekodec.archive.ArchiveEntry>;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.io.ProgressSink?;io.github.yuroyami.archivekodec.io.PromptedPasswords?;kotlin.Function2<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlin.String,kotlin.Unit>?;kotlin.Long;kotlin.Function2<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlin.Throwable,kotlin.Unit>?;kotlin.Function1<io.github.yuroyami.archivekodec.archive.ArchiveEntry,kotlinx.io.RawSink>){}[0]
+final suspend fun (io.github.yuroyami.archivekodec.archive/ArchiveReader).io.github.yuroyami.archivekodec.io/extractTo(kotlin/String, io.github.yuroyami.archivekodec.io/ExtractOptions = ..., kotlin.collections/Collection<io.github.yuroyami.archivekodec.archive/ArchiveEntry> = ..., io.github.yuroyami.archivekodec.security/ArchiveLimits = ..., io.github.yuroyami.archivekodec.io/ProgressSink? = ..., io.github.yuroyami.archivekodec.io/PromptedPasswords? = ...): io.github.yuroyami.archivekodec.io/ExtractedFiles // io.github.yuroyami.archivekodec.io/extractTo|extractTo@io.github.yuroyami.archivekodec.archive.ArchiveReader(kotlin.String;io.github.yuroyami.archivekodec.io.ExtractOptions;kotlin.collections.Collection<io.github.yuroyami.archivekodec.archive.ArchiveEntry>;io.github.yuroyami.archivekodec.security.ArchiveLimits;io.github.yuroyami.archivekodec.io.ProgressSink?;io.github.yuroyami.archivekodec.io.PromptedPasswords?){}[0]
 final suspend fun io.github.yuroyami.archivekodec.io/archive(kotlinx.io.files/Path, kotlinx.io.files/Path, io.github.yuroyami.archivekodec.archive/ArchiveFormat, io.github.yuroyami.archivekodec.io/FolderArchiveOptions = ..., io.github.yuroyami.archivekodec.io/ProgressSink? = ..., kotlinx.io.files/FileSystem = ...): kotlin/Int // io.github.yuroyami.archivekodec.io/archive|archive(kotlinx.io.files.Path;kotlinx.io.files.Path;io.github.yuroyami.archivekodec.archive.ArchiveFormat;io.github.yuroyami.archivekodec.io.FolderArchiveOptions;io.github.yuroyami.archivekodec.io.ProgressSink?;kotlinx.io.files.FileSystem){}[0]
