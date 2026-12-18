@@ -27,11 +27,29 @@ internal class PaxRecords(
         return PaxRecords(merged, sparseOffsets, sparseSizes)
     }
 
+    /**
+     * These records, a `g` header's, over the global records so far. Every later member merges
+     * the global records over its own, so their number is capped at [MAX_GLOBAL_KEYWORDS]:
+     * the work per member stays bounded however many global headers come before it.
+     */
+    fun overGlobal(global: PaxRecords, offset: Long?): PaxRecords {
+        val merged = under(global)
+        if (merged.values.size > MAX_GLOBAL_KEYWORDS) {
+            throw ArchiveUnsupportedException(
+                "TAR: global pax headers set ${merged.values.size} keywords, more than $MAX_GLOBAL_KEYWORDS", offset,
+            )
+        }
+        return merged
+    }
+
     companion object {
         val EMPTY = PaxRecords(emptyMap())
 
         /** Largest extended header read into memory; real headers are a few hundred bytes. */
         const val MAX_BYTES = 16L * 1024 * 1024
+
+        /** Most keywords the global headers may set together; real archives set a few. */
+        const val MAX_GLOBAL_KEYWORDS = 1024
 
         fun parse(source: RandomAccessSource, offset: Long, length: Long): PaxRecords {
             if (length > MAX_BYTES) {

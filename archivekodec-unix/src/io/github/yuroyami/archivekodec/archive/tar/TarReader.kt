@@ -263,7 +263,7 @@ public class TarReader(
                     pendingLongLink = linkBytes.copyOf(end)
                 }
                 'x' -> local = PaxRecords.parse(source, dataStart, size)
-                'g' -> global = PaxRecords.parse(source, dataStart, size).under(global)
+                'g' -> global = PaxRecords.parse(source, dataStart, size).overGlobal(global, pos)
                 else -> {
                     val paxName = pax.values["GNU.sparse.name"] ?: pax.values["path"]
                     val nameOffset = if (paxName == null && pendingLongName != null) pendingNameOffset else pos

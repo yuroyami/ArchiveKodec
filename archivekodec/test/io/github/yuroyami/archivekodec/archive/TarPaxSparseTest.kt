@@ -3,6 +3,8 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.wrapper.Gzip
@@ -251,5 +253,44 @@ class TarPaxSparseTest {
             }
         }
         assertFailsWith<ArchiveUnsupportedException> { TarReader(source).entries() }
+    }
+
+    /** A `g` header with [records], then a member named [name]. */
+    private fun globalThen(records: String, name: String): ByteArray =
+        header("GlobalHead", 'g', records.encodeToByteArray().size) + pad(records.encodeToByteArray()) +
+            header(name, '0', 1) + pad("1".encodeToByteArray())
+
+    /** [parts] in order, then the end-of-archive blocks. */
+    private fun join(parts: List<ByteArray>): ByteArray {
+        val out = ByteArray(parts.sumOf { it.size } + 1024)
+        var at = 0
+        for (part in parts) { part.copyInto(out, at); at += part.size }
+        return out
+    }
+
+    private fun streamNames(tar: ByteArray): List<String> {
+        val reader = TarStreamReader(ByteSource.of(tar))
+        return generateSequence { reader.next() }.map { it.name }.toList()
+    }
+
+    @Test
+    fun globalKeywordsAreCappedSoEveryMemberCostsTheSame() {
+        // Each member merges the global records over its own; their number is capped, so a
+        // huge global header cannot make every later member cost as much as it.
+        fun keys(count: Int, from: Int = 0) = (from until from + count).joinToString("") { record("k$it", "v") }
+        val atCap = globalThen(keys(1024), "a.txt") + ByteArray(1024)
+        assertEquals(listOf("a.txt"), reader(atCap).use { it.entries().map { e -> e.name } })
+        assertEquals(listOf("a.txt"), streamNames(atCap))
+        val over = globalThen(keys(1025), "a.txt") + ByteArray(1024)
+        assertFailsWith<ArchiveUnsupportedException> { reader(over).use { it.entries() } }
+        assertFailsWith<ArchiveUnsupportedException> { streamNames(over) }
+        // The cap counts the keywords of every global header so far, so a chain of headers each
+        // adding one cannot grow the merge either.
+        val chain = join((0 until 1025).map { globalThen(keys(1, it), "m$it") })
+        assertFailsWith<ArchiveUnsupportedException> { reader(chain).use { it.entries() } }
+        assertFailsWith<ArchiveUnsupportedException> { streamNames(chain) }
+        // A keyword set again does not count twice.
+        val same = join((0 until 2000).map { globalThen(record("comment", "$it"), "m$it") })
+        assertEquals(2000, reader(same).use { it.entries().size })
     }
 }

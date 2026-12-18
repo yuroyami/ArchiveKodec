@@ -297,7 +297,7 @@ internal class TarHeaderState(private val limits: ArchiveLimits, private val nam
             'L' -> longName = trimNul(data)
             'K' -> longLink = trimNul(data)
             'x' -> local = PaxRecords.parse(ByteArrayRandomAccessSource(data), 0, data.size.toLong())
-            else -> global = PaxRecords.parse(ByteArrayRandomAccessSource(data), 0, data.size.toLong()).under(global)
+            else -> global = PaxRecords.parse(ByteArrayRandomAccessSource(data), 0, data.size.toLong()).overGlobal(global, null)
         }
     }
 

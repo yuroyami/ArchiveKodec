@@ -124,3 +124,10 @@ review itself is external; its findings land as issues and are closed here.
   `DecoderMemoryTest` checks each new bound one byte under and at the declared amount;
   bzip2, LZMA, xz, lzip, zstd, brotli, PPMd, Quantum, LZMS and the readers keep their own
   tests. Allocations bounded only by the output limits (whole-array outputs) are out of D1.
+- Step 2, first part: a survey of D2's list found the loop and range guards in place (7z
+  bindings, ISO, UDF, SquashFS, WIM, HFS+, CAB, XAR depth) and every LZ copy linear in its
+  output. The one quadratic case was TAR: each member copied the global pax records, and each
+  `g` header the ones before it, so many global keywords or headers made every member slow.
+  The global headers may now set 1,024 keywords together (`ArchiveUnsupportedException`
+  beyond), on both the random-access and the stream reader. Next: tests for the guards that
+  have none, and the relative time budget.
