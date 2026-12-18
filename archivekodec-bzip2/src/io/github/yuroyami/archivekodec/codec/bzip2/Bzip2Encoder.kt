@@ -303,10 +303,47 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     }
 
     /**
-     * Start positions of [block]'s first [n] bytes' cyclic rotations in sorted order, by
-     * prefix doubling with counting sorts: O(n log n) time and five arrays of size n.
+     * Start positions of [block]'s first [n] bytes' cyclic rotations in sorted order.
+     *
+     * When no two rotations are equal, which is every block that is not one string repeated,
+     * the order is that of the suffixes of the block written twice that start in its first
+     * copy: each such suffix begins with its rotation and is longer than [n], so two of them
+     * part within [n] bytes. SA-IS sorts them in linear time. A repeated block has equal
+     * rotations, and [sortRotationsByDoubling] keeps the order of the ties it has always given.
      */
     internal fun sortRotations(block: ByteArray, n: Int): IntArray {
+        if (n < 2 || isRepeated(block, n)) return sortRotationsByDoubling(block, n)
+        val doubled = IntArray(2 * n)
+        for (i in 0 until n) {
+            val c = block[i].toInt() and 0xFF
+            doubled[i] = c
+            doubled[i + n] = c
+        }
+        val suffixes = suffixArray(doubled, 255)
+        val order = IntArray(n)
+        var k = 0
+        for (start in suffixes) if (start < n) order[k++] = start
+        return order
+    }
+
+    /** Whether [block]'s first [n] bytes are a shorter string repeated, by the prefix function. */
+    private fun isRepeated(block: ByteArray, n: Int): Boolean {
+        val border = IntArray(n)
+        var k = 0
+        for (i in 1 until n) {
+            while (k > 0 && block[i] != block[k]) k = border[k - 1]
+            if (block[i] == block[k]) k++
+            border[i] = k
+        }
+        val period = n - border[n - 1]
+        return period < n && n % period == 0
+    }
+
+    /**
+     * Rotations sorted by prefix doubling with counting sorts: O(n log n) time and five
+     * arrays of size n. Equal rotations come out in the order its stable sorts leave them.
+     */
+    internal fun sortRotationsByDoubling(block: ByteArray, n: Int): IntArray {
         val order = IntArray(n)
         val classes = IntArray(n)
         val buckets = IntArray(maxOf(256, n))

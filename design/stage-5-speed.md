@@ -83,3 +83,21 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   (checked on the JVM with zstd, LZ4, xz and CRC-32), CRC-32C goes through the JDK, and the
   table CRCs read 16 bytes a step. First JVM ratios on Canterbury, native's MB/s over ours:
   zstd decode 7 to 10, LZ4 decode 6, xz decode 2, zstd -3 encode 4.5, LZ4 -1 encode 2.2.
+- Step 4, zstd decode (Canterbury smoke, MB/s): the backward bit reader keeps a 64-bit cache
+  and reloads it only when a read leaves it; the sequence loop runs on local copies of its
+  tables; matches copy with `copyInto`, `fill` or pattern doubling (`LzOutput.copy`), and the
+  output buffer is sized from the frame's content size. JVM level 1/3/19 went from 185/230/227
+  to 333/352/324; linuxX64 is 244/237/215. Still 3.6 to 4.8 times native on the JVM and 5.3 to
+  6.2 on linuxX64; the rest is step 7. Tried and dropped: a 32-bit reader path for JS (every
+  form cost Kotlin/Native 10 to 15 percent through `BackwardBits`), decoding the four literal
+  streams interleaved (no change), and a byte loop for short matches (slower).
+- Step 5, LZ4 decode: decoding straight into a reserved output buffer gave no measurable gain
+  and broke the rule that a bad checksum does not copy the expanded output, so it was dropped.
+  LZ4 decode stays about 5 times native on the JVM and 11 on linuxX64 (step 7).
+- Step 6, bzip2 sort: a block whose rotations are all distinct is sorted by SA-IS (ported from
+  the AtCoder Library, CC0) on the block written twice, keeping the suffixes that start in the
+  first copy; a block that is one string repeated keeps prefix doubling, so equal rotations
+  stay in the same order and every output byte is unchanged (the golden tests pass, and
+  `RotationSortTest` compares both sorts, ties included). bzip2 -9 encode went from 3.36 to
+  2.61 times native on the JVM (within the bar) and from 4.32 to 4.12 on linuxX64, where SA-IS
+  on twice the block is most of the time.

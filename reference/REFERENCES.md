@@ -26,6 +26,7 @@ file.
 | DEFLATE length-limited codes | [Zopfli](https://github.com/google/zopfli/blob/df1517dd8518113a245e4d203a04b8a0e02ab493/src/zopfli/katajainen.c), remote | `katajainen.c`: package-merge and weighted-cost answers. The Kotlin builder is an independent implementation | Apache-2.0 |
 | LZMA, LZMA2, xz | `xz-java/src/org/tukaani/xz` | `lzma/LZMADecoder.java`, `lzma/LZMAEncoder*.java`, `rangecoder/*`, `lzma/Optimum.java`, `BlockInputStream.java`, `XZInputStream.java`, `DeltaCoder.java`, the BCJ `*Options.java` | 0BSD |
 | bzip2 | `commons-compress/.../compressors/bzip2` | `BZip2CompressorInputStream.java` (decode), `BZip2CompressorOutputStream.java` and `BlockSort.java` (encode) | Apache-2.0 |
+| bzip2 block sort | [AtCoder Library](https://github.com/atcoder/ac-library), remote | `atcoder/string.hpp`: `sa_is` (SA-IS, Nong, Zhang and Chan 2009) ported to `SuffixArray.kt`, source noted in its header | CC0-1.0 |
 | zstd | `zstd/doc` and `zstd/lib` | `doc/zstd_compression_format.md` (the RFC 8878 text), `doc/educational_decoder/zstd_decompress.c` | BSD-3 |
 | LZ4 (block and frame) | `lz4/lib` | `lz4.c`, `lz4frame.c`, `lz4.h` and `doc/*_format.md` | BSD-2 |
 | brotli | `brotli/java/org/brotli/dec` | The Java decoder: `Decoder.java`, `BitReader.java`, `Dictionary.java` | MIT |
