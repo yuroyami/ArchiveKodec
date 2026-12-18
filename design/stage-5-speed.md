@@ -151,3 +151,18 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   session, decode 232 to 50 ms; LZ4 encode 158 to 59 ms. A stream written by `compress` in one
   frame has nothing to split. Left for the rest of step 8: bzip2 blocks, gzip members on
   decode, ZIP entries and 7z folders.
+- Step 8, bzip2: the encoder session already wrote one stream per block of input, as pbzip2
+  does, so it implements `IndependentChunks` and `ParallelCodecs.compress` encodes the streams at
+  once (16 MiB of Canterbury, 4 cores, JVM: 1,162 to 379 ms). Decoding splits any bzip2 file,
+  a single stream from `bzip2` included, into its blocks: `Bzip2Blocks` searches the bits for
+  the 48-bit block and end-of-stream signatures, checks each stream's CRC against its blocks'
+  CRCs, and decodes a block as a one-block stream it builds around it (474 to 162 ms; the
+  search takes 12). Blocks declare no size, so `StreamPart.UNKNOWN_SIZE` parts are checked
+  against the limits as each finishes, and pass them by at most a block's 46 MB per piece in
+  work. Any part that fails, a signature found inside a block's data included, sends the whole
+  stream to the one-thread decoder, so the result or the error is always the one
+  `Codec.decompress` gives; zstd and xz parts now fall back the same way.
+- Step 8, gzip: a session writes one member, and pigz's layout (one member, each chunk primed
+  with the previous 32 KiB and ended by a sync flush) is not that member's bytes, so gzip stays
+  on one thread both ways until a session writes that layout. A member's decoded size is only
+  known after its DEFLATE data, so members cannot be found without decoding.

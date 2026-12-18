@@ -35,27 +35,35 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
  * A decoder that can find where a stream's independent parts start and end, and how much each
- * declares it decodes to, without decoding them. archivekodec-parallel decodes the parts at once.
+ * declares it decodes to, without decoding them. archivekodec-parallel decodes the parts at once,
+ * and decodes the whole stream as usual if any part fails, so a wrong split costs time only.
  */
 @InternalArchiveKodecApi public interface SplittableDecoder {
     /**
-     * The parts of [data], in order, or null when it cannot split them with every part's
-     * decoded size declared: the caller then decodes the whole stream as usual. A part that
-     * is malformed makes this null too, so the usual decoder reports it.
+     * The parts of [data], in order, or null when it cannot split them: the caller then decodes
+     * the whole stream as usual. A part that is malformed makes this null too, so the usual
+     * decoder reports it. Either every part declares its decoded size, or none does and the
+     * format bounds each part's (bzip2: a block gives at most 46 MB).
      */
     public fun parts(data: ByteArray): List<StreamPart>?
 
-    /** Decode one part under [limits]; it must give exactly its declared size. */
+    /** Decode one part under [limits]; it must give exactly its declared size, if it declares one. */
     public fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray
 }
 
 /**
- * Bytes [start] until [end] of a stream, which decode to [decodedSize] bytes on their own, and
- * the [record] (if any) the decoder needs to decode them, such as an xz block's unpadded size.
+ * Bytes [start] until [end] of a stream, which decode to [decodedSize] bytes on their own
+ * ([UNKNOWN_SIZE] when the format does not say), and the [record] (if any) the decoder needs
+ * to decode them, such as an xz block's unpadded size.
  */
 @InternalArchiveKodecApi public class StreamPart(
     public val start: Int,
     public val end: Int,
     public val decodedSize: Long,
     public val record: Long = 0,
-)
+) {
+    public companion object {
+        /** The [decodedSize] of a part whose format does not declare it. */
+        public const val UNKNOWN_SIZE: Long = -1
+    }
+}

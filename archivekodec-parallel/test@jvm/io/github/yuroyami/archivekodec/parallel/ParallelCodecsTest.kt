@@ -87,9 +87,54 @@ class ParallelCodecsTest {
     }
 
     @Test
+    fun bzip2GivesTheSessionBytes() {
+        checkCompress(Codecs.BZIP2, LevelOptions(1), listOf(0, 10, 99_980, 99_981, 99_982, 350_000))
+        checkCompress(Codecs.BZIP2, null, listOf(2 * 899_981 + 5))
+    }
+
+    @Test
+    fun bzip2BlocksOfOneStreamDecodeAtOnce() = runBlocking {
+        val data = input(1_200_000, 3)
+        val one = Codecs.BZIP2.compress(data, LevelOptions(1))
+        assertTrue((Codecs.BZIP2 as SplittableDecoder).parts(one)!!.size >= 10)
+        assertContentEquals(data, ParallelCodecs.decompress(Codecs.BZIP2, one, ArchiveLimits.UNBOUNDED, parallelism = 3))
+        // Streams of several blocks, one stream with none, and one of a single block, joined.
+        val empty = Codecs.BZIP2.compress(ByteArray(0))
+        val small = Codecs.BZIP2.compress(data.copyOf(1000))
+        val joined = one + empty + small + Codecs.BZIP2.compress(data, LevelOptions(2))
+        assertContentEquals(data + data.copyOf(1000) + data, ParallelCodecs.decompress(Codecs.BZIP2, joined, ArchiveLimits.UNBOUNDED))
+        // Runs that the run-length stage shrinks and the block sort repeats.
+        val runs = ByteArray(3_000_000) { (it / 1000 % 3).toByte() }
+        assertContentEquals(runs, ParallelCodecs.decompress(Codecs.BZIP2, Codecs.BZIP2.compress(runs, LevelOptions(1)), ArchiveLimits.UNBOUNDED))
+    }
+
+    @Test
+    fun bzip2LimitsAndDamageGiveTheOneThreadErrors() = runBlocking {
+        val data = input(600_000, 4)
+        val packed = Codecs.BZIP2.compress(data, LevelOptions(1))
+        assertFailsWith<DecompressionBombException> {
+            ParallelCodecs.decompress(Codecs.BZIP2, packed, ArchiveLimits { maxUncompressedBytes = data.size - 1L })
+        }
+        assertContentEquals(data, ParallelCodecs.decompress(Codecs.BZIP2, packed, ArchiveLimits { maxUncompressedBytes = data.size.toLong() }))
+        for (at in listOf(packed.size / 2, packed.size / 5, packed.size - 3, 5)) {
+            val damaged = packed.copyOf()
+            damaged[at] = (damaged[at].toInt() xor 0x04).toByte()
+            val expected = runCatching { Codecs.BZIP2.decompress(damaged, ArchiveLimits.UNBOUNDED) }
+            val actual = runCatching { ParallelCodecs.decompress(Codecs.BZIP2, damaged, ArchiveLimits.UNBOUNDED) }
+            assertTrue(expected.isFailure, "damage at $at")
+            assertTrue(expected.exceptionOrNull()!!::class == actual.exceptionOrNull()!!::class, "damage at $at: ${actual.exceptionOrNull()}")
+            assertTrue(expected.exceptionOrNull()!!.message == actual.exceptionOrNull()!!.message, "damage at $at")
+        }
+        // Trailing bytes that are not a stream fail as they do on one thread.
+        val trailing = packed + byteArrayOf(0, 0)
+        assertFailsWith<ArchiveException> { ParallelCodecs.decompress(Codecs.BZIP2, trailing, ArchiveLimits.UNBOUNDED) }
+        Unit
+    }
+
+    @Test
     fun otherCodecsRunTheirSession() = runBlocking {
         val data = input(500_000)
-        for (codec in listOf(Codecs.GZIP, Codecs.BZIP2)) {
+        for (codec in listOf(Codecs.GZIP, Codecs.DEFLATE, Codecs.BROTLI)) {
             assertContentEquals(session(codec, data, null), ParallelCodecs.compress(codec, data))
             assertContentEquals(data, ParallelCodecs.decompress(codec, codec.compress(data)))
         }

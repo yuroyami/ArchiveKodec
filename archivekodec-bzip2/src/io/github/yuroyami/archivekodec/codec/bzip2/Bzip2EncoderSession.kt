@@ -1,17 +1,31 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.EncodedChunk
 import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.IndependentChunks
 
 /**
  * Streaming bzip2: each full block of input becomes one complete bzip2 stream, and the streams
  * are concatenated, as pbzip2 writes them; `bzip2 -d` and every other decoder join them into
  * one output. Memory stays near one block. A stream costs about 14 bytes more than a block
- * inside a single stream would.
+ * inside a single stream would. The streams are independent, so the parallel module encodes
+ * them at once through [IndependentChunks].
  */
-internal class Bzip2EncoderSession(private val level: Int, private val sink: ByteSink) : EncoderSession {
+internal class Bzip2EncoderSession(private val level: Int, private val sink: ByteSink) : EncoderSession, IndependentChunks {
     // The encoder's own block limit for this level, so each piece is exactly one block.
     private val block = ByteArray(level * 100_000 - 19)
+
+    override val chunkSize: Int get() = block.size
+
+    /** [finish] writes one empty stream for empty input. */
+    override val encodesEmptyInput: Boolean get() = true
+
+    override fun start(): ByteArray = ByteArray(0)
+
+    override fun encodeChunk(data: ByteArray): EncodedChunk = EncodedChunk(Bzip2Encoder.compress(data, level), data.size)
+
+    override fun end(chunks: List<EncodedChunk>): ByteArray = ByteArray(0)
     private var size = 0
     private var wroteAny = false
     private var finished = false
@@ -45,7 +59,7 @@ internal class Bzip2EncoderSession(private val level: Int, private val sink: Byt
     }
 
     private fun emit() {
-        val out = Bzip2Encoder.compress(block.copyOf(size), level)
+        val out = encodeChunk(block.copyOf(size)).bytes
         sink.write(out, 0, out.size)
         size = 0
         wroteAny = true

@@ -487,6 +487,11 @@ final class io.github.yuroyami.archivekodec.codec/StreamPart { // io.github.yuro
         final fun <get-record>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/StreamPart.record.<get-record>|<get-record>(){}[0]
     final val start // io.github.yuroyami.archivekodec.codec/StreamPart.start|{}start[0]
         final fun <get-start>(): kotlin/Int // io.github.yuroyami.archivekodec.codec/StreamPart.start.<get-start>|<get-start>(){}[0]
+
+    final object Companion { // io.github.yuroyami.archivekodec.codec/StreamPart.Companion|null[0]
+        final const val UNKNOWN_SIZE // io.github.yuroyami.archivekodec.codec/StreamPart.Companion.UNKNOWN_SIZE|{}UNKNOWN_SIZE[0]
+            final fun <get-UNKNOWN_SIZE>(): kotlin/Long // io.github.yuroyami.archivekodec.codec/StreamPart.Companion.UNKNOWN_SIZE.<get-UNKNOWN_SIZE>|<get-UNKNOWN_SIZE>(){}[0]
+    }
 }
 
 final class io.github.yuroyami.archivekodec.crypto/ArchiveEncryption { // io.github.yuroyami.archivekodec.crypto/ArchiveEncryption|null[0]

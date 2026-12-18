@@ -15,6 +15,8 @@ import io.github.yuroyami.archivekodec.codec.checkedLevel
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.codec.EncoderSession
+import io.github.yuroyami.archivekodec.codec.SplittableDecoder
+import io.github.yuroyami.archivekodec.codec.StreamPart
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
@@ -42,8 +44,11 @@ internal object Bzip2Encoding : Encoder {
         io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(level(options), sink)
 }
 
-@InternalArchiveKodecApi public object Bzip2Codec : Codec, BuiltinCodec, Decoder by Bzip2Decoding, Encoder by Bzip2Encoding {
+@InternalArchiveKodecApi public object Bzip2Codec : Codec, BuiltinCodec, Decoder by Bzip2Decoding, Encoder by Bzip2Encoding, SplittableDecoder {
     override val id: CodecId = CodecId.BZIP2
+    override fun parts(data: ByteArray): List<StreamPart>? = Bzip2Blocks.parts(data)
+    override fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray =
+        Bzip2Blocks.decodePart(data, part, limits)
     override val decoding: Decoder get() = Bzip2Decoding
     override val encoding: Encoder get() = Bzip2Encoding
 }

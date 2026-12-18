@@ -538,12 +538,17 @@ public final class io/github/yuroyami/archivekodec/codec/Store : io/github/yuroy
 }
 
 public final class io/github/yuroyami/archivekodec/codec/StreamPart {
+	public static final field Companion Lio/github/yuroyami/archivekodec/codec/StreamPart$Companion;
+	public static final field UNKNOWN_SIZE J
 	public fun <init> (IIJJ)V
 	public synthetic fun <init> (IIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getDecodedSize ()J
 	public final fun getEnd ()I
 	public final fun getRecord ()J
 	public final fun getStart ()I
+}
+
+public final class io/github/yuroyami/archivekodec/codec/StreamPart$Companion {
 }
 
 public final class io/github/yuroyami/archivekodec/codec/huffman/HuffmanCode {
