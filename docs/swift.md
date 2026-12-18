@@ -35,6 +35,28 @@ To host the package instead, run `package.py --url https://example.com/downloads
 then becomes a remote binary target pinned by its SHA-256, and `checksums.txt` lists the sums.
 Upload both zips to that address.
 
+## A smaller framework of your own
+
+`ArchiveKodecKit` holds every format. An app that needs, say, gzip and zstd only can link a
+framework of just those modules. Because one app links one Kotlin framework, it is a framework
+of its own, not one added beside `ArchiveKodecKit`:
+
+1. Make a library module in your clone that depends on the modules you need, for example
+   `my-codecs/module.yaml` with `//archivekodec-flate` and `//archivekodec-zstd` under
+   `dependencies`, and the Apple platforms of `library.module-template.yaml`.
+2. Add it to `FRAMEWORKS` in `scripts/apple_frameworks.py`, with every module whose API Swift
+   should see in `export`:
+
+    ```python
+    "MyCodecs": {"module": "my-codecs", "export": ["archivekodec-base", "archivekodec-flate", "archivekodec-zstd"]},
+    ```
+
+3. Run `./kotlin build`, then `python3 scripts/apple_frameworks.py`. The XCFramework is in
+   `my-codecs/build/XCFrameworks/release/MyCodecs.xcframework`.
+
+Modules that are not exported are still linked when a dependency needs them, but Swift does not
+see their types. [Choosing modules](modules.md) lists what each module holds.
+
 ## Use it
 
 `ArchiveKodec.shared` takes and returns `Data`, so a payload needs no `KotlinByteArray`:
