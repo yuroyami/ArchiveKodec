@@ -10,6 +10,7 @@ platform and the ratio of native's speed to ours, and marks rows over the bar: d
 
     python3 benchmarks/native.py [--platforms jvm,linuxX64,js,wasmJs] [--profile full|smoke]
                                  [--codecs zstd,lz4] [--no-write]
+    python3 benchmarks/native.py --from-saved
 
 Needs the development packages of those libraries and a C compiler (on Debian and Ubuntu:
 zlib1g-dev libzstd-dev liblzma-dev libbrotli-dev liblz4-dev libbz2-dev libsnappy-dev).
@@ -116,7 +117,7 @@ def cpu():
     return platform.processor() or platform.machine()
 
 
-def write_report(native, kotlin, runtimes, platforms, profile):
+def write_report(native, kotlin, runtimes, platforms, profile, recorded=None):
     reasons = json.loads(REASONS.read_text()) if REASONS.exists() else {}
     speed = {(row["platform"], row["corpus"], row["operation"]): row["mb_per_second"] for row in native + kotlin}
     corpora = list(dict.fromkeys(row["corpus"] for row in native))
@@ -128,8 +129,9 @@ def write_report(native, kotlin, runtimes, platforms, profile):
            "native library encoded. A ratio is native's speed over ours (2.0 is half native's speed). The bar of",
            "[design/stage-5-speed.md](../design/stage-5-speed.md) D2: decode within 2 times native and encode within 3",
            f"times on the JVM and linuxX64; a row over it is marked **over** and has its reason below.", "",
-           f"Recorded {datetime.now(timezone.utc).strftime('%Y-%m-%d')} on {cpu()}, {platform.platform()}, profile `{profile}`, at "
-           f"{subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, text=True).strip()}.",
+           recorded or (
+               f"Recorded {datetime.now(timezone.utc).strftime('%Y-%m-%d')} on {cpu()}, {platform.platform()}, profile `{profile}`, at "
+               f"{subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD'], cwd=ROOT, text=True).strip()}."),
            f"Native libraries: {versions()}.",
            "Runtimes: " + "; ".join(f"{row['platform']} {row['runtime']}" for row in runtimes) + ".", ""]
     for corpus in corpora:
@@ -172,8 +174,18 @@ def main():
     parser.add_argument("--profile", choices=("smoke", "full"), default="full")
     parser.add_argument("--codecs", default=None, help="Comma-separated subset of the codecs")
     parser.add_argument("--no-write", action="store_true", help="Print the measurements without writing docs/speed.md")
+    parser.add_argument("--from-saved", action="store_true",
+                        help="Write docs/speed.md again from the last run's saved measurements, keeping its Recorded line "
+                             "(after a change to benchmarks/speed-reasons.json)")
     args = parser.parse_args()
     platforms = [target for target in run.PLATFORMS if target in args.platforms.split(",")]
+    if args.from_saved:
+        report = json.loads((WORK / "kotlin.json").read_text())
+        recorded = next(line for line in REPORT.read_text().splitlines() if line.startswith("Recorded "))
+        saved = list(dict.fromkeys(row["platform"] for row in report["results"]))
+        write_report(json.loads((WORK / "native.json").read_text()), report["results"], report["runtimes"],
+                     [target for target in run.PLATFORMS if target in saved], recorded.split(" profile `")[1].split("`")[0], recorded)
+        return
     cases = CASES if args.codecs is None else [case for case in CASES if case[0] in args.codecs.split(",")]
     binary = build_bench()
     corpora = inputs(args.profile)
