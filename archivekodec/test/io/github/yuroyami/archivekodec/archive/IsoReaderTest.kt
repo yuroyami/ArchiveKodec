@@ -576,6 +576,58 @@ class IsoReaderTest {
         return iso
     }
 
+    /** The plain image with BIG.BIN moved past the end, interleaved in units of [unit] blocks and gaps of [gap]. */
+    private fun interleaved(unit: Int, gap: Int): Pair<ByteArray, ByteArray> {
+        val iso = image(plainGz)
+        val name = "BIG.BIN".encodeToByteArray()
+        val record = (33 until iso.size - name.size).single { at ->
+            iso[at - 1].toInt() == name.size + 2 && name.indices.all { iso[at + it] == name[it] }
+        } - 33
+        fun u32(at: Int) = (0 until 4).sumOf { (iso[at + it].toLong() and 0xFF) shl (8 * it) }
+        val extent = u32(record + 2).toInt() * 2048
+        val length = u32(record + 10).toInt()
+        val data = iso.copyOfRange(extent, extent + length)
+        val start = (iso.size + 2047) / 2048
+        val units = maxOf(1, (length + unit * 2048 - 1) / (unit * 2048).coerceAtLeast(1))
+        val out = ByteArray(start * 2048 + units * (unit + gap) * 2048) { 0x5A }
+        iso.copyInto(out)
+        for (k in 0 until units) {
+            val from = k * unit * 2048
+            val n = minOf(length - from, unit * 2048).coerceAtLeast(0)
+            data.copyInto(out, (start + k * (unit + gap)) * 2048, from, from + n)
+        }
+        for (i in 0 until 4) {
+            out[record + 2 + i] = (start ushr (8 * i)).toByte()
+            out[record + 9 - i] = (start ushr (8 * i)).toByte()
+        }
+        out[record + 26] = unit.toByte()
+        out[record + 27] = gap.toByte()
+        return out to data
+    }
+
+    @Feature("iso9660", "interleaved")
+    @Test
+    fun interleavedFilesAreReadFromTheirFileUnits() {
+        for ((unit, gap) in listOf(1 to 2, 2 to 1, 3 to 0, 1 to 255)) {
+            val (iso, data) = interleaved(unit, gap)
+            IsoReader(ByteArrayRandomAccessSource(iso)).use { reader ->
+                val entry = reader.entries().single { it.name == "BIG.BIN" }
+                assertEquals(data.size.toLong(), entry.size)
+                assertContentEquals(data, reader.read(entry), "unit $unit, gap $gap")
+                val streamed = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(64)
+                reader.read(entry, { b, o, n -> streamed.append(b, o, n) }, reader.limits)
+                assertContentEquals(data, streamed.takeByteArray(), "streamed: unit $unit, gap $gap")
+            }
+        }
+        // A gap without a file unit size is malformed.
+        val (iso, _) = interleaved(1, 2)
+        val record = (33 until iso.size - 7).first { at -> iso[at - 1].toInt() == 9 && "BIG.BIN".encodeToByteArray().indices.all { iso[at + it] == "BIG.BIN".encodeToByteArray()[it] } } - 33
+        iso[record + 26] = 0
+        IsoReader(ByteArrayRandomAccessSource(iso)).use { reader ->
+            assertFailsWith<ArchiveFormatException> { reader.read(reader.entries().single { it.name == "BIG.BIN" }) }
+        }
+    }
+
     @Test
     fun anEmptyFileMayClaimAnyLocation() {
         // bsdtar gives empty files a location past the image's end; an empty extent holds no bytes.

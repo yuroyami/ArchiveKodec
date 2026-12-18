@@ -2,6 +2,8 @@
 
 ## 0.2.1 - unreleased
 
+- Added: interleaved ISO 9660 files (a file unit size and interleave gap in their directory
+  record) are read from their file units. Before, they were listed and refused on read.
 - Added: 7z folders of 7-Zip-zstd's (and NanaZip's) zstd coder, `04F71101`, read and written
   through `ZstdCodecs`' registration (`SevenZipCoder.zstd`, level 3 by default; libarchive and
   bsdtar read them, stock 7-Zip does not). Five archives of libarchive's test suite that were

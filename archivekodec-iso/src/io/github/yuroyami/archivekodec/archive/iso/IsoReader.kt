@@ -54,7 +54,8 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  *
  * Directories are listed with a trailing slash before their contents. A symbolic link is
  * listed with its link mode and reads as its target text. Files recorded in several extents
- * are joined; interleaved files are listed but refused on read. Names are decoded with
+ * are joined. An interleaved file (ECMA-119 9.1.6 and 9.1.7) is read from its file units,
+ * skipping the interleave gaps between them. Names are decoded with
  * [nameDecoder] (UTF-8 by default), except Joliet's, which are always UTF-16, and UDF's,
  * which are always OSTA CS0. Hidden files are listed; associated files are not. [limits] caps
  * the listing count and the memory a zisofs block or a UDF directory may take, and supplies
@@ -146,27 +147,57 @@ public class IsoReader(
         limits.checkOutputSize(listed.size)
         limits.checkRatio(listed.compressedSize, listed.size)
         item.unsupported?.let { throw ArchiveUnsupportedException(it, listed.dataOffset, listed.name) }
-        if (item.interleaved) throw ArchiveUnsupportedException("ISO 9660: interleaved files are not supported", listed.dataOffset, listed.name)
         if (array) requireByteArraySize(listed.size, listed.dataOffset)
         // Every extent must lie inside the image before any output is allocated. An empty
         // extent holds no bytes, so where it claims to start does not matter: mkisofs and
         // libarchive give empty files an arbitrary or zero location.
-        val extents = item.extents
+        val extents = stored(item)
         for (i in extents.indices step 2) {
             if (extents[i] >= 0 && extents[i + 1] > 0) source.requireRange(extents[i], extents[i + 1])
         }
+    }
+
+    /**
+     * The file's stored bytes as (offset, length) pairs: [Item.extents], with each interleaved
+     * extent cut into its file units of `unit` blocks, each followed by a gap of `gap` blocks.
+     * Called after the output size was checked, so the pieces are bounded by the file's size.
+     */
+    private fun stored(item: Item): LongArray {
+        val interleave = item.interleave ?: return item.extents
+        val extents = item.extents
+        val out = ArrayList<Long>()
+        for (i in extents.indices step 2) {
+            val unit = interleave[i]
+            val gap = interleave[i + 1]
+            var at = extents[i]
+            var left = extents[i + 1]
+            if (gap == 0 || left == 0L) {
+                out.add(at); out.add(left)
+                continue
+            }
+            if (unit == 0) fail("interleaved file has a file unit size of 0", at)
+            val unitBytes = unit.toLong() * blockSize
+            val stride = (unit + gap).toLong() * blockSize
+            while (left > 0) {
+                val n = minOf(left, unitBytes)
+                out.add(at); out.add(n)
+                at += stride
+                left -= n
+            }
+        }
+        return out.toLongArray()
     }
 
     /** Pass the file's bytes to [out] in order: stored, embedded, zero runs or zisofs blocks. */
     private fun emit(listed: ArchiveEntry, item: Item, limits: ArchiveLimits, out: ByteSink) {
         val zisofs = item.zisofs
         if (zisofs != null) {
-            Zisofs.decode(zisofs, Stored(source, item.extents), listed.size, limits, out)
+            Zisofs.decode(zisofs, Stored(source, stored(item)), listed.size, limits, out)
             return
         }
         item.embedded?.let { if (it.isNotEmpty()) out.write(it, 0, it.size); return }
         var buffer: ByteArray? = null
-        val extents = item.extents
+        val extents = stored(item)
         for (i in extents.indices step 2) {
             val length = extents[i + 1]
             if (length == 0L) continue
@@ -277,7 +308,7 @@ public class IsoReader(
     }
 
     private class Record(
-        val extent: Long, val length: Long, val flags: Int, val interleaved: Boolean,
+        val extent: Long, val length: Long, val flags: Int, val unit: Int, val gap: Int,
         val identifier: ByteArray, val modified: Long?, val sua: ByteArray,
     )
 
@@ -301,7 +332,8 @@ public class IsoReader(
                 extent = readU32Le(data, p + 2) * blockSize,
                 length = readU32Le(data, p + 10),
                 flags = data[p + 25].toInt() and 0xFF,
-                interleaved = data[p + 26].toInt() != 0 || data[p + 27].toInt() != 0,
+                unit = data[p + 26].toInt() and 0xFF,
+                gap = data[p + 27].toInt() and 0xFF,
                 identifier = data.copyOfRange(p + 33, p + 33 + nameLength),
                 modified = recordingTime(data, p + 18),
                 sua = if (suaStart < recordLength) data.copyOfRange(p + suaStart, p + recordLength) else ByteArray(0),
@@ -316,10 +348,12 @@ public class IsoReader(
             if (id.size == 1 && (id[0].toInt() == 0 || id[0].toInt() == 1)) { i++; continue } // "." and ".."
             // A multi-extent file continues in the records that follow while bit 7 is set.
             val extents = arrayListOf(record.extent, record.length)
+            val interleave = arrayListOf(record.unit, record.gap)
             var last = record
             while (last.flags and 0x80 != 0 && i + 1 < records.size) {
                 last = records[++i]
                 extents.add(last.extent); extents.add(last.length)
+                interleave.add(last.unit); interleave.add(last.gap)
             }
             i++
             if (record.flags and 0x04 != 0) continue // associated file
@@ -357,7 +391,8 @@ public class IsoReader(
                 }
             }.locatedAt(record.extent)
             entries.add(entry)
-            items.add(Item(extents.toLongArray(), target, record.interleaved, zisofs = zisofs, unsupported = zisofs?.unsupported))
+            val interleaved = (1 until interleave.size step 2).any { interleave[it] != 0 }
+            items.add(Item(extents.toLongArray(), target, if (interleaved) interleave.toIntArray() else null, zisofs = zisofs, unsupported = zisofs?.unsupported))
             if (isDirectory && target == null) {
                 if (childLink != null) {
                     val relocated = childLink * blockSize
@@ -600,7 +635,8 @@ internal class RockRidge private constructor() {
 internal class Item(
     val extents: LongArray,
     val target: ByteArray?,
-    val interleaved: Boolean,
+    /** For an interleaved file, each extent's file unit size and gap in blocks; null otherwise. */
+    val interleave: IntArray?,
     val embedded: ByteArray? = null,
     val zisofs: ZisofsInfo? = null,
     val unsupported: String? = null,

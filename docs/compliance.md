@@ -37,7 +37,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [7z](#7z) | 18 | 0 | 0 |
 | [ar](#ar) | 7 | 0 | 0 |
 | [cpio](#cpio) | 5 | 0 | 0 |
-| [iso9660](#iso9660) | 11 | 0 | 2 |
+| [iso9660](#iso9660) | 12 | 0 | 1 |
 | [udf](#udf) | 7 | 0 | 0 |
 | [cab](#cab) | 6 | 0 | 0 |
 | [wim](#wim) | 11 | 0 | 0 |
@@ -361,7 +361,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Joliet names | Accepted | `IsoReaderTest.jolietAndPlainNames` |
 | Rock Ridge names, modes, times and symbolic links | Accepted | `IsoReaderTest.rockRidgeNamesModesTimesLinksAndRelocatedDirectories` |
 | Files recorded in several extents | Untested |  |
-| Interleaved files | Untested |  |
+| Interleaved files | Accepted | `IsoReaderTest.interleavedFilesAreReadFromTheirFileUnits` |
 | zisofs version 1 files (RRIP ZF), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.corruptZisofsFailsWithArchiveExceptions`, `IsoUdfZisofsTest.zisofsVersion1IsDecompressed` |
 | zisofs version 2 files (ZF version 2 or Z2, zlib), decompressed | Accepted | `IsoUdfZisofsInteropTest.xorrisoZisofsMatchesItsOwnExtraction`, `IsoUdfZisofsTest.zisofsVersion2IsDecompressed` |
 | Write ISO 9660 images at levels 1 to 3, names mapped, unique and sorted | Accepted | `IsoWriterTest.invalidEntriesAreRefused`, `IsoWriterTest.plainNamesFollowEachLevel`, `IsoWriterTest.strictWritingRefusesWhatTheImageDrops`, and 1 more |

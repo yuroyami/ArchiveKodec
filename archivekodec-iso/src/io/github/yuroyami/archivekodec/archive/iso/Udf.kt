@@ -636,7 +636,7 @@ internal class Udf private constructor(
             }
         }.locatedAt(located)
         entries.add(listed)
-        items.add(Item(extents, targetBytes, false, embedded = embedded))
+        items.add(Item(extents, targetBytes, null, embedded = embedded))
         if (isDirectory) walk(entry, "$path/", depth + 1)
     }
 
