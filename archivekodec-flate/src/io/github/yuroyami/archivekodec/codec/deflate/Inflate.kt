@@ -558,12 +558,13 @@ public object Inflate {
         public val history: Int get() = base
 
         public fun writeByte(value: Int) {
-            ensure(1)
+            // The room test before the call: Kotlin/Native does not inline ensure().
+            if (size == bytes.size) ensure(1)
             bytes[size++] = value.toByte()
         }
 
         public fun copyBack(distance: Int, length: Int) {
-            ensure(length)
+            if (length > bytes.size - size) ensure(length)
             val output = bytes
             val end = size + length
             var source = size - distance
@@ -705,7 +706,7 @@ public object Inflate {
         }
 
         fun bits(need: Int): Int {
-            fill(need)
+            if (bitcnt < need) fill(need)
             if (bitcnt < need) throw OutOfInput()
             val value = bitbuf and ((1 shl need) - 1)
             drop(need)
@@ -759,13 +760,13 @@ public object Inflate {
     }
 
     private fun decode(s: State, h: Huffman): Int {
-        s.fill(h.rootBits)
+        if (s.bitcnt < h.rootBits) s.fill(h.rootBits)
         val rootMask = (1 shl h.rootBits) - 1
         var entry = h.table[s.bitbuf and rootMask]
         if (entry < 0) {
             val pointer = -entry
             val tailBits = pointer and 15
-            s.fill(h.rootBits + tailBits)
+            if (s.bitcnt < h.rootBits + tailBits) s.fill(h.rootBits + tailBits)
             entry = h.table[(pointer ushr 4) + ((s.bitbuf ushr h.rootBits) and ((1 shl tailBits) - 1))]
         }
         if (entry > 0) {
@@ -895,14 +896,17 @@ public object Inflate {
                 symbol > 256 -> {
                     var sym = symbol - 257
                     if (sym >= 29) return InflateError.INVALID_LITERAL_OR_DISTANCE_CODE.code
-                    val len = if (sym == 28 && s.deflate64) 3 + s.bits(16) else LENS[sym].toInt() + s.bits(LEXT[sym].toInt())
+                    // Codes without extra bits skip the call: Kotlin/Native does not inline bits().
+                    val lengthExtra = LEXT[sym].toInt()
+                    val len = if (sym == 28 && s.deflate64) 3 + s.bits(16)
+                        else LENS[sym].toInt() + if (lengthExtra == 0) 0 else s.bits(lengthExtra)
 
                     sym = decode(s, distcode)
                     if (sym < 0) return sym
                     val dist = when {
                         s.deflate64 -> DISTS64[sym] + s.bits(DEXT64[sym])
                         sym >= MAXDCODES -> return InflateError.INVALID_LITERAL_OR_DISTANCE_CODE.code
-                        else -> DISTS[sym].toInt() + s.bits(DEXT[sym].toInt())
+                        else -> DISTS[sym].toInt() + DEXT[sym].toInt().let { if (it == 0) 0 else s.bits(it) }
                     }
                     if (dist > s.outcnt) return InflateError.DISTANCE_TOO_FAR_BACK.code
                     s.copyBack(dist, len)

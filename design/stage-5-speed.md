@@ -118,3 +118,11 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   positions, which Kotlin boxed: linuxX64 decode 11 to 8 to 10 times native, the JVM 6.5 to
   5.8. Still over the bar; the reason is in `benchmarks/speed-reasons.json` (no unaligned wide
   copies in common Kotlin).
+- Step 7, DEFLATE decode on linuxX64: Kotlin/Native does not inline the inflater's small
+  helpers, so each literal paid calls to `fill` and `Output.ensure` that returned at once,
+  and each length and distance a call to `bits` even with no extra bits. The tests now sit at
+  the call sites. linuxX64 decode went from 2.53 and 2.45 times native (levels 6 and 9) to
+  1.95 and 1.95; the JVM is unchanged at about 1.3. Found with callgrind on the release
+  binary, which counts instructions per Kotlin function. The same tests in zstd's `LzOutput`,
+  its bit reader's reload and xxHash64's word reads cut instructions but not time (the JVM
+  lost 4 percent), so they were dropped.
