@@ -31,6 +31,8 @@ import kotlin.native.HiddenFromObjC
  *
  * Calling a reader is stable. Implementing one requires opting in to
  * [ArchiveKodecImplementationApi], because members may be added to this interface.
+ *
+ * Threads: not thread-safe; use a reader from one thread at a time, `close` included. A built-in reader owns its source and closes it (docs/threads.md).
  */
 @SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface ArchiveReader {

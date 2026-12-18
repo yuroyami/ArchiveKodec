@@ -30,6 +30,8 @@ import kotlin.jvm.JvmSynthetic
  * [copy], so adding metadata never replaces a public construction or copy signature.
  * Value equality uses the public metadata properties. Stored name bytes, [zipMethod]
  * and the issuing reader survive [copy] but are not part of equality.
+ *
+ * Threads: immutable once listed; share it freely. It stays valid after its reader closes, but reading it needs the reader open (docs/threads.md).
  */
 public class ArchiveEntry private constructor(builder: Builder) {
     /** Decoded stored filename, including a directory slash when present; not a sanitized filesystem path. */

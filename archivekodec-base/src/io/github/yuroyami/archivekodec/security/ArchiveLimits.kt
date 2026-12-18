@@ -28,6 +28,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  *
  * Public construction and copy signatures contain a builder action rather than
  * the settings themselves, so adding a setting does not replace those signatures.
+ *
+ * Threads: immutable; share it freely. Its `Builder` is not thread-safe (docs/threads.md).
  */
 public class ArchiveLimits private constructor(builder: Builder) {
     /** Output ceiling for one decode/read call, in bytes. Default 2 GiB. */

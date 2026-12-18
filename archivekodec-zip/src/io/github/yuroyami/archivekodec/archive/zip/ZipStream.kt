@@ -56,6 +56,8 @@ import kotlin.jvm.JvmOverloads
  * given ([ZipWriter.METHODS] by default), as [ZipMethod] describes, and stream through their
  * encoders' sessions: LZMA with a 4 MiB dictionary (level 3) unless options say otherwise. [put]
  * writes an [EntrySpec], keeping and dropping what [ZipWriter] does.
+ *
+ * Threads: not thread-safe, and single use. It does not close the sink it was given (docs/threads.md).
  */
 public class ZipStreamWriter(private val sink: ByteSink, private val writeOptions: ArchiveWriteOptions) {
     /** A writer with [ArchiveWriteOptions.DEFAULT]: ZIP's own methods, not strict. */

@@ -22,6 +22,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  * ZIP method and enforce [io.github.yuroyami.archivekodec.security.ArchiveLimits]
  * while producing output. Registration does not add a sniffer or an encoder to
  * [io.github.yuroyami.archivekodec.archive.zip.ZipWriter].
+ *
+ * Threads: immutable; share it freely (docs/threads.md).
  */
 public class CodecRegistry private constructor(
     private val codecs: Map<String, Codec>,

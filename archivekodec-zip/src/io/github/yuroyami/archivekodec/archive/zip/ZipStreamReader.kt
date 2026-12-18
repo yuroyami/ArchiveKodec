@@ -59,6 +59,8 @@ import kotlin.jvm.JvmOverloads
  * [io.github.yuroyami.archivekodec.archive.tar.TarStreamReader] (in `archivekodec-unix`): after
  * an exception from [next] or [read], later calls rethrow it, except a size refusal by [read],
  * which consumes nothing and leaves [next] able to skip the entry. Not thread-safe.
+ *
+ * Threads: not thread-safe, and single use. It does not close the source it was given (docs/threads.md).
  */
 public class ZipStreamReader @JvmOverloads public constructor(
     source: ByteSource,

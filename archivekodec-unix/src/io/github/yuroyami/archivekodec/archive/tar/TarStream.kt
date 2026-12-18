@@ -34,6 +34,8 @@ import io.github.yuroyami.archivekodec.archive.isRootDirectory
  * failure before anything is written, such as a refused argument or name, leaves the writer
  * usable. A source read that returns 0, or more than was asked, is refused with
  * [ArchiveFormatException].
+ *
+ * Threads: not thread-safe, and single use. It does not close the sink it was given (docs/threads.md).
  */
 public class TarStreamWriter(private val sink: ByteSink, private val writeOptions: ArchiveWriteOptions) {
     /** A writer with [ArchiveWriteOptions.DEFAULT], which drops what TAR cannot hold. */
@@ -136,6 +138,8 @@ public class TarStreamWriter(private val sink: ByteSink, private val writeOption
  *
  * Decoders write to a [ByteSink] rather than offer a source, so for a `.tar.gz` and the like,
  * decode into a [TarStreamSink] instead.
+ *
+ * Threads: not thread-safe, and single use. It does not close the source it was given (docs/threads.md).
  */
 public class TarStreamReader @JvmOverloads public constructor(
     source: ByteSource,

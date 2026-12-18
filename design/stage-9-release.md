@@ -139,4 +139,7 @@ result in the release checklist.
   SDK; the Swift consumer and the workflow itself need a Mac and the owner's secrets
   (`NPM_TOKEN` is new) and `release` environment. The first run against `1.0.0-rc1` is the
   step's evidence.
-- **Step 5** (part): `docs/modules.md`, `docs/threads.md` and `docs/migrating.md`.
+- **Step 5**: `docs/modules.md` (with the size-probe numbers), `docs/threads.md` and its
+  `Threads:` line in the KDoc of each shared or single-threaded type, and `docs/migrating.md`
+  (java.util.zip, Commons Compress, pako, fflate, JSZip, ZIPFoundation). Speed per platform
+  stays `docs/speed.md` from Stage 5.

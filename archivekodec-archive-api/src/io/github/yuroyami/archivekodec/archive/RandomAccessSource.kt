@@ -26,6 +26,8 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
  * Implementations need not support concurrent calls. Unless an implementation
  * explicitly promises otherwise, serialize access to [size], [read] and [close].
  * Built-in readers do not synchronize access to their source.
+ *
+ * Threads: implementations need not be thread-safe, and the built-in ones are not; the reader given a source owns it (docs/threads.md).
  */
 public interface RandomAccessSource {
     /** Total size in bytes. */

@@ -143,6 +143,8 @@ public object SevenZipWriter {
  * after the data and then the start header at offset 0, which points to it; nothing is readable
  * before. Fail-stop: after a failed [put] or [finish], only [finish] may be called again, and
  * it throws. Not thread-safe. The caller closes [sink].
+ *
+ * Threads: not thread-safe, and single use (docs/threads.md).
  */
 public class SevenZipStreamWriter @JvmOverloads public constructor(
     private val sink: RandomAccessSink,

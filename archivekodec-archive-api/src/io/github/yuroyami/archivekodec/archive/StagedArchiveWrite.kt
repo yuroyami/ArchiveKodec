@@ -16,6 +16,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
  *
  * Calling a staged write is stable. Implementing one requires opting in to
  * [ArchiveKodecImplementationApi], because members may be added to this interface.
+ *
+ * Threads: different pieces may be encoded on different threads at once; `assemble` must come after all of them, once the threads are joined (docs/threads.md).
  */
 @SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface StagedArchiveWrite {

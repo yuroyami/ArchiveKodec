@@ -6,11 +6,13 @@ killed; one they miss survived. The score is the share killed; test strength lea
 mutants no test reaches. `scripts/mutation.py` runs it on the JVM, weekly in CI
 (`.github/workflows/mutation.yml`); see design/stage-8-hardening.md, D4.
 
-Recorded at commit `a40761f` with PIT 1.30.2.
+Recorded at commit `65816bb` with PIT 1.30.2.
 
 | Target | Mutants | Killed | Score | Test strength | Gate |
 |---|---:|---:|---:|---:|---:|
+| bzip2 | 1112 | 671 | 60.3% | 84.8% | — |
 | limits | 166 | 124 | 74.7% | 85.5% | — |
+| lzfse | 1143 | 943 | 82.5% | 86.6% | — |
 
 A target gets a gate once its score has held for four weekly runs: that score minus two
 points, in `scripts/mutation-gates.json`. Kotlin's generated code (data class methods,

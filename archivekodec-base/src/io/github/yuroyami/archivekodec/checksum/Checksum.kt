@@ -12,6 +12,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  *
  * Instances hold mutable state and are not thread-safe. Use one instance per
  * thread, or externally serialize all calls to [update], [value] and [reset].
+ *
+ * Threads: not thread-safe; use it from one thread at a time, `close` included (docs/threads.md).
  */
 public interface Checksum {
     /**

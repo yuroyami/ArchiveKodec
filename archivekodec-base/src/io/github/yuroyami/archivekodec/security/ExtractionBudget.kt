@@ -15,6 +15,8 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  * Readers keep no running total, so one reader can serve several budgets. A budget itself
  * is mutable and meant for a single extraction on one thread; reads that share a budget
  * across threads must be serialized externally.
+ *
+ * Threads: not thread-safe; use it from one thread at a time, `close` included (docs/threads.md).
  */
 public class ExtractionBudget public constructor(public val maxBytes: Long) {
     init {

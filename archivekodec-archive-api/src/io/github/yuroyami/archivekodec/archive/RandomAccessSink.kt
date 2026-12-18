@@ -18,6 +18,8 @@ import kotlin.jvm.JvmOverloads
  * The core ships [ByteArrayRandomAccessSink]; the `archivekodec-io` artifact adds
  * `FileRandomAccessSink` for every target with a file system (not a browser or WASI).
  * Implementations need not support concurrent calls.
+ *
+ * Threads: implementations need not be thread-safe, and the built-in ones are not (docs/threads.md).
  */
 public interface RandomAccessSink {
     /** The end of the furthest write so far, in bytes. */

@@ -7,6 +7,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  * A streaming encoder: [write] uncompressed bytes in pieces of any size, and the compressed
  * stream goes to the [ByteSink] the session was opened with as it is produced. [finish] ends
  * the stream; a session is single use and not thread-safe. [Codec.encoder] opens one.
+ *
+ * Threads: not thread-safe; use it from one thread at a time, `close` included (docs/threads.md).
  */
 public interface EncoderSession {
     /**
