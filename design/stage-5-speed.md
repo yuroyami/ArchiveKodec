@@ -126,3 +126,11 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   binary, which counts instructions per Kotlin function. The same tests in zstd's `LzOutput`,
   its bit reader's reload and xxHash64's word reads cut instructions but not time (the JVM
   lost 4 percent), so they were dropped.
+- Step 7, CRC-32 on Kotlin/Native: the slicing-by-16 loop keeps its tables in locals and reads
+  each word with `getIntAt` through a new internal `checksumWord` (expect/actual; the other
+  platforms keep `readI32Le`). linuxX64 went from 1.29 to 1.91 GB/s; CRC-32C shares the loop.
+  zlib's carry-less-multiply CRC stays about 2.7 times faster.
+- Step 7, brotli decode: profiles put the time in the prefix-code lookups. An 8-byte refill and
+  keeping the last two bytes in locals changed nothing measurable, so both were dropped.
+- Reasons for the rows still over the bar after step 7 are in `benchmarks/speed-reasons.json`:
+  LZ4 decode, zstd decode and encode at levels 1 and 3, brotli decode, CRC-32 on linuxX64.

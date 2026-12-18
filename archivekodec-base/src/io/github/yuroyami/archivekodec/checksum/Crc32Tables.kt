@@ -1,7 +1,5 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.util.readI32Le
-
 /**
  * Shared slicing-by-16 implementation for the reflected 32-bit CRC polynomials: 16 tables of 256
  * entries (16 KiB), four 32-bit reads per step.
@@ -44,11 +42,14 @@ internal class Crc32Tables(polynomial: Int) {
     fun update(data: ByteArray, offset: Int, end: Int, initial: Int): Int {
         var c = initial
         var i = offset
+        // The tables in locals: Kotlin/Native reloads fields on every step otherwise.
+        val t0 = t0; val t1 = t1; val t2 = t2; val t3 = t3; val t4 = t4; val t5 = t5; val t6 = t6; val t7 = t7
+        val t8 = t8; val t9 = t9; val t10 = t10; val t11 = t11; val t12 = t12; val t13 = t13; val t14 = t14; val t15 = t15
         while (end - i >= 16) {
-            val a = c xor readI32Le(data, i)
-            val b = readI32Le(data, i + 4)
-            val d = readI32Le(data, i + 8)
-            val e = readI32Le(data, i + 12)
+            val a = c xor checksumWord(data, i)
+            val b = checksumWord(data, i + 4)
+            val d = checksumWord(data, i + 8)
+            val e = checksumWord(data, i + 12)
             c = t15[a and 0xFF] xor t14[(a ushr 8) and 0xFF] xor t13[(a ushr 16) and 0xFF] xor t12[a ushr 24] xor
                 t11[b and 0xFF] xor t10[(b ushr 8) and 0xFF] xor t9[(b ushr 16) and 0xFF] xor t8[b ushr 24] xor
                 t7[d and 0xFF] xor t6[(d ushr 8) and 0xFF] xor t5[(d ushr 16) and 0xFF] xor t4[d ushr 24] xor
