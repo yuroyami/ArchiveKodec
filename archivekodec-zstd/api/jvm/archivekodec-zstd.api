@@ -53,6 +53,8 @@ public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdEncoderKt {
 
 public final class io/github/yuroyami/archivekodec/codec/zstd/ZstdMethods {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/zstd/ZstdMethods;
+	public final fun getSEVEN_ZIP_ZSTD ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
+	public final fun getSEVEN_ZIP_ZSTD_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 	public final fun getSQUASHFS_ZSTD ()Lio/github/yuroyami/archivekodec/codec/MethodDecoder;
 	public final fun getSQUASHFS_ZSTD_ENCODER ()Lio/github/yuroyami/archivekodec/codec/MethodEncoder;
 }

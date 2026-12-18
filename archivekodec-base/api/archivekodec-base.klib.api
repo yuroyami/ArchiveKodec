@@ -217,10 +217,17 @@ final class io.github.yuroyami.archivekodec.checksum/Sha1 { // io.github.yuroyam
 }
 
 final class io.github.yuroyami.archivekodec.checksum/Sha256 { // io.github.yuroyami.archivekodec.checksum/Sha256|null[0]
-    constructor <init>() // io.github.yuroyami.archivekodec.checksum/Sha256.<init>|<init>(){}[0]
+    constructor <init>(kotlin/Int = ...) // io.github.yuroyami.archivekodec.checksum/Sha256.<init>|<init>(kotlin.Int){}[0]
 
     final fun digest(): kotlin/ByteArray // io.github.yuroyami.archivekodec.checksum/Sha256.digest|digest(){}[0]
     final fun update(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...) // io.github.yuroyami.archivekodec.checksum/Sha256.update|update(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
+}
+
+final class io.github.yuroyami.archivekodec.checksum/Sha512 { // io.github.yuroyami.archivekodec.checksum/Sha512|null[0]
+    constructor <init>(kotlin/Int = ...) // io.github.yuroyami.archivekodec.checksum/Sha512.<init>|<init>(kotlin.Int){}[0]
+
+    final fun digest(): kotlin/ByteArray // io.github.yuroyami.archivekodec.checksum/Sha512.digest|digest(){}[0]
+    final fun update(kotlin/ByteArray, kotlin/Int = ..., kotlin/Int = ...) // io.github.yuroyami.archivekodec.checksum/Sha512.update|update(kotlin.ByteArray;kotlin.Int;kotlin.Int){}[0]
 }
 
 final class io.github.yuroyami.archivekodec.checksum/XxHash32Streaming { // io.github.yuroyami.archivekodec.checksum/XxHash32Streaming|null[0]

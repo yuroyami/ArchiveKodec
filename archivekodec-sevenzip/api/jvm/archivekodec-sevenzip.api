@@ -50,6 +50,8 @@ public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCode
 	public static final fun ppmd ()Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 	public static final fun ppmd (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 	public fun toString ()Ljava/lang/String;
+	public static final fun zstd ()Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
+	public static final fun zstd (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder$Companion {
@@ -75,6 +77,9 @@ public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCode
 	public final fun ppmd ()Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 	public final fun ppmd (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 	public static synthetic fun ppmd$default (Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder$Companion;Lio/github/yuroyami/archivekodec/codec/CodecOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
+	public final fun zstd ()Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
+	public final fun zstd (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
+	public static synthetic fun zstd$default (Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder$Companion;Lio/github/yuroyami/archivekodec/codec/CodecOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/sevenzip/SevenZipCoder;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/sevenzip/SevenZipReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {

@@ -101,6 +101,10 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.githu
 }
 
 final object io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods { // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods|null[0]
+    final val SEVEN_ZIP_ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SEVEN_ZIP_ZSTD|{}SEVEN_ZIP_ZSTD[0]
+        final fun <get-SEVEN_ZIP_ZSTD>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SEVEN_ZIP_ZSTD.<get-SEVEN_ZIP_ZSTD>|<get-SEVEN_ZIP_ZSTD>(){}[0]
+    final val SEVEN_ZIP_ZSTD_ENCODER // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SEVEN_ZIP_ZSTD_ENCODER|{}SEVEN_ZIP_ZSTD_ENCODER[0]
+        final fun <get-SEVEN_ZIP_ZSTD_ENCODER>(): io.github.yuroyami.archivekodec.codec/MethodEncoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SEVEN_ZIP_ZSTD_ENCODER.<get-SEVEN_ZIP_ZSTD_ENCODER>|<get-SEVEN_ZIP_ZSTD_ENCODER>(){}[0]
     final val SQUASHFS_ZSTD // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD|{}SQUASHFS_ZSTD[0]
         final fun <get-SQUASHFS_ZSTD>(): io.github.yuroyami.archivekodec.codec/MethodDecoder // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD.<get-SQUASHFS_ZSTD>|<get-SQUASHFS_ZSTD>(){}[0]
     final val SQUASHFS_ZSTD_ENCODER // io.github.yuroyami.archivekodec.codec.zstd/ZstdMethods.SQUASHFS_ZSTD_ENCODER|{}SQUASHFS_ZSTD_ENCODER[0]

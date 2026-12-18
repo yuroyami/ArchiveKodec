@@ -34,6 +34,7 @@ final class io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder { // 
         final fun lzma(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.lzma|lzma(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
         final fun lzma2(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.lzma2|lzma2(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
         final fun ppmd(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.ppmd|ppmd(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final fun zstd(io.github.yuroyami.archivekodec.codec/CodecOptions? = ...): io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder // io.github.yuroyami.archivekodec.archive.sevenzip/SevenZipCoder.Companion.zstd|zstd(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
     }
 }
 
