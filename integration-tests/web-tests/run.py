@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 MODULES = ("archivekodec", "archivekodec-io")
 # The JavaScript facade builds for Kotlin/JS only.
-JS_ONLY_MODULES = ("archivekodec-js",)
+JS_ONLY_MODULES = ("archivekodec-js", "archivekodec-accel-node")
 ARTIFACTS = ROOT / "build/artifacts/CompiledWebArtifact"
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
 

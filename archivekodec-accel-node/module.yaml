@@ -1,0 +1,50 @@
+product:
+  type: kmp/lib
+  platforms:
+    - js
+
+description: >-
+  DEFLATE, zlib, gzip and brotli for ArchiveKodec on Node.js through Node's own zlib: decoding gives the pure
+  codecs' output and errors under the same limits, and outside Node every call goes to the pure codecs.
+
+apply:
+  - ../library.module-template.yaml
+
+dependencies:
+  - //archivekodec-flate: exported
+  - //archivekodec-brotli-encoder: exported
+
+test-dependencies:
+  - //archivekodec
+
+settings:
+  kotlin:
+    optIns: [ io.github.yuroyami.archivekodec.base.InternalArchiveKodecApi, io.github.yuroyami.archivekodec.base.ExperimentalArchiveImplementation ]
+  publishing:
+    pom:
+      name: ArchiveKodec Accel Node
+
+# The klib is named "io.github.yuroyami:archivekodec-accel-node", as Gradle named the other modules' klibs.
+settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=io.github.yuroyami:archivekodec-accel-node ]
+
+# Tests compile into their own klib, which needs a different name.
+test-settings@js:
+  kotlin:
+    freeCompilerArgs: [ -Xir-module-name=archivekodec-accel-node_test ]
+
+plugins:
+  # The abi-check and dokka plugins both wire their tasks to the JVM classes, which this JS-only
+  # module has none of, and Amper stops on that. Its public API is one object, covered by its tests.
+  abi-check:
+    enabled: false
+    klibPlatforms: [ js ]
+  dokka:
+    enabled: false
+    moduleName: archivekodec-accel-node
+    includes: [ Module.md ]
+    customStyleSheets: [ ../docs/api-theme/kite.css ]
+    templatesDir: ../dokka-templates
+    footerMessage: Apache-2.0 · ArchiveKodec is part of the Kite family.
+    sourceLinkUrl: https://github.com/yuroyami/ArchiveKodec/blob/main/archivekodec-accel-node/src

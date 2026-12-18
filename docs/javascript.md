@@ -64,3 +64,17 @@ numbers, so JavaScript callers use the JS build.
 
 `python3 integration-tests/js-consumer/run.py` runs a plain JavaScript file and a `--strict`
 TypeScript file against the built module.
+
+## Node's zlib from Kotlin/JS
+
+Kotlin/JS code that runs in Node.js can hand DEFLATE, zlib, gzip and brotli to the zlib that
+ships with Node through the optional `archivekodec-accel-node` module:
+
+```kotlin
+val codecs = NodeCodecs.register(Codecs.REGISTRY)
+```
+
+Whole-array decoding goes to Node and falls back to the pure codec whenever Node did not read
+the whole input or failed, so results, errors and [limits](limits.md) are those of the pure
+codecs. Plain-level encoding goes to Node too, which writes Node's bytes rather than the pure
+encoder's. In a browser, or a Node older than 20.16, every call stays with the pure codecs.

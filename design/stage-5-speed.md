@@ -186,3 +186,17 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   JVM: ZIP 1,262 to 354 ms, 7z with a folder per file 10,929 to 3,007 ms. Encrypted 7z folders
   draw their IVs in whatever order they run, so only the in-order write matches a fixed random
   source byte for byte. Step 8 is done.
+- Step 9, Node: the new `archivekodec-accel-node` (JS only) wraps the pure DEFLATE, zlib, gzip
+  and brotli codecs. `decompress(data, limits)` calls Node's `*Sync` functions with
+  `maxOutputLength` set to what the limits allow and keeps the result only when
+  `engine.bytesWritten` covers the whole input; anything else (trailing bytes, which Node
+  ignores, an error, the cap reached) decodes again with the pure codec, so the output and the
+  errors are the pure codec's. The tests check that over valid streams of 0 to 300 KB, 300
+  damaged streams per codec, joined gzip members and every kind of limit. Plain-level encoding
+  goes to Node (its bytes, not ours); streaming stays pure. 4 MB of text, Node 22 on this host,
+  ms pure to Node: DEFLATE decode 22 to 6, encode at 6 110 to 21; gzip 22 to 7 and 117 to 24;
+  brotli decode 64 to 6, encode at 5 937 to 34. The abi-check and dokka plugins need a JVM
+  platform, so both are off for this module.
+- Step 9, Apple: `archivekodec-accel-apple` needs cinterop against the Compression framework,
+  which builds only on macOS. This host is Linux, so it is not written here; it is left for a
+  session on a Mac, under the same conditions and tests.

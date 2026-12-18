@@ -6,6 +6,7 @@ modules:
   - archivekodec-flate
   - archivekodec-io
   - archivekodec-parallel
+  - archivekodec-accel-node
   - archivekodec-js
   - archivekodec-unix
   - archivekodec-document

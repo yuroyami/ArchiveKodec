@@ -28,7 +28,7 @@ def _modules():
 HERE = Path(__file__).resolve().parent
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
 MANIFEST = _modules()
-MODULES = MANIFEST.published()
+MODULES = MANIFEST.jvm_published()
 JARS = [ROOT / f"build/tasks/_{module}_jarJvm/{module}-jvm.jar" for module in MODULES]
 
 

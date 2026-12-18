@@ -46,6 +46,8 @@ def load():
 
 # The hand-written modules published beside the core: they depend on it, it does not depend on them.
 OPTIONAL = ("archivekodec-io", "archivekodec-crypto", "archivekodec-parallel")
+# Published modules that build for JavaScript alone: no JVM jar, no JVM tests.
+JS_ONLY = ("archivekodec-accel-node",)
 UMBRELLA_JVM = "io.github.yuroyami.archivekodec"
 
 
@@ -56,6 +58,11 @@ def core():
 
 
 def published():
+    return core() + list(OPTIONAL) + list(JS_ONLY)
+
+
+def jvm_published():
+    """The published modules that have a JVM jar."""
     return core() + list(OPTIONAL)
 
 

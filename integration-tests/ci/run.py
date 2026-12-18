@@ -21,7 +21,7 @@ def _modules():
     return module
 
 
-TESTED = tuple(_modules().published())
+TESTED = tuple(_modules().jvm_published())
 KOTLIN = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
 
 
