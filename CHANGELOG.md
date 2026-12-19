@@ -11,6 +11,10 @@
   the 1 MiB thread stack on Windows.
 - Fixed: `archivekodec-io` compiles for macOS again. Kotlin/Native's macOS bindings have no
   `openat`, so `extractTo` calls it through `syscall` there.
+- Fixed: `WimWriter` and `WimReader` also walk directories with their own stack, so a tree 1024
+  directories deep no longer overflows the 1 MiB thread stack on Windows.
+- Fixed: `archivekodec-io` compiles for Android native again. `mkdirat` takes a 16-bit mode on the
+  32-bit targets and a 32-bit one on the 64-bit targets, so each pair has its own call.
 - Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
   (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
   package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable

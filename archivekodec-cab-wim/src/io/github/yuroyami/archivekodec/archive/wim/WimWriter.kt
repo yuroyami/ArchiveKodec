@@ -453,12 +453,11 @@ public object WimWriter {
             if (at > highWater) highWater = at
         }
 
-        private fun countReferences(node: Node) {
-            for (child in node.children.values) {
-                val inode = child.inode
+        private fun countReferences(root: Node) = preorder(root, { it.children.values }) { node ->
+            if (node !== root) {
+                val inode = node.inode
                 inode.hash?.let { blobs.getValue(it.toKey()).references++ }
                 for (hash in inode.streamHashes.values) hash?.let { blobs.getValue(it.toKey()).references++ }
-                countReferences(child)
             }
         }
 
@@ -563,28 +562,25 @@ public object WimWriter {
             // Security data with no descriptors, then the root, an end marker, and each directory's run.
             val rootOffset = SECURITY_SIZE.toLong()
             var next = rootOffset + dentryLength(tree.root) + 8
-            fun place(dir: Node) {
+            // Each directory's run, then its subdirectories' in order: a preorder walk, here and in the emit below.
+            preorder(tree.root, { dir -> dir.children.values.filter { it.directory } }) { dir ->
                 dir.subdirOffset = next
                 for (child in dir.children.values) {
                     child.dentryOffset = next
                     next += dentryLength(child)
                 }
                 next += 8
-                for (child in dir.children.values) if (child.directory) place(child)
             }
-            place(tree.root)
             if (next > Int.MAX_VALUE) throw ArchiveSizeException("WIM: image ${tree.image.name ?: ""} has a directory tree above 2 GiB")
             val out = Out(next.toInt())
             out.u32(SECURITY_SIZE.toLong()); out.u32(0)
             dentry(out, tree.root)
             out.u64(0)
-            fun emit(dir: Node) {
+            preorder(tree.root, { dir -> dir.children.values.filter { it.directory } }) { dir ->
                 check(out.size.toLong() == dir.subdirOffset) { "WIM: directory run at ${out.size}, planned ${dir.subdirOffset}" }
                 for (child in dir.children.values) dentry(out, child)
                 out.u64(0)
-                for (child in dir.children.values) if (child.directory) emit(child)
             }
-            emit(tree.root)
             return out.bytes()
         }
 
@@ -669,15 +665,13 @@ public object WimWriter {
                 var bytes = 0L
                 var linkBytes = 0L
                 val seen = HashSet<Node>()
-                fun count(node: Node) {
+                preorder(tree.root, { it.children.values }) { node ->
                     if (node.directory) directories++ else files++
                     val inode = node.inode
                     val size = (if (node.directory) 0 else inode.spec?.size ?: 0) + inode.streams.values.sumOf { it.size }
                     bytes += size
                     if (!seen.add(inode)) linkBytes += size
-                    for (child in node.children.values) count(child)
                 }
-                count(tree.root)
                 val created = fileTime(image.created)
                 text.append("<IMAGE INDEX=\"${index + 1}\"><DIRCOUNT>$directories</DIRCOUNT><FILECOUNT>$files</FILECOUNT>")
                 text.append("<TOTALBYTES>$bytes</TOTALBYTES><HARDLINKBYTES>$linkBytes</HARDLINKBYTES>")
@@ -774,6 +768,21 @@ public object WimWriter {
     }
 
     private fun align8(value: Int): Int = (value + 7) and 7.inv()
+
+    /**
+     * Visit [root] and every node under it in the order a recursive walk would, with [children]
+     * giving the nodes to walk into. It keeps its own stack: a tree 1024 directories deep overflows
+     * a 1 MiB thread stack when walked by recursion.
+     */
+    private inline fun <N> preorder(root: N, children: (N) -> Iterable<N>, visit: (N) -> Unit) {
+        val stack = ArrayList<N>()
+        stack.add(root)
+        while (stack.isNotEmpty()) {
+            val node = stack.removeAt(stack.size - 1)
+            visit(node)
+            stack.addAll(children(node).reversed())
+        }
+    }
 
     private fun ByteArray.toKey(): String = joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 

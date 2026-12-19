@@ -41,6 +41,9 @@ aliases:
   - appleAndLinux: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64, linuxX64, linuxArm64 ]
   # Apple without macOS: Kotlin/Native's macOS bindings have no openat(2), so src@macosArm64 calls it through syscall(2).
   - appleMobile: [ iosArm64, iosSimulatorArm64, iosX64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]
+  # Android native by the width of mode_t, which mkdirat takes: 16 bits on the 32-bit targets, 32 on the 64-bit ones.
+  - androidNative32: [ androidNativeArm32, androidNativeX86 ]
+  - androidNative64: [ androidNativeArm64, androidNativeX64 ]
 
 dependencies:
   - //archivekodec: exported

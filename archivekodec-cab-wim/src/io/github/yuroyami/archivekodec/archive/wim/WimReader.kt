@@ -655,18 +655,34 @@ public class WimReader(
             val reparseTag: Long, val reparseHash: ByteArray?,
         )
 
+        /** A directory run being read: where its next dentry is, its path and its depth. */
+        private inner class Run(var at: Long, val path: String, val depth: Int)
+
+        /**
+         * The entries of the directory run at [start] and, depth first, of the runs under it. It keeps
+         * its own stack of runs: 1024 nested directories overflow a 1 MiB thread stack by recursion.
+         */
         private fun children(start: Long, path: String, depth: Int) {
-            if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep")
-            if (!visited.add(start)) fail("directory at metadata offset $start is reached twice")
-            var at = start
-            while (true) {
-                val dentry = dentry(at) ?: return
-                at = dentry.next
-                if (dentry.name.isEmpty()) fail("unnamed directory entry at metadata offset $at")
+            val runs = ArrayList<Run>()
+            fun enter(run: Run) {
+                if (run.depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep")
+                if (!visited.add(run.at)) fail("directory at metadata offset ${run.at} is reached twice")
+                runs.add(run)
+            }
+            enter(Run(start, path, depth))
+            while (runs.isNotEmpty()) {
+                val run = runs[runs.size - 1]
+                val dentry = dentry(run.at)
+                if (dentry == null) {
+                    runs.removeAt(runs.size - 1)
+                    continue
+                }
+                run.at = dentry.next
+                if (dentry.name.isEmpty()) fail("unnamed directory entry at metadata offset ${run.at}")
                 if ('/' in dentry.name || dentry.name.any { it.code == 0 }) fail("directory entry name contains '/' or NUL")
                 val isLink = dentry.reparseTag == TAG_SYMLINK || dentry.reparseTag == TAG_JUNCTION
                 val isDirectory = dentry.attributes and ATTRIBUTE_DIRECTORY != 0 && !isLink
-                val fullName = path + dentry.name + if (isDirectory) "/" else ""
+                val fullName = run.path + dentry.name + if (isDirectory) "/" else ""
                 limits.checkEntryCount(entries.size + 1)
                 val hash = if (isLink) null else dentry.dataHash
                 val resource = hash?.let { byHash[it.toKey()] }
@@ -699,7 +715,7 @@ public class WimReader(
                     }.let { if (streamResource != null) it.locatedAt(locationOf(streamResource)) else it })
                     items.add(Item(streamResource, streamHash))
                 }
-                if (isDirectory && dentry.subdirectory != 0L) children(dentry.subdirectory, fullName, depth + 1)
+                if (isDirectory && dentry.subdirectory != 0L) enter(Run(dentry.subdirectory, fullName, run.depth + 1))
             }
         }
 
