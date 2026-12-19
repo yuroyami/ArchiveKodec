@@ -121,13 +121,24 @@ def simulator(os_name):
     return created.stdout.strip()
 
 
+# Test source folders that reach the tvOS and watchOS simulators: common tests and the aliases that
+# hold those targets (module.yaml's aliases). A module with only test@jvm has no test program there.
+SIMULATOR_TEST_FOLDERS = ("test", "test@native", "test@apple", "test@appleAndLinux", "test@appleMobile")
+
+
+def simulator_tested():
+    """The modules of APPLE_TESTED that have tests for the simulators, so a linked test program."""
+    return [module for module in APPLE_TESTED if any((ROOT / module / folder).is_dir() for folder in SIMULATOR_TEST_FOLDERS)]
+
+
 def simulator_tests():
     """Link the tvOS and watchOS test programs, then run each one in a simulator of its OS."""
+    modules = simulator_tested()
     for target, os_name in SIMULATOR_TESTS.items():
         link = f"link{target[0].upper()}{target[1:]}TestDebug"
-        kotlin("task", *[f":{module}:{link}" for module in APPLE_TESTED])
+        kotlin("task", *[f":{module}:{link}" for module in modules])
         device = simulator(os_name)
-        for module in APPLE_TESTED:
+        for module in modules:
             program = ROOT / f"build/tasks/_{module}_{link}/{module}_test.kexe"
             print(f"Running {program.name} for {target} in simulator {device}", flush=True)
             result = subprocess.run(["xcrun", "simctl", "spawn", "--standalone", device, str(program)],
