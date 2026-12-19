@@ -903,7 +903,7 @@ func passwordOptions(_ password: String) throws -> ArchiveOpenOptions {
 let aesPlain = bytes(Array(String(repeating: "an encrypted archive, ", count: 300).utf8))
 let aesZip = try ZipWriter.shared.write(
     files: [try ZipWriter.FileSpec(name: "secret.txt", data: aesPlain)],
-    encryption: try ZipEncryption(password: chars("pässword"), keyBits: 128, crypto: CryptoProviderCompanion.shared.DEFAULT)
+    encryption: try ZipEncryption(password: chars("pässword"), keyBits: 128, crypto: BuiltInCryptoProvider.shared)
 )
 let aesReader: ArchiveReader = ZipReader(source: ByteArrayRandomAccessSource(data: aesZip), options: try passwordOptions("pässword"))
 let aesEntry = try aesReader.entries()[0]

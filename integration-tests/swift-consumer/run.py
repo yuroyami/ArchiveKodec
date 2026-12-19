@@ -51,9 +51,12 @@ def spi_classes():
     return names
 
 
-def api_lines(text, prefix, spi):
+def api_lines(text, spi):
     """The header's lines outside the @interface and @protocol blocks of SPI classes, each with
     the block it is in."""
+    # Kotlin/Native abbreviates the framework name to prefix its classes (AKK for ArchiveKodecKit)
+    # and names its root class <prefix>Base.
+    prefix = re.search(r"^@interface (\w+)Base : NSObject", text, re.M).group(1)
     kept, block, skipping = [], "", False
     for line in text.splitlines():
         match = re.match(r"@(?:interface|protocol) " + re.escape(prefix) + r"(\w+)\b", line)
@@ -69,7 +72,7 @@ def api_lines(text, prefix, spi):
 def verify_header(path, selectors, boolean_selectors=(), spi=frozenset()):
     """Check the header and return its missing or wrong bridges, so one run reports them all."""
     text = path.read_text()
-    lines = api_lines(text, path.stem, spi)
+    lines = api_lines(text, spi)
     # Hidden from Objective-C so ArchiveReader.close keeps its NSError contract. The SPI's types
     # (ArchiveKodecSpi) are visible, as they are public on the JVM: Swift has no opt-in marker, and
     # Kotlin/Native refuses to hide a class that public API classes extend.
@@ -92,8 +95,10 @@ def verify_header(path, selectors, boolean_selectors=(), spi=frozenset()):
         print(f"Verified 1 throwing constructor selector group in {path.name}", flush=True)
     problems = []
     for selector in selectors:
+        # Every NSError bridge has an error: part, so the selector is followed by a colon. That
+        # keeps out an object's shared-instance accessor, such as CompressCodec's + compressCodec.
         methods = [(block, line) for block, line in lines
-                   if re.match(r"^[-+] \([^)]*\)" + re.escape(selector) + r"(?:\b|:)", line)]
+                   if re.match(r"^[-+] \([^)]*\)" + re.escape(selector) + r":", line)]
         if not methods:
             problems.append(f"{path.name}: no method {selector}")
         problems += [f"{path.name}: no NSError bridge in {block or '(top level)'}: {line.strip()}"
