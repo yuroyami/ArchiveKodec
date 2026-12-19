@@ -52,20 +52,22 @@ def spi_classes():
 
 
 def api_lines(text, prefix, spi):
-    """The header's lines outside the @interface and @protocol blocks of SPI classes."""
-    kept, skipping = [], False
+    """The header's lines outside the @interface and @protocol blocks of SPI classes, each with
+    the block it is in."""
+    kept, block, skipping = [], "", False
     for line in text.splitlines():
         match = re.match(r"@(?:interface|protocol) " + re.escape(prefix) + r"(\w+)\b", line)
         if match and not line.rstrip().endswith(";"):  # not a forward declaration
-            skipping = match.group(1) in spi
+            block, skipping = line.strip(), match.group(1) in spi
         elif line.startswith("@end"):
-            skipping = False
+            block, skipping = "", False
         elif not skipping:
-            kept.append(line)
+            kept.append((block, line))
     return kept
 
 
 def verify_header(path, selectors, boolean_selectors=(), spi=frozenset()):
+    """Check the header and return its missing or wrong bridges, so one run reports them all."""
     text = path.read_text()
     lines = api_lines(text, path.stem, spi)
     # Hidden from Objective-C so ArchiveReader.close keeps its NSError contract. The SPI's types
@@ -88,19 +90,26 @@ def verify_header(path, selectors, boolean_selectors=(), spi=frozenset()):
         if len(constructors) != 2 or any("NSError" not in line or "initWithName:" not in line for line in constructors):
             raise RuntimeError(f"Missing throwing file model constructors in {path}")
         print(f"Verified 1 throwing constructor selector group in {path.name}", flush=True)
+    problems = []
     for selector in selectors:
-        methods = [line for line in lines
+        methods = [(block, line) for block, line in lines
                    if re.match(r"^[-+] \([^)]*\)" + re.escape(selector) + r"(?:\b|:)", line)]
-        if not methods or any("(NSError *" not in line for line in methods):
-            raise RuntimeError(f"Missing NSError bridge for {selector} in {path}")
+        if not methods:
+            problems.append(f"{path.name}: no method {selector}")
+        problems += [f"{path.name}: no NSError bridge in {block or '(top level)'}: {line.strip()}"
+                     for block, line in methods if "(NSError *" not in line]
     for selector in boolean_selectors:
-        methods = [line for line in lines
+        methods = [(block, line) for block, line in lines
                    if re.match(r"^[-+] \(BOOL\)" + re.escape(selector) + r"(?:\b|:)", line)]
-        if not methods or any("NSError" in line for line in methods):
-            raise RuntimeError(f"Missing non-throwing Boolean bridge for {selector} in {path}")
-    print(f"Verified {len(selectors)} throwing selector groups in {path.name}", flush=True)
-    if boolean_selectors:
-        print(f"Verified {len(boolean_selectors)} non-throwing Boolean selectors in {path.name}", flush=True)
+        if not methods:
+            problems.append(f"{path.name}: no Boolean method {selector}")
+        problems += [f"{path.name}: a throwing Boolean bridge in {block or '(top level)'}: {line.strip()}"
+                     for block, line in methods if "NSError" in line]
+    if not problems:
+        print(f"Verified {len(selectors)} throwing selector groups in {path.name}", flush=True)
+        if boolean_selectors:
+            print(f"Verified {len(boolean_selectors)} non-throwing Boolean selectors in {path.name}", flush=True)
+    return problems
 
 
 def main():
@@ -127,10 +136,15 @@ def main():
     ]
     io_selectors = ["readAllBytes", "toRandomAccessSource", "compress", "decompress"]
     spi = spi_classes()
+    problems = []
     for target in ("iosSimulatorArm64", "iosArm64", "iosX64"):
-        verify_header(ROOT / f"archivekodec/build/bin/{target}/debugFramework/ArchiveKodecKit.framework/Headers/ArchiveKodecKit.h", core_selectors,
+        problems += verify_header(ROOT / f"archivekodec/build/bin/{target}/debugFramework/ArchiveKodecKit.framework/Headers/ArchiveKodecKit.h", core_selectors,
                       boolean_selectors=("isRootDirectoryEntry",), spi=spi)
-        verify_header(ROOT / f"archivekodec-io/build/bin/{target}/debugFramework/ArchiveKodecIo.framework/Headers/ArchiveKodecIo.h", io_selectors, spi=spi)
+        problems += verify_header(ROOT / f"archivekodec-io/build/bin/{target}/debugFramework/ArchiveKodecIo.framework/Headers/ArchiveKodecIo.h", io_selectors, spi=spi)
+    problems = list(dict.fromkeys(problems))  # the three targets mostly repeat each other
+    for problem in problems:
+        print(problem, flush=True)
+    # The Swift consumers still build and run, so one CI run reports the header and Swift together.
     sdk = run("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path", capture=True).strip()
     output = ROOT / "build/swift-consumer"
     output.mkdir(parents=True, exist_ok=True)
@@ -160,6 +174,8 @@ def main():
     finally:
         subprocess.run(["xcrun", "simctl", "shutdown", device], check=False, stdout=subprocess.DEVNULL)
         run("xcrun", "simctl", "delete", device)
+    if problems:
+        raise RuntimeError(f"The Swift consumers ran, but the headers have {len(problems)} problems, listed above")
     print("Swift consumer gate passed", flush=True)
 
 

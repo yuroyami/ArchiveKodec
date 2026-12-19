@@ -36,7 +36,9 @@
   `ArchiveUnsupportedException` as an `NSError` rather than crashing. The Swift consumer's header
   check, which requires an `NSError` bridge on every method with a listed selector, now leaves out
   the `@ArchiveKodecSpi` types and the classes nested in them: with every module exported, an SPI
-  checksum's `update(data:)`, which does not throw, shares a selector with the API's.
+  checksum's `update(data:)`, which does not throw, shares a selector with the API's. It lists
+  every missing bridge with its class, then still builds and runs the Swift consumers, so one CI
+  run reports the headers and Swift together.
 - Build: the Android API 21 device run no longer aborts in `HuffmanCodeTest`. `Random.nextDouble()`
   loads kotlin.random's platform default, which reads `android.os.Build`, a class a bare `dalvikvm`
   cannot load; ART 5.0 then aborts the runtime. The test computes the same double from
