@@ -139,14 +139,13 @@ result in the release checklist.
   SDK; the Swift consumer and the workflow itself need a Mac and the owner's secrets
   (`NPM_TOKEN` is new) and `release` environment. The first run against `1.0.0-rc1` is the
   step's evidence.
-- **Step 4** (open; needs a Mac and a decision): the recipe for a custom framework is in
-  `docs/swift.md`. The two products are still `ArchiveKodecKit` (everything) and
-  `ArchiveKodecIo` (everything plus `archivekodec-io`), not D4's `ArchiveKodec` and
-  `ArchiveKodecCodecs`. A Swift module named `ArchiveKodec` is hidden by the `ArchiveKodec`
-  type it holds (docs/swift.md), and a codecs-only framework needs a module that depends on
-  every codec module and nothing else, which does not exist yet. The owner chooses the names
-  and whether to add that module; release-candidate.yml attaches whichever zips
-  `apple_frameworks.py` makes.
+- **Step 4** (decided; built only on a Mac): the 1.0 products stay `ArchiveKodecKit`
+  (everything) and `ArchiveKodecIo` (everything plus `archivekodec-io`), in place of D4's
+  `ArchiveKodec` and `ArchiveKodecCodecs`. A Swift module named `ArchiveKodec` is hidden by the
+  `ArchiveKodec` type it holds (docs/swift.md), and a codecs-only product needs a module that
+  depends on every codec module and nothing else; it can come in a minor release without
+  breaking anyone, and `docs/swift.md` gives the recipe for any such framework meanwhile.
+  `release-candidate.yml` attaches both zips. design/release-checklist.md lists the Mac checks.
 - **Step 5**: `docs/modules.md` (with the size-probe numbers), `docs/threads.md` and its
   `Threads:` line in the KDoc of each shared or single-threaded type, and `docs/migrating.md`
   (java.util.zip, Commons Compress, pako, fflate, JSZip, ZIPFoundation). Speed per platform
