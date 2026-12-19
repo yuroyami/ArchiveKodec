@@ -71,10 +71,11 @@ jobs:
           retention-days: 14
 
   apple:
-    name: Apple simulators, macOS and Swift consumers
+    name: Apple tests in macOS and the simulators
     runs-on: macos-26
-    # Twenty-one platforms built one at a time (about 105 minutes), then the Apple tests, frameworks and Swift checks.
-    timeout-minutes: 240
+    # The macOS and iOS tests (about 80 minutes), then the tvOS and watchOS programs in simulators (about 30 each).
+    # The builds, ABI dumps and Swift checks are the apple-swift job, beside it: one job took over four hours.
+    timeout-minutes: 180
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -99,6 +100,43 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Run verification
         run: python3 integration-tests/ci/run.py apple
+      - name: Retain test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: apple-test-reports
+          path: build/reports/
+          retention-days: 14
+
+  apple-swift:
+    name: Apple builds, klib ABI and Swift consumers
+    runs-on: macos-26
+    # Twenty-one platforms built one at a time (about 105 minutes), then the klib ABI check, frameworks and Swift checks.
+    timeout-minutes: 180
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Restore the Kotlin Toolchain downloads
+        id: toolchain
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
+      - name: Check the Apple toolchain
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Install the Android SDK for the complete build
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      - name: Run verification
+        run: python3 integration-tests/ci/run.py apple-swift
       # Saved even when a test fails, and only by this job for its OS: it builds every platform the OS can,
       # so the cache holds every toolchain. A cache saved by a smaller job made the others download Kotlin/Native.
       - name: Save the Kotlin Toolchain downloads
@@ -111,7 +149,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: apple-test-reports
+          name: apple-swift-test-reports
           path: build/reports/
           retention-days: 14
 
@@ -440,7 +478,7 @@ jobs:
 
   verification:
     name: Verification
-    needs: [portable, apple, windows, browsers, android-device, benchmarks, conformance, differential, size-probes, small-heap, versions]
+    needs: [portable, apple, apple-swift, windows, browsers, android-device, benchmarks, conformance, differential, size-probes, small-heap, versions]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -449,6 +487,7 @@ jobs:
         env:
           PORTABLE_RESULT: ${{ needs.portable.result }}
           APPLE_RESULT: ${{ needs.apple.result }}
+          APPLE_SWIFT_RESULT: ${{ needs.apple-swift.result }}
           WINDOWS_RESULT: ${{ needs.windows.result }}
           BROWSERS_RESULT: ${{ needs.browsers.result }}
           ANDROID_DEVICE_RESULT: ${{ needs.android-device.result }}
@@ -461,6 +500,7 @@ jobs:
         run: |
           test "$PORTABLE_RESULT" = success
           test "$APPLE_RESULT" = success
+          test "$APPLE_SWIFT_RESULT" = success
           test "$WINDOWS_RESULT" = success
           test "$BROWSERS_RESULT" = success
           test "$ANDROID_DEVICE_RESULT" = success

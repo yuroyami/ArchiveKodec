@@ -223,7 +223,8 @@ Run the same lanes locally, with the Android SDK in `ANDROID_HOME`:
 
 ```bash
 python3 integration-tests/ci/run.py portable
-python3 integration-tests/ci/run.py apple    # macOS arm64 with Xcode and the simulator runtimes
+python3 integration-tests/ci/run.py apple        # macOS arm64 with Xcode and the simulator runtimes: Apple tests
+python3 integration-tests/ci/run.py apple-swift  # macOS arm64: every platform built, klib ABI, frameworks, Swift
 python integration-tests/ci/run.py windows   # Windows x64
 ```
 

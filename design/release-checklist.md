@@ -14,7 +14,7 @@ while the gates that take calendar time run.
 
 | Item | Issue |
 |---|---|
-| CI passes on `main` (including the Apple lane for M1 and M3) | [#156](https://github.com/yuroyami/ArchiveKodec/issues/156) |
+| CI passes on `main` (including the two Apple lanes for M1 and M3) | [#156](https://github.com/yuroyami/ArchiveKodec/issues/156) |
 | The release workflow keeps a pre-release version a pre-release (npm `next`, GitHub pre-release) | [#157](https://github.com/yuroyami/ArchiveKodec/issues/157) |
 | O8: release secrets | [#158](https://github.com/yuroyami/ArchiveKodec/issues/158) |
 | O1: the zstd encoder decision, before the beta since a split changes the modules | [#159](https://github.com/yuroyami/ArchiveKodec/issues/159) |
@@ -40,7 +40,7 @@ These need a decision, a secret, a Mac, or someone outside the repository.
 
 ## Needs macOS
 
-Linux cannot link Apple frameworks or produce the Apple klib dumps. CI's Apple lane and the
+Linux cannot link Apple frameworks or produce the Apple klib dumps. CI's two Apple lanes and the
 release-candidate workflow run on macOS; only M2's Compression framework part needs a Mac session.
 
 | # | Item | Command | Issue |

@@ -241,12 +241,16 @@ def portable():
     script("integration-tests/npm-bundles/run.py", "--skip-build")
 
 
+# The Apple work is two lanes that CI runs side by side: together they took over four hours.
 def apple():
+    kotlin("test", *[arg for module in APPLE_TESTED for arg in ("-m", module)], *platforms(*APPLE_TESTS))
+    simulator_tests()
+
+
+def apple_swift():
     # The klib ABI check reads the klibs of every platform, and only macOS builds the Apple ones.
     for group in APPLE_BUILD_GROUPS:
         kotlin("build", *platforms(*group))
-    kotlin("test", *[arg for module in APPLE_TESTED for arg in ("-m", module)], *platforms(*APPLE_TESTS))
-    simulator_tests()
     kotlin("check", "klibAbi")
     script("integration-tests/swift-consumer/run.py")
     script("scripts/apple_frameworks.py", "--build-type", "release")
@@ -267,7 +271,7 @@ def release():
     check_readme_version()
 
 
-LANES = {"portable": portable, "apple": apple, "windows": windows, "release": release}
+LANES = {"portable": portable, "apple": apple, "apple-swift": apple_swift, "windows": windows, "release": release}
 
 
 def main():
