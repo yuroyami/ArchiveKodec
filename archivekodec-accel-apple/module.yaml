@@ -1,0 +1,123 @@
+product:
+  type: kmp/lib
+  platforms:
+    - iosArm64
+    - iosSimulatorArm64
+    - iosX64
+    - macosArm64
+    - tvosArm64
+    - tvosSimulatorArm64
+    - watchosArm64
+    - watchosDeviceArm64
+    - watchosSimulatorArm64
+
+description: >-
+  DEFLATE, zlib and gzip for ArchiveKodec on Apple platforms through the system libz: decoding gives the pure
+  codecs' output and errors under the same limits. The Compression framework codecs are still to come.
+
+apply:
+  - ../library.module-template.yaml
+
+dependencies:
+  - //archivekodec-flate: exported
+
+test-dependencies:
+  - //archivekodec
+
+settings:
+  kotlin:
+    optIns: [ io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi, io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi, kotlinx.cinterop.ExperimentalForeignApi ]
+  publishing:
+    pom:
+      name: ArchiveKodec Accel Apple
+
+# Each klib is named after the Maven coordinates, as the other modules' klibs are.
+settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@watchosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@watchosDeviceArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+settings@watchosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=io.github.yuroyami:archivekodec-accel-apple, -Xshort-module-name=archivekodec_accel_apple ]
+
+# Tests compile into their own klib, which needs a different name. The test blocks name the
+# same platforms as the blocks above, so the toolchain applies them last.
+test-settings@iosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@iosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@iosX64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@macosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@tvosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@tvosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@watchosArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@watchosDeviceArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+test-settings@watchosSimulatorArm64:
+  kotlin:
+    freeCompilerArgs: [ -module-name=archivekodec_accel_apple_test, -Xshort-module-name=archivekodec_accel_apple_test ]
+
+plugins:
+  # The abi-check and dokka plugins both wire their tasks to the JVM classes, which this Apple-only
+  # module has none of, and Amper stops on that (as for archivekodec-accel-node). Its public API is
+  # one object, covered by its tests.
+  abi-check:
+    enabled: false
+    klibPlatforms: [ iosArm64, iosSimulatorArm64, iosX64, macosArm64, tvosArm64, tvosSimulatorArm64, watchosArm64, watchosDeviceArm64, watchosSimulatorArm64 ]
+  dokka:
+    enabled: false
+    moduleName: archivekodec-accel-apple
+    includes: [ Module.md ]
+    customStyleSheets: [ ../docs/api-theme/kite.css ]
+    templatesDir: ../dokka-templates
+    footerMessage: Apache-2.0 · ArchiveKodec is part of the Kite family.
+    sourceLinkUrl: https://github.com/yuroyami/ArchiveKodec/blob/main/archivekodec-accel-apple/src

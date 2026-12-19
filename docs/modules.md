@@ -29,6 +29,7 @@ keep them together.
 | The platform's AES, faster for large encrypted archives (JVM, Android, Apple) | `archivekodec-crypto`, added to any of the above |
 | Several entries or blocks at once on many cores | `archivekodec-parallel` |
 | Node's zlib and brotli from Kotlin/JS | `archivekodec-accel-node` |
+| The system libz on Apple platforms (DEFLATE, zlib, gzip) | `archivekodec-accel-apple` |
 
 A module brings the modules it needs: `archivekodec-zip` brings `flate`, `archive-api`,
 `crypto-builtin` and `base`. A format module reads only the methods of its own modules. A ZIP
@@ -73,6 +74,7 @@ The error for a missing method names the module to add and the registrar to call
 | `archivekodec-crypto` | The platform's AES | archivekodec |
 | `archivekodec-parallel` | Parallel codecs and archives | base, archive-api, kotlinx-coroutines |
 | `archivekodec-accel-node` | Node's zlib and brotli (Kotlin/JS only) | flate, brotli-encoder |
+| `archivekodec-accel-apple` | The system libz (Apple platforms only) | flate |
 
 ## What a module costs
 

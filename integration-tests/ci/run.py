@@ -22,6 +22,8 @@ def _modules():
 
 
 TESTED = tuple(_modules().jvm_published())
+# The Apple lane also tests the modules that build for Apple alone.
+APPLE_TESTED = TESTED + tuple(_modules().APPLE_ONLY)
 KOTLIN = ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin")
 
 
@@ -123,9 +125,9 @@ def simulator_tests():
     """Link the tvOS and watchOS test programs, then run each one in a simulator of its OS."""
     for target, os_name in SIMULATOR_TESTS.items():
         link = f"link{target[0].upper()}{target[1:]}TestDebug"
-        kotlin("task", *[f":{module}:{link}" for module in TESTED])
+        kotlin("task", *[f":{module}:{link}" for module in APPLE_TESTED])
         device = simulator(os_name)
-        for module in TESTED:
+        for module in APPLE_TESTED:
             program = ROOT / f"build/tasks/_{module}_{link}/{module}_test.kexe"
             print(f"Running {program.name} for {target} in simulator {device}", flush=True)
             result = subprocess.run(["xcrun", "simctl", "spawn", "--standalone", device, str(program)],
@@ -207,7 +209,7 @@ def apple():
     # The klib ABI check reads the klibs of every platform, and only macOS builds the Apple ones.
     for group in APPLE_BUILD_GROUPS:
         kotlin("build", *platforms(*group))
-    kotlin("test", *[arg for module in TESTED for arg in ("-m", module)], *platforms(*APPLE_TESTS))
+    kotlin("test", *[arg for module in APPLE_TESTED for arg in ("-m", module)], *platforms(*APPLE_TESTS))
     simulator_tests()
     kotlin("check", "klibAbi")
     script("integration-tests/swift-consumer/run.py")

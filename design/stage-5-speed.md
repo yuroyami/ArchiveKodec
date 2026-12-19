@@ -197,13 +197,28 @@ enforced exactly as the pure path, proven by the same parity tests; Linux stays 
   ms pure to Node: DEFLATE decode 22 to 6, encode at 6 110 to 21; gzip 22 to 7 and 117 to 24;
   brotli decode 64 to 6, encode at 5 937 to 34. The abi-check and dokka plugins need a JVM
   platform, so both are off for this module.
-- Step 9, Apple: `archivekodec-accel-apple` needs cinterop against the Compression framework,
-  which builds only on macOS. This host is Linux, so it is not written here; it is left for a
-  session on a Mac, under the same conditions and tests.
+- Step 9, Apple, libz: the new `archivekodec-accel-apple` (the nine Apple targets only) wraps the
+  pure DEFLATE, zlib and gzip codecs over the system libz, through Kotlin/Native's
+  `platform.zlib`, which links `libz.dylib` and bundles nothing. `decompress(data, limits)`
+  inflates into at most one byte more than the limits allow and keeps the result only when libz
+  reached the end of the stream (of every gzip member, read one after another as libz's own
+  gunzip does) with no input left over and no more output than allowed; anything else (trailing
+  bytes, an error, a preset dictionary, the cap passed) decodes again with the pure codec, so the
+  output and the errors are the pure codec's, as with Node. The tests are accel-node's (valid
+  streams of 0 to 300 KB both ways, 300 damaged streams per codec, joined members, every kind of
+  limit), plus checks that libz itself takes valid streams and refuses trailing bytes, truncation,
+  a preset dictionary and output one byte over the cap. Plain-level encoding goes to libz (its
+  bytes); streaming stays pure. The klibs of all nine targets compile on Linux; the tests run
+  only on a Mac, in CI's Apple lane (macosArm64, the iOS simulator, and the tvOS and watchOS
+  simulators). The abi-check and dokka plugins need a JVM platform, so both are off, as for
+  accel-node. No speed figures yet: they need a Mac.
+- Step 9, Apple, Compression framework: LZFSE, LZ4 and LZMA through Apple's Compression
+  framework need its bindings, which Kotlin/Native's Linux distribution does not have. They are
+  left for a session on a Mac, in the same module, under the same conditions and tests.
 - Step 10: `docs/speed.md` is regenerated on all four platforms from one run, and every row over
   the bar on the JVM or linuxX64 has its reason in `benchmarks/speed-reasons.json`. The five
   rows that a faster runner put just over the bar on linuxX64 (DEFLATE decode, brotli level 1
   and Snappy encode, Adler-32, all within 6 percent of it) are explained as such.
   `native.py --from-saved` writes the report again from the saved measurements after a reason
-  changes. The smoke baseline is re-recorded on all four platforms. Stage 5 is done, except
-  `archivekodec-accel-apple`, which needs a Mac.
+  changes. The smoke baseline is re-recorded on all four platforms. Stage 5 is done, except the
+  Compression framework part of `archivekodec-accel-apple`, which needs a Mac.

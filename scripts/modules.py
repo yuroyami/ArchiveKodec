@@ -48,6 +48,8 @@ def load():
 OPTIONAL = ("archivekodec-io", "archivekodec-crypto", "archivekodec-parallel")
 # Published modules that build for JavaScript alone: no JVM jar, no JVM tests.
 JS_ONLY = ("archivekodec-accel-node",)
+# Published modules that build for the Apple platforms alone: no JVM jar, tested in the Apple lane.
+APPLE_ONLY = ("archivekodec-accel-apple",)
 UMBRELLA_JVM = "io.github.yuroyami.archivekodec"
 
 
@@ -58,7 +60,7 @@ def core():
 
 
 def published():
-    return core() + list(OPTIONAL) + list(JS_ONLY)
+    return core() + list(OPTIONAL) + list(JS_ONLY) + list(APPLE_ONLY)
 
 
 def jvm_published():

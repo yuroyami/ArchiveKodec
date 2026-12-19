@@ -323,6 +323,23 @@ The deflate output differs from the pure encoder's, and any DEFLATE decoder read
 dictionary, a window below 15 bits and the RLE and FIXED strategies use the pure encoder.
 Other platforms ignore both settings.
 
+## System libz on Apple platforms
+
+On iOS, macOS, tvOS and watchOS, the optional `archivekodec-accel-apple` module hands DEFLATE,
+zlib and gzip to the libz the OS ships (nothing native is bundled):
+
+```kotlin
+val codecs = AppleCodecs.register(Codecs.REGISTRY)
+val text = AppleCodecs.GZIP.decompress(packed, limits)
+```
+
+Whole-array decoding goes to libz and falls back to the pure codec whenever libz did not read
+the whole input cleanly to the end of the stream within the [limits](limits.md), so results,
+errors and limit errors are those of the pure codecs. Plain-level encoding (0 to 9) goes to
+libz too, which writes libz's bytes rather than the pure encoder's. Streaming calls and other
+encoder options stay with the pure codecs. Node.js has the same through
+`archivekodec-accel-node` ([JavaScript](javascript.md)).
+
 ## gzip header metadata
 
 `Gzip` reads and writes the optional fields of a gzip member header:

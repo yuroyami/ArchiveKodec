@@ -46,7 +46,7 @@ release-candidate workflow run on macOS; only M2's Compression framework part ne
 | # | Item | Command | Issue |
 |---|---|---|---|
 | M1 | Apple klib ABI dumps checked, not inferred | `./kotlin check klibAbi` (the `apple` CI lane runs it) | [#156](https://github.com/yuroyami/ArchiveKodec/issues/156) |
-| M2 | `archivekodec-accel-apple` (Stage 5). Its libz part compiles on Linux (`platform.zlib`); its Compression framework part needs a Mac | design/stage-5-speed.md | [#168](https://github.com/yuroyami/ArchiveKodec/issues/168) |
+| M2 | `archivekodec-accel-apple` (Stage 5). Its libz part is written and compiles on Linux (`platform.zlib`); its tests run in the `apple` CI lane. Its Compression framework part needs a Mac | design/stage-5-speed.md | [#168](https://github.com/yuroyami/ArchiveKodec/issues/168) |
 | M3 | Swift package tests, including `testFailuresHaveTheirKind` | `swift test --package-path integration-tests/swift-package` (the `apple` CI lane) | [#156](https://github.com/yuroyami/ArchiveKodec/issues/156) |
 | M4 | The Swift consumer of the candidate | `integration-tests/install-check/run.py swift` (in the candidate workflow) | [#160](https://github.com/yuroyami/ArchiveKodec/issues/160) |
 

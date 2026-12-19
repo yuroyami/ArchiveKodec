@@ -7,6 +7,7 @@ modules:
   - archivekodec-io
   - archivekodec-parallel
   - archivekodec-accel-node
+  - archivekodec-accel-apple
   - archivekodec-js
   - archivekodec-unix
   - archivekodec-document

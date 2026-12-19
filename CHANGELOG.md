@@ -65,6 +65,11 @@
   check; the walk keeps its own stack.
 - Added: `archivekodec-accel-node`, the Node.js zlib and brotli codecs for Kotlin/JS
   (`NodeCodecs.register`), byte-identical in what they decode.
+- Added: `archivekodec-accel-apple`, DEFLATE, zlib and gzip through the system libz on iOS,
+  macOS, tvOS and watchOS (`AppleCodecs.register`). Whole-array decoding falls back to the pure
+  codec whenever libz did not read the whole input cleanly within the limits, so outputs, errors
+  and limit errors are the pure codecs'; plain-level encoding writes libz's bytes. Nothing native
+  is bundled. The Compression framework codecs (LZFSE, LZ4, LZMA) are not in it yet.
 - Added: staged ZIP and 7z writing (`StagedArchiveWrite`, `ZipWriter.staged`,
   `SevenZipWriter.staged`) and `ParallelArchives.write`, whose output matches the one-thread
   writers byte for byte.
