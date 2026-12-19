@@ -20,7 +20,10 @@
   is judged by its geometric mean over its inputs, with a single input failing only beyond 10 times. The size probes
   compile against a pinned `android.jar` (`android-37.2`) and run on Java 21, and their JVM row is
   recorded again. The ratio gate measures the packaged reference tools, not the runner's newer
-  copies. The Android emulator job stops with the emulator's log instead of waiting for its timeout. The Apple lane is two jobs side by side, `apple` (the macOS, iOS, tvOS and watchOS tests) and `apple-swift` (every platform built, the klib ABI check, frameworks and the Swift package): together they took over four hours.
+  copies. The Android emulator job stops with the emulator's log instead of waiting for its timeout.
+  The Apple lane is two jobs side by side, `apple` (the macOS, iOS, tvOS and watchOS tests) and
+  `apple-swift` (every platform built, the klib ABI check, frameworks and the Swift package):
+  together they took over four hours.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.
