@@ -23,6 +23,12 @@ CALIBRATION_PREFIX = "BENCHMARK_CALIBRATION "
 CHECKSUMS = {"crc32", "crc32c", "adler32", "crc64", "xxhash32"}
 JDK_OPERATIONS = {"jdk.deflate.decode", "jdk.crc32", "jdk.crc32c", "jdk.adler32",
                   "jdk.deflate.encode.1", "jdk.deflate.encode.6"}
+# On the JVM these checksums hand off to java.util.zip, whose speed is the CPU's CRC instructions:
+# one runner measured them 4 times slower than another, relative to the calibration loop, with the
+# JDK's own references just as slow. The gate holds each to its JDK reference in the same run
+# instead, which catches a lost hand-off; the JDK references themselves measure the JDK, not
+# ArchiveKodec, so neither counts against the baseline.
+JVM_DELEGATED = {"crc32": "jdk.crc32", "adler32": "jdk.adler32", "crc32c": "jdk.crc32c"}
 # Codecs the umbrella registry must keep. The harness reports the ones it found in its metadata;
 # a codec dropped from the registry fails here instead of disappearing from the report.
 REQUIRED_CODECS = {"deflate", "deflate64", "bzip2", "lzma", "lzma2", "xz", "lzip", "zstd", "brotli", "ppmd",
@@ -187,13 +193,35 @@ def failures(ratios, baseline):
     return slow, means, sorted(target for target, mean in means.items() if mean > 1 + mean_limits[target])
 
 
+def outside_baseline(identity):
+    """Whether [identity] is left out of the baseline comparison (see JVM_DELEGATED)."""
+    return identity[0] == "jvm" and (identity[1] in JDK_OPERATIONS or identity[1] in JVM_DELEGATED)
+
+
+def delegation_failures(report, baseline):
+    """Each JVM_DELEGATED operation slower than its JDK reference in the same run allows."""
+    rows = validate(report)
+    limit = 1 + baseline["max_slowdown"]["jvm"]
+    messages = []
+    for (target, operation, corpus, size), row in sorted(rows.items()):
+        reference = rows.get((target, JVM_DELEGATED.get(operation), corpus, size)) if target == "jvm" else None
+        if reference is None:
+            continue
+        ratio = min(row["cpu_ns_per_call"]) / min(reference["cpu_ns_per_call"])
+        if ratio > limit:
+            messages.append(f"jvm/{operation}/{corpus}/{size}: {ratio:.3f}x the time of {reference['operation']} "
+                            f"in the same run, limit {limit:.2f}x")
+    return messages
+
+
 def compare(report, baseline):
     """Fail on an operation slower than its platform's max_slowdown allows, or on a platform whose geometric mean is
     slower than its max_mean_slowdown allows. Returns the geometric mean slowdown of each platform."""
-    ratios = slowdowns(report, baseline)
+    ratios = {identity: ratio for identity, ratio in slowdowns(report, baseline).items() if not outside_baseline(identity)}
     slow, means, slow_means = failures(ratios, baseline)
     messages = [f"{'/'.join(map(str, identity))}: {ratios[identity]:.3f}x the baseline time, "
                 f"limit {1 + baseline['max_slowdown'][identity[0]]:.2f}x" for identity in slow]
+    messages += delegation_failures(report, baseline)
     messages += [f"{target} geometric mean: {means[target]:.3f}x the baseline time, "
                  f"limit {1 + baseline['max_mean_slowdown'][target]:.2f}x" for target in slow_means]
     if messages:

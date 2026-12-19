@@ -206,6 +206,12 @@ runs (89416c0, 55c09cb and 7f8719e), expressed in the first run's calibration, a
 unchanged. The gate on CI catches an operation 2.5 times slower than any runner has measured, and a
 platform 15% slower in its mean than the slowest runner; finer comparisons need a dedicated machine.
 
+A fourth run then measured the JVM's CRC-32 4 times slower, and the JDK's own `jdk.crc32` just as
+slow: on the JVM, `crc32`, `adler32` and `crc32c` hand off to `java.util.zip`, whose speed is the
+CPU's CRC instructions, which the calibration loop does not measure. So the gate holds those three
+to their JDK reference in the same run (within the 2.5x limit), which fails if the hand-off is
+lost, and leaves them and the `jdk.*` references out of the baseline comparison and the mean.
+
 The limits come from two pairs of identical runs on this worker. After one re-run, single
 operations still varied up to 1.9 times on the JVM, 1.6 times native and 2.2 times on Kotlin/Wasm.
 Kotlin/JS cases of 1 KiB and less were bimodal, from 0.2 to 5 times, as V8 tiers code differently

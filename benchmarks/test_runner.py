@@ -67,6 +67,21 @@ class SmokeGateTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "js geometric mean"):
             compare(current, baseline)
 
+    def test_jvm_checksums_follow_the_jdk_not_the_baseline(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        # A CPU with slower CRC instructions: the hand-off and the JDK's reference are both 4x slower.
+        for row in current["results"]:
+            if row["platform"] == "jvm" and row["operation"] in ("crc32", "jdk.crc32"):
+                slow_down(row, 4.0)
+        compare(current, baseline)
+        # A lost hand-off: crc32 alone is 4x slower than the JDK's in the same run.
+        for row in current["results"]:
+            if row["platform"] == "jvm" and row["operation"] == "jdk.crc32":
+                slow_down(row, 0.25)
+        with self.assertRaisesRegex(ValueError, "jdk.crc32 in the same run"):
+            compare(current, baseline)
+
     def test_small_node_inputs_count_only_in_the_mean(self):
         baseline = fixture()
         current = copy.deepcopy(baseline)
