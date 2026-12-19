@@ -116,7 +116,9 @@ public class FormatSpec private constructor(
     /**
      * Open [source] with this format's reader.
      * @throws ArchiveUnsupportedException if the descriptor has no reader.
+     * @throws ArchiveException if the reader cannot open [source].
      */
+    @Throws(ArchiveException::class)
     @JvmSynthetic
     public fun open(source: RandomAccessSource, options: ArchiveOpenOptions): ArchiveReader =
         factory?.open(source, options) ?: throw ArchiveUnsupportedException("no container reader for $id", offset = 0)

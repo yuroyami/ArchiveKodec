@@ -19,8 +19,55 @@ def run(*args, capture=False, env=None):
                           stdout=subprocess.PIPE if capture else None, env=env).stdout
 
 
-def verify_header(path, selectors, boolean_selectors=()):
+DECLARATION = re.compile(r"^(\s*)((?:@\w+(?:\([^)]*\))?\s+)*)(?:(?:public|internal|private|sealed|abstract|data|value|open|enum|fun|annotation|inner|expect|actual)\s+)*"
+                         r"(?:(companion) object|(?:class|object|interface)\s+(\w+))")
+
+
+def spi_classes():
+    """Objective-C names, without the framework prefix, of the @ArchiveKodecSpi classes and of the
+    classes nested in them. The SPI is public, so Kotlin/Native exports it, but it is not the API
+    whose NSError bridges the header check guards: an SPI checksum's update(data:) does not throw."""
+    names = set()
+    for source in ROOT.glob("archivekodec*/src*/**/*.kt"):
+        stack = []  # (indent, Objective-C name, is SPI)
+        lines = source.read_text().splitlines()
+        for i, line in enumerate(lines):
+            match = DECLARATION.match(line)
+            if not match:
+                continue
+            indent = len(match.group(1))
+            while stack and stack[-1][0] >= indent:
+                stack.pop()
+            annotations = match.group(2)
+            j = i - 1
+            while j >= 0 and lines[j].strip().startswith("@"):
+                annotations += lines[j]
+                j -= 1
+            name = (stack[-1][1] if stack else "") + (match.group(4) or "Companion")
+            spi = "@ArchiveKodecSpi" in annotations or bool(stack and stack[-1][2])
+            stack.append((indent, name, spi))
+            if spi:
+                names.add(name)
+    return names
+
+
+def api_lines(text, prefix, spi):
+    """The header's lines outside the @interface and @protocol blocks of SPI classes."""
+    kept, skipping = [], False
+    for line in text.splitlines():
+        match = re.match(r"@(?:interface|protocol) " + re.escape(prefix) + r"(\w+)\b", line)
+        if match and not line.rstrip().endswith(";"):  # not a forward declaration
+            skipping = match.group(1) in spi
+        elif line.startswith("@end"):
+            skipping = False
+        elif not skipping:
+            kept.append(line)
+    return kept
+
+
+def verify_header(path, selectors, boolean_selectors=(), spi=frozenset()):
     text = path.read_text()
+    lines = api_lines(text, path.stem, spi)
     # Hidden from Objective-C so ArchiveReader.close keeps its NSError contract. The SPI's types
     # (ArchiveKodecSpi) are visible, as they are public on the JVM: Swift has no opt-in marker, and
     # Kotlin/Native refuses to hide a class that public API classes extend.
@@ -42,12 +89,12 @@ def verify_header(path, selectors, boolean_selectors=()):
             raise RuntimeError(f"Missing throwing file model constructors in {path}")
         print(f"Verified 1 throwing constructor selector group in {path.name}", flush=True)
     for selector in selectors:
-        methods = [line for line in text.splitlines()
+        methods = [line for line in lines
                    if re.match(r"^[-+] \([^)]*\)" + re.escape(selector) + r"(?:\b|:)", line)]
         if not methods or any("(NSError *" not in line for line in methods):
             raise RuntimeError(f"Missing NSError bridge for {selector} in {path}")
     for selector in boolean_selectors:
-        methods = [line for line in text.splitlines()
+        methods = [line for line in lines
                    if re.match(r"^[-+] \(BOOL\)" + re.escape(selector) + r"(?:\b|:)", line)]
         if not methods or any("NSError" in line for line in methods):
             raise RuntimeError(f"Missing non-throwing Boolean bridge for {selector} in {path}")
@@ -79,10 +126,11 @@ def main():
         "invokeName", "openData", "compressCodec", "decompressCodec", "bytesData", "readReader",
     ]
     io_selectors = ["readAllBytes", "toRandomAccessSource", "compress", "decompress"]
+    spi = spi_classes()
     for target in ("iosSimulatorArm64", "iosArm64", "iosX64"):
         verify_header(ROOT / f"archivekodec/build/bin/{target}/debugFramework/ArchiveKodecKit.framework/Headers/ArchiveKodecKit.h", core_selectors,
-                      boolean_selectors=("isRootDirectoryEntry",))
-        verify_header(ROOT / f"archivekodec-io/build/bin/{target}/debugFramework/ArchiveKodecIo.framework/Headers/ArchiveKodecIo.h", io_selectors)
+                      boolean_selectors=("isRootDirectoryEntry",), spi=spi)
+        verify_header(ROOT / f"archivekodec-io/build/bin/{target}/debugFramework/ArchiveKodecIo.framework/Headers/ArchiveKodecIo.h", io_selectors, spi=spi)
     sdk = run("xcrun", "--sdk", "iphonesimulator", "--show-sdk-path", capture=True).strip()
     output = ROOT / "build/swift-consumer"
     output.mkdir(parents=True, exist_ok=True)
