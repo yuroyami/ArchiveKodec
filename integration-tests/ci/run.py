@@ -81,6 +81,17 @@ def script(path, *args):
     run(sys.executable, ROOT / path, *args)
 
 
+REPORT_TEST_FOLDERS = {
+    "jvm": ("test", "test@jvm", "test@jvmAndAndroid"),
+    "android": ("test", "test@android", "test@jvmAndAndroid"),
+}
+
+
+def has_tests_for(module, target):
+    """Whether module has a test source folder that the toolchain runs on target."""
+    return any((ROOT / module / folder).is_dir() for folder in REPORT_TEST_FOLDERS[target])
+
+
 def verify_reports(targets):
     """Fail when a JVM or Android test report is missing, has a failure, or has no passing test.
 
@@ -89,6 +100,9 @@ def verify_reports(targets):
     """
     for module in TESTED:
         for target in targets:
+            if not has_tests_for(module, target):
+                print(f"{module} {target}: no tests for this platform", flush=True)
+                continue
             files = list((ROOT / "build/reports" / module / target).glob("TEST-*.xml"))
             if not files:
                 raise RuntimeError(f"No test reports for {module} {target}")
