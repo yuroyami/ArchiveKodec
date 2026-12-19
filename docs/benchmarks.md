@@ -196,6 +196,16 @@ JVM, Kotlin/JS and Kotlin/Wasm parts of the baseline are now that run's reports,
 `ubuntu-24.04` runners; the Kotlin/Native part is still this worker's, since that run could not
 build it. The numbers below are this worker's.
 
+Two more CI runs that day, with no change to any codec, still failed single operations: the JDK's
+own `jdk.deflate.decode` at 3.1 times on the JVM and `deflate64.decode` at 2.8 times on Kotlin/JS.
+Across the three runs one operation varied up to 4.5 times after calibration (Kotlin/JS
+`bzip2.decode` of 100 bytes), and a whole run's geometric mean up to 1.5 times on the JVM: shared
+runners differ in processor, and the calibration loop does not scale every operation alike. So
+each JVM, Kotlin/JS and Kotlin/Wasm operation of the baseline is now the slowest of those three
+runs (89416c0, 55c09cb and 7f8719e), expressed in the first run's calibration, and the limits are
+unchanged. The gate on CI catches an operation 2.5 times slower than any runner has measured, and a
+platform 15% slower in its mean than the slowest runner; finer comparisons need a dedicated machine.
+
 The limits come from two pairs of identical runs on this worker. After one re-run, single
 operations still varied up to 1.9 times on the JVM, 1.6 times native and 2.2 times on Kotlin/Wasm.
 Kotlin/JS cases of 1 KiB and less were bimodal, from 0.2 to 5 times, as V8 tiers code differently

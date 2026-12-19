@@ -21,9 +21,10 @@ each build keeps only what that probe reaches. Each probe is built four ways:
 - **wasmJs**: the production `.wasm`, optimized by Binaryen's `wasm-opt -Oz`.
 - **linuxX64**: the release executable, stripped.
 
-`versions.json` pins R8 (with its SHA-256), esbuild and Binaryen; `run.py` fetches them into
-`build/tools`. It needs Node and npm, `strip`, a JDK, and an Android SDK platform
-(`ANDROID_HOME`).
+`versions.json` pins R8 (with its SHA-256), esbuild and Binaryen, and the Android SDK platform
+whose `android.jar` R8 compiles against (`android-37.2`, the one CI installs); `run.py` fetches the
+tools into `build/tools`. It needs Node and npm, `strip`, a JDK 21 (`JAVA_HOME`, or `java` on
+`PATH`), and that SDK platform (`ANDROID_HOME`).
 
 ```bash
 python3 size-probes/run.py
@@ -80,3 +81,18 @@ added to `ArchiveKodec.open`. The full probe reaches no archive writer either.
 | zip | 59,523 | 191,088 | 866,856 |
 | basic-zip | 59,523 | 191,091 | 866,888 |
 | full | 516,180 | 1,269,243 | 4,219,600 |
+
+The JVM row was recorded again on 2026-12-19, from the size-probe job of CI run 50448272510 at
+7f8719e (R8 against `android-37.2`'s `android.jar`), since no machine with the Android SDK had
+measured it since Stage 4. It is 33% larger for the full probe, the JVM share of the Stage 6 and 7
+growth above. Built from 7d621bd (the close of Stage 6), the full probe is 957,360 bytes against the
+same `android.jar`, so it grew 1.5% since, close to its 1.8% in JS and 1.5% in wasm over the same
+commits: nothing new is reached on the JVM alone.
+
+| Probe | JVM, R8 dex |
+|---|---:|
+| empty | 844 |
+| zlib | 23,876 |
+| zip | 94,792 |
+| basic-zip | 94,804 |
+| full | 971,848 |

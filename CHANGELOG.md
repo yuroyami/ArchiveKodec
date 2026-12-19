@@ -15,6 +15,11 @@
   directories deep no longer overflows the 1 MiB thread stack on Windows.
 - Fixed: `archivekodec-io` compiles for Android native again. `mkdirat` takes a 16-bit mode on the
   32-bit targets and a 32-bit one on the 64-bit targets, so each pair has its own call.
+- Build: CI's gates hold on shared runners. Each benchmark operation's baseline is the slowest of
+  three CI runs (one operation varied 4.5 times between them with no code change). The size probes
+  compile against a pinned `android.jar` (`android-37.2`) and run on Java 21, and their JVM row is
+  recorded again. The ratio gate measures the packaged reference tools, not the runner's newer
+  copies. The Android emulator job stops with the emulator's log instead of waiting for its timeout.
 - Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
   (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
   package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable

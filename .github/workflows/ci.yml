@@ -118,7 +118,8 @@ jobs:
   windows:
     name: mingwX64 tests
     runs-on: windows-2025
-    timeout-minutes: 45
+    # The debug test binary runs the common suite in about 40 minutes, after the build.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -233,6 +234,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends zstd brotli lz4 lzip lzop ncompress p7zip-full \
             libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 binutils \
             libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img cabextract genisoimage
+      # The runner image has its own newer copies of some tools (zstd 1.6.0 on 2026-12-19) ahead of
+      # the packages on PATH. The ratio targets are measured against the packaged versions printed below.
+      - name: Use the packaged tools, not the runner's own copies
+        run: |
+          mkdir -p "$RUNNER_TEMP/packaged"
+          for tool in zstd brotli lz4 lzip lzop 7z bsdtar xz bzip2 gzip zip unzip cpio zopfli; do
+            found=$(command -v "$tool" || true)
+            if [ -x "/usr/bin/$tool" ] && [ "$found" != "/usr/bin/$tool" ]; then
+              ln -sf "/usr/bin/$tool" "$RUNNER_TEMP/packaged/$tool"
+              echo "$tool: $found -> /usr/bin/$tool"
+            fi
+          done
+          echo "$RUNNER_TEMP/packaged" >> "$GITHUB_PATH"
       - name: Print each tool's package version
         run: dpkg-query -W -f '${Package} ${Version}\n' zstd brotli lz4 lzip lzop ncompress p7zip-full libarchive-tools wimtools squashfs-tools xorriso gcab cpio zip unzip xz-utils bzip2 gzip tar binutils libdeflate-tools zopfli lzfse lhasa rpm rpm2cpio hfsprogs dmg2img cabextract genisoimage
       - name: Install the Android SDK for the project model
@@ -276,8 +290,9 @@ jobs:
           key: size-probe-tools-${{ hashFiles('size-probes/versions.json') }}
       - name: Install the Android SDK platform
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
+      # The probes are compiled for Java 21; the runner's default java is older.
       - name: Build the probes and compare their sizes with the baseline
-        run: python3 size-probes/run.py
+        run: JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}" python3 size-probes/run.py
       - name: Keep the size table
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

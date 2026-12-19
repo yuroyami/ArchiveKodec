@@ -86,8 +86,9 @@ def r8_jar():
     spec = importlib.util.spec_from_file_location("size_probes", ROOT / "size-probes/run.py")
     probes = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(probes)
-    r8, _ = probes.fetch_tools(probes.versions())
-    return r8, probes.android_jar()
+    pinned = probes.versions()
+    r8, _ = probes.fetch_tools(pinned)
+    return r8, probes.android_jar(pinned["android_platform"])
 
 
 def main():

@@ -1,7 +1,7 @@
 {
   "sizes": {
     "basic-zip.js": 59523,
-    "basic-zip.jvm": 92660,
+    "basic-zip.jvm": 94804,
     "basic-zip.native": 866888,
     "basic-zip.wasm": 191091,
     "empty.js": 2081,
@@ -9,19 +9,20 @@
     "empty.native": 386344,
     "empty.wasm": 15555,
     "full.js": 516180,
-    "full.jvm": 732124,
+    "full.jvm": 971848,
     "full.native": 4219600,
     "full.wasm": 1269243,
     "zip.js": 59523,
-    "zip.jvm": 92652,
+    "zip.jvm": 94792,
     "zip.native": 866856,
     "zip.wasm": 191088,
     "zlib.js": 14173,
-    "zlib.jvm": 23788,
+    "zlib.jvm": 23876,
     "zlib.native": 447016,
     "zlib.wasm": 33891
   },
   "versions": {
+    "android_platform": "android-37.2",
     "binaryen": "132.0.0",
     "esbuild": "0.28.2",
     "r8": {

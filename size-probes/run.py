@@ -75,18 +75,25 @@ def fetch_tools(pinned):
     return r8, TOOLS / "node_modules" / ".bin"
 
 
-def android_jar():
-    """The newest android.jar of the Android SDK, the library R8 compiles against."""
+def android_jar(platform):
+    """The android.jar R8 compiles against: the SDK platform pinned in versions.json, which CI installs.
+    The newest one present would change the JVM sizes whenever the runner's SDK gains a platform."""
     for variable in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
         if os.environ.get(variable):
             sdk = Path(os.environ[variable])
             break
     else:
         sdk = Path.home() / "Android" / "Sdk"
-    jars = sorted((sdk / "platforms").glob("android-*/android.jar"))
-    if not jars:
-        sys.exit(f"No android.jar under {sdk}/platforms; set ANDROID_HOME")
-    return jars[-1]
+    jar = sdk / "platforms" / platform / "android.jar"
+    if not jar.exists():
+        sys.exit(f"No {jar}; install it with: sdkmanager \"platforms;{platform}\" (and set ANDROID_HOME)")
+    return jar
+
+
+def java():
+    """The JDK's java: JAVA_HOME's when it is set. The probes are compiled for Java 21."""
+    home = os.environ.get("JAVA_HOME")
+    return str(Path(home) / "bin" / "java") if home else "java"
 
 
 def tasks(platform):
@@ -130,7 +137,7 @@ def measure_jvm(probe, r8, library):
     out.mkdir(parents=True)
     rules = BUILD / "jvm" / "keep.pro"
     rules.write_text(f"-keep class {MAIN_CLASS} {{ public static void main(java.lang.String[]); }}\n")
-    subprocess.run(["java", "-cp", str(r8), "com.android.tools.r8.R8", "--release", "--min-api", "26",
+    subprocess.run([java(), "-cp", str(r8), "com.android.tools.r8.R8", "--release", "--min-api", "26",
                     "--output", str(out), "--lib", str(library), "--pg-conf", str(rules), *map(str, jars)],
                    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return sum(path.stat().st_size for path in out.glob("classes*.dex"))
@@ -166,8 +173,10 @@ def check_classes(probe):
     """Run [probe] with -verbose:class; every ArchiveKodec class must come from its allowed modules."""
     allowed = ALLOWED_MODULES[probe]
     jars = jvm_libraries(probe)
-    result = subprocess.run(["java", "-verbose:class", "-cp", os.pathsep.join(map(str, jars)), MAIN_CLASS],
-                            check=True, capture_output=True, text=True)
+    result = subprocess.run([java(), "-verbose:class", "-cp", os.pathsep.join(map(str, jars)), MAIN_CLASS],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"The {probe} probe failed on {java()} (exit {result.returncode}):\n{result.stderr[-4000:]}")
     outside = set()
     seen = set()
     for line in result.stdout.splitlines():
@@ -240,7 +249,7 @@ def main():
     if not args.skip_build:
         build(platforms)
     sizes = {}
-    library = android_jar() if "jvm" in platforms else None
+    library = android_jar(pinned["android_platform"]) if "jvm" in platforms else None
     for platform in platforms:
         for probe in PROBES:
             if platform == "jvm":

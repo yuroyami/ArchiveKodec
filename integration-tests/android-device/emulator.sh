@@ -28,18 +28,30 @@ echo "Using $image"
 
 "$sdkmanager" "emulator" "platform-tools" "$image" >/dev/null
 echo no | "$avdmanager" create avd --force -n tests -k "$image" >/dev/null
+log="${RUNNER_TEMP:-/tmp}/emulator.log"
 nohup "$sdk/emulator/emulator" -avd tests -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -memory 3072 >"${RUNNER_TEMP:-/tmp}/emulator.log" 2>&1 &
+  -gpu swiftshader_indirect -memory 3072 >"$log" 2>&1 &
+emulator=$!
 
+# Stop with the emulator's own output when it exits or never shows up, rather than wait forever.
+fail() {
+  echo "$1" >&2
+  tail -80 "$log" >&2
+  exit 1
+}
 adb="$sdk/platform-tools/adb"
-"$adb" wait-for-device
+for _ in $(seq 1 60); do
+  kill -0 "$emulator" 2>/dev/null || fail "The emulator exited"
+  [[ "$("$adb" get-state 2>/dev/null)" == device ]] && break
+  sleep 5
+done
+[[ "$("$adb" get-state 2>/dev/null)" == device ]] || fail "The emulator did not reach adb in 5 minutes"
 for _ in $(seq 1 180); do
+  kill -0 "$emulator" 2>/dev/null || fail "The emulator exited while booting"
   if [[ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
     echo "API $api booted"
     exit 0
   fi
   sleep 5
 done
-echo "The emulator did not boot in 15 minutes" >&2
-tail -50 "${RUNNER_TEMP:-/tmp}/emulator.log" >&2
-exit 1
+fail "The emulator did not boot in 15 minutes"
