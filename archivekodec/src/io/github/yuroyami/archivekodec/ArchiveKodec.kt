@@ -452,7 +452,7 @@ public object ArchiveKodec {
         if (ended && decoded.size <= cap) return snapshot(decoded)
         val inner = formats.detect(ByteArrayRandomAccessSource(decoded))
         val innerFormat = when {
-            inner === TarReader.FORMAT -> ArchiveFormat.TAR
+            inner === TarReader.FORMAT || inner === Formats.TAR -> ArchiveFormat.TAR
             inner === CpioReader.FORMAT -> ArchiveFormat.CPIO
             else -> null
         }

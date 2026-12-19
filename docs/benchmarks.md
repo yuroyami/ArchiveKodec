@@ -189,6 +189,13 @@ different machine: the calibration removes its overall speed, but not every diff
 processors, so replace this baseline with the reports of a CI run (the `benchmark-results-*`
 artifacts) if CI fails without a code change.
 
+That happened on 2026-12-19: the first CI run on `main` after the Stage 5 to 9 work measured
+Kotlin/Wasm 15.5% slower than this worker in its geometric mean, against a limit of 15%, with
+checksums up to 1.8 times slower relative to the calibration and no change to their code. The
+JVM, Kotlin/JS and Kotlin/Wasm parts of the baseline are now that run's reports, at 89416c0 on
+`ubuntu-24.04` runners; the Kotlin/Native part is still this worker's, since that run could not
+build it. The numbers below are this worker's.
+
 The limits come from two pairs of identical runs on this worker. After one re-run, single
 operations still varied up to 1.9 times on the JVM, 1.6 times native and 2.2 times on Kotlin/Wasm.
 Kotlin/JS cases of 1 KiB and less were bimodal, from 0.2 to 5 times, as V8 tiers code differently

@@ -27,7 +27,10 @@ entry first. There is no `RandomAccessSink`.
 ## Progress
 
 - Steps 1 to 6 are done: every codec streams both ways in the 40 MiB heap, and raw snappy
-  stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list.
+  stays the permanent exception. `SmallHeapCodecTest.KNOWN` is the live list. The raw LZO1X
+  codec, added in Stage 6, decodes in its 48 KiB window but its encoder holds the input: a
+  literal run's length comes before its bytes, so input without matches is one run. lzop, which
+  frames LZO1X in blocks, streams both ways.
 - Step 7 is done: every reader's `read(entry, sink)` streams, and `ArchiveSmallHeapTest` reads a
   128 MiB entry of 21 rows in the 40 MiB heap; only `wim-lzms` stays known (LZMS is not
   implemented). `SinkReadParityTest` checks that the sink route writes what `read` returns for

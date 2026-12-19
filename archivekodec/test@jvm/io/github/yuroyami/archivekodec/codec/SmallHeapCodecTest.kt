@@ -66,10 +66,13 @@ class SmallHeapCodecTest {
     companion object {
         const val SIZE: Long = 128L shl 20
         const val HEAP_MIB = 40
-        // Raw Snappy can never be bounded: the length comes first and a copy may reach the start of the output. The rest are Stage 2's work list.
+        // Raw Snappy can never be bounded: the length comes first and a copy may reach the start of the output.
+        // A raw LZO1X encoder cannot be either: a literal run's length comes before its bytes, and on data
+        // without matches one run is the whole input. Its decoder streams, and lzop frames it in blocks.
         val KNOWN: Map<String, String> = mapOf(
             "snappy.decode" to "the length comes first and a copy may reach the start of the output",
             "snappy.encode" to "the length comes first and a copy may reach the start of the output",
+            "lzo1x.encode" to "a literal run's length comes before its bytes, so a run without matches is held whole; lzop streams",
         )
     }
 }

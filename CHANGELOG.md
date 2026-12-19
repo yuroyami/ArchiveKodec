@@ -2,6 +2,14 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: `ArchiveKodec.open` on the last part of a split ZIP archive (`name.zip`) opened an
+  empty TAR when that part started inside a run of zeros, as it can when a stored member spans
+  the split. A source that starts with TAR's end record of zeros and ends in a ZIP end record is
+  now detected as ZIP. `TarReader.FORMAT` itself is unchanged.
+- Fixed: `SquashfsWriter` walks the tree with its own stack, so a deep tree no longer overflows
+  the 1 MiB thread stack on Windows.
+- Fixed: `archivekodec-io` compiles for macOS again. Kotlin/Native's macOS bindings have no
+  `openat`, so `extractTo` calls it through `syscall` there.
 - Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
   (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
   package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable

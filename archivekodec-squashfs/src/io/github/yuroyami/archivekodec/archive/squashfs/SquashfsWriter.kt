@@ -652,12 +652,34 @@ public object SquashfsWriter {
             ids.size - 1
         }
 
-        private fun number(dir: Node) {
-            dir.sorted = dir.children.values.sortedWith { a, b -> compareBytes(a.name, b.name) }
-            for (child in dir.sorted) {
+        /** A directory being walked, and the index of its next child. */
+        private class Visit(val dir: Node, val parent: Long) {
+            var next = 0
+        }
+
+        // The tree is walked with a stack, not by recursion, so a deep tree cannot run out of the
+        // thread's stack; on Windows a thread's stack is 1 MiB.
+
+        /** Sort every directory's children and number the inodes, a directory's children before its subtrees'. */
+        private fun number(root: Node) {
+            fun sort(dir: Node) {
+                dir.sorted = dir.children.values.sortedWith { a, b -> compareBytes(a.name, b.name) }
+            }
+            sort(root)
+            val stack = arrayListOf(Visit(root, 0))
+            while (stack.isNotEmpty()) {
+                val visit = stack.last()
+                if (visit.next == visit.dir.sorted.size) {
+                    stack.removeAt(stack.lastIndex)
+                    continue
+                }
+                val child = visit.dir.sorted[visit.next++]
                 child.inode.links++
                 if (child.inode.number == 0L) child.inode.number = ++inodeCount
-                if (child.isDirectory) number(child)
+                if (child.isDirectory) {
+                    sort(child)
+                    stack += Visit(child, 0)
+                }
             }
         }
 
@@ -744,14 +766,27 @@ public object SquashfsWriter {
             return index
         }
 
-        /** Write [dir]'s subtree, its listing, then its inode. */
-        private fun writeDirectory(dir: Node, parent: Long) {
-            for (child in dir.sorted) {
+        /** Write [root]'s subtree: for each directory, its children's subtrees and inodes, then its listing and inode. */
+        private fun writeDirectory(root: Node, parent: Long) {
+            val stack = arrayListOf(Visit(root, parent))
+            while (stack.isNotEmpty()) {
+                val visit = stack.last()
+                val dir = visit.dir
+                if (visit.next == dir.sorted.size) {
+                    stack.removeAt(stack.lastIndex)
+                    writeListing(dir, visit.parent)
+                    continue
+                }
+                val child = dir.sorted[visit.next++]
                 when {
-                    child.isDirectory -> writeDirectory(child, dir.inode.number)
+                    child.isDirectory -> stack += Visit(child, dir.inode.number)
                     child.inode.ref < 0 -> writeInode(child.inode, null)
                 }
             }
+        }
+
+        /** Write [dir]'s listing, then its inode; its children's inodes are written. */
+        private fun writeListing(dir: Node, parent: Long) {
             // The listing: runs of entries under headers that share an inode block.
             val listingStart = directories.ref
             val listingWritten = directories.written

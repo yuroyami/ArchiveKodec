@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.Formats
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
@@ -146,6 +147,17 @@ class MultiVolumeTest {
         assertEquals(ArchiveFormat.ZIP, detected.format)
         checkSplitZip(detected)
         detected.close()
+    }
+
+    @Feature("zip", "split")
+    @Test
+    fun aLastPartThatStartsWithZerosIsNotAnEmptyTar() {
+        // A split archive's last part can start inside a run of zeros, which once sniffed as an
+        // empty TAR. An empty TAR ends in zeros too; a ZIP part ends in its end record.
+        val lastPart = ByteArray(1024) + splitZipSet()[0]
+        assertEquals(ArchiveFormat.ZIP, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(lastPart))?.id)
+        assertEquals(ArchiveFormat.TAR, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(ByteArray(10240)))?.id)
+        assertEquals(ArchiveFormat.TAR, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(ByteArray(512) + ByteArray(513) { 65 }))?.id)
     }
 
     @Feature("zip", "split")
