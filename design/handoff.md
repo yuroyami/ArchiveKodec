@@ -1,4 +1,4 @@
-# Handoff: road to 1.0 (19 December 2026, 19:40 UTC)
+# Handoff: road to 1.0 (19 December 2026, 19:50 UTC)
 
 Read `CLAUDE.md` and `CONTRIBUTING.md` first, above all "Symbolic links in tests". Before deleting
 anything, check it for links with `find -type l`, then delete with `find -type f -delete` and
@@ -21,7 +21,8 @@ Run 12 (`ef51637`) passed 13 of 16 jobs. Run 14 should show:
 
 | Job | Expected | If it fails |
 |---|---|---|
-| Android API 21 and API latest emulators | Pass at 512 MiB, skipping `EncoderLevelsTest.largeLzmaLevels` | `integration-tests/android-device/run.py` (`SKIPPED_ON_DEVICE`) and `Runner.java`. API 36's dalvikvm crashes on start with `-Xmx1g`, so don't raise the heap. |
+| Android API 21 emulator | Run 14: API 21 **aborted** (dalvikvm "Aborted", no message) right after the WIM golden test printed. The runner now prints `Running <Class.method>` before each test, and `run.py` shows the last lines plus `adb logcat` when no summary appears, so run 15 names the test and the reason. Likely a native stack overflow or out-of-memory abort in ART 5.0. | Fix the named test or the runner, not the heap. |
+| Android API latest emulator | Passed in run 14 at 512 MiB, skipping `EncoderLevelsTest.largeLzmaLevels` | `integration-tests/android-device/run.py` (`SKIPPED_ON_DEVICE`) and `Runner.java`. API 36's dalvikvm crashes on start with `-Xmx1g`, so don't raise the heap. |
 | Apple builds, klib ABI and Swift consumers (`apple-swift`) | The Swift consumer runs first, about 30 minutes in | `scripts/apple_frameworks.py` now re-exports every repository module (`"export": ["*"]`). This has never been linked. Possible problems: Objective-C name clashes between modules, which change the Swift names used in `integration-tests/swift-consumer/CoreSmoke.swift` and `IoSmoke.swift`; `verify_header` selectors; header size. After that come 21 platform builds (about 105 minutes), `klibAbi`, the release frameworks, `swift-package/package.py` and `swift test`, none of which has passed on CI yet. |
 | Apple tests in macOS and the simulators (`apple`) | Pass in about 2 hours 15 minutes (180-minute limit) | All of these tests passed in runs 10 and 12. |
 | Everything else | Pass, as in run 12 | Benchmarks: the gate is in `benchmarks/run.py`; see `docs/benchmarks.md`. |

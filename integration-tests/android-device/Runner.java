@@ -59,6 +59,9 @@ public final class Runner {
                     ignored++;
                     continue;
                 }
+                // Named first, so the log shows which test was running if the runtime itself aborts.
+                System.out.println("Running " + type.getSimpleName() + "." + test.getName());
+                System.out.flush();
                 try {
                     Object instance = type.getDeclaredConstructor().newInstance();
                     try {

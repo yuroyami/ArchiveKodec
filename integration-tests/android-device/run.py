@@ -140,9 +140,15 @@ def main():
     # 512 MiB, the top of an Android app's heap. With -Xmx1g, API 36's dalvikvm crashed on start.
     result = subprocess.run([adb, "shell", f"cd {DEVICE_DIR} && dalvikvm -Xmx512m -cp tests.zip Runner classes.txt skipped.txt"],
                             capture_output=True, text=True)
-    print(result.stdout[-20000:], result.stderr[-4000:], flush=True)
+    # Each test prints a "Running" line; show the failures, the summary and the last lines.
+    lines = result.stdout.splitlines()
+    print("\n".join([l for l in lines if not l.startswith("Running ")] + ["Last lines:"] + lines[-5:]), result.stderr[-4000:], flush=True)
     summary = re.search(r"^(\d+) passed, (\d+) failed", result.stdout, re.M)
     if not summary or int(summary.group(1)) == 0 or int(summary.group(2)) > 0:
+        if not summary:
+            # The runtime stopped before the summary: its own log says why.
+            log = subprocess.run([adb, "logcat", "-d", "-t", "150"], capture_output=True, text=True)
+            print("Device log:\n" + log.stdout[-15000:], flush=True)
         sys.exit("The device tests failed")
 
 
