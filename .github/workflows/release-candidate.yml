@@ -33,6 +33,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -47,6 +48,12 @@ jobs:
             ''|*-SNAPSHOT) echo "::error::'$version' is not a release version"; exit 1 ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A pre-release version (1.0.0-beta01, 1.0.0-rc1) is released as a pre-release: npm's next
+          # tag and a GitHub pre-release. Only a version without a pre-release part becomes the latest.
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
       - name: Sign every module and the BOM into Maven Local, and bundle them
@@ -198,12 +205,21 @@ jobs:
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
+      # A pre-release stays on the next tag it was published under. (The package's first publish
+      # also becomes npm's latest, since npm gives every package one; 1.0.0 takes it over.)
       - name: Move npm's latest tag to the candidate
+        if: ${{ needs.build.outputs.prerelease != 'true' }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
         run: npm dist-tag add "archivekodec@$VERSION" latest
+      - name: Name the GitHub release after the released version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --title "ArchiveKodec $VERSION" --notes "See CHANGELOG.md."
       - name: Mark the GitHub release as the latest release
+        if: ${{ needs.build.outputs.prerelease != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}

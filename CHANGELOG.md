@@ -20,6 +20,9 @@
   compile against a pinned `android.jar` (`android-37.2`) and run on Java 21, and their JVM row is
   recorded again. The ratio gate measures the packaged reference tools, not the runner's newer
   copies. The Android emulator job stops with the emulator's log instead of waiting for its timeout.
+- Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
+  `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
+  pre-release, not as the latest release.
 - Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
   (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
   package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable

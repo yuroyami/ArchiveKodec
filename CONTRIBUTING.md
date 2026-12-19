@@ -170,8 +170,8 @@ same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
 ### Release candidates
 
 From 1.0 on, a release goes through the `Release candidate` workflow (design/stage-9-release.md,
-D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a candidate such as
-`1.0.0-rc1`, or the release itself) as in steps 1 and 2, then run the workflow by hand. It:
+D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a beta or candidate such as
+`1.0.0-beta01` or `1.0.0-rc1`, or the release itself) as in steps 1 and 2, then run the workflow by hand. It:
 
 1. builds every platform on one Mac, signs every module and the BOM into Maven Local, and packs
    the npm module and the two XCFramework zips;
@@ -184,8 +184,10 @@ D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a candidat
    with empty caches; an npm project with Node and esbuild; a SwiftPM project with the
    pre-release's zip as a binary target;
 4. waits for the owner to approve the `release` environment, then publishes the very bytes it
-   checked on Central, moves npm's `latest` tag, and marks the GitHub release as the latest. If a
-   check fails, it drops the Central deployment instead; delete the npm version within 72 hours
+   checked on Central, moves npm's `latest` tag, and marks the GitHub release as the latest. A
+   pre-release version (`1.0.0-beta01`, `1.0.0-rc1`) is published on Central too, but stays on
+   npm's `next` tag and remains a GitHub pre-release; the package's very first npm publish also
+   becomes `latest`, since npm gives every package one. If a check fails, it drops the Central deployment instead; delete the npm version within 72 hours
    with `npm unpublish archivekodec@<version>` and the pre-release by hand.
 
 It reads the four secrets above and `NPM_TOKEN`, an npm automation token for the `archivekodec`
