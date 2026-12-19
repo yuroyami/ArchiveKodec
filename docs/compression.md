@@ -66,7 +66,9 @@ xz's (and, for lzip, as lzip's): levels 0 to 3 use a hash chain and xz's fast pa
 binary tree and the optimal parser, each within 1% of `xz -N` and `lzip -N` on the Canterbury
 Corpus. Without options `compress` uses level 6, as `xz` and `lzip` do, and needs 8 bytes of
 memory per byte of its dictionary to encode; a streaming session without options uses level 3,
-which keeps it near 20 MiB.
+which keeps it near 20 MiB. Levels 7, 8 and 9 use 16, 32 and 64 MiB dictionaries and so need
+about 170, 330 and 600 MiB to encode, as `xz -7` to `xz -9` do: more than the 256 to 512 MiB
+heap an Android app usually gets, so pick level 6 or lower there.
 For xz, `filters` applies up to three
 `XzFilter`s before LZMA2, as `xz --x86 --lzma2` does: `Delta(distance)` and `Branch` for x86,
 PowerPC, IA-64, ARM, ARM-Thumb, SPARC and ARM64, with an optional start offset; `blockSize`

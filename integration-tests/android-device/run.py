@@ -132,7 +132,9 @@ def main():
     run(adb, "push", dex, f"{DEVICE_DIR}/tests.zip")
     run(adb, "push", WORK / "classes.txt", f"{DEVICE_DIR}/classes.txt")
     # adb shell does not pass the exit status on old devices, so the runner's count decides.
-    result = subprocess.run([adb, "shell", f"cd {DEVICE_DIR} && dalvikvm -Xmx512m -cp tests.zip Runner classes.txt"],
+    # The heap is 1 GiB because level 9 of the LZMA encoders needs about 600 MiB, as `xz -9` does
+    # (docs/compression.md); the emulator has 3 GiB.
+    result = subprocess.run([adb, "shell", f"cd {DEVICE_DIR} && dalvikvm -Xmx1g -cp tests.zip Runner classes.txt"],
                             capture_output=True, text=True)
     print(result.stdout[-20000:], result.stderr[-4000:], flush=True)
     summary = re.search(r"^(\d+) passed, (\d+) failed", result.stdout, re.M)
