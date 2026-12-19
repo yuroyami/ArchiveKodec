@@ -55,7 +55,9 @@ class HuffmanCodeTest {
         repeat(400) {
             for ((maxLength, alphabet) in listOf(7 to 19, 15 to 286)) {
                 val used = random.nextInt(2, alphabet + 1)
-                val ratio = 1.15 + random.nextDouble()
+                // nextDouble()'s own arithmetic. nextDouble() itself loads kotlin.random's platform
+                // default, which reads android.os.Build and aborts API 21's bare dalvikvm.
+                val ratio = 1.15 + ((random.nextBits(26).toLong() shl 27) + random.nextBits(27)) / (1L shl 53).toDouble()
                 val frequencies = IntArray(alphabet)
                 var weight = 1.0
                 for (symbol in (0 until alphabet).shuffled(random).take(used)) {

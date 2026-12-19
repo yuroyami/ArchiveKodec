@@ -37,6 +37,10 @@
   check, which requires an `NSError` bridge on every method with a listed selector, now leaves out
   the `@ArchiveKodecSpi` types and the classes nested in them: with every module exported, an SPI
   checksum's `update(data:)`, which does not throw, shares a selector with the API's.
+- Build: the Android API 21 device run no longer aborts in `HuffmanCodeTest`. `Random.nextDouble()`
+  loads kotlin.random's platform default, which reads `android.os.Build`, a class a bare `dalvikvm`
+  cannot load; ART 5.0 then aborts the runtime. The test computes the same double from
+  `nextBits`, so its cases are unchanged.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.
