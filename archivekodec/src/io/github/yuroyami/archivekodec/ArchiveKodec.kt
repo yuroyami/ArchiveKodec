@@ -8,6 +8,7 @@ import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
+import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -386,17 +387,30 @@ public object ArchiveKodec {
         if (names == null && policy === ArchiveLimits.DEFAULT) ArchiveOpenOptions.DEFAULT
         else ArchiveOpenOptions { nameDecoder = names; limits = policy }
 
-    private fun select(source: RandomAccessSource, formats: FormatRegistry, format: String?): FormatSpec {
+    private fun select(source: RandomAccessSource, formats: FormatRegistry, format: String?, options: ArchiveOpenOptions): FormatSpec {
         if (format != null) return formats.byName(format)
             ?: throw ArchiveUnsupportedException("no registered format '$format'", offset = 0)
-        return formats.detect(source) ?: throw ArchiveFormatException("unrecognized archive format", 0)
+        val detected = formats.detect(source) ?: throw ArchiveFormatException("unrecognized archive format", 0)
+        return splitZipPart(detected, source, formats, options) ?: detected
+    }
+
+    /**
+     * The last part of a split ZIP archive starts wherever the split fell, possibly inside a run of
+     * zeros, which detection takes for an empty TAR. Given volumes, which TAR does not read, a
+     * source that starts with TAR's end record of zeros and ends in a ZIP end record is that part.
+     * Without volumes, the TAR header keeps its priority over ZIP's footer search.
+     */
+    private fun splitZipPart(detected: FormatSpec, source: RandomAccessSource, formats: FormatRegistry, options: ArchiveOpenOptions): FormatSpec? {
+        if (options.volumes == null || detected.id != ArchiveFormat.TAR || source.size <= 512) return null
+        if (!source.readFully(0, 512).all { it.toInt() == 0 }) return null
+        return formats.formats.firstOrNull { it.id == ArchiveFormat.ZIP && it.fallback?.matches(source) == true }
     }
 
     private fun openBytes(
         bytes: ByteArray, formats: FormatRegistry, format: String?, options: ArchiveOpenOptions,
     ): ArchiveReader {
         val source = ByteArrayRandomAccessSource(bytes)
-        val spec = select(source, formats, format)
+        val spec = select(source, formats, format, options)
         if (spec.layer != null) {
             return openLayer(spec, { ByteSource.of(bytes) }, null, { bytes }, formats, options) { content ->
                 openSource(ByteArrayRandomAccessSource(content), formats, null, options, false)
@@ -452,7 +466,7 @@ public object ArchiveKodec {
         if (ended && decoded.size <= cap) return snapshot(decoded)
         val inner = formats.detect(ByteArrayRandomAccessSource(decoded))
         val innerFormat = when {
-            inner === TarReader.FORMAT || inner === Formats.TAR -> ArchiveFormat.TAR
+            inner === TarReader.FORMAT -> ArchiveFormat.TAR
             inner === CpioReader.FORMAT -> ArchiveFormat.CPIO
             else -> null
         }
@@ -474,7 +488,7 @@ public object ArchiveKodec {
         source: RandomAccessSource, formats: FormatRegistry, format: String?,
         options: ArchiveOpenOptions, unwrapGzip: Boolean,
     ): ArchiveReader {
-        val spec = select(source, formats, format)
+        val spec = select(source, formats, format, options)
         if (spec.layer != null) {
             if (!unwrapGzip) throw ArchiveUnsupportedException("no container reader for nested ${spec.id.id.uppercase()}", offset = 0)
             return openLayer(spec, { SequentialSource(source) }, source, { source.readFullyChecked(0, source.size) }, formats, options) { content ->

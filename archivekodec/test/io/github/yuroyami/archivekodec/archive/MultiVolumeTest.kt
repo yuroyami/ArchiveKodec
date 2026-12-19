@@ -2,7 +2,6 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
-import io.github.yuroyami.archivekodec.Formats
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
@@ -152,12 +151,19 @@ class MultiVolumeTest {
     @Feature("zip", "split")
     @Test
     fun aLastPartThatStartsWithZerosIsNotAnEmptyTar() {
-        // A split archive's last part can start inside a run of zeros, which once sniffed as an
-        // empty TAR. An empty TAR ends in zeros too; a ZIP part ends in its end record.
-        val lastPart = ByteArray(1024) + splitZipSet()[0]
-        assertEquals(ArchiveFormat.ZIP, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(lastPart))?.id)
-        assertEquals(ArchiveFormat.TAR, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(ByteArray(10240)))?.id)
-        assertEquals(ArchiveFormat.TAR, Formats.REGISTRY.detect(ByteArrayRandomAccessSource(ByteArray(512) + ByteArray(513) { 65 }))?.id)
+        // A split archive's last part can start inside a run of zeros, which detection takes for an
+        // empty TAR. Given volumes, which TAR does not read, the ZIP end record decides.
+        val parts = splitZipSet()
+        val padded = listOf(ByteArray(1024) + parts[0], parts[1])
+        assertEquals(ArchiveFormat.TAR, ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0])).use { it.format })
+        val error = assertFailsWith<ArchiveFormatException> {
+            ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0]), null, options(Volumes(padded))).use { it.entries() }
+        }
+        assertTrue(error.message!!.contains("ZIP"), error.toString())
+        // A TAR of zeros alone stays a TAR, volumes or not.
+        ArchiveKodec.open(ByteArrayRandomAccessSource(ByteArray(10240)), null, options(Volumes(listOf(ByteArray(10240))))).use {
+            assertEquals(ArchiveFormat.TAR, it.format)
+        }
     }
 
     @Feature("zip", "split")

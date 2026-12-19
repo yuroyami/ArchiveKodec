@@ -1,8 +1,6 @@
 package io.github.yuroyami.archivekodec
 
-import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
-import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
@@ -26,16 +24,6 @@ import kotlin.jvm.JvmField
  */
 public object Formats {
     /**
-     * TAR as the facade detects it: [TarReader.FORMAT], except that a source starting with an
-     * end-of-archive record of zeros and ending in a ZIP end record is left to ZIP. The last part
-     * of a split ZIP archive can start in the middle of a run of zeros.
-     */
-    internal val TAR: FormatSpec = FormatSpec.byHeader(ArchiveFormat.TAR, { header, source ->
-        TarReader.FORMAT.matches({ header }, source) &&
-            !(isZeroRecord(header) && source.size > 512 && ZipReader.FORMAT.fallback?.matches(source) == true)
-    }) { source, options -> TarReader.FORMAT.open(source, options) }
-
-    /**
      * Built-in header rules; DMG (by its trailer), ISO 9660, HFS+, TAR, ZIP, ar, cpio, 7z, RAR,
      * CAB, WIM, SquashFS, XAR, RPM and LHA readers, with ZIP's footer search as a fallback;
      * and the compression layers that [ArchiveKodec.open] removes, one at most: gzip, bzip2,
@@ -51,7 +39,7 @@ public object Formats {
         IsoReader.FORMAT,
         // An HFS+ volume's signature sits at byte 1024 after zeros that pass for an empty TAR.
         HfsReader.FORMAT,
-        TAR,
+        TarReader.FORMAT,
         Layers.GZIP,
         // The facade reads every method it has a codec for, not only each format's own.
         ZipReader.FORMAT.withDefaultCodecs(Codecs.REGISTRY),
@@ -71,6 +59,3 @@ public object Formats {
         Layers.ZLIB, Layers.LZMA, Layers.BROTLI,
     )
 }
-
-/** True when [header] starts with TAR's end-of-archive record: 512 bytes of zeros. */
-private fun isZeroRecord(header: ByteArray): Boolean = header.size >= 512 && (0 until 512).all { header[it].toInt() == 0 }

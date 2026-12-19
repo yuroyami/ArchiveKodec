@@ -282,7 +282,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | CP437 names | Accepted | `ZipNameEncodingTest.independentJavaCp437NamesAndAllHighBytesDecodeExactly`, `ZipNameEncodingTest.unflaggedUtf8LookingBytesAreCp437WithoutGuessing` |
 | ZipCrypto and WinZip AES members | Accepted | `EncryptionTest.winZipAesReadsWithThePasswordAndEitherProvider`, `EncryptionTest.zipCryptoIsReadAndMarkedInsecure`, `ZipHeaderConsistencyTest.realZipCryptoArchiveIsListedAsEncryptedWithoutDecodingCiphertext` |
 | PKWARE strong encryption | Refused | `ZipHeaderConsistencyTest.encryptedFlagsAreReportedAndRejectedBeforeCodecInvocation`, `ZipHeaderConsistencyTest.maskedHeaderEncryptionIsUnsupportedRatherThanANameMismatch` |
-| Split archives (.z01 ... .zip) and byte splits (.zip.001, ...) through a volume resolver | Accepted | `MultiVolumeInteropTest.byteSplitZipMatches7z`, `MultiVolumeInteropTest.splitZipMatches7zAndUnzip`, `MultiVolumeTest.byteSplitZipJoinsItsParts`, and 4 more |
+| Split archives (.z01 ... .zip) and byte splits (.zip.001, ...) through a volume resolver | Accepted | `MultiVolumeInteropTest.byteSplitZipMatches7z`, `MultiVolumeInteropTest.splitZipMatches7zAndUnzip`, `MultiVolumeTest.aLastPartThatStartsWithZerosIsNotAnEmptyTar`, and 5 more |
 | Write STORE and DEFLATE members | Accepted | `ZipInteropTest.ourZipReadByJdk`, `ZipStreamInteropTest.theJdkReadsADeflatedStreamedArchive` |
 | Write entry by entry to a ByteSink, with data descriptors | Accepted | `ZipStreamTest.entriesRoundTripThroughZipReader`, `ZipStreamTest.filesWithDataUseADataDescriptor` |
 | Write ZIP64 when sizes or counts need it | Accepted | `ZipInteropTest.zip64EntryCountRoundTrip`, `ZipStreamInteropTest.anEntryPastFourGibibytesUsesZip64AndReadsBack` |
