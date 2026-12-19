@@ -163,20 +163,31 @@ def simulator_tests():
                 raise RuntimeError(f"{module} {target} tests failed with exit code {result.returncode}")
 
 
+def latest_release():
+    """The newest version CHANGELOG.md gives a release date, which is on Maven Central."""
+    released = re.search(r"(?m)^## (\S+) - \d{4}-\d{2}-\d{2}$", (ROOT / "CHANGELOG.md").read_text())
+    return released.group(1) if released else None
+
+
 def check_readme_version():
-    """Fail when the README or the docs name an artifact version other than the release in progress."""
+    """Fail when the README or the docs name an artifact version other than the release in progress or the latest
+    release, which is what people can install until the next one is out."""
     template = (ROOT / "library.module-template.yaml").read_text()
     version = re.search(r"(?m)^\s+version:\s*([^\s#]+)", template.split("publishing:", 1)[1]).group(1)
     release = version.removesuffix("-SNAPSHOT")
+    published = latest_release()
     coordinate = re.compile(r"""io\.github\.yuroyami:(archivekodec[a-z-]*):([0-9][^"\s)`]*)""")
     for page in (ROOT / "README.md", ROOT / "docs/index.md"):
         found = coordinate.findall(page.read_text())
         if not found:
             raise RuntimeError(f"{page.name} names no archivekodec coordinates")
-        # Before a release the pages name the snapshot, which only Maven Local has.
-        stale = [item for item in found if item[1] not in (release, version)]
+        # Between releases the pages name the latest release; a release commit moves them to its version.
+        stale = [item for item in found if item[1] not in (release, version, published)]
         if stale:
-            raise RuntimeError(f"{page.name} coordinates {stale} do not name {version} or release {release}")
+            raise RuntimeError(f"{page.name} coordinates {stale} do not name {version}, release {release} or the "
+                               f"latest release {published}")
+        if len({item[1] for item in found}) > 1:
+            raise RuntimeError(f"{page.name} names more than one version: {sorted({item[1] for item in found})}")
         print(f"{page.name}: {len(found)} coordinates name {found[0][1]}", flush=True)
 
 

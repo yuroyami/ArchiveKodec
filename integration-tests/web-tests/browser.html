@@ -25,6 +25,9 @@ globalThis.xit = (name, body) => current.children.push({ name, body, skipped: tr
 // calls one when the global exists, so only Wasm gets it.
 if (params.has("wasm")) globalThis.kotlinTest = {};
 
+// browser.mjs reads window.progress when the page runs out of time, to tell a slow run from a hung test.
+window.progress = { running: null, done: 0, slowest: [] };
+
 async function run(node, path, counts) {
   for (const child of node.children) {
     const name = path ? `${path}.${child.name}` : child.name;
@@ -33,6 +36,8 @@ async function run(node, path, counts) {
     } else if (child.skipped) {
       counts.ignored++;
     } else {
+      window.progress.running = name;
+      const start = performance.now();
       try {
         await child.body();
         counts.passed++;
@@ -40,6 +45,12 @@ async function run(node, path, counts) {
         counts.failed++;
         console.log(`Failed ${name}: ${error?.stack ?? error}`);
       }
+      const slowest = window.progress.slowest;
+      slowest.push({ name, ms: Math.round(performance.now() - start) });
+      slowest.sort((a, b) => b.ms - a.ms);
+      slowest.length = Math.min(slowest.length, 10);
+      window.progress.done++;
+      window.progress.running = null;
     }
   }
 }
