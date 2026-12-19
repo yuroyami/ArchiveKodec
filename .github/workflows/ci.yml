@@ -31,12 +31,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the Kotlin Toolchain downloads
+        id: toolchain
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       # The JS, wasmJs and wasmWasi tests run in Node. Node 22 has no wasi.finalizeBindings, which the
@@ -51,6 +54,14 @@ jobs:
           args=()
           if [[ "$FAILURE_CANARY" == true ]]; then args+=(--failure-canary); fi
           python3 integration-tests/ci/run.py portable "${args[@]}"
+      # Saved even when a test fails, and only by this job for its OS: it builds every platform the OS can,
+      # so the cache holds every toolchain. A cache saved by a smaller job made the others download Kotlin/Native.
+      - name: Save the Kotlin Toolchain downloads
+        if: always() && steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/JetBrains/Kotlin
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
       - name: Retain test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -70,12 +81,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the Kotlin Toolchain downloads
+        id: toolchain
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Check the Apple toolchain
         run: |
           test "$(uname -m)" = arm64
@@ -85,6 +99,14 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Run verification
         run: python3 integration-tests/ci/run.py apple
+      # Saved even when a test fails, and only by this job for its OS: it builds every platform the OS can,
+      # so the cache holds every toolchain. A cache saved by a smaller job made the others download Kotlin/Native.
+      - name: Save the Kotlin Toolchain downloads
+        if: always() && steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/JetBrains/Kotlin
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
       - name: Retain test reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -101,14 +123,25 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the Kotlin Toolchain downloads
+        id: toolchain
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/AppData/Local/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin.bat', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin.bat', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Run verification
         run: python integration-tests/ci/run.py windows
+      # Saved even when a test fails, and only by this job for its OS: it builds every platform the OS can,
+      # so the cache holds every toolchain. A cache saved by a smaller job made the others download Kotlin/Native.
+      - name: Save the Kotlin Toolchain downloads
+        if: always() && steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/AppData/Local/JetBrains/Kotlin
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
 
   benchmarks:
     name: Benchmark smoke check (${{ matrix.platform }})
@@ -123,12 +156,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the Android SDK for the project model
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Verify the comparison gate
@@ -151,12 +187,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Cache the conformance downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -179,12 +218,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the reference tools
         run: |
           sudo apt-get update
@@ -218,12 +260,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Cache the size-probe tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -249,12 +294,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -281,12 +329,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Cache the size-probe tools (D8 is in the pinned R8 jar)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -310,12 +361,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       # Maven Local takes signed artifacts only, so the job signs with a key it makes and throws away.
@@ -344,12 +398,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Install the reference tools that build test archives
@@ -417,12 +474,15 @@ jobs:
         run: |
           python -m pip install -r docs/requirements.txt
           mkdocs build --strict --site-dir site
-      - name: Cache the Kotlin Toolchain downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
+      - name: Restore the Kotlin Toolchain downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/Library/Caches/JetBrains/Kotlin
-          key: kotlin-toolchain-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
-          restore-keys: kotlin-toolchain-${{ runner.os }}-
+          key: kotlin-toolchain-v2-${{ runner.os }}-${{ hashFiles('kotlin', 'project.yaml', '**/module.yaml', '*.module-template.yaml', 'libs.versions.toml', 'build-plugins/**/plugin.yaml') }}
+          restore-keys: |
+            kotlin-toolchain-v2-${{ runner.os }}-
+            kotlin-toolchain-${{ runner.os }}-
       - name: Install the Android SDK for the project model
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
       - name: Generate and merge the Dokka API reference
