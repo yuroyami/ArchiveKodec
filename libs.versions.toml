@@ -1,7 +1,7 @@
 [versions]
 # Used by :archivekodec-io only. The :archivekodec core depends on kotlin-stdlib only.
 kotlinxIo = "0.9.3"
-kotlinxCoroutines = "1.11.0"
+kotlinxCoroutines = "1.12.0-rc01"
 # Used by :archivekodec-crypto only.
 cryptography = "0.6.0"
 

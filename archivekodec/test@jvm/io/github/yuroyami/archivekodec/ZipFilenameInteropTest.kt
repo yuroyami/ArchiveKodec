@@ -49,7 +49,11 @@ class ZipFilenameInteropTest {
 
     @Test
     fun jdkReadsMaximumByteLengthNames() {
-        val names = listOf("x".repeat(65535), "é".repeat(32767) + "x", "中".repeat(21845), "😀".repeat(16383) + "abc")
+        // JDK 24 and later refuse a central header longer than 65535 bytes, so a name gets 65535 minus 46 bytes.
+        val javaVersion = System.getProperty("java.specification.version").substringAfter("1.").toInt()
+        val max = if (javaVersion >= 24) 65535 - 46 else 65535
+        // One name for each UTF-8 width, each filled to exactly max bytes.
+        val names = listOf("x" to 1, "é" to 2, "中" to 3, "😀" to 4).map { (c, width) -> c.repeat(max / width) + "x".repeat(max % width) }
         val data = byteArrayOf(65)
         for (name in names) {
             val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec(name, data, ZipMethod.STORED)))

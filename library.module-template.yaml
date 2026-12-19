@@ -19,7 +19,7 @@ settings:
     apiVersion: 2.2
   jvm:
     jdk:
-      version: 21
+      version: 25
     # Java 8 bytecode against the Java 8 API, the same floor as kotlin-stdlib and kotlinx-io.
     release: 8
     test:

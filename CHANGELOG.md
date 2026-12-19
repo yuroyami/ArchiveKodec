@@ -617,6 +617,7 @@
   coder.
 - Fixed: `ArchiveKodec.open` decodes a compression layer with the decoder in
   `ArchiveOpenOptions.codecs` when that registry has one. It used the built-in decoder always.
+- `archivekodec-io` depends on kotlinx.coroutines 1.12.0-rc01, up from 1.11.0.
 - Build. ArchiveKodec now builds with Kotlin 2.5.0 (up from 2.4.21) and the Kotlin Toolchain 0.15.0.
   What changes for consumers:
   - The `watchosArm32` target is gone, because Kotlin 2.5.0 no longer builds it. The other watchOS
