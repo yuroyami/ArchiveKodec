@@ -248,11 +248,12 @@ def apple():
 
 
 def apple_swift():
+    # The Swift consumer first: it builds only the iOS platforms, so it reports in about 30 minutes.
+    script("integration-tests/swift-consumer/run.py")
     # The klib ABI check reads the klibs of every platform, and only macOS builds the Apple ones.
     for group in APPLE_BUILD_GROUPS:
         kotlin("build", *platforms(*group))
     kotlin("check", "klibAbi")
-    script("integration-tests/swift-consumer/run.py")
     script("scripts/apple_frameworks.py", "--build-type", "release")
     script("integration-tests/swift-package/package.py")
     run("swift", "test", "--package-path", ROOT / "integration-tests/swift-package")

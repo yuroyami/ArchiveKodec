@@ -26,6 +26,12 @@
   together they took over four hours.
   The Android device run keeps its 512 MiB heap (API 36's dalvikvm crashed on start with 1 GiB)
   and leaves out `EncoderLevelsTest.largeLzmaLevels`, LZMA's levels 7 to 9, which need more.
+- Fixed: the `ArchiveKodecKit` and `ArchiveKodecIo` Apple frameworks re-export every ArchiveKodec
+  module they depend on. Since the formats and codecs moved into their own modules, Swift could
+  not see `ZipWriter`, `Lz4` or the other types outside the umbrella. The Swift consumer check
+  runs first in the `apple-swift` job, and its list of names banned from the headers keeps
+  `asAutoCloseable` only: LZ4's block functions are public API, and the SPI's types are visible to
+  Swift as they are on the JVM.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.

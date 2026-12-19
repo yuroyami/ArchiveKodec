@@ -21,7 +21,10 @@ def run(*args, capture=False, env=None):
 
 def verify_header(path, selectors, boolean_selectors=()):
     text = path.read_text()
-    for helper in ("asAutoCloseable", "ByteArrayBuilder", "fromPuff", "spaceExhausted", "blockCompress", "blockDecompress"):
+    # Hidden from Objective-C so ArchiveReader.close keeps its NSError contract. The SPI's types
+    # (ArchiveKodecSpi) are visible, as they are public on the JVM: Swift has no opt-in marker, and
+    # Kotlin/Native refuses to hide a class that public API classes extend.
+    for helper in ("asAutoCloseable",):
         if helper in text:
             raise RuntimeError(f"Internal Kotlin helper {helper} unexpectedly exported to Objective-C in {path}")
     policy = re.search(r"@interface \w+ArchiveLimits : [^\n]+\n(.*?)\n@end", text, re.S)

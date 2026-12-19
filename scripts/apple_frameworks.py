@@ -21,10 +21,12 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
 
-# Framework name -> module and the libraries whose API the framework re-exports to Swift.
+# Framework name -> module and the libraries whose API the framework re-exports to Swift. "*" is
+# every module of this repository that the module depends on: the umbrella's formats and codecs
+# live in their own modules, and Swift sees only the types of the modules a framework exports.
 FRAMEWORKS = {
-    "ArchiveKodecKit": {"module": "archivekodec", "export": []},
-    "ArchiveKodecIo": {"module": "archivekodec-io", "export": ["archivekodec", "kotlinx-io-core"]},
+    "ArchiveKodecKit": {"module": "archivekodec", "export": ["*"]},
+    "ArchiveKodecIo": {"module": "archivekodec-io", "export": ["*", "kotlinx-io-core"]},
 }
 # Toolchain platform -> Kotlin/Native target, and the XCFramework slice that lipo merges it into.
 PLATFORMS = {
@@ -67,12 +69,14 @@ def module_klib(module, platform):
 
 
 def dependency_klibs(module, platform):
-    """Klibs of the module's dependencies on one platform, as `./kotlin show dependencies` resolves them."""
+    """Klibs of the module's dependencies on one platform, as `./kotlin show dependencies` resolves them,
+    and the names of those that are modules of this repository."""
     tree = run("./kotlin", "show", "dependencies", "-m", module, "-p", platform, capture=True)
     klibs = {}
     for name in re.findall(r"─── Module (\S+)", tree):
         if name != module:
             klibs[name] = module_klib(name, platform)
+    project = list(klibs)
     suffix = platform.lower()
     # "a -> b" means the build resolved version b. A folder can hold cinterop klibs next to the main one.
     pattern = rf"([\w.\-]+):([\w.\-]+)-{suffix}:([\w.\-]+)(?: -> ([\w.\-]+))?"
@@ -85,7 +89,7 @@ def dependency_klibs(module, platform):
         for klib in files:
             name = klib.name.removesuffix(".klib").removeprefix(f"{artifact}-{suffix}-{version}")
             klibs[artifact + name] = klib
-    return klibs
+    return klibs, project
 
 
 def link(name, spec, platform, build_type, compiler):
@@ -94,15 +98,16 @@ def link(name, spec, platform, build_type, compiler):
     out_dir = ROOT / f"{module}/build/bin/{platform}/{build_type}Framework"
     shutil.rmtree(out_dir / f"{name}.framework", ignore_errors=True)
     out_dir.mkdir(parents=True, exist_ok=True)
-    deps = dependency_klibs(module, platform)
-    missing = [e for e in spec["export"] if e not in deps]
+    deps, project = dependency_klibs(module, platform)
+    exports = [m for e in spec["export"] for m in (project if e == "*" else [e])]
+    missing = [e for e in exports if e not in deps]
     if missing:
         raise RuntimeError(f"{name} exports {missing}, which {module} does not depend on for {platform}")
     args = [compiler, "-produce", "framework", "-target", target, "-o", out_dir / name,
             f"-Xinclude={module_klib(module, platform)}", "-Xexport-kdoc"]
     for library in deps.values():
         args += ["-library", library]
-    args += [f"-Xexport-library={deps[e]}" for e in spec["export"]]
+    args += [f"-Xexport-library={deps[e]}" for e in exports]
     args += ["-g"] if build_type == "debug" else ["-opt"]
     run(*args)
     return out_dir / f"{name}.framework"

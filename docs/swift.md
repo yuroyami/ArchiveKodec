@@ -45,7 +45,8 @@ of its own, not one added beside `ArchiveKodecKit`:
    `my-codecs/module.yaml` with `//archivekodec-flate` and `//archivekodec-zstd` under
    `dependencies`, and the Apple platforms of `library.module-template.yaml`.
 2. Add it to `FRAMEWORKS` in `scripts/apple_frameworks.py`, with every module whose API Swift
-   should see in `export`:
+   should see in `export` (`"*"` stands for every module of the repository it depends on, as
+   `ArchiveKodecKit` uses):
 
     ```python
     "MyCodecs": {"module": "my-codecs", "export": ["archivekodec-base", "archivekodec-flate", "archivekodec-zstd"]},
