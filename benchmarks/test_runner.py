@@ -1,5 +1,6 @@
 """Exercise the smoke gate with deliberate regressions and incomplete reports."""
 import copy
+import re
 import unittest
 
 import json
@@ -52,10 +53,26 @@ class SmokeGateTest(unittest.TestCase):
     def test_fails_one_operation_over_its_platform_limit(self):
         baseline = fixture()
         current = copy.deepcopy(baseline)
-        slow_down(current["results"][0], 2.4)
+        rows = [row for row in current["results"] if row["platform"] == "jvm" and row["operation"] == "deflate.decode"]
+        self.assertGreater(len(rows), 1)
+        for row in rows:
+            slow_down(row, 2.4)
         compare(current, baseline)
-        slow_down(current["results"][0], 2.6 / 2.4)
-        with self.assertRaisesRegex(ValueError, "regression"):
+        for row in rows:
+            slow_down(row, 2.6 / 2.4)
+        with self.assertRaisesRegex(ValueError, "jvm/deflate.decode: .* over"):
+            compare(current, baseline)
+
+    def test_one_slow_input_fails_only_above_the_single_input_limit(self):
+        baseline = fixture()
+        current = copy.deepcopy(baseline)
+        # A JIT or cache stall on one input of an operation whose other inputs kept their speed.
+        row = next(row for row in current["results"] if row["platform"] == "jvm" and row["operation"] == "deflate.decode")
+        slow_down(row, 4.0)
+        compare(current, baseline)
+        # A slow path that only this input reaches.
+        slow_down(row, 10.5 / 4.0)
+        with self.assertRaisesRegex(ValueError, "limit 10.00x for a single input"):
             compare(current, baseline)
 
     def test_fails_a_broad_slowdown_under_the_per_operation_limit(self):
@@ -86,11 +103,13 @@ class SmokeGateTest(unittest.TestCase):
         baseline = fixture()
         current = copy.deepcopy(baseline)
         small = next(row for row in current["results"] if row["platform"] == "js" and row["bytes"] == 1024)
-        slow_down(small, 5.0)
+        slow_down(small, 50.0)
         compare(current, baseline)
-        large = next(row for row in current["results"] if row["platform"] == "js" and row["bytes"] == 65536)
-        slow_down(large, 5.0)
-        with self.assertRaisesRegex(ValueError, "js/.*/65536"):
+        operation = small["operation"]
+        for row in current["results"]:
+            if row["platform"] == "js" and row["operation"] == operation and row["bytes"] == 65536:
+                slow_down(row, 5.0)
+        with self.assertRaisesRegex(ValueError, f"js/{re.escape(operation)}: "):
             compare(current, baseline)
 
     def test_calibration_cancels_a_slower_machine(self):

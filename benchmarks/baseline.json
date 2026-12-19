@@ -42075,6 +42075,12 @@
     "wasmJs": 1.5,
     "linuxX64": 1.5
   },
+  "max_single_slowdown": {
+    "jvm": 9.0,
+    "js": 9.0,
+    "wasmJs": 9.0,
+    "linuxX64": 9.0
+  },
   "max_mean_slowdown": {
     "jvm": 0.15,
     "js": 0.15,

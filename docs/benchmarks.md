@@ -155,8 +155,11 @@ bitwise CRC-32 over 1 MiB with no table, which measures the machine and not the 
 Every time is divided by the mean of those two, in the report and in the baseline, so a
 slower or faster runner cancels out. The gate then fails when:
 
-- any operation's best time is more than 2.5 times the baseline's (`max_slowdown`, per
-  platform; on Kotlin/JS only for inputs of 64 KiB, `per_operation_min_bytes`), or
+- an operation's best times, in their geometric mean over its inputs (each sample and size), are
+  more than 2.5 times the baseline's (`max_slowdown`, per platform; on Kotlin/JS only inputs of
+  64 KiB count, `per_operation_min_bytes`),
+- any single input of an operation is more than 10 times the baseline's
+  (`max_single_slowdown`), or
 - a platform's geometric mean over all its operations is more than 15% slower
   (`max_mean_slowdown`).
 
@@ -211,6 +214,15 @@ slow: on the JVM, `crc32`, `adler32` and `crc32c` hand off to `java.util.zip`, w
 CPU's CRC instructions, which the calibration loop does not measure. So the gate holds those three
 to their JDK reference in the same run (within the 2.5x limit), which fails if the hand-off is
 lost, and leaves them and the `jdk.*` references out of the baseline comparison and the mean.
+
+A fifth run, again with no codec changed, measured Kotlin/JS `lzx.decode` of the 64 KiB runs
+sample at 3 times the baseline, and 4.4 times in its re-run, while the platform's geometric mean
+was 6% faster than the baseline. Across the runs that one case took 137, 137, 274 and 842 µs: V8
+compiles it differently from one process to the next. A codec that really gets slower is slower on
+all its inputs, so the gate now judges each operation by its geometric mean over its inputs, with
+the same 2.5x limit, and a single input fails on its own only beyond 10 times, which still catches
+a slow path that only one input reaches. All twelve CI reports so far pass; their slowest
+operation is 1.86 times its baseline in its mean.
 
 The limits come from two pairs of identical runs on this worker. After one re-run, single
 operations still varied up to 1.9 times on the JVM, 1.6 times native and 2.2 times on Kotlin/Wasm.

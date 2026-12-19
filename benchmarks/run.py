@@ -43,6 +43,7 @@ CRYPTO_PLATFORMS = ("jvm", "js")
 # mean; its 64 KiB cases varied up to 2x. Each platform's geometric mean stayed within 9%.
 MAX_SLOWDOWN = {target: 1.5 for target in PLATFORMS}
 MAX_MEAN_SLOWDOWN = {target: 0.15 for target in PLATFORMS}
+MAX_SINGLE_SLOWDOWN = {target: 9.0 for target in PLATFORMS}
 PER_OPERATION_MIN_BYTES = {"jvm": 0, "js": 65536, "wasmJs": 0, "linuxX64": 0}
 # The crypto suite has no committed baseline. Throughput cases report MB/s, key derivations ms per call.
 CRYPTO_THROUGHPUT = {"aes128.ecb", "aes256.ecb", "aes256.cbc.decrypt", "hmac.sha1",
@@ -177,20 +178,46 @@ def slowdowns(report, baseline):
 
 
 def failures(ratios, baseline):
-    """Operations over their platform's limit, and the platforms whose geometric mean is over its limit."""
+    """The measurements to time again, the platforms' geometric means, the platforms over their mean limit, and a
+    message for each operation over its limit.
+
+    An operation is judged by its geometric mean over its inputs (each corpus and size at or above
+    per_operation_min_bytes), against max_slowdown: a slower codec shows on all of them, while a shared runner's JIT
+    or cache stalls one at a time (see docs/benchmarks.md). A single input fails on its own only above
+    max_single_slowdown, which catches a slow path that only one input reaches.
+    """
     limits, mean_limits = baseline["max_slowdown"], baseline["max_mean_slowdown"]
+    single_limits = baseline.get("max_single_slowdown", MAX_SINGLE_SLOWDOWN)
     targets = sorted({identity[0] for identity in ratios})
     for target in targets:
-        if not 0 < mean_limits[target] <= limits[target]:
-            raise ValueError("Baseline limits must satisfy 0 < max_mean_slowdown <= max_slowdown for each platform")
+        if not 0 < mean_limits[target] <= limits[target] <= single_limits[target]:
+            raise ValueError("Baseline limits must satisfy 0 < max_mean_slowdown <= max_slowdown <= max_single_slowdown"
+                             " for each platform")
     minimum = baseline.get("per_operation_min_bytes", {})
-    slow = sorted(identity for identity, ratio in ratios.items()
-                  if ratio > 1 + limits[identity[0]] and identity[3] >= minimum.get(identity[0], 0))
+    groups = {}
+    for identity, ratio in ratios.items():
+        if identity[3] >= minimum.get(identity[0], 0):
+            groups.setdefault(identity[:2], []).append(identity)
+    slow, messages = set(), []
+    for (target, operation), identities in sorted(groups.items()):
+        mean = math.exp(sum(math.log(ratios[identity]) for identity in identities) / len(identities))
+        worst = max(identities, key=ratios.get)
+        if mean > 1 + limits[target]:
+            slow.update(identities)
+            messages.append(f"{target}/{operation}: {mean:.3f}x the baseline time over {len(identities)} inputs, "
+                            f"limit {1 + limits[target]:.2f}x; slowest {'/'.join(map(str, worst[2:]))} at "
+                            f"{ratios[worst]:.3f}x")
+        for identity in identities:
+            if ratios[identity] > 1 + single_limits[target]:
+                slow.add(identity)
+                messages.append(f"{'/'.join(map(str, identity))}: {ratios[identity]:.3f}x the baseline time, "
+                                f"limit {1 + single_limits[target]:.2f}x for a single input")
     means = {}
     for target in targets:
         values = [ratio for identity, ratio in ratios.items() if identity[0] == target]
         means[target] = math.exp(sum(math.log(ratio) for ratio in values) / len(values))
-    return slow, means, sorted(target for target, mean in means.items() if mean > 1 + mean_limits[target])
+    slow_means = sorted(target for target, mean in means.items() if mean > 1 + mean_limits[target])
+    return sorted(slow), means, slow_means, messages
 
 
 def outside_baseline(identity):
@@ -218,9 +245,7 @@ def compare(report, baseline):
     """Fail on an operation slower than its platform's max_slowdown allows, or on a platform whose geometric mean is
     slower than its max_mean_slowdown allows. Returns the geometric mean slowdown of each platform."""
     ratios = {identity: ratio for identity, ratio in slowdowns(report, baseline).items() if not outside_baseline(identity)}
-    slow, means, slow_means = failures(ratios, baseline)
-    messages = [f"{'/'.join(map(str, identity))}: {ratios[identity]:.3f}x the baseline time, "
-                f"limit {1 + baseline['max_slowdown'][identity[0]]:.2f}x" for identity in slow]
+    _, means, slow_means, messages = failures(ratios, baseline)
     messages += delegation_failures(report, baseline)
     messages += [f"{target} geometric mean: {means[target]:.3f}x the baseline time, "
                  f"limit {1 + baseline['max_mean_slowdown'][target]:.2f}x" for target in slow_means]
@@ -510,7 +535,9 @@ def main():
     print(f"Saved {len(results)} measurements to {args.output}")
     if args.check:
         baseline = json.loads(BASELINE.read_text())
-        slow, _, _ = failures(slowdowns(report, baseline), baseline)
+        ratios = {identity: ratio for identity, ratio in slowdowns(report, baseline).items()
+                  if not outside_baseline(identity)}
+        slow = failures(ratios, baseline)[0]
         if slow:
             # Shared runners stall now and then. Time the failing operations once more, with fresh
             # calibration, and keep the faster of the two runs for each.
@@ -526,6 +553,7 @@ def main():
         # JVM and 2.2x on Node between identical runs, while each platform's geometric mean stays within 8%.
         report["max_slowdown"] = {target: MAX_SLOWDOWN[target] for target in platforms(report)}
         report["max_mean_slowdown"] = {target: MAX_MEAN_SLOWDOWN[target] for target in platforms(report)}
+        report["max_single_slowdown"] = {target: MAX_SINGLE_SLOWDOWN[target] for target in platforms(report)}
         report["per_operation_min_bytes"] = {target: PER_OPERATION_MIN_BYTES[target] for target in platforms(report)}
         BASELINE.write_text(json.dumps(report, indent=2) + "\n")
         print(f"Replaced {BASELINE}; review and document these measurements before committing")

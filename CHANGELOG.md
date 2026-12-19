@@ -16,7 +16,8 @@
 - Fixed: `archivekodec-io` compiles for Android native again. `mkdirat` takes a 16-bit mode on the
   32-bit targets and a 32-bit one on the 64-bit targets, so each pair has its own call.
 - Build: CI's gates hold on shared runners. Each benchmark operation's baseline is the slowest of
-  three CI runs (one operation varied 4.5 times between them with no code change). The size probes
+  three CI runs (one operation varied 4.5 times between them with no code change), and an operation
+  is judged by its geometric mean over its inputs, with a single input failing only beyond 10 times. The size probes
   compile against a pinned `android.jar` (`android-37.2`) and run on Java 21, and their JVM row is
   recorded again. The ratio gate measures the packaged reference tools, not the runner's newer
   copies. The Android emulator job stops with the emulator's log instead of waiting for its timeout.
