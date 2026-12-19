@@ -5,15 +5,18 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Runs the core's common tests, compiled for the JVM and dexed, on Android's runtime, where no
  * JUnit platform runs. kotlin.test's annotations are JUnit 5's on the JVM, so this finds them by
  * name: each class's @Test methods, each on a new instance between its @BeforeEach and @AfterEach
- * methods, skipping @Disabled. Prints one line per failure and a count, and exits 1 on any failure.
+ * methods, skipping @Disabled and the tests the second file names. Prints one line per failure and
+ * a count, and exits 1 on any failure.
  *
- * Usage: Runner <file of class names, one per line>
+ * Usage: Runner <file of class names, one per line> [file of Class.method names to leave out]
  */
 public final class Runner {
     private static boolean has(Method method, String annotation) {
@@ -34,11 +37,17 @@ public final class Runner {
         return methods;
     }
 
-    public static void main(String[] args) throws Exception {
-        List<String> names = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new FileReader(args[0]))) {
-            for (String line; (line = reader.readLine()) != null; ) if (!line.trim().isEmpty()) names.add(line.trim());
+    private static List<String> lines(String path) throws Exception {
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new FileReader(path))) {
+            for (String line; (line = reader.readLine()) != null; ) if (!line.trim().isEmpty()) lines.add(line.trim());
         }
+        return lines;
+    }
+
+    public static void main(String[] args) throws Exception {
+        List<String> names = lines(args[0]);
+        Set<String> skipped = args.length > 1 ? new HashSet<>(lines(args[1])) : new HashSet<String>();
         int passed = 0, failed = 0, ignored = 0;
         for (String name : names) {
             Class<?> type = Class.forName(name);
@@ -46,7 +55,7 @@ public final class Runner {
             List<Method> before = marked(type, "org.junit.jupiter.api.BeforeEach");
             List<Method> after = marked(type, "org.junit.jupiter.api.AfterEach");
             for (Method test : marked(type, "org.junit.jupiter.api.Test")) {
-                if (has(test, "org.junit.jupiter.api.Disabled")) {
+                if (has(test, "org.junit.jupiter.api.Disabled") || skipped.contains(type.getSimpleName() + "." + test.getName())) {
                     ignored++;
                     continue;
                 }

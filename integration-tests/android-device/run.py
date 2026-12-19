@@ -47,6 +47,9 @@ TEST_LIBRARIES = (
     "org/apiguardian/apiguardian-api",
 )
 DEVICE_DIR = "/data/local/tmp/archivekodec-tests"
+# Tests that need more than the device run's 512 MiB heap, the top of an Android app's. LZMA's levels
+# 7 to 9 need 170 to 600 MiB (docs/compression.md), so apps use level 6 or lower; --host runs them.
+SKIPPED_ON_DEVICE = ("EncoderLevelsTest.largeLzmaLevels",)
 
 
 def run(*args, **kwargs):
@@ -107,6 +110,7 @@ def main():
     if missing:
         sys.exit(f"Not compiled for the JVM: {', '.join(missing[:5])}")
     (WORK / "classes.txt").write_text("\n".join(classes) + "\n")
+    (WORK / "skipped.txt").write_text("\n".join(SKIPPED_ON_DEVICE) + "\n")
     print(f"{len(classes)} common test classes", flush=True)
 
     runner = WORK / "runner"
@@ -131,10 +135,10 @@ def main():
     run(adb, "shell", "mkdir", "-p", DEVICE_DIR)
     run(adb, "push", dex, f"{DEVICE_DIR}/tests.zip")
     run(adb, "push", WORK / "classes.txt", f"{DEVICE_DIR}/classes.txt")
+    run(adb, "push", WORK / "skipped.txt", f"{DEVICE_DIR}/skipped.txt")
     # adb shell does not pass the exit status on old devices, so the runner's count decides.
-    # The heap is 1 GiB because level 9 of the LZMA encoders needs about 600 MiB, as `xz -9` does
-    # (docs/compression.md); the emulator has 3 GiB.
-    result = subprocess.run([adb, "shell", f"cd {DEVICE_DIR} && dalvikvm -Xmx1g -cp tests.zip Runner classes.txt"],
+    # 512 MiB, the top of an Android app's heap. With -Xmx1g, API 36's dalvikvm crashed on start.
+    result = subprocess.run([adb, "shell", f"cd {DEVICE_DIR} && dalvikvm -Xmx512m -cp tests.zip Runner classes.txt skipped.txt"],
                             capture_output=True, text=True)
     print(result.stdout[-20000:], result.stderr[-4000:], flush=True)
     summary = re.search(r"^(\d+) passed, (\d+) failed", result.stdout, re.M)

@@ -36,6 +36,7 @@ class EncoderLevelsTest {
             levelled += encoder.id
             val decoder = Codecs.REGISTRY.decoder(encoder.id)!!
             for (level in goldenLevels(range)) {
+                if (isLargeLzmaLevel(encoder.id, level)) continue
                 val packed = encoder.compress(data, LevelOptions(level))
                 assertContentEquals(data, decoder.decompress(packed), "${encoder.id} level $level")
                 val session = ByteArrayBuilderSink()
@@ -55,7 +56,7 @@ class EncoderLevelsTest {
         for (level in 1..12) {
             assertContentEquals(Codecs.LZ4.compress(data, Lz4Options { this.level = level }), Codecs.LZ4.compress(data, LevelOptions(level)))
         }
-        for (level in 0..9) {
+        for (level in 0..6) {
             assertContentEquals(Codecs.XZ.compress(data, LzmaOptions { this.level = level }), Codecs.XZ.compress(data, LevelOptions(level)))
         }
         for (level in 1..9) {
@@ -80,6 +81,34 @@ class EncoderLevelsTest {
     }
 
     /**
+     * LZMA's levels 7 to 9, in LZMA, LZMA2, xz and lzip: their 16 to 64 MiB dictionaries need about
+     * 170 to 600 MiB to encode (docs/compression.md), more than an Android app's heap, so they have
+     * their own test, which the Android device run leaves out (integration-tests/android-device).
+     */
+    private fun isLargeLzmaLevel(id: CodecId, level: Int): Boolean =
+        level >= 7 && id in setOf(CodecId.LZMA, CodecId.LZMA2, CodecId.XZ, CodecId.LZIP)
+
+    @Test
+    fun largeLzmaLevels() {
+        val data = sample(20_000)
+        for (encoder in encoders.filter { isLargeLzmaLevel(it.id, 7) }) {
+            val decoder = Codecs.REGISTRY.decoder(encoder.id)!!
+            for (level in 7..9) {
+                val packed = encoder.compress(data, LevelOptions(level))
+                assertContentEquals(data, decoder.decompress(packed), "${encoder.id} level $level")
+                val session = ByteArrayBuilderSink()
+                encoder.encoder(session, LevelOptions(level)).apply { write(data); finish() }
+                assertContentEquals(data, decoder.decompress(session.bytes()), "${encoder.id} level $level, session")
+            }
+        }
+        for (level in 7..9) {
+            assertContentEquals(Codecs.XZ.compress(data, LzmaOptions { this.level = level }), Codecs.XZ.compress(data, LevelOptions(level)))
+        }
+        val actual = outputs(large = true)
+        assertEquals(emptyMap(), actual.filter { (key, value) -> GOLDEN[key] != value }, "Changed outputs at LZMA's levels 7 to 9")
+    }
+
+    /**
      * The levels the golden table pins: all of a short range; of wimlib's 1 to 100, the ends,
      * every tenth and the levels where LZX and XPRESS change parser, which keeps the table quick
      * on JS and Wasm.
@@ -88,14 +117,19 @@ class EncoderLevelsTest {
         if (range.last - range.first < 30) range.toList()
         else range.filter { it == range.first || it == range.last || it % 10 == 0 || it in setOf(29, 34, 35, 59) }
 
-    /** CRC-64 of each encoder's output at its default and at each level, on [sample]. */
-    private fun outputs(): Map<String, String> {
+    /**
+     * CRC-64 of each encoder's output at its default and at each level, on [sample]: LZMA's levels
+     * 7 to 9 when [large], everything else otherwise.
+     */
+    private fun outputs(large: Boolean = false): Map<String, String> {
         val data = sample(1 shl 18)
         val out = linkedMapOf<String, String>()
         for (encoder in encoders) {
-            out["${encoder.id.name} default"] = crc(encoder.compress(data))
-            encoder.levels?.let(::goldenLevels)?.forEach { out["${encoder.id.name} $it"] = crc(encoder.compress(data, LevelOptions(it))) }
+            if (!large) out["${encoder.id.name} default"] = crc(encoder.compress(data))
+            encoder.levels?.let(::goldenLevels)?.filter { isLargeLzmaLevel(encoder.id, it) == large }
+                ?.forEach { out["${encoder.id.name} $it"] = crc(encoder.compress(data, LevelOptions(it))) }
         }
+        if (large) return out
         // The Zopfli mode, on a slice: it is slow, and only its determinism is checked here.
         out["DEFLATE zopfli 5"] = crc(Codecs.DEFLATE.compress(data.copyOf(1 shl 15), DeflateOptions { iterations = 5 }))
         return out
@@ -107,8 +141,11 @@ class EncoderLevelsTest {
         val mismatches = actual.filter { (key, value) -> GOLDEN[key] != value }
         assertEquals(emptyMap(), mismatches, "Changed outputs; the whole table is:\n" +
             actual.entries.joinToString("\n") { (k, v) -> "        \"$k\" to \"$v\"," })
-        assertEquals(GOLDEN.keys, actual.keys)
+        assertEquals(GOLDEN.keys, actual.keys + outputKeysAtLargeLzmaLevels())
     }
+
+    private fun outputKeysAtLargeLzmaLevels(): Set<String> =
+        encoders.filter { isLargeLzmaLevel(it.id, 7) }.flatMap { e -> (7..9).map { "${e.id.name} $it" } }.toSet()
 
     private fun crc(bytes: ByteArray): String = Crc64.of(bytes).toULong().toString(16).padStart(16, '0')
 

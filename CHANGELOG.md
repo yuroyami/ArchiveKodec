@@ -24,6 +24,8 @@
   The Apple lane is two jobs side by side, `apple` (the macOS, iOS, tvOS and watchOS tests) and
   `apple-swift` (every platform built, the klib ABI check, frameworks and the Swift package):
   together they took over four hours.
+  The Android device run keeps its 512 MiB heap (API 36's dalvikvm crashed on start with 1 GiB)
+  and leaves out `EncoderLevelsTest.largeLzmaLevels`, LZMA's levels 7 to 9, which need more.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.
