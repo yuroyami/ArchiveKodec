@@ -27,6 +27,10 @@ image=$(head -1 <<<"$image")
 echo "Using $image"
 
 "$sdkmanager" "emulator" "platform-tools" "$image" >/dev/null
+# avdmanager and the emulator can default to different folders (~/.config/.android and
+# ~/.android), so name one for both.
+export ANDROID_AVD_HOME="${RUNNER_TEMP:-/tmp}/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | "$avdmanager" create avd --force -n tests -k "$image" >/dev/null
 log="${RUNNER_TEMP:-/tmp}/emulator.log"
 nohup "$sdk/emulator/emulator" -avd tests -no-window -no-audio -no-boot-anim -no-snapshot \
