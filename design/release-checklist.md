@@ -50,12 +50,6 @@ release-candidate workflow run on macOS; only M2's Compression framework part ne
 | M3 | Swift package tests, including `testFailuresHaveTheirKind` | `swift test --package-path integration-tests/swift-package` (the `apple` CI lane) | [#156](https://github.com/yuroyami/ArchiveKodec/issues/156) |
 | M4 | The Swift consumer of the candidate | `integration-tests/install-check/run.py swift` (in the candidate workflow) | [#160](https://github.com/yuroyami/ArchiveKodec/issues/160) |
 
-## Known defect
-
-| Item | Issue |
-|---|---|
-| `ZipReader` refuses Info-ZIP's piped ZIP64 archives (`zip -fz -`): read them, or refuse them and say so | [#167](https://github.com/yuroyami/ArchiveKodec/issues/167) |
-
 ## Done, with evidence
 
 | Gate | Evidence |
@@ -69,5 +63,6 @@ release-candidate workflow run on macOS; only M2's Compression framework part ne
 | Stage 9 step 4, Swift products | Decided: `ArchiveKodecKit` and `ArchiveKodecIo` (see design/stage-9-release.md); custom-framework recipe in `docs/swift.md`; built only on a Mac (M3, M4) |
 | Stage 9 step 5, docs | `docs/modules.md`, `docs/threads.md` with `Threads:` lines in the KDoc, `docs/migrating.md`, `docs/speed.md` |
 | Stage 9 step 6, install checks | The workflow and `install-check/run.py`; the npm consumer passes against the packed module; the run itself is O9 |
+| Info-ZIP's piped ZIP64 archives ([#167](https://github.com/yuroyami/ArchiveKodec/issues/167)) | Kept refused, as by `unzip`, 7-Zip, bsdtar, Python and `java.util.zip`; documented in `docs/formats.md` |
 | M5, size-probe JVM row | Recorded again on 2026-12-19 (15d3132) from CI run 50448272510, R8 against `android-37.2`'s `android.jar`; the same sizes measured locally |
 | Tests at the branch head | JVM 1,668 (umbrella, io, parallel); JS 1,451; wasmJs 1,405; wasmWasi 1,440 on Node 26 |

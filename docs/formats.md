@@ -62,7 +62,10 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 Refused on read:
 
 - ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers
-  (bit 13).
+  (bit 13). Info-ZIP's piped ZIP64 output (`zip -fz -` into a pipe) is refused: its end record
+  gives the central directory's offset as 0xFFFFFFFF with no ZIP64 locator, so the offset is
+  unknown. Info-ZIP's `unzip`, 7-Zip, bsdtar, Python's `zipfile` and `java.util.zip` refuse it
+  too.
 - CAB: without a `VolumeResolver`, files that span cabinets are listed, but a read fails.
 - WIM: reparse data other than a symbolic link's or junction's target is not exposed. A split
   WIM opens only on its first part, and without a `VolumeResolver` data in the other parts fails

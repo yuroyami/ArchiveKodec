@@ -275,7 +275,8 @@ and D5 (the reference tool reads it in the differential lane).
   7z, ISO 9660 and SquashFS. Left: the `io archive-folder` compliance row (the matrix scans the
   umbrella's tests only, and the umbrella cannot test-depend on `io`); compaction keeps space
   before the first member; found on the way, not fixed: `ZipReader` refuses Info-ZIP's piped
-  `zip -fz -` archives (end record offset 0xFFFFFFFF without a ZIP64 locator).
+  `zip -fz -` archives (end record offset 0xFFFFFFFF without a ZIP64 locator). Decided on
+  2026-12-19 (#167): kept refused, as every other reader does, and documented in docs/formats.md.
 - Step 8 is done (D8): `WimWriter.writeEntries` and `writeImages`, uncompressed, XPRESS and LZX
   in chunks of 2^12 to 2^21 bytes, data stored once per SHA-1 across images (given bytes hashed
   first; a streamed duplicate overwritten, and the sink truncated when it was last), alternate
