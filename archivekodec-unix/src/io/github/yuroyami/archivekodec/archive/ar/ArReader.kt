@@ -126,6 +126,7 @@ public class ArReader(
         // Remember the GNU/COFF long-name table ("//") for later "/offset" references.
         var nameTable: ByteArray? = null
         var nulDelimitedNames = false
+        val longNames = HashMap<Int, Pair<ByteArray, String>>() // long-name table offset -> its name
         val out = ArrayList<ArchiveEntry>()
         var pos = 8L
         while (pos <= total && total - pos >= 60) {
@@ -158,7 +159,11 @@ public class ArReader(
 
             when {
                 rawName == "//" -> {
+                    if (size > MAX_NAME_TABLE) {
+                        throw ArchiveFormatException("ar: name table of $size bytes exceeds the $MAX_NAME_TABLE this reader accepts", pos, rawName)
+                    }
                     val table = source.readFullyChecked(dataStart, size)
+                    longNames.clear()
                     nameTable = table
                     // COFF strings end at NUL; an LF inside one remains filename data.
                     nulDelimitedNames = 0.toByte() in table
@@ -174,8 +179,8 @@ public class ArReader(
                     if (nameLength > size) {
                         throw ArchiveFormatException("ar: BSD name length $nameLength exceeds member size $size", pos, rawName)
                     }
-                    if (nameLength > Int.MAX_VALUE) {
-                        throw ArchiveFormatException("ar: BSD name length $nameLength cannot fit in a ByteArray", pos, rawName)
+                    if (nameLength > MAX_NAME) {
+                        throw ArchiveFormatException("ar: BSD name length $nameLength is too long", pos, rawName)
                     }
                     val storedName = withEntryContext(rawName, dataStart) { source.readFullyChecked(dataStart, nameLength) }
                     var end = storedName.size
@@ -195,9 +200,12 @@ public class ArReader(
                     }
                     val table = nameTable ?: throw ArchiveFormatException("ar: missing long-name table", pos, rawName)
                     if (off !in table.indices) throw ArchiveFormatException("ar: long-name offset $off exceeds table", pos, rawName)
-                    val nameBytes = extractLongName(table, off, nulDelimitedNames, pos, rawName)
+                    // Members may share a table entry: decode each offset once.
+                    val (nameBytes, name) = longNames.getOrPut(off) {
+                        val bytes = extractLongName(table, off, nulDelimitedNames, pos, rawName)
+                        bytes to nameDecoder.decodeStoredName(bytes, pos)
+                    }
                     limits.checkEntryCount(out.size + 1)
-                    val name = nameDecoder.decodeStoredName(nameBytes, pos)
                     out.add(ArchiveEntry(name, size, false) {
                         lastModifiedEpochSeconds = mtime
                         unixMode = mode
@@ -223,7 +231,10 @@ public class ArReader(
     private fun extractLongName(table: ByteArray, offset: Int, nulDelimited: Boolean, memberOffset: Long, reference: String): ByteArray {
         val terminator = if (nulDelimited) 0 else 0x0A
         var end = offset
-        while (end < table.size && table[end].toInt() != terminator) end++
+        while (end < table.size && table[end].toInt() != terminator) {
+            if (end - offset > MAX_NAME) throw ArchiveFormatException("ar: long name at table offset $offset is longer than $MAX_NAME bytes", memberOffset, reference)
+            end++
+        }
         if (end == table.size) {
             throw ArchiveFormatException("ar: unterminated long name at table offset $offset", memberOffset, reference)
         }

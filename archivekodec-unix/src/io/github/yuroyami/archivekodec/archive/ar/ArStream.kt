@@ -18,7 +18,10 @@ import kotlin.jvm.JvmOverloads
 import io.github.yuroyami.archivekodec.archive.isRootDirectory
 
 /** The largest GNU `//` name table [ArStreamReader] reads, in bytes. GNU `ar` writes a few kilobytes. */
-private const val MAX_NAME_TABLE: Long = 16L * 1024 * 1024
+internal const val MAX_NAME_TABLE: Long = 16L * 1024 * 1024
+
+/** The longest member name the ar readers take: a BSD name or a long-name table entry. */
+internal const val MAX_NAME: Int = 64 * 1024
 
 /**
  * Writes a Unix `ar` archive to a [ByteSink] one member at a time, so the archive and its
@@ -220,7 +223,7 @@ public class ArStreamReader @JvmOverloads public constructor(
                         throw ArchiveFormatException("ar: invalid BSD name length '$rawName'", pos, rawName)
                     }
                     if (nameLength > size) throw ArchiveFormatException("ar: BSD name length $nameLength exceeds member size $size", pos, rawName)
-                    if (nameLength > 64 * 1024) throw ArchiveFormatException("ar: BSD name length $nameLength is too long", pos, rawName)
+                    if (nameLength > MAX_NAME) throw ArchiveFormatException("ar: BSD name length $nameLength is too long", pos, rawName)
                     val stored = ByteArray(nameLength.toInt())
                     input.readFully(stored, 0, stored.size, "ar member name")
                     var end = stored.size
@@ -333,7 +336,10 @@ public class ArStreamReader @JvmOverloads public constructor(
     private fun longName(table: ByteArray, offset: Int, memberOffset: Long, reference: String): ByteArray {
         val terminator = if (nulDelimitedNames) 0 else 0x0A
         var end = offset
-        while (end < table.size && table[end].toInt() != terminator) end++
+        while (end < table.size && table[end].toInt() != terminator) {
+            if (end - offset > MAX_NAME) throw ArchiveFormatException("ar: long name at table offset $offset is longer than $MAX_NAME bytes", memberOffset, reference)
+            end++
+        }
         if (end == table.size) throw ArchiveFormatException("ar: unterminated long name at table offset $offset", memberOffset, reference)
         val nameEnd = if (!nulDelimitedNames && end > offset && table[end - 1].toInt() == 0x2F) end - 1 else end
         return table.copyOfRange(offset, nameEnd)

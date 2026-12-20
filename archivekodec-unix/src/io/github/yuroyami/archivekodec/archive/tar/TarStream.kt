@@ -150,6 +150,9 @@ public class TarStreamReader @JvmOverloads public constructor(
     private var remaining = 0L
     private var padding = 0
     private var ended = false
+    /** A symbolic link's target, served as its data as TarReader reads it, and how much was. */
+    private var linkData: ByteArray? = null
+    private var linkServed = 0
 
     /** The entry [next] returned last, or null before the first and after the end. */
     public var current: ArchiveEntry? = null
@@ -175,6 +178,7 @@ public class TarStreamReader @JvmOverloads public constructor(
         remaining = 0
         padding = 0
         current = null
+        linkData = null
         if (ended) return null
         val header = ByteArray(BLOCK)
         while (true) {
@@ -194,6 +198,8 @@ public class TarStreamReader @JvmOverloads public constructor(
                     remaining = step.dataSize
                     padding = step.padding
                     if (step.skipAfter > 0) skip(step.skipAfter)
+                    linkData = if (step.entry.isSymbolicLink) step.linkBytes else null
+                    linkServed = 0
                     current = step.entry
                     return step.entry
                 }
@@ -219,6 +225,11 @@ public class TarStreamReader @JvmOverloads public constructor(
 
     private fun copyTo(sink: ByteSink, entry: ArchiveEntry): Long {
         var written = 0L
+        linkData?.let { link ->
+            if (linkServed < link.size) sink.write(link, linkServed, link.size - linkServed)
+            written += link.size - linkServed
+            linkServed = link.size
+        }
         while (remaining > 0) {
             if (!input.ensure(1)) throw ArchiveFormatException("TAR: '${entry.name}' is truncated", input.streamPosition, entry.name)
             val n = minOf(remaining, input.available.toLong()).toInt()
@@ -246,6 +257,13 @@ public class TarStreamReader @JvmOverloads public constructor(
     private fun dataRead(into: ByteArray, offset: Int, length: Int): Int =
         when {
             current == null -> throw IllegalStateException("no current entry; call next() first")
+            linkData.let { it != null && linkServed < it.size } -> {
+                val link = linkData!!
+                val n = minOf(length, link.size - linkServed)
+                link.copyInto(into, offset, linkServed, linkServed + n)
+                linkServed += n
+                n
+            }
             remaining == 0L -> -1
             !input.ensure(1) -> throw ArchiveFormatException("TAR: '${current!!.name}' is truncated", input.streamPosition)
             else -> {
@@ -337,15 +355,22 @@ internal class TarHeaderState(private val limits: ArchiveLimits, private val nam
         longName = null
         longLink = null
         local = null
-        if (nameBytes.isEmpty()) return Step.Skip(size + pad)
+        if (tarIsSkippedType(type)) return Step.Skip(size + pad)
+        // Unknown type flags are regular files, as TarReader lists them; D is a directory.
+        val fileLike = type == '0' || type == '\u0000' || type == '7' || tarIsUnknownType(type)
+        if (nameBytes.isEmpty()) {
+            // An empty name, as an empty pax path gives, must not hide the data.
+            if (fileLike && size > 0) throw ArchiveFormatException("TAR: a member with $size bytes of data has no name", at)
+            return Step.Skip(size + pad)
+        }
         val utf8 = pax.text("hdrcharset", at) != "BINARY"
         val name = (if (paxName != null && utf8) ArchiveNameDecoder.UTF8 else nameDecoder).decodeStoredName(nameBytes, at)
         val permissions = optionalNumeric(header, 100, 8, at)?.let { (it and 0xFFF).toInt() }
         val linkTarget = if (type == '1' || type == '2') {
             (if (pax.values["linkpath"] != null && utf8) ArchiveNameDecoder.UTF8 else nameDecoder).decodeStoredName(linkBytes, at + 157)
         } else null
-        val isDirectory = type == '5' || name.endsWith("/")
-        val hasData = (type == '0' || type == '\u0000' || type == '7') && !isDirectory
+        val isDirectory = type == '5' || type == 'D' || name.endsWith("/")
+        val hasData = fileLike && !isDirectory
         val entry = when (type) {
             '2' -> ArchiveEntry(name, linkBytes.size.toLong(), false) {
                 tarMetadata(header, pax, type, at)
@@ -498,6 +523,9 @@ public class TarStreamSink @JvmOverloads public constructor(
                 entry = step.entry
                 currentLinkBytes = step.linkBytes
                 visitor.onEntry(step.entry)
+                // A symbolic link's data is its target, as TarReader and TarStreamReader give it.
+                val link = step.linkBytes
+                if (step.entry.isSymbolicLink && link != null && link.isNotEmpty()) visitor.onData(step.entry, link, 0, link.size)
                 data = step.dataSize
                 skip = step.padding + step.skipAfter
             }

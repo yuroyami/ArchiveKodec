@@ -21,9 +21,9 @@ internal class PaxRecords(
 
     /** Global records overridden by this local header; an empty value removes a keyword. */
     fun under(global: PaxRecords): PaxRecords {
-        if (global.values.isEmpty()) return this
+        if (global.values.isEmpty() && values.values.none { it.isEmpty() }) return this
         val merged = LinkedHashMap(global.values)
-        for ((key, value) in values) merged[key] = value
+        for ((key, value) in values) if (value.isEmpty()) merged.remove(key) else merged[key] = value
         return PaxRecords(merged, sparseOffsets, sparseSizes)
     }
 

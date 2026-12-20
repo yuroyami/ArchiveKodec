@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
@@ -195,9 +196,26 @@ public class TarReader(
         var pendingNameOffset = 0L
         var global = PaxRecords.EMPTY
         var local: PaxRecords? = null
+        // The last non-directory member of each name, for hard links: one lookup, not a scan.
+        val lastByName = HashMap<String, Int>()
+        // Names, link targets and attributes the listing keeps, charged to maxDecoderMemory: a
+        // global pax path is copied into every later member.
+        var retained = 0L
+        fun add(entry: ArchiveEntry, nameBytes: ByteArray, linkBytes: ByteArray?) {
+            retained += 3L * nameBytes.size + 3L * (linkBytes?.size ?: 0) + (entry.xattrs.values.sumOf { it.size.toLong() })
+            if (retained > limits.maxDecoderMemory) {
+                throw DecompressionBombException("TAR: the listing's names and metadata exceed the decoder memory limit ${limits.maxDecoderMemory} B")
+            }
+            if (!entry.isDirectory) lastByName[entry.name] = out.size
+            out.add(entry)
+        }
 
         while (pos < total) {
-            if (total - pos < BLOCK) throw ArchiveFormatException("TAR: truncated header", pos)
+            if (total - pos < BLOCK) {
+                // A partial record of zeros ends the archive, as a missing trailer does.
+                if (source.readFully(pos, (total - pos).toInt()).all { it.toInt() == 0 }) break
+                throw ArchiveFormatException("TAR: truncated header", pos)
+            }
             val hdr = source.readFully(pos, BLOCK)
             if (TarHeader.isZeroRecord(hdr)) break // two zero blocks mark EOF; one is enough to stop
             if (!TarHeader.hasValidChecksum(hdr)) {
@@ -285,36 +303,42 @@ public class TarReader(
                         val target = linkDecoder.decodeStoredName(linkBytes, pos + 157)
                         val permissions = optionalNumeric(hdr, 100, 8, pos)?.let { (it and 0xFFF).toInt() }
                         if (typeFlag == '2') {
-                            out.add(ArchiveEntry(name, linkBytes.size.toLong(), false) {
+                            add(ArchiveEntry(name, linkBytes.size.toLong(), false) {
                                 tarMetadata(hdr, pax, typeFlag, pos)
                                 unixMode = (permissions ?: 0x1FF) or 0xA000
                                 isSymbolicLink = true
                                 linkTarget = target
-                            }.withNameBytes(nameBytes).locatedAt(pos))
+                            }.withNameBytes(nameBytes).locatedAt(pos), nameBytes, linkBytes)
                             links.add(linkBytes.copyOf())
                         } else {
                             // A hard link shares an earlier member's data; it lists that member's size.
-                            val index = out.indexOfLast { it.name == target && !it.isDirectory }
-                            out.add(ArchiveEntry(name, if (index < 0) 0 else out[index].size, false) {
+                            val index = lastByName[target] ?: -1
+                            add(ArchiveEntry(name, if (index < 0) 0 else out[index].size, false) {
                                 tarMetadata(hdr, pax, typeFlag, pos)
                                 unixMode = permissions?.let { it or 0x8000 }
                                 compressedSize = 0
                                 isHardLink = true
                                 linkTarget = target
-                            }.withNameBytes(nameBytes).locatedAt(pos))
+                            }.withNameBytes(nameBytes).locatedAt(pos), nameBytes, linkBytes)
                             // Point at the data's owner: a hard link to a link shares that link's target.
                             links.add(if (index < 0) target else links[index] ?: index)
                         }
                         maps.add(null)
                     }
 
-                    val isFileLike = typeFlag == '0' || typeFlag == '\u0000' ||
-                        typeFlag == '5' || typeFlag == '7' || typeFlag == 'S'
+                    // Unknown type flags are regular files, as other readers take them; GNU's
+                    // dump directory (D) is a directory.
+                    val isFileLike = typeFlag == '0' || typeFlag == '\u0000' || typeFlag == '5' || typeFlag == '7' ||
+                        typeFlag == 'S' || typeFlag == 'D' || tarIsUnknownType(typeFlag)
+                    if (isFileLike && nameBytes.isEmpty() && size > 0) {
+                        // An empty name, as an empty pax path gives, must not hide the data.
+                        throw ArchiveFormatException("TAR: a member with $size bytes of data has no name", pos)
+                    }
                     if (isFileLike && nameBytes.isNotEmpty()) {
                         limits.checkEntryCount(out.size + 1)
                         val decoder = if (paxName != null && pax.text("hdrcharset", pos) != "BINARY") ArchiveNameDecoder.UTF8 else nameDecoder
                         val name = decoder.decodeStoredName(nameBytes, nameOffset)
-                        val isDir = typeFlag == '5' || name.endsWith("/")
+                        val isDir = typeFlag == '5' || typeFlag == 'D' || name.endsWith("/")
                         val sparse = if (isDir) null else oldSparse ?: paxSparse(pax, dataStart, size, pos)
                         val storedStart = dataStart + (sparse?.let { size - it.storedSize } ?: 0L)
                         // The ustar mode field holds permission bits; the type flag supplies the file type.
@@ -322,12 +346,13 @@ public class TarReader(
                             (it and 0xFFF).toInt() or if (isDir) 0x4000 else 0x8000
                         }
                         val logicalSize = if (isDir) 0L else sparse?.realSize ?: size
-                        out.add(
+                        add(
                             ArchiveEntry(name, logicalSize, isDir) {
                                 tarMetadata(hdr, pax, typeFlag, pos)
                                 unixMode = mode
                                 compressedSize = if (isDir) 0L else sparse?.storedSize ?: size
                             }.withNameBytes(nameBytes).locatedAt(storedStart),
+                            nameBytes, null,
                         )
                         maps.add(sparse)
                         links.add(null)
@@ -340,12 +365,13 @@ public class TarReader(
                         val decoder = if (paxName != null && pax.text("hdrcharset", pos) != "BINARY") ArchiveNameDecoder.UTF8 else nameDecoder
                         val name = decoder.decodeStoredName(nameBytes, nameOffset)
                         val permissions = optionalNumeric(hdr, 100, 8, pos)?.let { (it and 0xFFF).toInt() } ?: 0x1A4
-                        out.add(
+                        add(
                             ArchiveEntry(name, 0, false) {
                                 tarMetadata(hdr, pax, typeFlag, pos)
                                 unixMode = permissions or special
                                 compressedSize = 0
                             }.withNameBytes(nameBytes).locatedAt(dataStart),
+                            nameBytes, null,
                         )
                         maps.add(null)
                         links.add(null)

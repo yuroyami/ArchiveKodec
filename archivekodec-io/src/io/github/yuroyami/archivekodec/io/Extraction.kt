@@ -1,4 +1,5 @@
 @file:JvmName("ArchiveExtraction")
+@file:OptIn(io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi::class)
 
 package io.github.yuroyami.archivekodec.io
 
@@ -8,6 +9,7 @@ import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -121,20 +123,12 @@ public suspend fun ArchiveReader.extract(
     into: (ArchiveEntry) -> RawSink,
 ) {
     require(maxTotalBytes >= 0) { "maxTotalBytes must not be negative, not $maxTotalBytes" }
-    val listing = entries()
-    val chosen = BooleanArray(listing.size)
-    var missing = 0
-    for (entry in entries) {
-        // The listed object itself selects its slot; equality alone cannot tell apart two
-        // members with identical metadata, such as two TAR members of one name and size.
-        var slot = listing.indexOfFirst { it === entry }
-        if (slot < 0) slot = listing.indices.firstOrNull { !chosen[it] && listing[it] == entry } ?: listing.indexOf(entry)
-        if (slot < 0) missing++ else chosen[slot] = true
-    }
-    require(missing == 0) { "$missing of the entries were not listed by this reader" }
+    // The listed object itself selects its slot; equality alone cannot tell apart two members
+    // with identical metadata, such as two TAR members of one name and size.
+    val listing = entries().inArchiveOrder(entries)
     // Devices, FIFOs and sockets are never created: writing one as a file would be wrong, and
     // creating a device node from an archive is a privilege the caller should not hand out.
-    val selected = listing.filterIndexed { index, entry -> chosen[index] && !entry.isDirectory && entry.type.isExtractable() }
+    val selected = listing.filter { entry -> !entry.isDirectory && entry.type.isExtractable() }
     val ordered = selected.filter { !it.isSymbolicLink }
     val total = if (ordered.any { it.size < 0 }) -1L else ordered.sumOf { it.size }
     if (total > maxTotalBytes) throw DecompressionBombException("extract: the entries list $total bytes, more than the total budget of $maxTotalBytes")
@@ -199,7 +193,11 @@ private class EntryRun(
             reader.readEach(entries, limits, object : EntrySinks {
                 override fun open(entry: ArchiveEntry): ByteSink {
                     context.ensureActive()
-                    next = entries.indexOf(entry) + 1
+                    // Entries arrive in order: find this one from the last, not from the start.
+                    var at = next
+                    while (at < entries.size && entries[at] !== entry) at++
+                    if (at == entries.size) at = entries.indexOf(entry)
+                    next = at + 1
                     val opened = try {
                         into(entry)
                     } catch (error: Throwable) {

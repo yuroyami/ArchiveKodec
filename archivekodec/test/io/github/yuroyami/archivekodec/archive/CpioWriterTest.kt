@@ -244,4 +244,11 @@ class CpioWriterTest {
             CpioWriter.write(listOf(CpioWriter.FileSpec("dev", ByteArray(0)) { deviceMajor = 256 }), CpioWriter.Dialect.ODC)
         }
     }
+
+    @Test
+    fun aLinkToItsOwnNameEnds() {
+        // The link names the file listed before it, not itself, though the map ends on the link.
+        val bytes = CpioWriter.writeEntries(listOf(EntrySpec.file("x", "data".encodeToByteArray()), EntrySpec.hardLink("x", "x")))
+        CpioReader(ByteArrayRandomAccessSource(bytes)).use { reader -> assertEquals(2, reader.entries().size) }
+    }
 }

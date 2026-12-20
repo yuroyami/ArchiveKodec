@@ -117,6 +117,8 @@ internal object TarEntryWriter {
         val prefix: ByteArray
         if (parts != null) {
             prefix = parts.first; fieldName = parts.second
+            // A ustar field is read in the reader's locale; pax says UTF-8, as GNU tar writes it.
+            if (!isAscii(headerName) && "GNU.sparse.name" !in pax) pax["path"] = headerName
         } else {
             pax["path"] = headerName
             prefix = ByteArray(0); fieldName = utf8Prefix(headerName, MAX_FIELD_NAME)
@@ -126,7 +128,7 @@ internal object TarEntryWriter {
         entry.linkTarget?.let { target ->
             if ('\u0000' in target) throw ArchiveFormatException("TAR: the link target contains NUL", entryName = entry.name)
             val bytes = utf8(target, entry.name, "link target")
-            if (bytes.size > MAX_FIELD_NAME) {
+            if (bytes.size > MAX_FIELD_NAME || !isAscii(bytes)) {
                 pax["linkpath"] = bytes
                 link = utf8Prefix(bytes, MAX_FIELD_NAME)
             } else {
@@ -141,8 +143,8 @@ internal object TarEntryWriter {
         if (gid > MAX_OCTAL_7) text("gid", gid.toString())
         val uname = entry.ownerName?.let { owner(it, entry.name) } ?: ByteArray(0)
         val gname = entry.groupName?.let { owner(it, entry.name) } ?: ByteArray(0)
-        if (uname.size > MAX_OWNER_NAME) pax["uname"] = uname
-        if (gname.size > MAX_OWNER_NAME) pax["gname"] = gname
+        if (uname.size > MAX_OWNER_NAME || !isAscii(uname)) pax["uname"] = uname
+        if (gname.size > MAX_OWNER_NAME || !isAscii(gname)) pax["gname"] = gname
         val mtime = entry.lastModified ?: ArchiveTime(0)
         if (mtime.nanoseconds != 0 || mtime.epochSeconds !in 0..TarWriter.MAX_USTAR_SIZE) text("mtime", paxTime(mtime))
         entry.lastAccessed?.let { text("atime", paxTime(it)) }
@@ -332,3 +334,5 @@ internal object TarEntryWriter {
         repeat((512 - (out.size and 511)) and 511) { out.append(0) }
     }
 }
+
+private fun isAscii(bytes: ByteArray): Boolean = bytes.all { it >= 0 }

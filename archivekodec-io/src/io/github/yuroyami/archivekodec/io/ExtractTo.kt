@@ -225,12 +225,26 @@ private class Extraction(private val reader: ArchiveReader, private val tree: Sa
                 val name = path.last()
                 val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
                 for (n in 1..9999) {
-                    val candidate = path.dropLast(1) + (name.substring(0, dot) + " ($n)" + name.substring(dot))
+                    val candidate = path.dropLast(1) + renamed(name, dot, " ($n)")
                     tree.createFile(candidate, entry.name)?.let { return candidate to it }
                 }
                 throw ArchivePathException("no free name for '${path.joinToString("/")}'", entry.name)
             }
         }
+    }
+
+    /**
+     * [name] with [mark] before its extension at [dot], the stem shortened on a character
+     * boundary so the result stays within [PortableNames.MAX_COMPONENT_BYTES] UTF-8 bytes.
+     */
+    private fun renamed(name: String, dot: Int, mark: String): String {
+        val tail = mark + name.substring(dot)
+        val budget = PortableNames.MAX_COMPONENT_BYTES - tail.encodeToByteArray().size
+        var stem = name.substring(0, dot)
+        while (stem.isNotEmpty() && stem.encodeToByteArray().size > budget) {
+            stem = stem.substring(0, stem.length - if (stem.length >= 2 && stem[stem.length - 1].isLowSurrogate()) 2 else 1)
+        }
+        return stem + tail
     }
 
     private fun createLinks(limits: ArchiveLimits) {

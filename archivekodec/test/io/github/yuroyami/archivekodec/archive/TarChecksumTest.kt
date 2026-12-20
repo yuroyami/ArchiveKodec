@@ -170,9 +170,10 @@ class TarChecksumTest {
     @Test
     fun partialHeaderRecordsAreRejectedAtTheirStart() {
         for (length in listOf(1, 2, 147, 148, 511)) {
-            invalid(ByteArray(length), message = "truncated header")
+            // A partial record of zeros ends the archive, as GNU tar and Python read it (#235).
+            assertEquals(0, TarReader(ByteArrayRandomAccessSource(ByteArray(length))).entries().size)
             invalid(ByteArray(length) { 65 }, message = "truncated header")
-            invalid(header() + ByteArray(length), offset = 512, message = "truncated header")
+            invalid(header() + ByteArray(length - 1) + byteArrayOf(65), offset = 512, message = "truncated header")
         }
         val negativeSize = object : RandomAccessSource {
             override val size = -1L

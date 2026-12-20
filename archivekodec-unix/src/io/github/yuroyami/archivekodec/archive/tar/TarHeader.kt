@@ -79,15 +79,30 @@ internal fun numeric(b: ByteArray, off: Int, len: Int, headerOffset: Long): Long
         }
         return v
     }
+    // Leading spaces, then octal digits up to the first space or NUL, as GNU tar, libarchive and
+    // Python read it: digits after a terminator are not part of the value.
     var v = 0L
     var i = off
     val max = off + len
+    while (i < max && b[i].toInt() == ' '.code) i++
     while (i < max) {
         val c = b[i].toInt()
-        if (c == 0 || c == ' '.code) { i++; continue }
         if (c < '0'.code || c > '7'.code) break
         v = v * 8 + (c - '0'.code)
         i++
     }
     return v
 }
+
+/**
+ * How the readers treat a type flag that is not one they know: as a regular file with its data,
+ * as POSIX, GNU tar, libarchive and Python do. GNU's volume label and
+ * multi-volume records name no file: see [tarIsSkippedType].
+ */
+internal fun tarIsUnknownType(type: Char): Boolean = type !in TAR_KNOWN_TYPES
+
+private const val TAR_KNOWN_TYPES = "0\u00001234567xgLKSDVMN"
+
+/** GNU volume labels, multi-volume continuations and old long names: read past, never listed. */
+internal fun tarIsSkippedType(type: Char): Boolean = type == 'V' || type == 'M' || type == 'N'
+

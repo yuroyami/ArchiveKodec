@@ -23,6 +23,7 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 
 /**
  * Ends a decode pass early. It is an [ArchiveException], so a decoder or sink that declares only
@@ -84,18 +85,27 @@ internal class LayeredReader(
         val groups = HashMap<String, Int>() // cpio link group -> index of its payload so far
         val members = HashMap<String, MutableList<Int>>() // cpio link group -> its members
         val mismatches = HashMap<Int, ArchiveFormatException>() // cpio crc sums that failed
+        val lastByName = HashMap<String, Int>() // TAR: the last non-directory member of each name
+        var retained = 0L // TAR: names and targets kept, charged to maxDecoderMemory as TarReader does
         pass(Int.MAX_VALUE, mismatch = { index, error -> mismatches.getOrPut(index) { error } }) { index, entry, link ->
             when (format) {
-                ArchiveFormat.TAR -> when {
-                    entry.isSymbolicLink -> { entries += entry; sources += link }
-                    entry.isHardLink -> {
-                        // As TarReader lists it: the last earlier non-directory member of that name, with its size.
-                        val target = entry.linkTarget.orEmpty()
-                        val at = entries.indexOfLast { it.name == target && !it.isDirectory }
-                        entries += if (at < 0) entry else entry.copy { size = entries[at].size }
-                        sources += if (at < 0) target else sources[at] ?: at
+                ArchiveFormat.TAR -> {
+                    retained += 6L * entry.name.length + 6L * (entry.linkTarget?.length ?: 0)
+                    if (retained > limits.maxDecoderMemory) {
+                        throw DecompressionBombException("TAR: the listing's names exceed the decoder memory limit ${limits.maxDecoderMemory} B")
                     }
-                    else -> { entries += entry; sources += null }
+                    when {
+                        entry.isSymbolicLink -> { entries += entry; sources += link }
+                        entry.isHardLink -> {
+                            // As TarReader lists it: the last earlier non-directory member of that name, with its size.
+                            val target = entry.linkTarget.orEmpty()
+                            val at = lastByName[target] ?: -1
+                            entries += if (at < 0) entry else entry.copy { size = entries[at].size }
+                            sources += if (at < 0) target else sources[at] ?: at
+                        }
+                        else -> { entries += entry; sources += null }
+                    }
+                    if (!entry.isDirectory) lastByName[entry.name] = entries.size - 1
                 }
                 else -> {
                     entries += entry

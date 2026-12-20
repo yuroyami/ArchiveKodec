@@ -218,6 +218,7 @@ public object CpioWriter {
     public fun writeEntries(entries: List<EntrySpec>, dialect: Dialect = Dialect.NEWC, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
         val inodes = LongArray(entries.size) { it + 1L }
         val byName = HashMap<String, Int>()
+        val owners = IntArray(entries.size) { it } // the member whose data each entry shares
         for ((index, entry) in entries.withIndex()) {
             if (options.strict) {
                 val dropped = listOfNotNull(
@@ -235,18 +236,16 @@ public object CpioWriter {
                 val target = byName[entry.linkTarget!!.trimEnd('/')]
                     ?: throw ArchiveFormatException("cpio: hard link to '${entry.linkTarget}', which no earlier member names", entryName = entry.name)
                 inodes[index] = inodes[target]
+                owners[index] = owners[target]
             }
             byName[entry.name.trimEnd('/')] = index
         }
         val counts = HashMap<Long, Long>()
         for (inode in inodes) counts[inode] = (counts[inode] ?: 0) + 1
         val specs = entries.mapIndexed { index, entry ->
-            val target = if (entry.type == EntryType.HARD_LINK) entries[byName.getValue(entry.linkTarget!!.trimEnd('/')).let { at ->
-                // The member the link names, followed through earlier links.
-                var i = at
-                while (entries[i].type == EntryType.HARD_LINK) i = byName.getValue(entries[i].linkTarget!!.trimEnd('/'))
-                i
-            }] else entry
+            // The member the link names, followed through earlier links when it was listed: a later
+            // member of the same name changes neither, and a link cannot name itself.
+            val target = entries[owners[index]]
             val type = when (target.type) {
                 EntryType.FILE -> 0x8000
                 EntryType.DIRECTORY -> 0x4000

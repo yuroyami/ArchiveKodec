@@ -2,6 +2,23 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: TAR numeric fields ended at their first NUL or space only for the parsers of other
+  tools, so a size like `0000001\0000` hid the next member from ArchiveKodec alone. Unknown
+  type flags now list as regular files in every TAR reader, GNU volume labels are skipped, an
+  empty pax value deletes its keyword, a member with data and no name fails instead of
+  vanishing, and a partial record of zeros ends the archive. (#225, #226, #227, #235)
+- Fixed: a global pax path was copied into every later TAR member with no bound; the names
+  and metadata a TAR listing keeps are now charged to `maxDecoderMemory`. Hard links find their
+  target through a map instead of a scan. (#221, #229)
+- Fixed: `TarStreamReader` and `TarStreamSink` gave a symbolic link no data, while `TarReader`
+  reads its target; all three give the target now. The TAR writer adds pax records for names,
+  link targets and owners that are not ASCII, as GNU tar does. (#234, #230)
+- Fixed: ar long names are capped at 64 KiB and decoded once per table offset, and `ArReader`
+  caps its name table as `ArStreamReader` does. (#222)
+- Fixed: `CpioWriter` looped forever on a hard link to its own name. (#228)
+- Fixed: extraction matched its entries to the listing in quadratic time, a RENAME name could
+  pass the 255-byte component limit, and `SiblingVolumes` opened a volume name with a drive
+  letter or a Windows device name. (#243, #244, #245)
 - Fixed: a streamed WinZip AES read authenticated one read of the ciphertext and decrypted
   a second one, so a source that changed between the two released unauthenticated data. The
   bytes it decrypts are now authenticated again before the last piece is released. (#172)

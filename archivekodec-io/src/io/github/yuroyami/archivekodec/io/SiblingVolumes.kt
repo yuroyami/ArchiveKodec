@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.VolumeResolver
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.security.PortableNames
 
 /**
  * A [VolumeResolver] over the files next to [path], the volume a reader is opened on, named
@@ -91,7 +92,9 @@ public class SiblingVolumes(private val path: String) : VolumeResolver {
 
     @Throws(ArchiveException::class)
     override fun volumeNamed(name: String): RandomAccessSource? {
-        if (name.isEmpty() || name == "." || name == ".." || name.any { it == '/' || it == '\\' || it == '\u0000' }) return null
+        if (name.isEmpty() || name == "." || name == ".." || name.any { it == '/' || it == '\\' || it == '\u0000' || it == ':' }) return null
+        // A Windows device name, such as CON or NUL.cab, is no file in the folder either.
+        if (PortableNames.problem(name) != null) return null
         return open(folder + name)
     }
 

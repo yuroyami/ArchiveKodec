@@ -107,6 +107,16 @@ class ExtractToTest {
     }
 
     @Test
+    fun aRenamedNameStaysWithinTheComponentLimit() = withTree { files, _, out ->
+        val long = "a".repeat(252)
+        val archive = tar(EntrySpec.file(long, text("first")), EntrySpec.file(long, text("second")))
+        val result = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { collisions = NameCollision.RENAME }) }
+        val second = result.written.map { it.second }.last()
+        assertEquals("a".repeat(251) + " (1)", second)
+        assertContentEquals(text("second"), files.read("$out/$second"))
+    }
+
+    @Test
     fun linksAreSkippedUnlessAskedFor() = withTree { files, _, out ->
         val archive = tar(EntrySpec.file("a/c.txt", text("c")), EntrySpec.symbolicLink("a/b/l", "../../a/./c.txt"))
         val plain = ArchiveKodec.open(archive).use { it.extractTo(out) }
