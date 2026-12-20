@@ -44,8 +44,11 @@ import kotlin.jvm.JvmField
  * (16 KiB history) and `-pm2-` (8 KiB history), and `-lhd-` (a directory). `-lh3-` is listed
  * but refused on read. Every read checks the CRC-16.
  *
- * Names come from the header, its extended filename and path headers, with `\` and 0xFF
- * read as `/` and a leading `/` dropped; they are decoded with [nameDecoder] (valid UTF-8,
+ * Names come from the header, its extended filename and path headers, and a leading `/` is
+ * dropped. A `\` in a level 0 or 1 header's name, and 0xFF in an extended path header, read
+ * as `/`; a `\` in an extended filename or path header is kept, since it is the second byte of
+ * many Shift_JIS characters (PathGuard still treats it as a separator when extracting). Names are
+ * decoded with [nameDecoder] (valid UTF-8,
  * else CP437, by default; Japanese archives often hold Shift_JIS names, which need a decoder
  * of your own). UNLHA32's UTF-16 file and directory names (extended headers 0x44 and 0x45)
  * take the place of the others when present. Text after a NUL in a level 0 or 1 name (Amiga LHA) is the [ArchiveEntry.comment].
@@ -219,17 +222,28 @@ public class LhaReader(
      */
     private fun firstHeader(): Long {
         val window = source.readFully(0, minOf(source.size, SFX_SEARCH + COMMON).toInt())
-        for (p in 0..window.size - COMMON) {
-            if (window[p + 2] != '-'.code.toByte() || !looksLikeHeader(window.copyOfRange(p, p + COMMON))) continue
-            try {
-                Header(p.toLong()).read()
-                return p.toLong()
-            } catch (_: ArchiveException) {
-                // Not a header after all: keep looking.
+        // Every candidate parses its header, so the extended headers they walk are counted
+        // across the whole search: candidates sharing one long chain do not each pay for it.
+        scanning = true
+        scanSteps = 0
+        try {
+            for (p in 0..window.size - COMMON) {
+                if (window[p + 2] != '-'.code.toByte() || !looksLikeHeader(window.copyOfRange(p, p + COMMON))) continue
+                try {
+                    Header(p.toLong()).read()
+                    return p.toLong()
+                } catch (_: ArchiveException) {
+                    // Not a header after all: keep looking.
+                }
             }
+        } finally {
+            scanning = false
         }
         fail("no LHA header in the first $SFX_SEARCH bytes", 0)
     }
+
+    private var scanning = false
+    private var scanSteps = 0L
 
     private inner class Header(val start: Long) {
         var raw = ByteArray(0)
@@ -321,16 +335,23 @@ public class LhaReader(
                 return
             }
             osType = raw[24 + nameLength].toInt() and 0xFF
-            // Level 1: extended headers follow, counted in the compressed length.
+            // Level 1: extended headers follow, counted in the compressed length. Their sizes
+            // chain through each one's last two bytes: walk the chain first and read it in one
+            // piece, as growing the header once per extended header copies it quadratically.
             val extStart = raw.size - 2
-            while (true) {
-                val next = u16(raw, raw.size - 2)
-                if (next == 0) break
-                if (next < 3) fail("extended header of $next B is too short", start + raw.size)
+            var total = 0L
+            var next = u16(raw, raw.size - 2)
+            while (next != 0) {
+                if (next < 3) fail("extended header of $next B is too short", start + raw.size + total)
                 if (compressedLength < next) fail("extended headers exceed the compressed length", start)
+                if (scanning && ++scanSteps > SFX_SCAN_STEPS) fail("the search for a first header reads too many extended headers", start)
                 compressedLength -= next
-                extend(next.toLong())
+                total += next
+                if (raw.size + total > MAX_HEADER) fail("header is too large", start)
+                if (start + raw.size + total > source.size) fail("header is truncated", start)
+                next = u16(source.readFully(start + raw.size + total - 2, 2), 0)
             }
+            extend(total)
             extendedHeaders(extStart, 2)
         }
 
@@ -389,6 +410,8 @@ public class LhaReader(
         private fun extended(type: Int, at: Int, length: Int) {
             when (type) {
                 0x00 -> if (length >= 2) { commonCrc = u16(raw, at); commonCrcAt = at }
+                // Only 0xFF separates directories here: 0x5C, a backslash in ASCII, is the second
+                // byte of many Shift_JIS characters, which level 2 names often hold.
                 0x01 -> filename = raw.copyOfRange(at, at + length).also { for (i in it.indices) if (it[i] == '/'.code.toByte()) it[i] = '_'.code.toByte() }
                 0x02 -> path = raw.copyOfRange(at, at + length).also { for (i in it.indices) if (it[i] == 0xFF.toByte()) it[i] = '/'.code.toByte() }
                 0x44 -> unicodeFilename = utf16(at, length).replace('/', '_')
@@ -512,6 +535,8 @@ public class LhaReader(
         private const val MAX_HEADER = 1L shl 20
         /** How far into a self-extracting archive its first header is looked for. */
         private const val SFX_SEARCH = 1L shl 20
+        /** Extended headers the search for a self-extractor's first header may walk in all. */
+        private const val SFX_SCAN_STEPS = 1L shl 20
 
         private fun looksLikeHeader(h: ByteArray): Boolean {
             if (h.size < COMMON) return false

@@ -118,8 +118,12 @@ public class HuffCdic @Throws(ArchiveFormatException::class) @JvmOverloads publi
         require(offset >= 0 && length >= 0 && offset <= record.size && length <= record.size - offset) {
             "invalid HUFF/CDIC slice: offset $offset, length $length, size ${record.size}"
         }
+        inFlight = 0
         return unpack(record, offset, length, 0)
     }
+
+    /** Bytes held by the builders of nested phrases still being decoded. */
+    private var inFlight = 0L
 
     private fun unpack(data: ByteArray, offset: Int, size: Int, depth: Int): ByteArray {
         if (depth > MAX_DEPTH) throw ArchiveFormatException("huffcdic: phrases nest more than $MAX_DEPTH deep", offset.toLong())
@@ -181,8 +185,17 @@ public class HuffCdic @Throws(ArchiveFormatException::class) @JvmOverloads publi
             limits.checkOutputSize(needed)
             limits.checkRatio(size.toLong(), needed)
             if (needed > Int.MAX_VALUE - 8L) throw DecompressionBombException("huffcdic: output exceeds the ByteArray maximum")
+            if (depth > 0) {
+                // A nested phrase's output is held while the phrases around it decode: it counts
+                // with the kept phrases, or 32 frames could each hold up to the ratio limit.
+                inFlight += phrase.size
+                if (inFlight + keptBytes > limits.maxDecoderMemory) {
+                    throw DecompressionBombException("huffcdic: phrases being decoded exceed the decoder memory limit ${limits.maxDecoderMemory} B")
+                }
+            }
             out.append(phrase)
         }
+        if (depth > 0) inFlight -= out.size
         return out.toByteArray()
     }
 

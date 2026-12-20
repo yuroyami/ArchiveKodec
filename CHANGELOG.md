@@ -2,6 +2,8 @@
 
 ## 0.2.1 - unreleased
 
+- HUFF/CDIC counts the output of nested phrases still being decoded against `maxDecoderMemory`, not only finished ones. The `.Z` encoder's dictionary is an open-addressed `IntArray` table instead of a boxed `HashMap`. (#263, #271)
+- LHA reads a level 1 header's extended headers in one piece after walking their chain, instead of copying the header once per extended header, and bounds the extended headers the self-extractor search walks in all. The LhaReader KDoc now says which name fields read `\` as `/`. (#267, #270)
 - RAR5 refuses variable-length numbers of 2^63 or more, which read as negative sizes and could hang a listing on a 42-byte file or escape as a non-archive exception. (#262)
 - RAR 2.9 bounds all of a member's filter programs together by one program's budget plus 1024 instructions per declared byte, and fails cleanly when the filters are reset while a filter block decodes. Reading a solid RAR member applies the caller's ratio and output limits to the predecessors it decodes. A member's split parts count against `maxSegments`. Hard links and compressed reads find their item through maps built once, not a scan per read. (#264, #265, #266, #268, #269)
 - SquashFS listings read an out-of-line xattr value that several names share once, cap one id's names at Linux's 64 KiB, and charge kept link targets and attributes to `maxDecoderMemory`. HFS+ listings share resolved forks and link targets between hard links, refuse a file listed twice, charge kept targets, and catch a looping leaf chain by the nodes it visits rather than the header's node count. DMG listings charge the chunks they decode to probe partitions for HFS+ to `maxUncompressedBytes`, past one chunk. (#247, #248, #249, #251, #252)

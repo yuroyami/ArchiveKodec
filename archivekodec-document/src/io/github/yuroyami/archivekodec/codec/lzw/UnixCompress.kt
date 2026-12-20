@@ -23,6 +23,8 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     private const val INIT_BITS = 9
     private const val BLOCK_MODE = 0x80
     private const val CHECK_GAP = 10_000
+    private const val SLOT_BITS = 17
+    private const val SLOTS = 1 shl SLOT_BITS
 
     public fun isCompress(bytes: ByteArray): Boolean = bytes.size >= 3 && bytes[0] == 0x1F.toByte() && bytes[1] == 0x9D.toByte()
 
@@ -178,8 +180,19 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
      */
     public class Encoder(private val maxBits: Int, public val out: ByteArrayBuilder) {
         private val maxMaxCode = 1 shl maxBits
-        // (prefix code shl 8 or next byte) to code, one table for every width.
-        private val table = HashMap<Int, Int>()
+        // (prefix code shl 8 or next byte) to code, one table for every width: open addressing
+        // over primitive arrays, at most 64 Ki entries in 128 Ki slots, so nothing is boxed.
+        private val keys = IntArray(SLOTS).also { it.fill(-1) }
+        private val values = IntArray(SLOTS)
+
+        private fun slotOf(key: Int): Int {
+            var slot = (key * -0x61c88647) ushr (32 - SLOT_BITS)
+            while (true) {
+                val k = keys[slot]
+                if (k == -1 || k == key) return slot
+                slot = (slot + 1) and (SLOTS - 1)
+            }
+        }
         private var bits = INIT_BITS
         private var maxCode = limitFor(bits)
         private var freeEnt = FIRST
@@ -238,15 +251,16 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                 val c = data[index++].toInt() and 0xFF
                 inCount++
                 val key = (ent shl 8) or c
-                val found = table[key]
-                if (found != null) {
-                    ent = found
+                val slot = slotOf(key)
+                if (keys[slot] == key) {
+                    ent = values[slot]
                     continue
                 }
                 output(ent)
                 ent = c
                 if (freeEnt < maxMaxCode) {
-                    table[key] = freeEnt++
+                    keys[slot] = key
+                    values[slot] = freeEnt++
                 } else if (inCount >= checkpoint) {
                     // ncompress's cl_block: clear the table once the ratio stops improving.
                     checkpoint = inCount + CHECK_GAP
@@ -255,7 +269,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                         ratio = current
                     } else {
                         ratio = 0
-                        table.clear()
+                        keys.fill(-1)
                         freeEnt = FIRST
                         clearFlag = true
                         output(CLEAR)
