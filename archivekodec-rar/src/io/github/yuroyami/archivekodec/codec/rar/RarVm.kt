@@ -186,6 +186,12 @@ internal class RarVm {
         }
     }
 
+    /**
+     * Instructions left for the member being decoded, across all its filter runs: one program is
+     * bounded by its own budget, and this bounds how often a member may run one.
+     */
+    var memberBudget = Long.MAX_VALUE
+
     /** Run [program] from its first instruction; false when it jumps outside itself. */
     fun execute(program: RarProgram, budget: Long = INSTRUCTION_BUDGET): Boolean {
         val ops = program.opcodes
@@ -196,6 +202,7 @@ internal class RarVm {
         fun unsignedLess(a: Int, b: Int) = Integer2.compareUnsigned(a, b) < 0
         while (true) {
             if (++steps > budget) throw ArchiveFormatException("RAR: a filter program runs longer than $budget instructions")
+            if (--memberBudget < 0) throw ArchiveFormatException("RAR: the member's filter programs run longer than its size allows")
             if (index < 0 || index >= ops.size) return false
             val op = ops[index]
             // movzx and movsx read a byte and write a word; byte mode reads and writes bytes.

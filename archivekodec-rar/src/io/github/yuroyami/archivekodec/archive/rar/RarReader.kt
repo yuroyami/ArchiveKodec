@@ -131,7 +131,13 @@ public class RarReader(
         val blake: ByteArray? = null,
     )
 
-    private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
+    private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>) {
+        /** Each item's index, and the first member of each name that is not a link: built once, not searched per read. */
+        val slots: Map<Item, Int> by lazy { HashMap<Item, Int>(items.size * 2).also { m -> items.forEachIndexed { i, item -> m[item] = i } } }
+        val byName: Map<String, Int> by lazy {
+            HashMap<String, Int>().also { m -> for (i in entries.indices) if (items[i].linkTo == null) m.getOrPut(entries[i].name) { i } }
+        }
+    }
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
@@ -179,7 +185,7 @@ public class RarReader(
                     requireByteArraySize(item.size, item.dataOffset)
                     val data = ByteArray(item.size.toInt())
                     var at = 0
-                    stream(directory.items, item, limits) { bytes, offset, length ->
+                    stream(directory, item, limits) { bytes, offset, length ->
                         bytes.copyInto(data, at, offset, offset + length)
                         at += length
                     }
@@ -208,7 +214,7 @@ public class RarReader(
         return withEntryContext(listed.name, listed.dataOffset) {
             limits.checkOutputSize(item.size)
             limits.checkRatio(maxOf(item.packed, 1L), item.size)
-            stream(directory.items, item, limits, sink)
+            stream(directory, item, limits, sink)
             item.size
         }
     }
@@ -218,7 +224,7 @@ public class RarReader(
         limits.checkOutputSize(listed.size)
         val item = directory.items[listed.slotIn(this)]
         if (item.linkTo == null) return item
-        val index = directory.entries.indices.firstOrNull { directory.entries[it].name == item.linkTo && directory.items[it].linkTo == null } ?: -1
+        val index = directory.byName[item.linkTo] ?: -1
         if (index < 0) throw ArchiveFormatException("RAR: link target '${item.linkTo}' is not in the archive", listed.dataOffset, listed.name)
         // A link produces its target's data, so the limits apply to the target's size.
         limits.checkOutputSize(directory.items[index].size)
@@ -226,7 +232,7 @@ public class RarReader(
     }
 
     /** Write [item]'s bytes to [sink], checking its CRC-32: stored data as it is, compressed data decoded. */
-    private fun stream(items: List<Item>, item: Item, limits: ArchiveLimits, sink: ByteSink) {
+    private fun stream(directory: Directory, item: Item, limits: ArchiveLimits, sink: ByteSink) {
         val crc = Crc32()
         val blake = if (item.blake != null) Blake2sp() else null
         val checked = ByteSink { bytes, offset, length ->
@@ -241,7 +247,7 @@ public class RarReader(
         val wrongPassword = cipher != null && (!cipher.rar5 || cipher.check == null || !Rar5Crypto.checkIsIntact(cipher.check))
         try {
             if (item.compression >= 0) {
-                unpack(items, items.indexOf(item), limits, checked)
+                unpack(directory.items, directory.slots.getValue(item), limits, checked)
             } else {
                 var left = item.size
                 val pieces = pieces(item)
@@ -491,9 +497,15 @@ public class RarReader(
         // failure part way leaves it out of step with the stream, so it is dropped.
         unpackerLast = first - 1
         try {
+            // Predecessors in a solid stream are decoded without a sink: the caller's limits
+            // bound them too, each by its ratio and all of this call's decoding by its output.
+            var decoded = 0L
             for (j in first..index) {
                 val item = items[j]
                 if (item.compression < 0) continue
+                decoded += item.size
+                limits.checkOutputSize(decoded)
+                if (j != index) limits.checkRatio(maxOf(item.packed, 1L), item.size)
                 // An empty RAR4 member has no data and leaves the stream untouched, as RAR writes it.
                 if (item.version != 0 && item.size == 0L) {
                     unpackerLast = j
@@ -538,6 +550,12 @@ public class RarReader(
             if (part.splitBefore && pending.isEmpty()) {
                 add(part.entry, refused(part.item, "the member begins in an earlier volume; open the first volume"))
                 return
+            }
+            // A member's parts are the volumes it spans: bounded as maxSegments bounds one entry's pieces.
+            if (part.splitAfter || pending.isNotEmpty()) {
+                if (pending.size + 1 > limits.maxSegments) {
+                    throw DecompressionBombException("RAR: a member spans more than ${limits.maxSegments} parts", part.item.dataOffset, part.entry.name, null)
+                }
             }
             if (part.splitAfter) {
                 pending.add(part)
@@ -818,7 +836,12 @@ public class RarReader(
                 val b = h[p++].toInt() and 0xFF
                 if (shift > 63) fail("variable-length number is too long")
                 value = value or ((b and 0x7F).toLong() shl shift)
-                if (b and 0x80 == 0) return value
+                if (b and 0x80 == 0) {
+                    // Every field is a size, count, offset or flag set: one at 2^63 or above, read
+                    // as negative, would pass the "x > limit" checks and walk the parser backwards.
+                    if (value < 0 || (shift == 63 && b > 1)) fail("variable-length number is 2^63 or more")
+                    return value
+                }
                 shift += 7
             }
         }

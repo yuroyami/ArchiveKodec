@@ -148,6 +148,11 @@ internal class Rar29Unpacker(
     private var ppmEscape = 2
 
     private val vm by lazy { RarVm() }
+    private var memberBudget = 0L
+
+    private fun vmBudget(size: Long) {
+        memberBudget = MEMBER_VM_BASE + minOf(size, Long.MAX_VALUE / (4 * MEMBER_VM_PER_BYTE)) * MEMBER_VM_PER_BYTE
+    }
     private val programs = ArrayList<RarProgram>()
     private val filters = ArrayDeque<RarFilter>()
     private var filterStart = Long.MAX_VALUE
@@ -197,6 +202,9 @@ internal class Rar29Unpacker(
         this.size = size
         produced = 0
         this.sink = sink
+        // Filter programs may run many times in one member: all of them together get one
+        // program's budget plus a share per byte the member declares.
+        vmBudget(size)
         try {
             unpack()
         } finally {
@@ -260,15 +268,18 @@ internal class Rar29Unpacker(
     private fun runFilters(fileStart: Long) {
         // The filter stays queued while its block decodes, as in XADMaster, so a filter defined
         // meanwhile does not move the start marker.
-        val first = filters.first()
+        val first = filters.firstOrNull() ?: fail("no filter is queued at its start")
         val start = filterStart
         val length = first.length
         val stop = start + length
         filterStart = Long.MAX_VALUE
         if (expand(stop) != stop) fail("filter block runs past the data")
+        // A filter definition that resets the filters while this block decodes leaves the queue
+        // without the filter that is running.
+        if (filters.firstOrNull() !== first) fail("the filters are reset while a filter block decodes")
         filters.removeFirst()
         copyWindow(start, length)
-        first.run(vm, start - fileStart)
+        runFilter(first, start - fileStart)
         var address = first.filteredAddress
         var filtered = first.filteredLength
         // Further filters over exactly the same block run on the previous one's output.
@@ -276,7 +287,7 @@ internal class Rar29Unpacker(
             val next = filters.first()
             if (next.start != start || next.length != filtered) break
             vm.memory.copyInto(vm.memory, 0, address, address + filtered)
-            next.run(vm, start - fileStart)
+            runFilter(next, start - fileStart)
             address = next.filteredAddress
             filtered = next.filteredLength
             filters.removeFirst()
@@ -287,6 +298,15 @@ internal class Rar29Unpacker(
         }
         emit(vm.memory, address, filtered)
         flushed = stop
+    }
+
+    private fun runFilter(filter: RarFilter, position: Long) {
+        vm.memberBudget = memberBudget
+        try {
+            filter.run(vm, position)
+        } finally {
+            memberBudget = vm.memberBudget
+        }
     }
 
     private fun copyWindow(start: Long, length: Int) {
@@ -574,6 +594,9 @@ internal class Rar29Unpacker(
         const val TABLE_SIZE = MAIN_SYMBOLS + OFFSET_SYMBOLS + LOW_OFFSET_SYMBOLS + LENGTH_SYMBOLS
         const val MAX_PROGRAMS = 1024
         const val MAX_FILTERS = 8192
+        /** VM instructions one member's filters may run in all: one program's budget, then per declared byte. */
+        const val MEMBER_VM_BASE = 50_000_000L
+        const val MEMBER_VM_PER_BYTE = 1024L
 
         val LENGTH_BASES = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224)
         val LENGTH_BITS = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5)

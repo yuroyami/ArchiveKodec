@@ -570,6 +570,35 @@ class RarReaderTest {
         }
     }
 
+    @Test
+    fun rar5NumbersOfTwoToTheSixtyThreeOrMoreAreRefused() {
+        fun vint(value: Long): ByteArray {
+            val out = ArrayList<Byte>()
+            var v = value
+            while (true) {
+                val b = (v and 0x7F).toInt()
+                v = v ushr 7
+                if (v == 0L) { out.add(b.toByte()); return out.toByteArray() }
+                out.add((b or 0x80).toByte())
+            }
+        }
+        fun block(body: ByteArray): ByteArray {
+            val sized = vint(body.size.toLong()) + body
+            val crc = Crc32.of(sized)
+            return ByteArray(4) { (crc ushr (8 * it)).toByte() } + sized
+        }
+        fun archive(size: Long, nameLength: Long, extra: ByteArray?): ByteArray {
+            val fields = vint(0) + vint(size) + vint(0) + vint(0) + vint(1) + vint(nameLength) + "x".encodeToByteArray()
+            val file = if (extra == null) vint(2) + vint(0) + fields else vint(2) + vint(1) + vint(extra.size.toLong()) + fields + extra
+            return byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00) + block(file) + block(vint(5) + vint(0) + vint(0))
+        }
+        // The well-formed archive lists; each negative size fails as an ArchiveException, not a hang or a crash.
+        assertEquals(1, RarReader(ByteArrayRandomAccessSource(archive(0, 1, vint(1) + vint(99)))).use { it.entries().size })
+        for (bad in listOf(archive(0, 1, vint(-10) + vint(2)), archive(0, 1, vint(-3) + vint(2)), archive(0, -1, null), archive(-1, 1, null))) {
+            assertFailsWith<ArchiveException> { RarReader(ByteArrayRandomAccessSource(bad)).use { r -> r.entries().forEach { r.read(it) } } }
+        }
+    }
+
     /** A RAR5 archive of one compressed file header with no data area, claiming [size] bytes. */
     private fun rar5WithoutData(size: Long): ByteArray {
         fun vint(value: Long): ByteArray {
