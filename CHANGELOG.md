@@ -50,6 +50,8 @@
   not fold them, and `fsck.hfsplus` found the catalog's keys out of order. The fold is now a
   fixed table of 654 characters in 102 runs: Unicode 15.0's simple lowercase mappings without
   the characters HFS+ leaves unfolded, recorded in reference/REFERENCES.md and NOTICE.
+- Build: CI's JVM, Node, Wasm, Linux, Android and Java consumer job may run for 180 minutes, as
+  the Apple jobs may. It takes 85 to 100 minutes and ran out of its 120 on one runner.
 - Docs: the documentation site builds again in strict mode. `docs/speed.md` linked to
   `design/stage-5-speed.md` by a relative path outside the site; it and `benchmarks/native.py`,
   which writes it, now link to the file on GitHub, and the page is in the site's navigation under
