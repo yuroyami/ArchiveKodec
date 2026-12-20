@@ -17,6 +17,7 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.jvm.JvmField
 
@@ -71,8 +72,22 @@ public class DmgReader(
 
     private fun parse(): Listing {
         val image = UdifImage(ownedSource.source, limits)
+        // Probing a partition decodes the whole chunk holding its volume header, and partitions
+        // may share one packed stream: what the probes expand counts against maxUncompressedBytes,
+        // past the one chunk any listing may need.
+        var probed = 0L
         val main = image.partitions
-            .filter { it.size >= 1536 && HfsVolume.detect(image.open(it)) }
+            .filter { partition ->
+                if (partition.size < 1536) return@filter false
+                val chunk = partition.chunks.firstOrNull { 2 >= it.sector && 2 < it.sector + it.sectors }
+                if (chunk != null && chunk.type != UdifImage.TYPE_ZERO && chunk.type != UdifImage.TYPE_IGNORE) {
+                    probed += chunk.sectors * 512
+                    if (probed > limits.maxUncompressedBytes + UdifImage.MAX_CHUNK) {
+                        throw DecompressionBombException("DMG: probing the partitions expands more than ${limits.maxUncompressedBytes} B", chunk.offset, null, null)
+                    }
+                }
+                HfsVolume.detect(image.open(partition))
+            }
             .maxByOrNull { it.size }
         if (main != null) {
             val volume = HfsVolume(image.open(main), limits)

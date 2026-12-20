@@ -17,6 +17,8 @@ import io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
 import io.github.yuroyami.archivekodec.codec.lzma.XzFilter
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -194,6 +196,16 @@ class SquashfsWriterTest {
             assertFailsWith<IllegalArgumentException>("$compression $bad") {
                 SquashfsWriter.writeEntries(small, SquashfsWriter.Settings { this.compression = compression; compressorOptions = bad })
             }
+        }
+    }
+
+    @Test
+    fun keptLinkTargetsAndAttributesCountAgainstTheDecoderMemory() {
+        val links = (0 until 100).map { EntrySpec.symbolicLink("l$it", "t".repeat(4000)) { xattrs = mapOf("user.v" to ByteArray(2000)) } }
+        val image = SquashfsWriter.writeEntries(links)
+        assertEquals(100, read(image).size)
+        assertFailsWith<DecompressionBombException> {
+            SquashfsReader(ByteArrayRandomAccessSource(image), ArchiveLimits { maxDecoderMemory = 500_000 }).use { it.entries() }
         }
     }
 

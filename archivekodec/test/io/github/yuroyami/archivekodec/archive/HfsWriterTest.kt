@@ -140,6 +140,9 @@ class HfsWriterTest {
         // Composed and decomposed forms are one name on both.
         val forms = listOf(EntrySpec.file("\u00e9", byteArrayOf(1)), EntrySpec.file("e\u0301", byteArrayOf(2)))
         assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(forms, HfsWriter.Options { caseSensitive = true }) }
+        // HFS+ keeps the OHM, KELVIN and ANGSTROM signs apart from the letters they resemble.
+        val signs = listOf("k" to "\u212A", "\u03C9" to "\u2126", "\u00E5" to "\u212B").flatMap { (a, b) -> listOf(EntrySpec.file("x$a", byteArrayOf(1)), EntrySpec.file("x$b", byteArrayOf(2))) }
+        assertEquals(6, read(HfsWriter.writeEntries(signs)).size)
         // Ignorable characters are folded away on HFS+.
         assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec.file("ab", byteArrayOf()), EntrySpec.file("a\u200Db", byteArrayOf()))) }
         // Many names: catalog B-trees of several levels.

@@ -225,7 +225,7 @@ internal class UdifImage(private val source: RandomAccessSource, private val lim
         private const val MISH = 204
         private const val CHUNK = 40
         private const val MAX_PLIST = 64L shl 20
-        private const val MAX_CHUNK = 64L shl 20
+        internal const val MAX_CHUNK = 64L shl 20
 
         const val TYPE_ZERO = 0L
         const val TYPE_RAW = 1L

@@ -47,7 +47,8 @@ internal object HfsNames {
      * rather than `lowercaseChar()`, whose answers grow with the runtime's Unicode version (JDK 25's
      * Unicode 16 cases U+A7CB, which HFS+ does not fold) and differ between platforms. It is the
      * simple lowercase mappings of Unicode 15.0's `UnicodeData.txt` (Unicode License), without the
-     * characters `fsck.hfsplus -n` 540.1, used as an oracle, found HFS+ leaves unfolded.
+     * characters `fsck.hfsplus -n` 540.1, used as an oracle, found HFS+ leaves unfolded: among
+     * them the OHM, KELVIN and ANGSTROM signs (U+2126, U+212A, U+212B), which HFS+ keeps as they are.
      */
     private const val FOLDS: String =
         "\u0041\u001a\u0001\u0020\u00c0\u0017\u0001\u0020\u00d8\u0007\u0001\u0020\u0100\u0018\u0002\u0001" +
@@ -74,7 +75,7 @@ internal object HfsNames {
         "\u1fb8\u0002\u0001\ufff8\u1fba\u0002\u0001\uffb6\u1fbc\u0001\u0001\ufff7\u1fc8\u0004\u0001\uffaa" +
         "\u1fcc\u0001\u0001\ufff7\u1fd8\u0002\u0001\ufff8\u1fda\u0002\u0001\uff9c\u1fe8\u0002\u0001\ufff8" +
         "\u1fea\u0002\u0001\uff90\u1fec\u0001\u0001\ufff9\u1ff8\u0002\u0001\uff80\u1ffa\u0002\u0001\uff82" +
-        "\u1ffc\u0001\u0001\ufff7\u2126\u0001\u0001\ue2a3\u212a\u0001\u0001\udf41\u212b\u0001\u0001\udfba" +
+        "\u1ffc\u0001\u0001\ufff7" +
         "\u2160\u0010\u0001\u0010\uff21\u001a\u0001\u0020"
 
     /** [name] decomposed, as HFS+ stores names. Combining marks keep their order. */

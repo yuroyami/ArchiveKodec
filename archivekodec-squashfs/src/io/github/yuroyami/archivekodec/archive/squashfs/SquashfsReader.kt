@@ -30,6 +30,7 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
@@ -385,7 +386,7 @@ public class SquashfsReader(
         val found = try {
             readXattrs(index)
         } catch (error: ArchiveException) {
-            if (error.isSourceFailure()) throw error
+            if (error.isSourceFailure() || error is DecompressionBombException) throw error
             emptyMap()
         }
         if (xattrCache.size >= MAX_CACHED_BLOCKS) xattrCache.clear()
@@ -408,6 +409,11 @@ public class SquashfsReader(
         if (count > MAX_XATTRS) return emptyMap()
         val stream = MetadataStream(values + (ref ushr 16), (ref and 0xFFFF).toInt())
         val out = LinkedHashMap<String, ByteArray>()
+        // Out-of-line values that several names share are read once; names are capped as Linux
+        // caps a listing (XATTR_LIST_MAX), and the bytes one id holds count against the limit.
+        val shared = HashMap<Long, ByteArray>()
+        var names = 0L
+        var held = 0L
         repeat(count.toInt()) {
             val key = stream.bytes(4)
             val type = readU16Le(key, 0)
@@ -417,14 +423,22 @@ public class SquashfsReader(
                 // The value lives elsewhere in the table: a reference to its size and bytes.
                 if (size != 8L) return emptyMap()
                 val where = readI64(stream.bytes(8), 0)
-                val elsewhere = MetadataStream(values + (where ushr 16), (where and 0xFFFF).toInt())
-                val length = readU32Le(elsewhere.bytes(4), 0)
-                if (length > MAX_XATTR_VALUE) return emptyMap()
-                elsewhere.bytes(length.toInt())
+                shared[where] ?: run {
+                    val elsewhere = MetadataStream(values + (where ushr 16), (where and 0xFFFF).toInt())
+                    val length = readU32Le(elsewhere.bytes(4), 0)
+                    if (length > MAX_XATTR_VALUE) return emptyMap()
+                    held += length
+                    checkHeld(held)
+                    elsewhere.bytes(length.toInt()).also { shared[where] = it }
+                }
             } else {
                 if (size > MAX_XATTR_VALUE) return emptyMap()
+                held += size
+                checkHeld(held)
                 stream.bytes(size.toInt())
             }
+            names += name.size + 1
+            if (names > XATTR_LIST_MAX) return emptyMap()
             val prefix = when (type and 0xFF) {
                 0 -> "user."
                 1 -> "trusted."
@@ -436,6 +450,12 @@ public class SquashfsReader(
         return out
     }
 
+    private fun checkHeld(bytes: Long) {
+        if (bytes > limits.maxDecoderMemory) {
+            throw DecompressionBombException("SquashFS: one xattr id holds more than the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+    }
+
     /** A failed or closed source, as opposed to malformed data: never read as an absent value. */
     private fun ArchiveException.isSourceFailure(): Boolean = this is ArchiveIOException || this is ArchiveClosedException
 
@@ -443,6 +463,9 @@ public class SquashfsReader(
 
     private inner class Walker(private val entries: MutableList<ArchiveEntry>, private val items: MutableList<Item>) {
         private val visited = HashSet<Long>()
+
+        /** Link targets and attributes the listing keeps, each entry its own copy, charged to maxDecoderMemory. */
+        private var retained = 0L
 
         /** A directory listing being read: what is left of it, and of its current header. */
         private inner class Listing(val inode: Inode, val prefix: String, val depth: Int) {
@@ -518,7 +541,13 @@ public class SquashfsReader(
                 compressedSize = size
                 codec = if (inode.type == FILE) CODECS[compression] else CodecId.STORE
                 linkTarget = inode.target?.decodeToString()
-                xattrs = xattrs(inode.xattr)
+                xattrs = xattrs(inode.xattr).also { kept ->
+                    // A target is kept as bytes and as text; an entry copies each attribute value.
+                    retained += 3L * (inode.target?.size ?: 0) + kept.entries.sumOf { it.value.size + 2L * it.key.length }
+                    if (retained > this@SquashfsReader.limits.maxDecoderMemory) {
+                        throw DecompressionBombException("SquashFS: the listing's link targets and attributes exceed the decoder memory limit ${this@SquashfsReader.limits.maxDecoderMemory} B")
+                    }
+                }
             }.let { if (inode.type == FILE) it.locatedAt(inode.blocksStart) else it })
             items.add(Item(inode.blocksStart, inode.fragment, inode.fragmentOffset, inode.blockList, inode.blockListOffset, inode.target))
             if (isDirectory) enter(inode, "$path/", depth + 1)
@@ -648,6 +677,8 @@ public class SquashfsReader(
         private const val XATTR_IDS_PER_BLOCK = 512
         private const val XATTR_OUT_OF_LINE = 0x100
         private const val MAX_XATTRS = 65_536L
+        /** Linux's XATTR_LIST_MAX: the most name bytes one inode lists. */
+        private const val XATTR_LIST_MAX = 65_536L
         private const val MAX_XATTR_VALUE = 65_536L
         private const val BLOCK_SIZE_MASK = 0x00FFFFFFL
         private const val BLOCK_UNCOMPRESSED = 0x01000000L

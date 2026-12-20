@@ -149,6 +149,12 @@ internal class HfsVolume(private val source: RandomAccessSource, private val lim
 
         val list = ArrayList<ArchiveEntry>()
         val readers = ArrayList<HfsItem>()
+        // Hard links to one iNode share its resolved forks and link target; a CNID listed twice
+        // is refused. Kept link targets count against maxDecoderMemory.
+        val forksById = HashMap<Long, Pair<HfsFork, HfsFork>>()
+        val targetsById = HashMap<Long, ByteArray>()
+        val listedIds = HashSet<Long>()
+        var targetBytes = 0L
         // Depth first from the root folder, each folder before its contents.
         val stack = ArrayList<Pair<Long, String>>()
         stack += ROOT_ID to ""
@@ -182,16 +188,19 @@ internal class HfsVolume(private val source: RandomAccessSource, private val lim
                     continue
                 }
                 val id = u32(file, 8)
+                if (file === record && !listedIds.add(id)) fail("catalog lists file $id twice")
                 val attrs = attributeMap[id]
                 val mode = u16(file, 42)
-                val data = fork(file, 88, id, 0, true)
-                val resource = fork(file, 168, id, 0xFF, true)
+                val (data, resource) = forksById.getOrPut(id) { fork(file, 88, id, 0, true) to fork(file, 168, id, 0xFF, true) }
                 val compressed = (file[41].toInt() and UF_COMPRESSED) != 0
                 val decmpfs = if (compressed) attrs?.firstOrNull { it.first == DECMPFS }?.second else null
                 when {
                     mode and 0xF000 == 0xA000 || (fileType == SLNK && creator == RHAP) -> {
                         if (data.size > MAX_LINK) fail("symbolic link '$path' has a target of ${data.size} bytes")
-                        val target = ByteArray(data.size.toInt()).also { readFork(data, 0, it) }
+                        val target = targetsById.getOrPut(id) { ByteArray(data.size.toInt()).also { readFork(data, 0, it) } }
+                        // Kept as bytes and as text, per name.
+                        targetBytes += 3L * target.size
+                        if (targetBytes > limits.maxDecoderMemory) throw DecompressionBombException("DMG: HFS+ link targets exceed maxDecoderMemory", null, null, null)
                         list += entry(path, target.size.toLong(), file, false, target.decodeToString(), attrs)
                         readers += HfsItem(null, target)
                     }
@@ -462,11 +471,13 @@ internal class HfsVolume(private val source: RandomAccessSource, private val lim
         val totalNodes = u32(first, 36)
         if (totalNodes * nodeSize > fork.size) fail("$what B-tree has $totalNodes nodes in ${fork.size} bytes")
         var next = u32(first, 24)
-        var seen = 0L
+        // totalNodes comes from the header and is checked only against the fork's declared
+        // size: a chain that loops is caught by the nodes it has visited instead.
+        val seen = HashSet<Long>()
         val node = ByteArray(nodeSize)
         while (next != 0L) {
             if (next >= totalNodes) fail("$what B-tree links to node $next of $totalNodes")
-            if (++seen > totalNodes) fail("$what B-tree leaf chain loops")
+            if (!seen.add(next)) fail("$what B-tree leaf chain loops")
             readFork(fork, next * nodeSize, node)
             if (node[8].toInt() != -1) fail("$what B-tree node $next is not a leaf")
             val records = u16(node, 10)

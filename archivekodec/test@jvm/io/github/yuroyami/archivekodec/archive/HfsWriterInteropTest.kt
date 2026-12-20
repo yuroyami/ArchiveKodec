@@ -101,7 +101,10 @@ class HfsWriterInteropTest {
             // Every character that is its own decomposition, each in a name of its own; the hex
             // suffix keeps names whose characters fold together apart, and orders them by fold.
             val names = (1..0xFFFD).map { it.toChar() }.filter { c ->
-                !c.isSurrogate() && c != '/' && c != ':' && java.text.Normalizer.normalize("$c", java.text.Normalizer.Form.NFD) == "$c"
+                // HFS+ keeps U+2000 to U+2FFF as they are, so the OHM, KELVIN and ANGSTROM signs,
+                // which Java's NFD decomposes, are names of their own too.
+                !c.isSurrogate() && c != '/' && c != ':' &&
+                    (java.text.Normalizer.normalize("$c", java.text.Normalizer.Form.NFD) == "$c" || c in "\u2126\u212A\u212B")
             }.map { c -> "x$c%04X".format(c.code) } + listOf("x\uD83D\uDE00", "x\uD800\uDC00", "x\uDBFF\uDFFF", "x\uD83D\uDE01b")
             val specs = names.map { EntrySpec.file("all/$it", ByteArray(0)) }
             fsck(dir, HfsWriter.writeEntries(specs), "hfs+")
