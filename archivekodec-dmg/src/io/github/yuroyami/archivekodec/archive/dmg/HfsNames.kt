@@ -13,67 +13,69 @@ package io.github.yuroyami.archivekodec.archive.dmg
 internal object HfsNames {
     /**
      * The value HFS+ compares [c] as (TN1150's `FastUnicodeCompare`): 0 for the characters it
-     * skips, 0xFFFF for NUL (so the private folders sort last), and otherwise [c] case folded,
-     * but for the characters of [UNFOLDED] and Georgian.
+     * skips, 0xFFFF for NUL (so the private folders sort last), and otherwise [c] case folded by
+     * [FOLDS], with Georgian's old folding.
      */
     fun fold(c: Char): Int {
         val code = c.code
         if (code == 0) return 0xFFFF
         if (code in 0x200C..0x200F || code in 0x202A..0x202E || code in 0x206A..0x206F || code == 0xFEFF) return 0
         if (code in 0x10A0..0x10C5) return code + 0x30 // Georgian capitals fold to Mkhedruli, as Unicode once said
-        val lower = c.lowercaseChar()
-        if (lower == c || UNFOLDED.binarySearchChar(c)) return code
-        return lower.code
-    }
-
-    private fun String.binarySearchChar(c: Char): Boolean {
+        // The last run that starts at or before c.
         var lo = 0
-        var hi = length - 1
+        var hi = FOLDS.length / 4 - 1
+        var run = -1
         while (lo <= hi) {
             val mid = (lo + hi) ushr 1
-            val m = this[mid]
-            if (m == c) return true
-            if (m < c) lo = mid + 1 else hi = mid - 1
+            if (FOLDS[4 * mid].code <= code) {
+                run = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
         }
-        return false
+        if (run < 0) return code
+        val offset = code - FOLDS[4 * run].code
+        val stride = FOLDS[4 * run + 2].code
+        if (offset % stride != 0 || offset / stride >= FOLDS[4 * run + 1].code) return code
+        return (code + FOLDS[4 * run + 3].code) and 0xFFFF
     }
 
     /**
-     * The characters with a lowercase form today that HFS+ does not fold, found with
-     * `fsck.hfsplus` as an oracle (its table predates them): sorted.
+     * The characters HFS+ folds, as runs of four: the first character, the run's length, the step
+     * between its characters, and what each adds to become its fold (mod 0x10000). A fixed table
+     * rather than `lowercaseChar()`, whose answers grow with the runtime's Unicode version (JDK 25's
+     * Unicode 16 cases U+A7CB, which HFS+ does not fold) and differ between platforms. It is the
+     * simple lowercase mappings of Unicode 15.0's `UnicodeData.txt` (Unicode License), without the
+     * characters `fsck.hfsplus -n` 540.1, used as an oracle, found HFS+ leaves unfolded.
      */
-    private const val UNFOLDED: String =
-        "\u01a6\u01f6\u01f7\u021c\u0220\u0222\u0224\u023a\u023b\u023d\u023e\u0241\u0243\u0244\u0245\u0246" +
-        "\u0248\u024a\u024c\u024e\u0370\u0372\u0376\u037f\u03cf\u03d8\u03da\u03dc\u03de\u03e0\u03f4\u03f7" +
-        "\u03f9\u03fa\u03fd\u03fe\u03ff\u048a\u048c\u048e\u04c0\u04c5\u04c9\u04cd\u04d4\u04d8\u04e0\u04e8" +
-        "\u04f6\u04fa\u04fc\u04fe\u0500\u0502\u0504\u0506\u0508\u050a\u050c\u050e\u0510\u0512\u0514\u0516" +
-        "\u0518\u051a\u051c\u051e\u0520\u0522\u0524\u0526\u0528\u052a\u052c\u052e\u10c7\u10cd\u13a0\u13a1" +
-        "\u13a2\u13a3\u13a4\u13a5\u13a6\u13a7\u13a8\u13a9\u13aa\u13ab\u13ac\u13ad\u13ae\u13af\u13b0\u13b1" +
-        "\u13b2\u13b3\u13b4\u13b5\u13b6\u13b7\u13b8\u13b9\u13ba\u13bb\u13bc\u13bd\u13be\u13bf\u13c0\u13c1" +
-        "\u13c2\u13c3\u13c4\u13c5\u13c6\u13c7\u13c8\u13c9\u13ca\u13cb\u13cc\u13cd\u13ce\u13cf\u13d0\u13d1" +
-        "\u13d2\u13d3\u13d4\u13d5\u13d6\u13d7\u13d8\u13d9\u13da\u13db\u13dc\u13dd\u13de\u13df\u13e0\u13e1" +
-        "\u13e2\u13e3\u13e4\u13e5\u13e6\u13e7\u13e8\u13e9\u13ea\u13eb\u13ec\u13ed\u13ee\u13ef\u13f0\u13f1" +
-        "\u13f2\u13f3\u13f4\u13f5\u1c90\u1c91\u1c92\u1c93\u1c94\u1c95\u1c96\u1c97\u1c98\u1c99\u1c9a\u1c9b" +
-        "\u1c9c\u1c9d\u1c9e\u1c9f\u1ca0\u1ca1\u1ca2\u1ca3\u1ca4\u1ca5\u1ca6\u1ca7\u1ca8\u1ca9\u1caa\u1cab" +
-        "\u1cac\u1cad\u1cae\u1caf\u1cb0\u1cb1\u1cb2\u1cb3\u1cb4\u1cb5\u1cb6\u1cb7\u1cb8\u1cb9\u1cba\u1cbd" +
-        "\u1cbe\u1cbf\u1e9e\u1efa\u1efc\u1efe\u2132\u2183\u24b6\u24b7\u24b8\u24b9\u24ba\u24bb\u24bc\u24bd" +
-        "\u24be\u24bf\u24c0\u24c1\u24c2\u24c3\u24c4\u24c5\u24c6\u24c7\u24c8\u24c9\u24ca\u24cb\u24cc\u24cd" +
-        "\u24ce\u24cf\u2c00\u2c01\u2c02\u2c03\u2c04\u2c05\u2c06\u2c07\u2c08\u2c09\u2c0a\u2c0b\u2c0c\u2c0d" +
-        "\u2c0e\u2c0f\u2c10\u2c11\u2c12\u2c13\u2c14\u2c15\u2c16\u2c17\u2c18\u2c19\u2c1a\u2c1b\u2c1c\u2c1d" +
-        "\u2c1e\u2c1f\u2c20\u2c21\u2c22\u2c23\u2c24\u2c25\u2c26\u2c27\u2c28\u2c29\u2c2a\u2c2b\u2c2c\u2c2d" +
-        "\u2c2e\u2c2f\u2c60\u2c62\u2c63\u2c64\u2c67\u2c69\u2c6b\u2c6d\u2c6e\u2c6f\u2c70\u2c72\u2c75\u2c7e" +
-        "\u2c7f\u2c80\u2c82\u2c84\u2c86\u2c88\u2c8a\u2c8c\u2c8e\u2c90\u2c92\u2c94\u2c96\u2c98\u2c9a\u2c9c" +
-        "\u2c9e\u2ca0\u2ca2\u2ca4\u2ca6\u2ca8\u2caa\u2cac\u2cae\u2cb0\u2cb2\u2cb4\u2cb6\u2cb8\u2cba\u2cbc" +
-        "\u2cbe\u2cc0\u2cc2\u2cc4\u2cc6\u2cc8\u2cca\u2ccc\u2cce\u2cd0\u2cd2\u2cd4\u2cd6\u2cd8\u2cda\u2cdc" +
-        "\u2cde\u2ce0\u2ce2\u2ceb\u2ced\u2cf2\ua640\ua642\ua644\ua646\ua648\ua64a\ua64c\ua64e\ua650\ua652" +
-        "\ua654\ua656\ua658\ua65a\ua65c\ua65e\ua660\ua662\ua664\ua666\ua668\ua66a\ua66c\ua680\ua682\ua684" +
-        "\ua686\ua688\ua68a\ua68c\ua68e\ua690\ua692\ua694\ua696\ua698\ua69a\ua722\ua724\ua726\ua728\ua72a" +
-        "\ua72c\ua72e\ua732\ua734\ua736\ua738\ua73a\ua73c\ua73e\ua740\ua742\ua744\ua746\ua748\ua74a\ua74c" +
-        "\ua74e\ua750\ua752\ua754\ua756\ua758\ua75a\ua75c\ua75e\ua760\ua762\ua764\ua766\ua768\ua76a\ua76c" +
-        "\ua76e\ua779\ua77b\ua77d\ua77e\ua780\ua782\ua784\ua786\ua78b\ua78d\ua790\ua792\ua796\ua798\ua79a" +
-        "\ua79c\ua79e\ua7a0\ua7a2\ua7a4\ua7a6\ua7a8\ua7aa\ua7ab\ua7ac\ua7ad\ua7ae\ua7b0\ua7b1\ua7b2\ua7b3" +
-        "\ua7b4\ua7b6\ua7b8\ua7ba\ua7bc\ua7be\ua7c0\ua7c2\ua7c4\ua7c5\ua7c6\ua7c7\ua7c9\ua7d0\ua7d6\ua7d8" +
-        "\ua7f5"
+    private const val FOLDS: String =
+        "\u0041\u001a\u0001\u0020\u00c0\u0017\u0001\u0020\u00d8\u0007\u0001\u0020\u0100\u0018\u0002\u0001" +
+        "\u0130\u0001\u0001\uff39\u0132\u0003\u0002\u0001\u0139\u0008\u0002\u0001\u014a\u0017\u0002\u0001" +
+        "\u0178\u0001\u0001\uff87\u0179\u0003\u0002\u0001\u0181\u0001\u0001\u00d2\u0182\u0002\u0002\u0001" +
+        "\u0186\u0001\u0001\u00ce\u0187\u0001\u0001\u0001\u0189\u0002\u0001\u00cd\u018b\u0001\u0001\u0001" +
+        "\u018e\u0001\u0001\u004f\u018f\u0001\u0001\u00ca\u0190\u0001\u0001\u00cb\u0191\u0001\u0001\u0001" +
+        "\u0193\u0001\u0001\u00cd\u0194\u0001\u0001\u00cf\u0196\u0001\u0001\u00d3\u0197\u0001\u0001\u00d1" +
+        "\u0198\u0001\u0001\u0001\u019c\u0001\u0001\u00d3\u019d\u0001\u0001\u00d5\u019f\u0001\u0001\u00d6" +
+        "\u01a0\u0003\u0002\u0001\u01a7\u0001\u0001\u0001\u01a9\u0001\u0001\u00da\u01ac\u0001\u0001\u0001" +
+        "\u01ae\u0001\u0001\u00da\u01af\u0001\u0001\u0001\u01b1\u0002\u0001\u00d9\u01b3\u0002\u0002\u0001" +
+        "\u01b7\u0001\u0001\u00db\u01b8\u0001\u0001\u0001\u01bc\u0001\u0001\u0001\u01c4\u0001\u0001\u0002" +
+        "\u01c5\u0001\u0001\u0001\u01c7\u0001\u0001\u0002\u01c8\u0001\u0001\u0001\u01ca\u0001\u0001\u0002" +
+        "\u01cb\u0009\u0002\u0001\u01de\u0009\u0002\u0001\u01f1\u0001\u0001\u0002\u01f2\u0002\u0002\u0001" +
+        "\u01f8\u0012\u0002\u0001\u021e\u0001\u0001\u0001\u0226\u0007\u0002\u0001\u0386\u0001\u0001\u0026" +
+        "\u0388\u0003\u0001\u0025\u038c\u0001\u0001\u0040\u038e\u0002\u0001\u003f\u0391\u0011\u0001\u0020" +
+        "\u03a3\u0009\u0001\u0020\u03e2\u0007\u0002\u0001\u0400\u0010\u0001\u0050\u0410\u0020\u0001\u0020" +
+        "\u0460\u0011\u0002\u0001\u0490\u0018\u0002\u0001\u04c1\u0002\u0002\u0001\u04c7\u0001\u0001\u0001" +
+        "\u04cb\u0001\u0001\u0001\u04d0\u0002\u0002\u0001\u04d6\u0001\u0001\u0001\u04da\u0003\u0002\u0001" +
+        "\u04e2\u0003\u0002\u0001\u04ea\u0006\u0002\u0001\u04f8\u0001\u0001\u0001\u0531\u0026\u0001\u0030" +
+        "\u1e00\u004b\u0002\u0001\u1ea0\u002d\u0002\u0001\u1f08\u0008\u0001\ufff8\u1f18\u0006\u0001\ufff8" +
+        "\u1f28\u0008\u0001\ufff8\u1f38\u0008\u0001\ufff8\u1f48\u0006\u0001\ufff8\u1f59\u0004\u0002\ufff8" +
+        "\u1f68\u0008\u0001\ufff8\u1f88\u0008\u0001\ufff8\u1f98\u0008\u0001\ufff8\u1fa8\u0008\u0001\ufff8" +
+        "\u1fb8\u0002\u0001\ufff8\u1fba\u0002\u0001\uffb6\u1fbc\u0001\u0001\ufff7\u1fc8\u0004\u0001\uffaa" +
+        "\u1fcc\u0001\u0001\ufff7\u1fd8\u0002\u0001\ufff8\u1fda\u0002\u0001\uff9c\u1fe8\u0002\u0001\ufff8" +
+        "\u1fea\u0002\u0001\uff90\u1fec\u0001\u0001\ufff9\u1ff8\u0002\u0001\uff80\u1ffa\u0002\u0001\uff82" +
+        "\u1ffc\u0001\u0001\ufff7\u2126\u0001\u0001\ue2a3\u212a\u0001\u0001\udf41\u212b\u0001\u0001\udfba" +
+        "\u2160\u0010\u0001\u0010\uff21\u001a\u0001\u0020"
 
     /** [name] decomposed, as HFS+ stores names. Combining marks keep their order. */
     fun decompose(name: String): String {

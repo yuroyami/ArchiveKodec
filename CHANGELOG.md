@@ -44,6 +44,12 @@
   loads kotlin.random's platform default, which reads `android.os.Build`, a class a bare `dalvikvm`
   cannot load; ART 5.0 then aborts the runtime. The test computes the same double from
   `nextBits`, so its cases are unchanged.
+- Fixed: `HfsWriter` orders HFS+ names the same on every platform and runtime. It case folded
+  names with `lowercaseChar()`, whose answers follow the runtime's Unicode version, so on JDK 25
+  (Unicode 16) names with U+1C89, U+A7CB, U+A7CC, U+A7DA or U+A7DC were folded where HFS+ does
+  not fold them, and `fsck.hfsplus` found the catalog's keys out of order. The fold is now a
+  fixed table of 654 characters in 102 runs: Unicode 15.0's simple lowercase mappings without
+  the characters HFS+ leaves unfolded, recorded in reference/REFERENCES.md and NOTICE.
 - Docs: the documentation site builds again in strict mode. `docs/speed.md` linked to
   `design/stage-5-speed.md` by a relative path outside the site; it and `benchmarks/native.py`,
   which writes it, now link to the file on GitHub, and the page is in the site's navigation under
