@@ -35,7 +35,7 @@ kotlin {
 }
 ```
 
-The libraries need Kotlin 2.1 or newer, Java 8 or newer on the JVM and Android minSdk 21.
+The libraries need Kotlin 2.4 or newer, Java 8 or newer on the JVM and Android minSdk 21.
 [Install](docs/index.md#install) covers the Kotlin Toolchain and Maven. 0.1.0 is on Maven
 Central under the older name `io.github.yuroyami:kitearchive`.
 

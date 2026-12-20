@@ -185,6 +185,18 @@ def main():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
                 print(f"wrote {path.relative_to(ROOT)}")
+    # Every jar and AAR carries the licence texts, as the code NOTICE records asks of binary copies.
+    for module in jvm_published():
+        for name in ("LICENSE", "NOTICE"):
+            path = ROOT / module / "resources/META-INF" / name
+            text = (ROOT / name).read_text()
+            if (path.read_text() if path.exists() else None) != text:
+                if check:
+                    stale.append(f"{path.relative_to(ROOT)} is stale; run python3 scripts/modules.py")
+                else:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                    print(f"wrote {path.relative_to(ROOT)}")
     if stale:
         sys.exit("\n".join(stale))
 

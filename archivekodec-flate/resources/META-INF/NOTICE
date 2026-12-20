@@ -1,0 +1,116 @@
+ArchiveKodec
+Copyright 2026 yuroyami
+
+This Kotlin Multiplatform library combines specification implementations with
+ports of permissively licensed compression code.
+
+The DEFLATE inflate path is an altered Kotlin translation of Mark Adler's puff
+(2002-2013), via KiteTorrent and libtorrent. puff carries a zlib-style license,
+not a public-domain dedication; its original notice is retained in Inflate.kt.
+The DEFLATE encoder originated in KitePDF's FlateDecode encoder and its
+canonical Huffman assignment follows zlib's trees.c (Jean-loup Gailly and
+Mark Adler). Deflate.kt retains the zlib copyright and license notice. The
+length-limited builder independently implements binary package-merge; Zopfli's
+Apache-2.0 katajainen.c was consulted as an algorithm and validation reference.
+
+The higher-level encoders are ports, each file keeping its original notice: the zstd
+encoder follows zstd 1.5.5 (BSD-3-Clause, Copyright (c) Meta Platforms, Inc. and
+affiliates); DEFLATE levels 10 to 12 follow libdeflate (MIT, Copyright 2016 Eric Biggers);
+the Zopfli mode is Zopfli (Apache-2.0, Copyright 2011 Google Inc.); the brotli encoder
+follows brotli 1.1.0 (MIT, Copyright 2010-2017 Google Inc., Copyright 2009, 2010, 2013-2016
+the Brotli Authors), and its log2 follows ARM's optimized-routines (MIT, Copyright (c)
+2018-2024 Arm Limited), whose fused multiply-add build is glibc's log2 on x86-64, the libm
+the reference brotli tool links; the LZMA optimal parser,
+the PPMd var.H encoder and the BCJ2 encoder follow Igor Pavlov's LZMA SDK and 7-Zip, which
+are public domain; the 7z writer lays out folders and headers as 7-Zip writes them.
+
+The built-in AES (ConstantTimeAes.kt) is an altered Kotlin translation of the
+constant-time AES of BearSSL by Thomas Pornin (aes_ct.c and related files,
+2016). BearSSL carries the MIT license; its copyright and permission notice is
+retained in ConstantTimeAes.kt.
+
+Format references consulted for porting (study only, not redistributed; see
+reference/REFERENCES.md) are each under permissive licenses: zlib (zlib), XZ for Java
+(0BSD / public domain), Apache Commons Compress (Apache-2.0), lz4 (BSD-2), zstd
+(BSD-3), brotli (MIT), snappy (BSD-3).
+
+The bzip2 encoder's suffix-array construction (archivekodec-bzip2, SuffixArray.kt) is ported
+from sa_is in the AtCoder Library (atcoder/string.hpp), dedicated to the public domain under
+CC0 1.0.
+
+The RAR container is read from RARLAB's published format description (technote), not
+from UnRAR source, whose license forbids using it to build a RAR-compatible
+compressor; ArchiveKodec will never create RAR archives. RAR5 decompression was
+written without a recorded reference; reference/REFERENCES.md records what is known,
+and records the approved RAR4 references: libarchive's BSD-2 reader, and XADMaster's
+RAR decoders and RAR 3.x encryption, ported to Kotlin with the permission of their copyright
+holders. RAR5 encryption is written from RARLAB's technote. ACE / StuffIt are excluded:
+no clean open reference exists for them.
+
+Some test fixtures are third-party data, used unmodified: RAR test
+archives, the 7z archives test_read_format_7zip_zstd.7z and test_read_format_7zip_solid_zstd.7z,
+and the ISO image test_read_format_iso_zisofs.iso from libarchive's test suite (BSD-2-Clause, Copyright (c) 2003-2018 Tim
+Kientzle and the libarchive contributors); RAR test archives from SharpCompress's test
+resources (MIT, Copyright (c) 2014 Adam Hathcock) and from the Python rarfile module's tests
+(ISC, Copyright (c) 2005-2026 Marko Kreen); ZIP Shrink and Implode archives from Apache
+Commons Compress's test resources (Apache-2.0, Copyright The Apache Software Foundation);
+and ZIP Shrink, Reduce and Implode archives and streams from the Rust zip crate's test data
+(MIT, Copyright (c) 2014 Mathijs van de Nes).
+
+The ZIP Shrink, Reduce and Implode decoders are written from PKWARE's APPNOTE.TXT; Info-ZIP
+UnZip's unshrink.c and explode.c (Info-ZIP license) were consulted where the note is silent.
+
+The WIM reader's LZMS decoder is written from wimlib's sources read as a description
+(LGPL-3.0-or-later; no code taken). Its Huffman code-length construction is ported from
+wimlib's compress_common.c (MIT, Copyright 2022 Eric Biggers), whose notice is retained in
+LzmsCode.kt.
+
+The LZX and XPRESS Huffman encoders (archivekodec-cab-wim) are written from the formats, with
+wimlib 1.14.4's lzx_compress.c, xpress_compress.c and lzx_common.c (LGPL-3.0-or-later) read as
+a description only; no code was taken. LZNT1 and the XPRESS test vectors come from
+Microsoft's [MS-XCA] Open Specification. The LZO1X-1 and LZO1X-999 encoders (archivekodec-fast)
+are written from the LZO1X format, with the LZO library and lzop (GPL-2.0-or-later) read as a
+description only; no code was taken. One lzop 1.04 output block is a test fixture.
+
+The LZFSE and LZVN decoders and encoders (archivekodec-lzfse) are ported from Apple's lzfse
+reference implementation (BSD-3-Clause, Copyright (c) 2015-2016, Apple Inc.); its notice is
+retained in LzfseDecoder.kt, and Lzvn.kt, LzfseEncoder.kt and LzvnEncoder.kt refer to it.
+
+The LHA decoders and header parsing (archivekodec-lha) are ported from lhasa (ISC, Copyright (c)
+2011-2025 Simon Howard); its notice is retained in LhaDecoders.kt and LhaReader.kt. The PMarc
+-pm1- and -pm2- decoders there are ported from lhasa's pm1_decoder.c, pm2_decoder.c and
+pma_common.c (commit 75ed83559f23). LHA, LArc and PMarc test archives from lhasa's test suite are
+test fixtures, used unmodified under the same license.
+
+The LHA -lh2- decoder (archivekodec-lha, Lh2Decoder.kt) is ported from compcol 0.8.3's
+src/lha/dynamic_huff.rs (MIT, Copyright (c) 2026 Karpeles Lab Inc.); its notice is retained in
+Lh2Decoder.kt.
+
+The XAR reader (archivekodec-xar) is written from the XAR format as libarchive's
+archive_read_support_format_xar.c (BSD-2-Clause) and Apple's xar describe it, read as a
+description only; no code was taken. Its MD5 is written from RFC 1321.
+
+The SquashFS writer and the reader's extended attributes (archivekodec-squashfs) are written from
+the SquashFS 4.0 layout as the Linux kernel's squashfs documentation and squashfs_fs.h (GPL-2.0)
+describe it, read as a description only, and from images mksquashfs 4.6.1 (squashfs-tools,
+GPL-2.0) writes, inspected as data; no code was taken.
+
+The RPM reader (archivekodec-rpm) is written from the RPM file format and header tags as rpm's
+documentation describes them (rpm is GPL-2.0-or-later), read as a description only; no code was
+taken. Its MD5 is the XAR reader's, written from RFC 1321.
+
+The DMG and HFS+ readers (archivekodec-dmg) are written from Apple's Technical Note TN1150 (HFS
+Plus Volume Format) and the UDIF layout as libdmg-hfsplus (GPL-3.0) describes it, read as a
+description only; no code was taken, ADC included. The test-only HFS+ writer follows hfsprogs'
+hfs_format.h (APSL-2.0, Apple's diskdev_cmds 540.1) for the hard-link chain fields, read as a
+description only. The HFS+ and DMG writers follow the same sources, and the DMG writer's GUID partition table
+the UEFI Specification. The HFS+ writer's case folding was found by testing names against
+fsck.hfsplus as a black box, not taken from Apple's table. Its decomposition table (HfsNames.kt) is data from the Unicode Character Database 3.2.0, Copyright
+(c) 1991-2002 Unicode, Inc., and its case folding table is the simple lowercase mappings of
+the Unicode Character Database 15.0, Copyright (c) 1991-2022 Unicode, Inc., both used under
+the Unicode License v3.
+
+The CAB reader's Quantum decoder is written from Matthew Russotto's description of the Quantum
+format; libmspack's qtmd.c and cabd.c (LGPL-2.1, Stuart Caie) were read as a description only,
+and no code was taken. The same holds for cabinet sets: how folders continued across cabinets
+merge follows libmspack's cabd.c read as a description, and no code was taken.

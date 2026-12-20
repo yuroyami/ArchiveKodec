@@ -171,24 +171,30 @@ same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
 
 From 1.0 on, a release goes through the `Release candidate` workflow (design/stage-9-release.md,
 D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a beta or candidate such as
-`1.0.0-beta01` or `1.0.0-rc1`, or the release itself) as in steps 1 and 2, then run the workflow by hand. It:
+`1.0.0-beta01` or `1.0.0-rc1`, or the release itself) as in steps 1 and 2, push it to `main`, wait
+for CI's `Verification` to pass on that commit, then run the workflow by hand from `main`. It:
 
-1. builds every platform on one Mac, signs every module and the BOM into Maven Local, and packs
-   the npm module and the two XCFramework zips;
-2. uploads the Maven bundle to the Central Portal as a `USER_MANAGED` deployment, which Central
-   validates but does not release (`scripts/stage.py`), publishes the npm package under the
-   `next` tag, and creates a GitHub pre-release `v<version>` with the XCFrameworks. `Publish`
-   skips pre-releases;
-3. installs each into a clean consumer (`integration-tests/install-check/run.py`): Gradle and
+1. refuses any other branch, and a commit whose `Verification` has not passed;
+2. builds the JVM jars twice and stops if they differ, then builds every platform on one Mac,
+   signs every module and the BOM into Maven Local, packs the npm module, zips the two
+   XCFrameworks with LICENSE and NOTICE, writes their `Package.swift` and the SBOM, and attests
+   the provenance of every artifact;
+3. after the owner approves the `release` environment, uploads the Maven bundle to the Central
+   Portal as a `USER_MANAGED` deployment, which Central validates but does not release
+   (`scripts/stage.py`), and creates a GitHub pre-release `v<version>` with the XCFramework zips,
+   their checksums, the `Package.swift`, the SBOM and the licence texts. `Publish` skips
+   pre-releases;
+4. installs each into a clean consumer (`integration-tests/install-check/run.py`): Gradle and
    Maven projects that import the BOM, resolving ArchiveKodec only from the staged deployment
-   with empty caches; an npm project with Node and esbuild; a SwiftPM project with the
-   pre-release's zip as a binary target;
-4. waits for the owner to approve the `release` environment, then publishes the very bytes it
-   checked on Central, moves npm's `latest` tag, and marks the GitHub release as the latest. A
-   pre-release version (`1.0.0-beta01`, `1.0.0-rc1`) is published on Central too, but stays on
-   npm's `next` tag and remains a GitHub pre-release; the package's very first npm publish also
-   becomes `latest`, since npm gives every package one. If a check fails, it drops the Central deployment instead; delete the npm version within 72 hours
-   with `npm unpublish archivekodec@<version>` and the pre-release by hand.
+   with empty caches; an npm project with Node and esbuild, from the packed tarball itself; and
+   a SwiftPM project for each of the two XCFrameworks, from the pre-release's zips;
+5. waits for the owner to approve the `release` environment again, then publishes the very bytes
+   it checked on Central, publishes the checked tarball to npm with provenance, and marks the
+   GitHub release as the latest. A pre-release version (`1.0.0-beta01`, `1.0.0-rc1`) is
+   published on Central too, but goes under npm's `next` tag and remains a GitHub pre-release;
+   the package's very first npm publish also becomes `latest`, since npm gives every package
+   one. If a check fails, it drops the Central deployment and deletes the pre-release and its
+   tag instead. npm has not seen the version, so the same version can run again once fixed.
 
 It reads the four secrets above and `NPM_TOKEN`, an npm automation token for the `archivekodec`
 package, and needs a `release` environment with the owner as required reviewer. The CI `versions`
@@ -239,7 +245,7 @@ same in CI and skips the Pages deployment.
 The docs site builds from `docs/` with MkDocs Material:
 
 ```bash
-pip install -r docs/requirements.txt
+pip install --require-hashes -r docs/requirements.txt
 mkdocs build --strict
 ```
 

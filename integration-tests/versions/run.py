@@ -13,19 +13,25 @@ Run it after `./kotlin publish mavenLocal` of every published module (`scripts/m
 4. resolves a Maven consumer that imports the BOM and names modules without versions, and
    checks that every module resolves to the release; and runs the maven-enforcer
    requireUpperBoundDeps rule, which docs/index.md recommends, on a Maven consumer that pins
-   archivekodec-zstd 0.0.1, and checks that it rejects the mix.
+   archivekodec-zstd 0.0.1, and checks that it rejects the mix;
+5. compiles and runs a consumer of the umbrella and one of archivekodec-io with the oldest Kotlin
+   compiler the docs name (OLDEST_KOTLIN), against the classpath Maven resolves, kotlin-stdlib
+   included: a compiler reads the metadata of one minor version past its own, no further.
 
 Gradle and Maven come from PATH (GitHub's Ubuntu runners have both); both download the Kotlin
 standard library and the Maven plugins from Maven Central.
 """
 
+import hashlib
 import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 import xml.etree.ElementTree as ElementTree
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,6 +42,10 @@ GROUP = bom.GROUP
 REPOSITORY = Path.home() / ".m2/repository" / Path(*GROUP.split("."))
 OLD = "0.0.1"
 POM = "{http://maven.apache.org/POM/4.0.0}"
+# The oldest Kotlin the docs promise (README.md, docs/index.md): the modules depend on the
+# kotlin-stdlib of the compiler that builds them, 2.5.0, whose metadata 2.4 is the oldest to read.
+OLDEST_KOTLIN = "2.4.0"
+OLDEST_KOTLIN_SHA256 = "ba1b9e6eb6ddc3275079224f2e9ea4a2b02eef7d59ce2d38404f04b22613c20a"
 
 
 def fail(message):
@@ -224,6 +234,68 @@ def maven(release, scratch):
     print(f"versions: Maven's requireUpperBoundDeps rejects archivekodec-zstd {OLD} beside {release}")
 
 
+CORE_CONSUMER = """
+import io.github.yuroyami.archivekodec.ArchiveKodec
+
+fun main() {
+    val packed = ArchiveKodec.gzip.compress(ByteArray(1000) { (it % 7).toByte() })
+    check(ArchiveKodec.decompress(packed).size == 1000)
+    println("versions: Kotlin $OLDEST compiles and runs a consumer of the umbrella")
+}
+"""
+
+IO_CONSUMER = """
+import io.github.yuroyami.archivekodec.io.readAllBytes
+import kotlinx.io.Buffer
+
+fun main() {
+    val buffer = Buffer()
+    buffer.write(ByteArray(10))
+    check(buffer.readAllBytes().size == 10)
+    println("versions: Kotlin $OLDEST compiles and runs a consumer of archivekodec-io")
+}
+"""
+
+CLASSPATH_POM = """<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>consumer</groupId>
+  <artifactId>oldest-kotlin</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency><groupId>{group}</groupId><artifactId>{artifact}</artifactId><version>{release}</version></dependency>
+  </dependencies>
+</project>
+"""
+
+
+def oldest_kotlin(release, scratch):
+    archive = scratch / f"kotlin-compiler-{OLDEST_KOTLIN}.zip"
+    url = f"https://github.com/JetBrains/kotlin/releases/download/v{OLDEST_KOTLIN}/kotlin-compiler-{OLDEST_KOTLIN}.zip"
+    with urllib.request.urlopen(url, timeout=600) as response:
+        archive.write_bytes(response.read())
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != OLDEST_KOTLIN_SHA256:
+        fail(f"{url} does not have the pinned SHA-256")
+    with zipfile.ZipFile(archive) as compiler:
+        compiler.extractall(scratch / "compiler")
+    kotlinc = scratch / "compiler/kotlinc/bin/kotlinc"
+    kotlinc.chmod(0o755)
+    (scratch / "compiler/kotlinc/bin/kotlin").chmod(0o755)
+    for artifact, source in (("archivekodec-jvm", CORE_CONSUMER), ("archivekodec-io-jvm", IO_CONSUMER)):
+        project = scratch / f"oldest-{artifact}"
+        project.mkdir()
+        (project / "pom.xml").write_text(CLASSPATH_POM.format(group=GROUP, artifact=artifact, release=release))
+        run("mvn", "--batch-mode", "--quiet", "dependency:build-classpath", "-Dmdep.outputFile=classpath.txt", cwd=project)
+        classpath = (project / "classpath.txt").read_text().strip()
+        if "kotlin-stdlib" not in classpath:
+            fail(f"{artifact} resolves no kotlin-stdlib: {classpath}")
+        (project / "Main.kt").write_text(source.replace("$OLDEST", OLDEST_KOTLIN))
+        # -no-stdlib: the consumer gets the kotlin-stdlib its dependencies ask for, as Gradle and Maven give it.
+        run(kotlinc, "-no-stdlib", "-cp", classpath, "Main.kt", "-d", "classes", cwd=project)
+        java = shutil.which("java") or fail("java is not on PATH")
+        print(run(java, "-cp", f"classes:{classpath}", "MainKt", cwd=project).stdout.strip(), flush=True)
+
+
 def main():
     release = bom.version()
     for tool in ("gradle", "mvn"):
@@ -238,6 +310,7 @@ def main():
         scratch = Path(directory)
         gradle(release, scratch)
         maven(release, scratch)
+        oldest_kotlin(release, scratch)
     print("versions: all checks passed")
 
 

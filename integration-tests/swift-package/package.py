@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/swiftpm/ArchiveKodec"
@@ -30,6 +31,11 @@ def zip_framework(source, target):
     else:
         command = ["zip", "-q", "-r", "-y", target, source.name]
     subprocess.run([str(part) for part in command], cwd=source.parent, check=True)
+    # The licences of the code NOTICE records go with every binary copy. SwiftPM takes the
+    # XCFramework from the zip and leaves other files at its top level alone.
+    with zipfile.ZipFile(target, "a") as archive:
+        for text in ("LICENSE", "NOTICE"):
+            archive.write(ROOT / text, text)
 
 
 def manifest(targets):

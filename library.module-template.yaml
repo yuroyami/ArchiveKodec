@@ -47,7 +47,7 @@ settings:
           url: https://github.com/yuroyami
       scm:
         url: https://github.com/yuroyami/ArchiveKodec
-        connection: scm:git:git://github.com/yuroyami/ArchiveKodec.git
+        connection: scm:git:https://github.com/yuroyami/ArchiveKodec.git
         developerConnection: scm:git:ssh://git@github.com/yuroyami/ArchiveKodec.git
     signArtifacts: true
     publishSources: true

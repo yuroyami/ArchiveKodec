@@ -25,10 +25,40 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
-  reproducible:
-    name: Build the jars twice and compare them
+  gate:
+    name: Publish only a commit on main that CI verified
     # A pre-release is a release candidate, which release-candidate.yml stages and promotes.
     if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Check the commit is on main and the Verification check passed on it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A release's tag may point anywhere; a manual run must start from main.
+          if [ "$GITHUB_EVENT_NAME" != release ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run this workflow from main, not $GITHUB_REF"
+            exit 1
+          fi
+          status=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [ "$status" != identical ] && [ "$status" != behind ]; then
+            echo "::error::$GITHUB_SHA is not on main ($status)"
+            exit 1
+          fi
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Verification&per_page=100" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          if [ "$passed" = 0 ]; then
+            echo "::error::CI's Verification has not passed on $GITHUB_SHA; publish a commit CI verified"
+            exit 1
+          fi
+
+  reproducible:
+    name: Build the jars twice and compare them
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -42,6 +72,8 @@ jobs:
   publish:
     name: Publish to Maven Central
     needs: reproducible
+    # The owner approves every run, a dry run too, before the secrets reach the job.
+    environment: release
     # Provenance attestations sign with the workflow's OIDC token; the SBOM is attached to the release.
     permissions:
       contents: write
@@ -123,7 +155,7 @@ jobs:
       # Every jar, klib, module file and POM of the release, gathered for the attestation.
       - name: Gather the release artifacts
         run: |
-          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
+          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.aar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
             -exec cp {} build/release-artifacts/ \;
           ls build/release-artifacts
 

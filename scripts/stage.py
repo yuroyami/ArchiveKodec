@@ -41,10 +41,11 @@ def token():
     return base64.b64encode(f"{user}:{password}".encode()).decode()
 
 
-def call(url, method="POST", data=b"", headers=None):
+def call(url, method="POST", data=b"", headers=None, timeout=120):
     request = urllib.request.Request(url, data=data if method != "DELETE" else None, method=method,
                                      headers={"Authorization": f"Bearer {token()}", **(headers or {})})
-    with urllib.request.urlopen(request) as response:
+    # A stalled connection fails after the timeout instead of holding the job to its own limit.
+    with urllib.request.urlopen(request, timeout=timeout) as response:
         return response.read().decode()
 
 
@@ -93,12 +94,13 @@ def upload(path, release):
     body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"bundle\"; filename=\"bundle.zip\"\r\n"
             f"Content-Type: application/octet-stream\r\n\r\n").encode() + Path(path).read_bytes() + f"\r\n--{boundary}--\r\n".encode()
     deployment = call(f"{PORTAL}/upload?publishingType=USER_MANAGED&name=archivekodec-{release}", data=body,
-                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}).strip()
+                      headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, timeout=900).strip()
     print(f"Uploaded; deployment {deployment}", flush=True)
-    wait(deployment, ("VALIDATED",))
+    # Recorded before the wait, so the drop job deletes a deployment that fails or times out validation.
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write(f"deployment={deployment}\n")
+    wait(deployment, ("VALIDATED",))
     print(deployment)
 
 

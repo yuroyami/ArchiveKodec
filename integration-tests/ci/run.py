@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -267,9 +268,26 @@ def windows():
     kotlin("test", *[arg for module in TESTED for arg in ("-m", module)], *platforms("mingwX64"))
 
 
+def check_stable_libraries():
+    """Fail when a final release (no pre-release part, such as 1.0.0) would depend on a library's
+    pre-release (-rc, -beta, -alpha, -M, -dev): a consumer's Gradle would resolve to it. A beta or
+    release candidate of ArchiveKodec may still use one."""
+    template = (ROOT / "library.module-template.yaml").read_text()
+    match = re.search(r"^  publishing:\n(?:    .*\n)*?    version: (\S+)", template, re.M)
+    version = match.group(1) if match else ""
+    if not version or "-" in version:
+        return
+    with open(ROOT / "libs.versions.toml", "rb") as f:
+        versions = tomllib.load(f)["versions"]
+    unstable = {k: v for k, v in versions.items() if re.search(r"-(rc|beta|alpha|m|dev|eap)", v, re.I)}
+    if unstable:
+        sys.exit(f"release {version} would depend on pre-release libraries: {unstable}; use stable versions in libs.versions.toml")
+
+
 def release():
     # What the Publish workflow runs before it signs: every platform built, then the checks that
     # read the binaries. The tests run in the three CI lanes.
+    check_stable_libraries()
     for group in APPLE_BUILD_GROUPS:
         kotlin("build", *platforms(*group))
     kotlin("check", "abi", "klibAbi", "version")

@@ -56,7 +56,7 @@ release-candidate workflow run on macOS; only M2's Compression framework part ne
 |---|---|
 | Stages 1 to 3, 5 and 6 | Closed in their design files (Stage 3 except O10, Stage 5 except M2) |
 | Stage 8 steps 1 to 4 | design/stage-8-hardening.md progress; `extractTo` tests on JVM and linuxX64; `docs/mutation.md` with no surviving mutant in a limit check (bzip2, LZFSE, limits) |
-| Stage 8: provenance action pinned | publish.yml pins `actions/attest-build-provenance` to `e8998f9` (v2.4.0) |
+| Stage 8: provenance action pinned | publish.yml and release-candidate.yml pin `actions/attest-build-provenance` to `e8998f9` (v2.4.0) |
 | Stage 9 step 1, API frozen | `docs/api-stability.md`; `ArchiveKodecSpi` and `SpiVersion` |
 | Stage 9 step 2, facades match | `docs/facades.md` from `facades.toml`, checked in CI; `FacadeParityTest`, `JsExportsTest`, the npm consumer |
 | Stage 9 step 3, npm subpaths | `npm-bundles/run.py`: `archivekodec/zlib` alone 527 KiB against 3,871 KiB for the root, no ZIP or zstd code, one runtime for two subpaths |

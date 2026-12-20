@@ -130,8 +130,10 @@ CI checks all of this against a local publication of every module (`integration-
 
 The requirements:
 
-- Kotlin 2.1 or newer. The libraries are compiled at language and API version 2.2, which a
-  compiler one minor version older can read.
+- Kotlin 2.4 or newer. The libraries are compiled at language and API version 2.2, but they
+  depend on the Kotlin standard library of the compiler that builds them, 2.5.0, and a compiler
+  reads the metadata of at most one minor version past its own. CI compiles a consumer of the
+  umbrella and one of `archivekodec-io` with Kotlin 2.4.0 (`integration-tests/versions`).
 - Java 8 or newer on the JVM.
 - Android minSdk 21 or newer.
 

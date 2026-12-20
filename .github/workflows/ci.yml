@@ -536,7 +536,7 @@ jobs:
           python-version: '3.13'
       - name: Build the docs site
         run: |
-          python -m pip install -r docs/requirements.txt
+          python -m pip install --require-hashes -r docs/requirements.txt
           mkdocs build --strict --site-dir site
       # Restore only: the portable lane saves the Linux cache, since it builds every toolchain the other jobs use.
       - name: Restore the Kotlin Toolchain downloads

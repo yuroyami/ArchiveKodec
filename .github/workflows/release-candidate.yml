@@ -1,11 +1,15 @@
 name: Release candidate
 
-# design/stage-9-release.md, D6. Stages the version in library.module-template.yaml everywhere a
-# user installs from, without releasing it: Maven Central as a validated but unpublished
-# deployment, npm under the `next` tag, and a GitHub pre-release with the XCFrameworks. Clean
-# consumers then install from each and run a smoke test. Only when all pass can the owner approve
-# the `promote` job (environment `release`), which publishes those same Central bytes and moves
-# npm's `latest` tag; otherwise `drop` deletes the Central deployment.
+# design/stage-9-release.md, D6. Releases the version in library.module-template.yaml from a
+# commit on main that CI verified. It builds every artifact once, checks the jars are
+# reproducible, attests the provenance of every jar, AAR, klib, module file, POM, the npm tarball
+# and the XCFramework zips, and writes the CycloneDX SBOM. The owner then approves `stage`
+# (environment `release`), which uploads to Maven Central as a validated but unpublished
+# deployment and creates a GitHub pre-release with the XCFrameworks, their checksums, a
+# Package.swift, the SBOM and the licence texts. Clean consumers install from each; npm's is the
+# very tarball, installed from the file, since npm never takes a version twice. Only when all pass
+# can the owner approve `promote`, which publishes those same Central bytes and that tarball, with
+# npm provenance; otherwise `drop` deletes the Central deployment, and the version can be retried.
 #
 # Secrets: SIGNING_KEY, SIGNING_KEY_PASSWORD, MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD,
 # as for publish.yml, and NPM_TOKEN, an npm automation token for the `archivekodec` package.
@@ -25,8 +29,49 @@ env:
   KOTLIN_CLI_NO_WELCOME_BANNER: 1
 
 jobs:
+  gate:
+    name: Release only a commit on main that CI verified
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Check the branch and the Verification check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::run this workflow from main, not $GITHUB_REF"
+            exit 1
+          fi
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Verification&per_page=100" \
+            --jq '[.check_runs[] | select(.conclusion == "success")] | length')
+          if [ "$conclusion" = 0 ]; then
+            echo "::error::CI's Verification has not passed on $GITHUB_SHA; release a commit CI verified"
+            exit 1
+          fi
+
+  reproducible:
+    name: Build the jars twice and compare them
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the JVM jars are reproducible
+        run: python3 scripts/reproducible.py
+
   build:
-    name: Build, sign and package every artifact
+    name: Build, sign, package and attest every artifact
+    needs: [gate, reproducible]
+    # Provenance attestations sign with the workflow's OIDC token.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     runs-on: macos-26
     timeout-minutes: 300
     env:
@@ -69,14 +114,36 @@ jobs:
         run: |
           python3 scripts/js_package.py
           npm pack archivekodec/build/dist/js/productionLibrary --pack-destination build/candidate
-      - name: Build and zip the XCFrameworks
+      # package.py zips each XCFramework with LICENSE and NOTICE and writes a Package.swift whose
+      # binary targets point at the release's downloads, pinned by checksum.
+      - name: Build and zip the XCFrameworks, and write their Package.swift
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           python3 scripts/apple_frameworks.py --build-type release
+          python3 integration-tests/swift-package/package.py --url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/"
+          cp build/swiftpm/ArchiveKodec/*.xcframework.zip build/swiftpm/ArchiveKodec/Package.swift build/swiftpm/ArchiveKodec/checksums.txt build/candidate/
           for name in ArchiveKodecKit ArchiveKodecIo; do
-            module=$([ "$name" = ArchiveKodecKit ] && echo archivekodec || echo archivekodec-io)
-            (cd "$module/build/XCFrameworks/release" && ditto -c -k --keepParent "$name.xcframework" "$GITHUB_WORKSPACE/build/candidate/$name.xcframework.zip")
-            swift package compute-checksum "build/candidate/$name.xcframework.zip" > "build/candidate/$name.xcframework.zip.sha256"
+            sum=$(swift package compute-checksum "build/candidate/$name.xcframework.zip")
+            grep -q "^$sum  $name.xcframework.zip$" build/candidate/checksums.txt
+            echo "$sum" > "build/candidate/$name.xcframework.zip.sha256"
           done
+      - name: Write the SBOM
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
+      # Every jar, AAR, klib, module file and POM in Maven Local, with the npm tarball and the zips.
+      - name: Gather the artifacts to attest
+        run: |
+          mkdir -p build/attest
+          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.aar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
+            -exec cp {} build/attest/ \;
+          cp build/candidate/archivekodec-*.tgz build/candidate/*.xcframework.zip build/attest/
+          ls build/attest
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: candidate
@@ -84,10 +151,12 @@ jobs:
           retention-days: 14
 
   stage:
-    name: Stage on Central, npm and GitHub
+    name: Stage on Central and GitHub
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # Nothing leaves the runner before the owner approves; the Central upload and the pre-release follow.
+    environment: release
     permissions:
       contents: write
     outputs:
@@ -106,22 +175,15 @@ jobs:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
         run: python3 scripts/stage.py upload candidate/central-bundle.zip
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '26'
-          registry-url: https://registry.npmjs.org
-      - name: Publish to npm under the next tag
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish candidate/archivekodec-*.tgz --tag next --access public
-      - name: Create the GitHub pre-release with the XCFrameworks
+      - name: Create the GitHub pre-release with the XCFrameworks, their checksums and Package.swift
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "ArchiveKodec $VERSION (candidate)" --notes "Release candidate; see CHANGELOG.md." \
-            candidate/*.xcframework.zip
+            candidate/*.xcframework.zip candidate/*.xcframework.zip.sha256 candidate/checksums.txt \
+            candidate/Package.swift candidate/archivekodec-*.cdx.json LICENSE NOTICE
 
   check-maven:
     name: Gradle and Maven consumers from the staged deployment
@@ -143,7 +205,7 @@ jobs:
             --repo https://central.sonatype.com/api/v1/publisher/deployments/download/ --token-env INSTALL_CHECK_BEARER
 
   check-npm:
-    name: npm consumer from the registry
+    name: npm consumer from the packed tarball
     needs: [build, stage]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -154,10 +216,13 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
-      - name: Install archivekodec@VERSION and run it, plain and bundled
-        env:
-          VERSION: ${{ needs.build.outputs.version }}
-        run: python3 integration-tests/install-check/run.py npm --spec "archivekodec@$VERSION"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: candidate
+          path: candidate
+      # The tarball promote publishes: npm never takes a version twice, so nothing reaches it before.
+      - name: Install the tarball and run it, plain and bundled
+        run: python3 integration-tests/install-check/run.py npm --spec "$(ls candidate/archivekodec-*.tgz)"
 
   check-swift:
     name: SwiftPM consumer from the pre-release
@@ -174,13 +239,15 @@ jobs:
         with:
           name: candidate
           path: candidate
-      - name: Build and run against the released XCFramework zip
+      - name: Build and run against each released XCFramework zip
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
-          python3 integration-tests/install-check/run.py swift \
-            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/ArchiveKodecKit.xcframework.zip" \
-            --checksum "$(cat candidate/ArchiveKodecKit.xcframework.zip.sha256)"
+          for name in ArchiveKodecKit ArchiveKodecIo; do
+            python3 integration-tests/install-check/run.py swift --product "$name" \
+              --url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$name.xcframework.zip" \
+              --checksum "$(cat "candidate/$name.xcframework.zip.sha256")"
+          done
 
   promote:
     name: Release the checked candidate
@@ -189,12 +256,18 @@ jobs:
     timeout-minutes: 90
     # The owner approves this environment after reading the checks; nothing is released before.
     environment: release
+    # npm provenance signs with the workflow's OIDC token.
     permissions:
       contents: write
+      id-token: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: candidate
+          path: candidate
       - name: Publish the staged Central deployment
         env:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -205,14 +278,13 @@ jobs:
         with:
           node-version: '26'
           registry-url: https://registry.npmjs.org
-      # A pre-release stays on the next tag it was published under. (The package's first publish
-      # also becomes npm's latest, since npm gives every package one; 1.0.0 takes it over.)
-      - name: Move npm's latest tag to the candidate
-        if: ${{ needs.build.outputs.prerelease != 'true' }}
+      # The checked tarball itself. A pre-release goes under the next tag. (The package's first
+      # publish also becomes npm's latest, since npm gives every package one; 1.0.0 takes it over.)
+      - name: Publish the checked tarball to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: npm dist-tag add "archivekodec@$VERSION" latest
+          TAG: ${{ needs.build.outputs.prerelease == 'true' && 'next' || 'latest' }}
+        run: npm publish "$(ls candidate/archivekodec-*.tgz)" --tag "$TAG" --access public --provenance
       - name: Name the GitHub release after the released version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -226,11 +298,13 @@ jobs:
         run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
 
   drop:
-    name: Drop the Central deployment of a failed candidate
-    needs: [stage, check-maven, check-npm, check-swift]
+    name: Drop the Central deployment and the pre-release of a failed candidate
+    needs: [build, stage, check-maven, check-npm, check-swift]
     if: ${{ failure() && needs.stage.outputs.deployment != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -241,3 +315,9 @@ jobs:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
         run: python3 scripts/stage.py drop "$DEPLOYMENT"
+      # npm got nothing, so with the deployment and the pre-release gone the version can run again.
+      - name: Delete the pre-release and its tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "no pre-release v$VERSION to delete"

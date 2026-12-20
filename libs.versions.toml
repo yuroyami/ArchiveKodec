@@ -1,5 +1,7 @@
 [versions]
-# Used by :archivekodec-io only. The :archivekodec core depends on kotlin-stdlib only.
+# kotlinx-io is used by :archivekodec-io, kotlinx.coroutines by :archivekodec-io and :archivekodec-parallel.
+# The :archivekodec core depends on kotlin-stdlib only. A final release refuses pre-release versions
+# here (integration-tests/ci/run.py, check_stable_libraries); a beta or release candidate may use one.
 kotlinxIo = "0.9.3"
 kotlinxCoroutines = "1.12.0-rc01"
 # Used by :archivekodec-crypto only.

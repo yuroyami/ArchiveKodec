@@ -16,7 +16,7 @@ standard library, the build plugins, the bundler) from the public registries.
         An npm project installs SPEC (`archivekodec@next`, a packed tarball, or the package
         folder, which is packed first: installing a folder would link to it),
         runs the root and two subpaths in Node, and bundles a subpath with esbuild.
-    run.py swift --url URL --checksum SHA256
+    run.py swift --url URL --checksum SHA256 [--product ArchiveKodecKit|ArchiveKodecIo]
         A SwiftPM project with the XCFramework zip of a GitHub pre-release as a binary target
         builds and runs a smoke test. macOS only.
 
@@ -240,14 +240,14 @@ def npm(args):
 
 
 SWIFT_SMOKE = """\
-import ArchiveKodecKit
+import {product}
 import Foundation
 
 let kodec = ArchiveKodec.shared
 let data = Data(repeating: 7, count: 5000)
 let packed = try kodec.compress(codec: kodec.gzip, data: data)
 guard try kodec.decompress(codec: kodec.gzip, data: packed) == data else { fatalError("gzip") }
-print("install check: swift ok, ArchiveKodec \\(ArchiveKodec.shared.VERSION)")
+print("install check: swift ok, {product}, ArchiveKodec \\(ArchiveKodec.shared.VERSION)")
 """
 
 
@@ -257,7 +257,7 @@ def swift(args):
     with tempfile.TemporaryDirectory() as scratch:
         project = Path(scratch) / "SwiftCheck"
         (project / "Sources/SwiftCheck").mkdir(parents=True)
-        (project / "Sources/SwiftCheck/main.swift").write_text(SWIFT_SMOKE)
+        (project / "Sources/SwiftCheck/main.swift").write_text(SWIFT_SMOKE.replace("{product}", args.product))
         (project / "Package.swift").write_text(f"""// swift-tools-version:5.9
 import PackageDescription
 
@@ -265,8 +265,8 @@ let package = Package(
     name: "SwiftCheck",
     platforms: [.macOS(.v12)],
     targets: [
-        .binaryTarget(name: "ArchiveKodecKit", url: "{args.url}", checksum: "{args.checksum}"),
-        .executableTarget(name: "SwiftCheck", dependencies: ["ArchiveKodecKit"]),
+        .binaryTarget(name: "{args.product}", url: "{args.url}", checksum: "{args.checksum}"),
+        .executableTarget(name: "SwiftCheck", dependencies: ["{args.product}"]),
     ]
 )
 """)
@@ -287,6 +287,7 @@ def main():
     swift_parser = commands.add_parser("swift")
     swift_parser.add_argument("--url", required=True)
     swift_parser.add_argument("--checksum", required=True)
+    swift_parser.add_argument("--product", default="ArchiveKodecKit", choices=("ArchiveKodecKit", "ArchiveKodecIo"))
     args = parser.parse_args()
     {"maven": maven, "npm": npm, "swift": swift}[args.command](args)
 

@@ -53,14 +53,16 @@ algorithms the formats prescribe, such as ZipCrypto, which is weak by design.
 
 ## Verify a release
 
-Each release's jars, klibs, module files and POMs carry a build provenance attestation from the
-publish workflow, and its CycloneDX SBOM (`archivekodec-<version>.cdx.json`) is attached to the
-GitHub release. The SBOM lists the Kotlin standard library as the core's only dependency, and
-kotlinx and cryptography-kotlin for the optional modules. To check a downloaded artifact:
+Each release's jars, AARs, klibs, module files, POMs, npm tarball and XCFramework zips carry a
+build provenance attestation from the release workflow (`Release candidate`, or `Publish` before
+1.0), the npm package is published with npm provenance, and its CycloneDX SBOM
+(`archivekodec-<version>.cdx.json`) is attached to the GitHub release. The SBOM lists the Kotlin
+standard library as the core's only dependency, kotlinx and cryptography-kotlin for the optional
+modules, and every library those depend on in turn. To check a downloaded artifact:
 
 ```bash
 gh attestation verify archivekodec-jvm-<version>.jar --repo yuroyami/ArchiveKodec
 ```
 
-The publish workflow also builds the JVM jars twice from clean checkouts and stops if they
-differ (`scripts/reproducible.py`).
+Both workflows also build the JVM jars twice from clean checkouts and stop if they differ
+(`scripts/reproducible.py`), and release only a commit on `main` whose CI `Verification` passed.

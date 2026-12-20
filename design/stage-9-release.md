@@ -82,11 +82,13 @@ framework from chosen modules with an `export` list.
 
 ### D6. Install checks
 
-A release-candidate workflow publishes to Maven Central staging (not released), the npm
-registry under the `next` tag, and a GitHub pre-release with the XCFrameworks, then a clean
-consumer for each (Gradle and Maven projects using the BOM, an npm project with Node and a
-bundler, a SwiftPM project) resolves only from those registries, with `~/.m2` and the npm cache
-empty, and runs a smoke test. Promotion to the release happens only after all pass.
+A release-candidate workflow publishes to Maven Central staging (not released) and a GitHub
+pre-release with the XCFrameworks, then a clean consumer for each (Gradle and Maven projects
+using the BOM, an npm project with Node and a bundler, a SwiftPM project per XCFramework)
+resolves only from those, with `~/.m2` and the npm cache empty, and runs a smoke test. The npm
+consumer installs the packed tarball itself, because npm never accepts a version twice: a
+candidate staged on the registry would use up its version if a check failed. Promotion to the
+release happens only after all pass, and publishes that same tarball.
 
 ### D7. Consumers
 

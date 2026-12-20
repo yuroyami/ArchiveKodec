@@ -10,9 +10,26 @@ Swift apps link one of two XCFrameworks, built for every Apple target of the lib
 
 Link one, not both, because each one carries its own Kotlin runtime.
 
+## Use a release
+
+Each GitHub release from 1.0.0-beta01 on carries `ArchiveKodecKit.xcframework.zip` and
+`ArchiveKodecIo.xcframework.zip`, their SwiftPM checksums (`*.zip.sha256` and `checksums.txt`),
+and a `Package.swift` whose binary targets point at those zips. Use that `Package.swift` as a
+local package, or name one zip as a binary target of your own:
+
+```swift
+.binaryTarget(
+    name: "ArchiveKodecKit",
+    url: "https://github.com/yuroyami/ArchiveKodec/releases/download/v<version>/ArchiveKodecKit.xcframework.zip",
+    checksum: "<the contents of ArchiveKodecKit.xcframework.zip.sha256>"
+),
+```
+
+Each zip also holds the LICENSE and NOTICE texts, which go with any copy of the app.
+
 ## Build the package
 
-The frameworks are not published yet. Build both on macOS from a clone of the repository:
+To build both frameworks yourself, on macOS from a clone of the repository:
 
 ```bash
 ./kotlin build

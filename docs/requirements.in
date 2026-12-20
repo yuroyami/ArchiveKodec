@@ -1,0 +1,2 @@
+# The documentation site's direct requirement; docs/requirements.txt pins it and its dependencies with hashes.
+mkdocs-material

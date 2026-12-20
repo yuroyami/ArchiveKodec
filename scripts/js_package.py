@@ -117,7 +117,15 @@ def main():
         exports[f"./{name}"] = {"types": f"./{name}.d.mts", "import": f"./{name}.mjs"}
     if not re.fullmatch(r"(@[a-z0-9-~][a-z0-9-._~]*/)?[a-z0-9-~][a-z0-9-._~]*", PACKAGE) or len(PACKAGE) > 214:
         raise RuntimeError(f"{PACKAGE} is not a valid npm package name")
-    package = {"name": PACKAGE, "version": version(), "type": "module", "main": f"{NAME}.mjs", "types": f"{NAME}.d.mts",
+    # The licences of the code NOTICE records go with every copy, so the package carries both texts.
+    for text in ("LICENSE", "NOTICE", "README.md"):
+        shutil.copyfile(ROOT / text, OUTPUT / text)
+    package = {"name": PACKAGE, "version": version(),
+               "description": "Archive and compression formats in pure Kotlin, compiled to JavaScript: zip, 7z, tar, rar, gzip, zstd, brotli, xz and more.",
+               "license": "Apache-2.0", "homepage": "https://yuroyami.github.io/ArchiveKodec/",
+               "repository": {"type": "git", "url": "git+https://github.com/yuroyami/ArchiveKodec.git"},
+               "bugs": {"url": "https://github.com/yuroyami/ArchiveKodec/issues"},
+               "type": "module", "main": f"{NAME}.mjs", "types": f"{NAME}.d.mts",
                "exports": exports}
     (OUTPUT / "package.json").write_text(json.dumps(package, indent=2) + "\n")
     print(f"Wrote {OUTPUT.relative_to(ROOT)}", flush=True)
