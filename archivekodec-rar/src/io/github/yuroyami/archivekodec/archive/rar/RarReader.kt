@@ -364,7 +364,7 @@ public class RarReader(
     }
 
     private fun password(name: String?, offset: Long?): CharArray =
-        passwords?.password(name)
+        passwords?.password(name)?.copyOf() // wiped after use: our copy, never the provider's array
             ?: throw ArchivePasswordException(
                 if (name == null) "RAR: the headers are encrypted and no password was supplied"
                 else "RAR: the member is encrypted and no password was supplied", offset, name)

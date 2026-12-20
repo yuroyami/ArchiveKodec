@@ -105,7 +105,14 @@ public object PathGuard {
                 } else {
                     stack.removeAt(stack.size - 1)
                 }
-                else -> stack.add(part)
+                else -> {
+                    // `./C:/x` drops its `.` and would read as a drive on Windows, and a link's
+                    // text is rewritten relative to its folder, so no component may look like one.
+                    if (part.length >= 2 && part[1] == ':' && part[0].isLetter()) {
+                        throw ArchivePathException("link '$linkName' has a drive-letter target '$target'", linkName)
+                    }
+                    stack.add(part)
+                }
             }
         }
         return stack.joinToString("/")

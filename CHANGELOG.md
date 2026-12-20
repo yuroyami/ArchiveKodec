@@ -2,6 +2,27 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: a streamed WinZip AES read authenticated one read of the ciphertext and decrypted
+  a second one, so a source that changed between the two released unauthenticated data. The
+  bytes it decrypts are now authenticated again before the last piece is released. (#172)
+- Fixed: `ZipStreamReader` wrote a stored entry sized by a data descriptor before checking
+  the output limit, and read an empty entry's ZIP64 descriptor as the 4-byte layout. (#173,
+  #175)
+- Fixed: `ZipReader` failed to list an archive whose local extra field ends in zipalign's
+  padding; the local copy, which only cross-checks a Unicode name, is now scanned leniently.
+  (#174)
+- Fixed: readers zeroed the array a password provider returned, so a provider that returned
+  the same array twice failed on the second encrypted read. Readers now wipe their own copy.
+  (#176)
+- Changed: the built-in AES wipes its key schedule after each use (`ConstantTimeAes.clear()`
+  is new), HMAC-SHA1 wipes its pad blocks, SHA-1 wipes the block schedule of a key, and
+  `CharArray.utf8()` encodes without a `String` copy of the password. An unpaired surrogate
+  in a password now encodes as U+FFFD on every platform. (#177)
+- Docs: the random source on Apple and Android Native is `arc4random`, 32 bits a call. (#178)
+- Fixed: `readPrefix` of exactly an entry's size skipped the reader's size and CRC-32
+  checks. (#242)
+- Fixed: `PathGuard.resolveLink` let a drive letter through behind `./`, as in
+  `./C:/Windows`. (#241)
 - Fixed: a 7z BCJ2 coder allocated its declared output before checking it, so a 66-byte
   archive could ask for 2 GiB while listing. The size is now checked against the array bound,
   the ratio limit and what the four input streams can give. (#192)

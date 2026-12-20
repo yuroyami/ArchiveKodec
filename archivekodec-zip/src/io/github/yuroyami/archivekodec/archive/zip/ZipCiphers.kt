@@ -167,6 +167,9 @@ internal object WinZipAes {
 
         fun update(data: ByteArray, offset: Int, length: Int) = inner.update(data, offset, length)
 
+        /** Wipe the key state, when [check] is not reached. */
+        fun clear() = key.clear()
+
         /** Compare with the [MAC_SIZE]-byte [tag], and wipe the key state. */
         fun check(tag: ByteArray) {
             try {
@@ -241,7 +244,7 @@ internal object WinZipAes {
         try {
             // The built-in provider XORs the keystream in place, with no counter or keystream arrays.
             if (crypto === BuiltInCryptoProvider) {
-                ConstantTimeAes(key).xorCounterKeystream(data, counter)
+                ConstantTimeAes(key).let { aes -> try { aes.xorCounterKeystream(data, counter) } finally { aes.clear() } }
                 return
             }
             while (position < data.size) {

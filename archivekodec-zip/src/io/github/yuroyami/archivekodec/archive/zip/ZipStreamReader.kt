@@ -217,6 +217,8 @@ public class ZipStreamReader @JvmOverloads public constructor(
         val crc = Crc32()
         var written = 0L
         val out = ByteSink { bytes, offset, length ->
+            // Checked before each write: stored data sized by a descriptor has no size to check first.
+            if (sink != null) limits.checkOutputSize(written + length)
             crc.update(bytes, offset, length)
             written += length
             sink?.write(bytes, offset, length)
@@ -370,8 +372,9 @@ public class ZipStreamReader @JvmOverloads public constructor(
     private fun matches(at: Int, crc: Long, size: Long, available: Int): Boolean {
         val b = input.buffer
         if (readU32Le(b, at + 4) != crc) return false
-        if (readU32Le(b, at + 8) == size && readU32Le(b, at + 12) == size) return true
-        return available >= 24 && readI64Le(b, at + 8) == size && readI64Le(b, at + 16) == size
+        // The 8-byte layout first: an empty entry's ZIP64 descriptor also matches the 4-byte one.
+        if (available >= 24 && readI64Le(b, at + 8) == size && readI64Le(b, at + 16) == size) return true
+        return readU32Le(b, at + 8) == size && readU32Le(b, at + 12) == size
     }
 
     /**
@@ -391,8 +394,11 @@ public class ZipStreamReader @JvmOverloads public constructor(
         val short = readU32Le(b, p + 4) == compressed && readU32Le(b, p + 8) == size
         val long = available >= 20 && readI64Le(b, p + 4) == compressed && readI64Le(b, p + 12) == size
         when {
-            short -> input.position += 12
+            // The 8-byte layout first: an empty entry's ZIP64 descriptor, whose high halves are
+            // zero, matches the 4-byte one too, and a 4-byte one followed by a signature cannot
+            // match the 8-byte one.
             long -> input.position += 20
+            short -> input.position += 12
             // Neither layout matches: report the sizes as the 4-byte layout reads them.
             else -> throw ArchiveFormatException(
                 "ZIP: data descriptor sizes ${readU32Le(b, p + 4)}/${readU32Le(b, p + 8)} differ from the data's $compressed/$size", at, local.entry.name,

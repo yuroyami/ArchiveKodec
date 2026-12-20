@@ -150,10 +150,10 @@ target.
 | Platform | Random source of the built-in provider | `CryptographyKotlinProvider` |
 | --- | --- | --- |
 | JVM, Android | `java.security.SecureRandom` | The JDK |
-| iOS, macOS, tvOS, watchOS | `arc4random_buf` | Apple's libraries |
+| iOS, macOS, tvOS, watchOS | `arc4random`, 32 bits a call | Apple's libraries |
 | Linux | `getrandom`, or `/dev/urandom` on kernels before 3.17 | OpenSSL 3, bundled |
 | Windows (`mingwX64`) | `BCryptGenRandom` | OpenSSL 3, bundled |
-| Android Native | `arc4random_buf` | OpenSSL 3, bundled |
+| Android Native | `arc4random`, 32 bits a call | OpenSSL 3, bundled |
 | JS, wasmJs | `crypto.getRandomValues` | Not available: browsers offer only the asynchronous WebCrypto |
 | wasmWasi | WASI `random_get` | Not available |
 

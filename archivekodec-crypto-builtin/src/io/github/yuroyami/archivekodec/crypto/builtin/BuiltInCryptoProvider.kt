@@ -20,13 +20,13 @@ public object BuiltInCryptoProvider : CryptoProvider {
 
     override fun hmacSha1(key: ByteArray, data: ByteArray): ByteArray = HmacSha1.mac(key, data)
 
-    override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray): ByteArray = ConstantTimeAes(key).encryptEcb(blocks)
+    override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray): ByteArray = ConstantTimeAes(key).use { it.encryptEcb(blocks) }
 
     override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
-        ConstantTimeAes(key).decryptCbc(iv, data)
+        ConstantTimeAes(key).use { it.decryptCbc(iv, data) }
 
     override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
-        ConstantTimeAes(key).encryptCbc(iv, data)
+        ConstantTimeAes(key).use { it.encryptCbc(iv, data) }
 
     override fun randomBytes(count: Int): ByteArray {
         require(count >= 0) { "count must not be negative: $count" }
@@ -38,3 +38,6 @@ public object BuiltInCryptoProvider : CryptoProvider {
 
 /** [count] bytes from the operating system's cryptographically secure random generator. */
 internal expect fun secureRandomBytes(count: Int): ByteArray
+
+/** Run [block] and wipe the expanded key, also when it throws. */
+private inline fun <T> ConstantTimeAes.use(block: (ConstantTimeAes) -> T): T = try { block(this) } finally { clear() }

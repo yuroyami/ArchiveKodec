@@ -47,4 +47,31 @@ class ZipReaderTest {
         assertContentEquals(big, reader.read(byName.getValue("big.txt")))
     }
 
+
+    @Test
+    @Feature("zip", "read")
+    fun aLocalExtraFieldPaddedByZipalignStillLists() {
+        // zipalign pads a STORED member's local extra field with 1 to 3 zero bytes; the central
+        // record stays clean.
+        for (padding in 1..3) {
+            val data = "aligned".encodeToByteArray()
+            val name = "a.txt".encodeToByteArray()
+            val crc = io.github.yuroyami.archivekodec.checksum.Crc32.of(data)
+            val out = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(200)
+            fun u16(v: Int) { out.append(v.toByte()); out.append((v ushr 8).toByte()) }
+            fun u32(v: Long) { u16(v.toInt() and 0xFFFF); u16((v ushr 16).toInt() and 0xFFFF) }
+            u32(0x04034b50); u16(10); u16(0); u16(0); u16(0); u16(0x21); u32(crc); u32(data.size.toLong()); u32(data.size.toLong())
+            u16(name.size); u16(padding); out.append(name); out.append(ByteArray(padding)); out.append(data)
+            val central = out.size.toLong()
+            u32(0x02014b50); u16(10); u16(10); u16(0); u16(0); u16(0); u16(0x21); u32(crc); u32(data.size.toLong()); u32(data.size.toLong())
+            u16(name.size); u16(0); u16(0); u16(0); u16(0); u32(0); u32(0); out.append(name)
+            val end = out.size.toLong()
+            u32(0x06054b50); u16(0); u16(0); u16(1); u16(1); u32(end - central); u32(central); u16(0)
+            ZipReader(ByteArrayRandomAccessSource(out.takeByteArray())).use { reader ->
+                val entry = reader.entries().single()
+                assertEquals("a.txt", entry.name)
+                assertContentEquals(data, reader.read(entry))
+            }
+        }
+    }
 }

@@ -104,10 +104,11 @@ class ZipUnicodePathTest {
     }
 
     @Test
-    fun truncatedExtraFramingIsRejectedAtTheSourceField() {
+    fun truncatedExtraFramingIsRejectedInTheCentralDirectoryOnly() {
         for (field in listOf(byteArrayOf(1), byteArrayOf(0x75, 0x70, 5, 0, 1))) {
-            val local = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(zip(localExtra = field))).entries() }
-            assertEquals(42L, local.offset)
+            // The local copy only cross-checks an optional name, and zipalign pads it: a framing
+            // error there ends the scan (#174).
+            assertEquals("fallback.txt", ZipReader(ByteArrayRandomAccessSource(zip(localExtra = field))).entries().single().name)
             val data = zip(centralExtra = field)
             val central = readU32Le(data, data.size - 6)
             val directory = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(data)).entries() }

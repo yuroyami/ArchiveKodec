@@ -167,4 +167,49 @@ class ZipStreamReaderTest {
         streamed.next()
         assertFailsWith<DecompressionBombException> { streamed.read(Collector()) }
     }
+
+    /** A local header with flag bit 3 and zero sizes, then [data] and a signed descriptor of [descriptor]. */
+    private fun descriptorMember(name: String, method: Int, data: ByteArray, extra: ByteArray, descriptor: ByteArray): ByteArray {
+        val out = ByteArrayBuilder(64 + data.size)
+        fun u16(v: Int) { out.append(v.toByte()); out.append((v ushr 8).toByte()) }
+        fun u32(v: Long) { u16(v.toInt() and 0xFFFF); u16((v ushr 16).toInt() and 0xFFFF) }
+        val nameBytes = name.encodeToByteArray()
+        u32(0x04034b50); u16(45); u16(0x0008); u16(method); u16(0); u16(0x21); u32(0); u32(0); u32(0)
+        u16(nameBytes.size); u16(extra.size); out.append(nameBytes); out.append(extra)
+        out.append(data)
+        u32(0x08074b50); out.append(descriptor)
+        return out.takeByteArray()
+    }
+
+    private fun le(value: Long, bytes: Int) = ByteArray(bytes) { (value ushr (8 * it)).toByte() }
+
+    @Test
+    fun aStoredDescriptorEntryAnswersToTheLimitsBeforeItIsWritten() {
+        val data = ByteArray(60_000) { (it % 251).toByte() }
+        val crc = io.github.yuroyami.archivekodec.checksum.Crc32.of(data)
+        val member = descriptorMember("stored", 0, data, ByteArray(0), le(crc, 4) + le(60_000, 4) + le(60_000, 4))
+        val reader = ZipStreamReader(ByteSource.of(member))
+        reader.next()
+        val out = Collector()
+        assertFailsWith<DecompressionBombException> { reader.read(out, ArchiveLimits { maxUncompressedBytes = 1000 }) }
+        assertTrue(out.out.size <= 1000, "${out.out.size} bytes written")
+    }
+
+    @Test
+    fun anEmptyEntrysZip64DescriptorIsReadWhole() {
+        // Info-ZIP writes this for empty input to a pipe: a ZIP64 extra, then an 8-byte descriptor
+        // whose 4-byte reading also matches.
+        val zip64Extra = le(1, 2) + le(16, 2) + ByteArray(16)
+        val empty = descriptorMember("empty", 8, byteArrayOf(3, 0), zip64Extra, le(0, 4) + le(2, 8) + le(0, 8))
+        val text = "next file".encodeToByteArray()
+        val next = descriptorMember("next", 0, text, ByteArray(0), le(io.github.yuroyami.archivekodec.checksum.Crc32.of(text), 4) + le(text.size.toLong(), 4) + le(text.size.toLong(), 4))
+        val reader = ZipStreamReader(ByteSource.of(empty + next))
+        assertEquals("empty", reader.next()?.name)
+        val first = Collector()
+        assertEquals(0L, reader.read(first))
+        assertEquals("next", reader.next()?.name)
+        val second = Collector()
+        reader.read(second)
+        assertContentEquals(text, second.out.takeByteArray())
+    }
 }

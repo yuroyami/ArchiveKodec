@@ -11,6 +11,7 @@ public final class io/github/yuroyami/archivekodec/crypto/builtin/BuiltInCryptoP
 
 public final class io/github/yuroyami/archivekodec/crypto/builtin/ConstantTimeAes {
 	public fun <init> ([B)V
+	public final fun clear ()V
 	public final fun decryptCbc ([B[B)[B
 	public final fun encryptCbc ([B[B)[B
 	public final fun encryptEcb ([B)[B

@@ -66,6 +66,14 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
             ortho(q)
             q.copyInto(roundKeys, 8 * r)
         }
+        // The first words are the raw key: leave no copy of it behind.
+        words.fill(0)
+        q.fill(0)
+    }
+
+    /** Wipe the expanded key; the instance must not be used afterwards. */
+    public fun clear() {
+        roundKeys.fill(0)
     }
 
     /** Encrypt [input], a multiple of 16 bytes, block by block (ECB). */

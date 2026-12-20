@@ -9,6 +9,7 @@
 final class io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes { // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes|null[0]
     constructor <init>(kotlin/ByteArray) // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.<init>|<init>(kotlin.ByteArray){}[0]
 
+    final fun clear() // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.clear|clear(){}[0]
     final fun decryptCbc(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.decryptCbc|decryptCbc(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun encryptCbc(kotlin/ByteArray, kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.encryptCbc|encryptCbc(kotlin.ByteArray;kotlin.ByteArray){}[0]
     final fun encryptEcb(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.crypto.builtin/ConstantTimeAes.encryptEcb|encryptEcb(kotlin.ByteArray){}[0]

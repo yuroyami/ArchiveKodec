@@ -63,6 +63,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
             val w = IntArray(80)
             for (t in 0 until 16) w[t] = readIntBe(block, 4 * t)
             compress(h, w)
+            w.fill(0) // the block may be a key's
             return h
         }
 

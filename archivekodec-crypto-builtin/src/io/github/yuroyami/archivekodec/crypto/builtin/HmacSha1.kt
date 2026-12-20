@@ -12,9 +12,14 @@ import io.github.yuroyami.archivekodec.checksum.Sha1
         public val outer: IntArray
 
         init {
-            val k = (if (key.size > 64) Sha1.of(key) else key).copyOf(64)
-            inner = Sha1.stateAfter(ByteArray(64) { (k[it].toInt() xor 0x36).toByte() })
-            outer = Sha1.stateAfter(ByteArray(64) { (k[it].toInt() xor 0x5C).toByte() })
+            val hashed = if (key.size > 64) Sha1.of(key) else null
+            val k = (hashed ?: key).copyOf(64)
+            hashed?.fill(0)
+            val pad = ByteArray(64) { (k[it].toInt() xor 0x36).toByte() }
+            inner = Sha1.stateAfter(pad)
+            for (i in 0 until 64) pad[i] = (k[i].toInt() xor 0x5C).toByte()
+            outer = Sha1.stateAfter(pad)
+            pad.fill(0)
             k.fill(0)
         }
 

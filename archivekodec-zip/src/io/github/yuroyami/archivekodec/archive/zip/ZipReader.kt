@@ -429,7 +429,7 @@ public class ZipReader(
         // Ask for the password before reading any ciphertext.
         val password = if (entry.isEncrypted) {
             val field = entry.dataOffset + if (member.method == 99) 8 else 6
-            val password = passwords?.password(entry.name)
+            val password = passwords?.password(entry.name)?.copyOf() // wipe our copy, never the provider's array
                 ?: throw ArchivePasswordException("ZIP: entry is encrypted and no password was supplied", field, entry.name)
             if (member.aesStrength != 0 && password.isEmpty()) {
                 throw ArchivePasswordException("ZIP: entry is encrypted with WinZip AES and the password is empty", field, entry.name)
@@ -455,8 +455,8 @@ public class ZipReader(
                         throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
                     }
                     material = keys
-                    authenticate(keys, strength, cipherStart, cipherLength, dataStart, entry.name)
-                    aesSource(keys, strength, cipherStart, cipherLength)
+                    val tag = authenticate(keys, strength, cipherStart, cipherLength, dataStart, entry.name)
+                    aesSource(keys, strength, cipherStart, cipherLength, tag, dataStart, entry.name)
                 }
             }
             val written = decodeStream(member, method, binding, codec, plain, sink, limits, check, dataStart)
@@ -496,37 +496,54 @@ public class ZipReader(
         }
     }
 
-    /** Check a WinZip AES member's authentication code over its ciphertext, read in pieces. */
-    private fun authenticate(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long, dataStart: Long, name: String) {
+    /**
+     * Check a WinZip AES member's authentication code over its ciphertext, read in pieces, and
+     * return the tag, which [aesSource] checks again over the bytes it decrypts.
+     */
+    private fun authenticate(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long, dataStart: Long, name: String): ByteArray {
         val source = ownedSource.source
         val mac = WinZipAes.Mac(material, strength)
-        val piece = ByteArray(minOf(cipherLength, AES_PIECE.toLong()).toInt())
-        var done = 0L
-        while (done < cipherLength) {
-            val n = minOf(piece.size.toLong(), cipherLength - done).toInt()
-            source.readFullyInto(cipherStart + done, piece, n)
-            mac.update(piece, 0, n)
-            done += n
-        }
         try {
-            mac.check(source.readFullyChecked(cipherStart + cipherLength, WinZipAes.TAG_SIZE.toLong()))
+            val piece = ByteArray(minOf(cipherLength, AES_PIECE.toLong()).toInt())
+            var done = 0L
+            while (done < cipherLength) {
+                val n = minOf(piece.size.toLong(), cipherLength - done).toInt()
+                source.readFullyInto(cipherStart + done, piece, n)
+                mac.update(piece, 0, n)
+                done += n
+            }
+            val tag = source.readFullyChecked(cipherStart + cipherLength, WinZipAes.TAG_SIZE.toLong())
+            mac.check(tag)
+            return tag
         } catch (error: ArchiveException) {
             throw error.withEntryContext(name, dataStart, relativeOffset = true)
+        } finally {
+            mac.clear()
         }
     }
 
-    /** WinZip AES ciphertext decrypted a piece at a time, each piece whole blocks of the keystream. */
-    private fun aesSource(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long): ByteSource {
+    /**
+     * WinZip AES ciphertext decrypted a piece at a time, each piece whole blocks of the keystream.
+     * The source may return other bytes than [authenticate] read, so the authentication code is
+     * computed again over the bytes decrypted here and checked before the last piece is released.
+     */
+    private fun aesSource(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long, tag: ByteArray, dataStart: Long, name: String): ByteSource {
         val source = ownedSource.source
         val buffer = ByteArray(minOf(cipherLength, AES_PIECE.toLong()).toInt())
+        var mac: WinZipAes.Mac? = WinZipAes.Mac(material, strength)
         var decrypted = 0L
         var at = 0
         var end = 0
         return ByteSource { into, offset, length ->
             if (at == end) {
-                if (decrypted == cipherLength) return@ByteSource -1
+                if (decrypted == cipherLength) {
+                    mac?.let { m -> mac = null; checkAgain(m, tag, dataStart, name) }
+                    return@ByteSource -1
+                }
                 val n = minOf(buffer.size.toLong(), cipherLength - decrypted).toInt()
                 source.readFullyInto(cipherStart + decrypted, buffer, n)
+                mac?.update(buffer, 0, n)
+                if (decrypted + n == cipherLength) mac?.let { m -> mac = null; checkAgain(m, tag, dataStart, name) }
                 WinZipAes.xorKeystream(crypto, material, strength, buffer, 0, n, 1 + decrypted / 16)
                 decrypted += n
                 at = 0
@@ -536,6 +553,14 @@ public class ZipReader(
             buffer.copyInto(into, offset, at, at + n)
             at += n
             n
+        }
+    }
+
+    private fun checkAgain(mac: WinZipAes.Mac, tag: ByteArray, dataStart: Long, name: String) {
+        try {
+            mac.check(tag)
+        } catch (error: ArchiveException) {
+            throw error.withEntryContext(name, dataStart, relativeOffset = true)
         }
     }
 
@@ -627,7 +652,7 @@ public class ZipReader(
         // Ask for the password before reading any ciphertext.
         val password = if (entry.isEncrypted) {
             val field = entry.dataOffset + if (member.method == 99) 8 else 6
-            val password = passwords?.password(entry.name)
+            val password = passwords?.password(entry.name)?.copyOf()
                 ?: throw ArchivePasswordException("ZIP: entry is encrypted and no password was supplied", field, entry.name)
             if (member.aesStrength != 0 && password.isEmpty()) {
                 throw ArchivePasswordException("ZIP: entry is encrypted with WinZip AES and the password is empty", field, entry.name)
@@ -772,7 +797,7 @@ public class ZipReader(
             } else {
                 val check = ((entry.crc32 ?: 0L) ushr 24).toInt() and 0xFF
                 val timeCheck = if (member.flags and 0x08 != 0) readU16Le(local, 10) ushr 8 else null
-                ZipCrypto(password.utf8()).decrypt(stored, check, timeCheck)
+                password.utf8().let { utf8 -> try { ZipCrypto(utf8) } finally { utf8.fill(0) } }.decrypt(stored, check, timeCheck)
             }
         } catch (error: ArchiveException) {
             throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
@@ -1175,7 +1200,7 @@ public class ZipReader(
             val localUnicode = if (!utf8 && localExtraLength > 0) {
                 val extraOffset = localOffset + 30 + nameLen
                 val extra = source.readFully(extraOffset, localExtraLength)
-                unicodeName(extra, 0, extra.size, nameBytes, extraOffset, name)
+                unicodeName(extra, 0, extra.size, nameBytes, extraOffset, name, lenient = true)
             } else null
             if (centralUnicode != null && localUnicode != null && centralUnicode != localUnicode) {
                 throw ArchiveFormatException("ZIP: conflicting local and central Unicode Path names", nameOffset, name)
@@ -1295,16 +1320,25 @@ public class ZipReader(
     /** Optional Unicode payload failures fall back; broken framing and ambiguity do not. */
     private fun unicodeName(
         bytes: ByteArray, start: Int, end: Int, storedName: ByteArray, sourceOffset: Long, diagnosticName: String,
+        lenient: Boolean = false,
     ): String? {
         var pos = start
         var result: String? = null
         var nameCrc: Long? = null
         while (pos < end) {
-            if (end - pos < 4) throw ArchiveFormatException("ZIP: truncated extra field header", sourceOffset + pos, diagnosticName)
+            // A local extra field may end in padding, as zipalign writes it: it only cross-checks
+            // an optional name, so framing errors there end the scan instead of failing.
+            if (end - pos < 4) {
+                if (lenient) break
+                throw ArchiveFormatException("ZIP: truncated extra field header", sourceOffset + pos, diagnosticName)
+            }
             val id = readU16Le(bytes, pos)
             val length = readU16Le(bytes, pos + 2)
             val data = pos + 4
-            if (length > end - data) throw ArchiveFormatException("ZIP: truncated extra field", sourceOffset + pos, diagnosticName)
+            if (length > end - data) {
+                if (lenient) break
+                throw ArchiveFormatException("ZIP: truncated extra field", sourceOffset + pos, diagnosticName)
+            }
             if (id == 0x7075 && length >= 5 && bytes[data].toInt() == 1) {
                 val crc = nameCrc ?: Crc32.of(storedName).also { nameCrc = it }
                 if (readU32Le(bytes, data + 1) == crc) {

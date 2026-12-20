@@ -99,6 +99,10 @@ class LinkEntryTest {
         assertEquals("a/b/c", PathGuard.resolveLink("a/b/link", "./c"))
         assertEquals("", PathGuard.resolveLink("a/link", ".."))
         assertEquals("x/y", PathGuard.resolveLink("link", "x\\y"))
+        // A drive letter hidden behind ./ is still a drive once the dot is dropped (#241).
+        for ((name, target) in listOf("l" to "./C:/Windows/System32", "dir/l" to "./C:/x", "l" to ".\\D:\\secrets", "l" to "./C:")) {
+            kotlin.test.assertFailsWith<io.github.yuroyami.archivekodec.security.ArchivePathException> { PathGuard.resolveLink(name, target) }
+        }
         for ((name, target) in listOf("link" to "../../..", "a/link" to "../../etc", "link" to "/etc/passwd", "link" to "C:/Windows", "../link" to "x", "link" to "")) {
             assertFailsWith<ArchivePathException>("$name -> $target") { PathGuard.resolveLink(name, target) }
         }

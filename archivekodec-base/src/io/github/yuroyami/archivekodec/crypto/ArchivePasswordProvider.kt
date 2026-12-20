@@ -8,7 +8,9 @@ import kotlin.jvm.JvmStatic
  * encrypted headers. Returning null means no password is known, which fails that read
  * with [io.github.yuroyami.archivekodec.base.ArchivePasswordException].
  *
- * The returned array is read and not retained; the caller may clear it afterwards.
+ * The returned array is read and not retained: readers copy it, wipe their copy, and leave the
+ * returned array as it is, so a provider may return the same array every time and the caller
+ * may clear it afterwards.
  */
 public fun interface ArchivePasswordProvider {
     /** The password for [entryName], or null when there is none. */

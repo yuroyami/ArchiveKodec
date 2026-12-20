@@ -116,6 +116,19 @@ class ZipStreamedMethodsTest {
         }
     }
 
+    @Test
+    fun aPrefixOfTheWholeEntryChecksItsCrc() {
+        val data = StreamParity.text(50_000, 5)
+        for ((method, codec) in methods + listOf(98 to Codecs.PPMD)) {
+            val zip = zip(method, codec.compress(data), data.size.toLong(), Crc32.of(data) xor 1)
+            ZipReader(ByteArrayRandomAccessSource(zip), Codecs.REGISTRY).use { reader ->
+                val entry = reader.entries().single()
+                assertFailsWith<ArchiveException>("$method") { reader.readPrefix(entry, data.size) }
+                assertContentEquals(data.copyOf(100), reader.readPrefix(entry, 100))
+            }
+        }
+    }
+
     private class Stop : RuntimeException("stop")
 
     @Test

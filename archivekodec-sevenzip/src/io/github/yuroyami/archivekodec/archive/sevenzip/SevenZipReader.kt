@@ -319,7 +319,7 @@ public class SevenZipReader(
             val encrypted = coders[order.last()].method == AES
             val decoder = if (encrypted) order.size - 2 else order.size - 1
             val password = if (encrypted) {
-                val password = passwords?.password(name) ?: throw ArchivePasswordException("7z: entry is encrypted and no password was supplied", entryName = name)
+                val password = passwords?.password(name)?.copyOf() ?: throw ArchivePasswordException("7z: entry is encrypted and no password was supplied", entryName = name)
                 if (password.isEmpty()) throw ArchivePasswordException("7z: entry is encrypted and the password is empty", entryName = name)
                 password
             } else null
@@ -505,7 +505,7 @@ public class SevenZipReader(
         val encrypted = folder.coders.any { it.method == AES }
         val password = if (encrypted) {
             val subject = if (name == null) "7z: the header is encrypted" else "7z: entry is encrypted"
-            val password = passwords?.password(name) ?: throw ArchivePasswordException("$subject and no password was supplied", entryName = name)
+            val password = passwords?.password(name)?.copyOf() ?: throw ArchivePasswordException("$subject and no password was supplied", entryName = name)
             if (password.isEmpty()) throw ArchivePasswordException("$subject and the password is empty", entryName = name)
             password
         } else null

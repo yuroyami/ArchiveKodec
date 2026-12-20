@@ -161,8 +161,14 @@ public interface ArchiveReader {
         val prefix = ByteArrayBuilder(minOf(maxBytes, 1 shl 16))
         try {
             read(entry, ByteSink { bytes, offset, length ->
-                prefix.append(bytes, offset, minOf(length, maxBytes - prefix.size))
-                if (prefix.size >= maxBytes) throw PrefixComplete()
+                // Stop only on a byte past the prefix: an entry of exactly maxBytes runs on to the
+                // reader's own size and CRC-32 checks.
+                val room = maxBytes - prefix.size
+                if (length > room) {
+                    prefix.append(bytes, offset, room)
+                    throw PrefixComplete()
+                }
+                prefix.append(bytes, offset, length)
             }, limits)
         } catch (_: PrefixComplete) {
             // The sink has the prefix; the rest of the entry is not needed.
@@ -268,14 +274,37 @@ public fun interface EntrySinks {
  * so two members with equal metadata stay apart.
  * @throws IllegalArgumentException if an entry is not in the listing.
  */
+/**
+ * The slots of a listing by entry, built in one pass, so matching n entries costs n lookups,
+ * not n scans. Equal entries share a bucket, where identity picks first.
+ */
+internal class EntrySlots(private val listing: List<ArchiveEntry>) {
+    private val slots = HashMap<ArchiveEntry, MutableList<Int>>()
+
+    init {
+        for ((index, entry) in listing.withIndex()) slots.getOrPut(entry) { ArrayList(1) }.add(index)
+    }
+
+    /**
+     * The slot of [entry]: the listed object itself, else the first equal entry not yet
+     * [chosen], else the first equal entry when [anyEqual], else -1.
+     */
+    fun find(entry: ArchiveEntry, chosen: BooleanArray, anyEqual: Boolean = false): Int {
+        val candidates = slots[entry] ?: return -1
+        for (slot in candidates) if (listing[slot] === entry) return slot
+        for (slot in candidates) if (!chosen[slot]) return slot
+        return if (anyEqual) candidates.first() else -1
+    }
+}
+
 @ArchiveKodecSpi
 public fun List<ArchiveEntry>.inArchiveOrder(selection: Collection<ArchiveEntry>): List<ArchiveEntry> {
     val listing = this
     val chosen = BooleanArray(listing.size)
     var missing = 0
+    val slots = EntrySlots(listing)
     for (entry in selection) {
-        var slot = listing.indexOfFirst { it === entry }
-        if (slot < 0) slot = listing.indices.firstOrNull { !chosen[it] && listing[it] == entry } ?: -1
+        val slot = slots.find(entry, chosen)
         if (slot < 0) missing++ else chosen[slot] = true
     }
     require(missing == 0) { "$missing of the entries were not listed by this reader" }

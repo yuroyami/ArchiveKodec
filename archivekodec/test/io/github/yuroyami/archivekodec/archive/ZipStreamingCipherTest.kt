@@ -75,4 +75,44 @@ class ZipStreamingCipherTest {
         assertEquals(data.size.toLong(), count)
         assertContentEquals(data, bytes)
     }
+
+    /** A source whose bytes at [at] change after [reads] reads have covered that offset. */
+    private class Shifting(private val bytes: ByteArray, private val at: Int, private val reads: Int) : RandomAccessSource {
+        private var seen = 0
+        override val size: Long get() = bytes.size.toLong()
+        override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
+            val n = minOf(length.toLong(), size - offset).toInt()
+            if (n <= 0) return -1
+            bytes.copyInto(into, intoOffset, offset.toInt(), offset.toInt() + n)
+            if (at >= offset && at < offset + n && ++seen > reads) {
+                val i = intoOffset + (at - offset).toInt()
+                into[i] = (into[i].toInt() xor 0x40).toByte()
+            }
+            return n
+        }
+    }
+
+    @Test
+    fun aesDataThatChangesAfterItsCheckIsStillRefused() {
+        val zip = archive(ZipEncryption("secret".toCharArray()))
+        val entry = open(zip, "secret").entries().single()
+        val at = (entry.dataOffset + entry.compressedSize / 2).toInt()
+        // The first read of the byte is the authentication pass; the second, the decryption, differs.
+        val reader = ArchiveKodec.open(Shifting(zip, at, 1), null, ArchiveOpenOptions { password = ArchivePasswordProvider { "secret".toCharArray() } })
+        assertFailsWith<ArchiveAuthenticationException> { reader.read(reader.entries().single(), ByteSink { _, _, _ -> }) }
+    }
+
+    @Test
+    fun aProviderMayReturnTheSameArrayEveryTime() {
+        val password = "secret".toCharArray()
+        for (encryption in listOf(ZipEncryption(password.copyOf()), ZipEncryption.insecureZipCrypto(password.copyOf()))) {
+            val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a.bin", data), ZipWriter.FileSpec("b.bin", data)), encryption)
+            val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(zip), null, ArchiveOpenOptions { this.password = ArchivePasswordProvider { password } })
+            for (entry in reader.entries()) {
+                assertContentEquals(data, reader.read(entry))
+                assertContentEquals(data, reader.toSink(entry).second)
+            }
+            assertEquals("secret", password.concatToString())
+        }
+    }
 }
