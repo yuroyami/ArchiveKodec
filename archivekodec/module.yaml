@@ -256,7 +256,7 @@ plugins:
     moduleName: archivekodec
     includes: [ Module.md ]
     # The Apple NSData functions. The JavaScript facade is in archivekodec-js. The -io and crypto platform folders hold no public API.
-    platformSourceDirs: [ src@apple, src@js ]
+    platformSourceDirs: [ src@apple ]
     customStyleSheets: [ ../docs/api-theme/kite.css ]
     templatesDir: ../dokka-templates
     footerMessage: Apache-2.0 · ArchiveKodec is part of the Kite family.

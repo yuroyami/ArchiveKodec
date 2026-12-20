@@ -544,10 +544,13 @@ jobs:
       - name: Generate and merge the Dokka API reference
         run: |
           # Dokka reads the standard libraries of the documented platform folders from the toolchain cache.
-          ./kotlin build -m archivekodec -p macosArm64 -p js
+          ./kotlin build -m archivekodec -p macosArm64
           # `do` is a command of the kotlin script here, not the shell keyword.
+          # One command a line: the shell's -e does not stop at the first command of an `a && b` list.
           # shellcheck disable=SC1010
-          ./kotlin do dokka && ./kotlin do dokkaSite
+          ./kotlin do dokka
+          # shellcheck disable=SC1010
+          ./kotlin do dokkaSite
           mkdir -p site/api
           cp -r build/dokka/html/. site/api/
           touch site/.nojekyll

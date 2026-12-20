@@ -52,6 +52,10 @@
   the characters HFS+ leaves unfolded, recorded in reference/REFERENCES.md and NOTICE.
 - Build: CI's JVM, Node, Wasm, Linux, Android and Java consumer job may run for 180 minutes, as
   the Apple jobs may. It takes 85 to 100 minutes and ran out of its 120 on one runner.
+- Docs: the API reference builds again. The `archivekodec` module's Dokka settings still named a
+  `src@js` folder, which the module split moved to `archivekodec-js`, so `./kotlin do dokka`
+  failed; CI's docs job now runs `dokka` and `dokkaSite` as separate commands, so such a failure
+  stops the job with its own error.
 - Docs: the documentation site builds again in strict mode. `docs/speed.md` linked to
   `design/stage-5-speed.md` by a relative path outside the site; it and `benchmarks/native.py`,
   which writes it, now link to the file on GitHub, and the page is in the site's navigation under
