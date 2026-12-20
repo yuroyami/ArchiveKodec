@@ -92,6 +92,7 @@ internal object LzmaAlone {
             throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
                 "LZMA: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
         }
+        checkStreamWindow(window)
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
         val rc = RangeDecoder(input)
         out.compressedProgress = { rc.offset }
@@ -400,11 +401,12 @@ internal object Lzma2 {
         limits: ArchiveLimits, dictionary: Long, size: Long,
     ): Long {
         val window = (if (size >= 0) minOf(dictionary, maxOf(size, 4096L)) else dictionary).coerceAtLeast(4096L)
-        if (window > limits.maxDecoderMemory || window > Int.MAX_VALUE) {
+        if (window > limits.maxDecoderMemory) {
             throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
                 "LZMA2: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
         }
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        checkStreamWindow(window)
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
         out.compressedProgress = { input.streamPosition }
         decode(input, out, dictionary)
@@ -532,6 +534,7 @@ internal object ZipLzma {
                 "LZMA: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
         }
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
+        checkStreamWindow(window)
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
         val rc = RangeDecoder(input)
         out.compressedProgress = { rc.offset }
@@ -560,6 +563,7 @@ internal object ZipLzma {
             throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
                 "ZIP LZMA: a $window B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
         }
+        checkStreamWindow(window)
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
         val rc = RangeDecoder(input)
         out.compressedProgress = { rc.offset }
@@ -568,5 +572,15 @@ internal object ZipLzma {
         out.flush()
         if (!input.atEnd()) throw ArchiveFormatException("ZIP LZMA: trailing bytes after stream", input.streamPosition)
         return out.produced
+    }
+}
+
+/** The largest window a streamed decoder can keep in one array next to its 1 MiB output chunk. */
+internal const val MAX_STREAM_WINDOW: Long = Int.MAX_VALUE - 8L - (1L shl 20)
+
+/** Refuse a window no array can hold, before it is narrowed to an Int. */
+internal fun checkStreamWindow(window: Long) {
+    if (window > MAX_STREAM_WINDOW) {
+        throw io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException("LZMA: a $window B dictionary is larger than a streamed decoder can hold")
     }
 }

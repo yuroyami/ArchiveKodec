@@ -51,12 +51,12 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
     /** 7z's LZMA2 coder (`21`): one dictionary-size byte, then LZMA2 chunks. */
     public val SEVEN_ZIP_LZMA2: MethodDecoder = StreamingMethod(CodecId.LZMA2, { input, bytes -> sevenZipLzma2(input, bytes) }) { input, sink ->
-        if (input.properties.isEmpty() || input.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
+        if (input.properties.isEmpty() || (input.properties[0].toInt() and 0xFF) > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
         Lzma2.decompress(input.source, sink, input.capped(), lzma2DictionarySize(input.properties[0].toInt()), input.expectedSize)
     }
 
     private fun sevenZipLzma2(input: MethodInput, bytes: ByteArray): ByteArray = run {
-        if (input.properties.isEmpty() || input.properties[0] > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
+        if (input.properties.isEmpty() || (input.properties[0].toInt() and 0xFF) > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
         val output = LzOutput(input.capped(), bytes.size)
         Lzma2.decode(bytes, 0, bytes.size, output, lzma2DictionarySize(input.properties[0].toInt()))
         output.take()

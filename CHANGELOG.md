@@ -2,6 +2,22 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: brotli's large-window distances past 2^31 threw an uncaught exception or decoded
+  wrongly. A distance code whose value does not fit is now corrupt data. (#236)
+- Fixed: the shared LZ output checked the output and ratio limits only on its own buffer
+  boundaries, so the final flush of a stream could write past `maxUncompressedBytes`. It now
+  checks before every write to the sink. (#237)
+- Fixed: a streamed LZ window just under a power of two made the output slide a few bytes at a
+  time, which cost minutes of copying on a 44 KB ZIP. A slide now frees at least 1 MiB or
+  grows the buffer. (#240)
+- Fixed: the xz streaming decoder applied only one of several Delta filters in a block, and
+  the parallel xz split did not check the index CRC, padding or footer CRC and could overflow
+  on a hostile index. (#194, #195, #196)
+- Fixed: an LZMA or LZMA2 stream whose dictionary does not fit one array now fails with
+  `ArchiveUnsupportedException` instead of a negative array size, and 7z's LZMA2 dictionary
+  byte is read unsigned. (#197, #198)
+- Fixed: a match that reaches before the output still held is corrupt data, not an index
+  error. (#257)
 - Fixed: `ArchiveKodec.open` on the last part of a split ZIP archive (`name.zip`) opened an
   empty TAR when that part started inside a run of zeros, as it can when a stored member spans
   the split. When the options give volumes, which TAR does not read, a source that starts with

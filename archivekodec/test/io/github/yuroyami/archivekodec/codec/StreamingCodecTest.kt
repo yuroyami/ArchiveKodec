@@ -13,6 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.hex
 
 /** Streaming DEFLATE, zlib and gzip (#154, Stage 2): sessions out, sources in, any chunking. */
 class StreamingCodecTest {
@@ -155,6 +156,25 @@ class StreamingCodecTest {
         val ratio = 2 * zeros.size / twice.size
         assertContentEquals(zeros + zeros, decode(Codecs.GZIP, twice, 4096, ArchiveLimits { maxCompressionRatio = ratio + ratio / 10 }))
         assertFailsWith<DecompressionBombException> { decode(Codecs.GZIP, twice, 4096, ArchiveLimits { maxCompressionRatio = ratio / 2 }) }
+    }
+
+    @Test
+    fun singleBytesPutBeforeTheLastFlushStillAnswerToTheLimits() {
+        // brotli: MLEN 1,000,000 of one 0-bit literal, 13 bytes; zstd: eight RLE blocks of
+        // 131,072 bytes, 38 bytes. Both put single bytes, which once reached the sink in the final
+        // flush without a limit check.
+        val brotli = hex("ea47e8014004057e01f8a73b00")
+        val zstd = hex("28b52ffd00500200104102001041020010410200104102001041020010410200104103001041")
+        for ((codec, stream) in listOf(Codecs.BROTLI to brotli, Codecs.ZSTD to zstd)) {
+            val sink = Collector()
+            assertFailsWith<DecompressionBombException>(codec.id.toString()) {
+                codec.decompress(ByteSource.of(stream), sink, ArchiveLimits { maxUncompressedBytes = 100_000 })
+            }
+            assertTrue(sink.out.size <= 100_000, "${codec.id}: ${sink.out.size} bytes reached the sink")
+            assertFailsWith<DecompressionBombException>(codec.id.toString()) {
+                codec.decompress(ByteSource.of(stream), Collector(), ArchiveLimits.DEFAULT)
+            }
+        }
     }
 
     @Test

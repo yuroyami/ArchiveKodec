@@ -93,6 +93,16 @@ class TimeBoundTest {
     @Test
     fun xzDistanceOneMatches() = overlappingMatches(Codecs.XZ)
 
+    @Test
+    fun lzmaWindowJustUnderABufferSize() {
+        // A .lzma header names any dictionary size. At 1 MiB less 273 the streamed output buffer
+        // once stopped doubling 273 bytes above the window and moved the whole window to free
+        // each match's 273 bytes; patched into the same stream, it costs what the 8 MiB one does.
+        val stream = Codecs.LZMA.compress(run, LevelOptions(1))
+        val patched = stream.copyOf().also { putLe(it, 1, (1 shl 20) - 273L, 4) }
+        assertBounded("lzma window 1 MiB - 273", decodes(Codecs.LZMA, patched), decodes(Codecs.LZMA, stream))
+    }
+
     /** [count] central directory records named by number, of one stored byte each, all at the local header at 0. */
     private fun zipOfOneSharedHeader(count: Int): ByteArray {
         val piece = zipExtentPiece("00000", byteArrayOf(7))

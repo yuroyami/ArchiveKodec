@@ -190,8 +190,10 @@ internal object Xz {
             // The block's own output path: filters first, then the check, then the caller's sink.
             val check = Check(checkId)
             var blockOutput = 0L
-            val delta = h.filters.firstOrNull { it.first == FILTER_DELTA }?.second
-            val branch = h.filters.any { it.first != FILTER_DELTA }
+            // A lone delta filter streams; any other chain, two deltas included, is held whole
+            // and undone filter by filter as the array path does.
+            val delta = h.filters.singleOrNull()?.takeIf { it.first == FILTER_DELTA }?.second
+            val branch = h.filters.isNotEmpty() && delta == null
             val held = if (branch) io.github.yuroyami.archivekodec.util.ByteArrayBuilder(1 shl 16) else null
             val history = if (delta != null) ByteArray(delta) else null
             var historyAt = 0L
@@ -556,6 +558,10 @@ internal object Xz {
         val indexSize = ((readU32Le(input, footer + 4) + 1) * 4)
         val indexStart = footer - indexSize
         if (indexStart < 12 || input[indexStart.toInt()].toInt() != 0) return null
+        // The footer and the index carry CRC-32s that Codec.decompress checks; check them here
+        // too, since each part is decoded with a fresh index of its own.
+        if (Crc32.of(input.copyOfRange(footer + 4, footer + 10)) != readU32Le(input, footer)) return null
+        if (Crc32.of(input.copyOfRange(indexStart.toInt(), footer - 4)) != readU32Le(input, footer - 4)) return null
         val c = Cursor(input, indexStart.toInt() + 1)
         val parts = ArrayList<StreamPart>()
         try {
@@ -564,12 +570,15 @@ internal object Xz {
             for (i in 0 until count) {
                 val unpadded = c.varint()
                 val uncompressed = c.varint()
+                if (unpadded <= 0 || unpadded > indexStart - at) return null
                 val end = at + ((unpadded + 3) and 3L.inv())
-                if (unpadded <= 0 || end > indexStart) return null
+                if (end > indexStart) return null
                 parts += StreamPart(at.toInt(), end.toInt(), uncompressed, unpadded)
                 at = end
             }
             if (at != indexStart) return null
+            // Index padding: zeros up to the CRC-32.
+            for (i in c.pos until footer - 4) if (input[i].toInt() != 0) return null
         } catch (e: ArchiveFormatException) {
             return null
         }

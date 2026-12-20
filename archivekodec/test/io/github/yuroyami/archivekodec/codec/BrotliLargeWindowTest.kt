@@ -121,4 +121,19 @@ class BrotliLargeWindowTest {
         assertTrue("largeWindow=true" in options(5, 25).toString())
         assertEquals("BrotliOptions(quality=5, window=null)", BrotliOptions { quality = 5 }.toString())
     }
+
+    @Test
+    @Feature("brotli", "large-window")
+    fun distanceSymbolsPastTheLimitAreRefused() {
+        // Large-window header with WBITS 10, one meta-block of insert 0 and copy 38, and a
+        // one-symbol distance code of symbol 76 (distance 0), 75 (negative) or 74 (2^31): libbrotli
+        // refuses all three, and once 74 to 76 passed a signed limit, hung or overran the window.
+        for (stream in listOf("114afc000080c00b63820906000000", "114afc000080c00b63620900000000", "114afc000080c00b63420906000000")) {
+            val bytes = hex(stream)
+            assertFailsWith<ArchiveFormatException>(stream) { BrotliCodecs.LARGE_WINDOW_DECODER.decompress(bytes) }
+            assertFailsWith<ArchiveFormatException>(stream) {
+                BrotliCodecs.LARGE_WINDOW_DECODER.decompress(ByteSource.of(bytes), Sink(), ArchiveLimits.DEFAULT)
+            }
+        }
+    }
 }

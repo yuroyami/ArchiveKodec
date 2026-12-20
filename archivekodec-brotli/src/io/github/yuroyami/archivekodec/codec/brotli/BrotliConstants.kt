@@ -74,7 +74,7 @@ public object BrotliConstants {
         val postfix = (1 shl npostfix) - 1
         offset = (offset ushr npostfix) + 4
         var ndistbits = 0
-        var tmp = offset / 2
+        var tmp = offset ushr 1 // brotli halves a uint32: offset may have reached 2^31
         while (tmp != 0) { ndistbits++; tmp = tmp ushr 1 }
         ndistbits--
         val half = (offset ushr ndistbits) and 1

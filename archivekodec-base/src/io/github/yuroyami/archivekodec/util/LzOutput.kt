@@ -73,7 +73,14 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         flush()
         val keep = minOf(size, window)
         val drop = size - keep
-        if (drop > 0 && keep + extra <= bytes.size) {
+        // Double, up to the window plus a chunk, so a large window costs memory only once the
+        // output fills it; a single huge match can need more for a moment.
+        val cap = minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L)
+        // Slide in place only when that frees a whole chunk (or the buffer cannot grow), so each
+        // byte is moved a bounded number of times: freeing a few bytes at a time would move the
+        // whole window for every match.
+        val enough = if (bytes.size >= cap) extra else maxOf(extra, SLIDE_CHUNK)
+        if (drop > 0 && bytes.size - keep >= enough) {
             bytes.copyInto(bytes, 0, drop, size)
             size = keep
             pending = keep
@@ -81,9 +88,6 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
             discarded += drop
             return
         }
-        // Double, up to the window plus a chunk, so a large window costs memory only once the
-        // output fills it; a single huge match can need more for a moment.
-        val cap = minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L)
         val wanted = maxOf(keep.toLong() + extra, minOf(cap, maxOf(bytes.size * 2L, SLIDE_CHUNK.toLong())))
         val grown = ByteArray(minOf(wanted, Int.MAX_VALUE - 8L).toInt())
         bytes.copyInto(grown, 0, drop, size)
@@ -98,6 +102,11 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public fun flush() {
         val target = sink ?: return
         if (size > pending) {
+            // Single bytes are put without a check until the buffer fills, so the limits are
+            // checked here, before anything reaches the sink.
+            val total = discarded + size
+            limits.checkOutputSize(total)
+            limits.checkRatio(compressedProgress?.invoke() ?: compressedSize.toLong(), total)
             onWrite?.invoke(bytes, pending, size - pending)
             target.write(bytes, pending, size - pending)
             pending = size
@@ -127,13 +136,19 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     /** The byte [distance] + 1 positions back. */
     public fun back(distance: Int): Int = bytes[size - distance - 1].toInt() and 0xFF
 
-    public fun hasDistance(distance: Int): Boolean = distance >= 0 && distance < size - dictionaryStart
+    /** Whether [distance] + 1 bytes back is output still held, and after the last dictionary reset. */
+    public fun hasDistance(distance: Int): Boolean = distance >= 0 && distance < size - maxOf(dictionaryStart, 0)
 
     /** Copy [length] bytes from [distance] + 1 back, overlapping forward as LZ77 requires. */
     public fun copy(distance: Int, length: Int) {
         ensure(length)
         val output = bytes
         val period = distance + 1
+        // A decoder checks its distances; this keeps a missed one an ArchiveException, not an
+        // index error or a copy that never advances.
+        if (distance < 0 || period > size) {
+            throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("match distance $period reaches before the output held")
+        }
         var from = size - period
         if (period >= length) {
             output.copyInto(output, size, from, from + length)

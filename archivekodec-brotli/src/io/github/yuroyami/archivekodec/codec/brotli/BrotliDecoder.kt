@@ -393,8 +393,10 @@ internal object BrotliDecoder {
             val adjusted = code - direct - 16
             val extraBits = 1 + (adjusted ushr (postfix + 1))
             val high = (adjusted ushr postfix) and 1
-            val offset = ((2 + high) shl extraBits) - 4
-            return ((offset + bits.read(extraBits)) shl postfix) + (adjusted and postfixMask) + direct + 1
+            val offset = ((2L + high) shl extraBits) - 4
+            val value = ((offset + bits.read(extraBits)) shl postfix) + (adjusted and postfixMask) + direct + 1
+            if (value <= 0 || value > Int.MAX_VALUE) bits.fail("distance code $code gives distance $value")
+            return value.toInt()
         }
 
         /** Write a transformed static dictionary word and return its length. */
