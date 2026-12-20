@@ -409,6 +409,11 @@ class SevenZipWriterTest {
         assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(short), write) }
         val long = EntrySpec("long") { data(ByteSource.of(text(30)), 20) }
         assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(long), write) }
+        // A file of size 0 has no stream, and its source must be empty too.
+        val empty = EntrySpec("empty") { data(ByteSource.of(text(3)), 0) }
+        assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(empty), write) }
+        assertFailsWith<ArchiveFormatException> { SevenZipStreamWriter(ByteArrayRandomAccessSink(), write).put(EntrySpec("empty") { data(ByteSource.of(text(3)), 0) }) }
+        SevenZipWriter.writeEntries(listOf(EntrySpec("empty") { data(ByteSource.of(ByteArray(0)), 0) }), write)
         // A BCJ2 folder is buffered; it checks the same.
         assertFailsWith<ArchiveFormatException> {
             SevenZipWriter.writeEntries(listOf(EntrySpec("long") { data(ByteSource.of(text(30)), 20) }), write, options { methods = chains.getValue("bcj2-lzma2") })

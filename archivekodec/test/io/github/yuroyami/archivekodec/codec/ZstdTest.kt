@@ -473,4 +473,26 @@ class ZstdTest {
         assertFailsWith<DecompressionBombException> { Codecs.ZSTD.decompress(streamed, ArchiveLimits { maxUncompressedBytes = 100 }) }
         assertFailsWith<DecompressionBombException> { Codecs.ZSTD.decompress(Codecs.ZSTD.compress(ByteArray(1_000_000)), ArchiveLimits { maxCompressionRatio = 100 }) }
     }
+
+    @Test
+    @Feature("zstd", "corrupt")
+    fun huffmanWeightsPastTheLastSymbolAreCorrupt() {
+        // FSE-coded weights that overflow after the 255th weight, so the implied one would be 257th.
+        val frame = io.github.yuroyami.archivekodec.hex("28b52ffd00006d010042460a24103f2edc17cc8dccd9d1ee4108d7f1ac1215de047303c1c1473f441ccc9f2f584a112a010000008000")
+        assertFailsWith<ArchiveFormatException> { Codecs.ZSTD.decompress(frame) }
+        assertFailsWith<ArchiveFormatException> {
+            Codecs.ZSTD.decompress(io.github.yuroyami.archivekodec.codec.ByteSource.of(frame), io.github.yuroyami.archivekodec.codec.ByteSink { _, _, _ -> }, ArchiveLimits.DEFAULT)
+        }
+    }
+
+    @Test
+    @Feature("zstd", "limits")
+    fun aStreamedWindowLargerThanAnArrayIsUnsupported() {
+        // Window_Log 31, then one raw block holding "a".
+        val frame = io.github.yuroyami.archivekodec.hex("28b52ffd00a809000061")
+        assertContentEquals("a".encodeToByteArray(), Codecs.ZSTD.decompress(frame, ArchiveLimits.UNBOUNDED))
+        assertFailsWith<ArchiveUnsupportedException> {
+            Codecs.ZSTD.decompress(io.github.yuroyami.archivekodec.codec.ByteSource.of(frame), io.github.yuroyami.archivekodec.codec.ByteSink { _, _, _ -> }, ArchiveLimits.UNBOUNDED)
+        }
+    }
 }

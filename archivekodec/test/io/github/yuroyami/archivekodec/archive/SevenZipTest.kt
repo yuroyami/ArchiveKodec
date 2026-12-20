@@ -26,6 +26,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.hex
 
 /** 7z (#21). Fixtures come from py7zr 1.1.3: a.txt is "aaa" (mode 0755), b.txt is "bbb", all modified at 1700000001. */
 @OptIn(ExperimentalEncodingApi::class)
@@ -468,6 +470,18 @@ class SevenZipTest {
         reader("secret").use { assertContentEquals(plain, it.read(it.entries().single())) }
         reader("wrong").use { r ->
             assertFailsWith<io.github.yuroyami.archivekodec.base.ArchivePasswordException> { r.read(r.entries().single()) }
+        }
+    }
+
+    @Test
+    @Feature("7z", "limits")
+    fun bcj2SizesAreCheckedBeforeTheOutputIsAllocated() {
+        // BCJ2 alone with an unpack size of 2^31 - 9, from 66 bytes; and a Delta main coder with
+        // BCJ2 bound into it, unpack sizes [1, 2^31]. Both are refused while listing.
+        val alone = hex("377abcaf271c0004bb47a0e80000000000000000220000000000000029796b1817060004090000000000070b010001140303011b0401000102030cf0f7ffff7f0000")
+        val bound = hex("377abcaf271c00048e9e6054000000000000000029000000000000002a5100ce17060004090000000000070b01000221030100140303011b04010001010203040c01f0000000800000")
+        for (bytes in listOf(alone, bound)) {
+            assertFailsWith<ArchiveException> { ArchiveKodec.open(bytes).use { it.entries() } }
         }
     }
 

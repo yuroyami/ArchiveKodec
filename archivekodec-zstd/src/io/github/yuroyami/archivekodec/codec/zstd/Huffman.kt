@@ -39,11 +39,11 @@ internal class HuffmanTable(
                 count = 0
                 fun next(state: Int): Int = table.baselines[state] + bits.read(table.bits[state])
                 while (true) {
-                    if (count >= 255) fail("too many Huffman weights")
+                    if (count >= 254) fail("too many Huffman weights")
                     weights[count++] = table.symbols[state1]
                     state1 = next(state1)
                     if (bits.overflowed) { weights[count++] = table.symbols[state2]; break }
-                    if (count >= 255) fail("too many Huffman weights")
+                    if (count >= 254) fail("too many Huffman weights")
                     weights[count++] = table.symbols[state2]
                     state2 = next(state2)
                     if (bits.overflowed) { weights[count++] = table.symbols[state1]; break }
@@ -69,8 +69,8 @@ internal class HuffmanTable(
             if (maxBits > MAX_BITS) fail("Huffman codes exceed $MAX_BITS bits")
             val rest = (1 shl maxBits) - total
             if (rest and (rest - 1) != 0) fail("Huffman weights do not complete a tree")
+            if (count >= 256) fail("too many Huffman symbols")
             weights[count++] = highBit(rest) + 1
-            if (count > 256) fail("too many Huffman symbols")
 
             // Fill the table by weight, lowest (longest code) first, symbols in order.
             val size = 1 shl maxBits

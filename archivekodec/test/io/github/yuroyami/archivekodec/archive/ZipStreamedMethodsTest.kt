@@ -104,7 +104,8 @@ class ZipStreamedMethodsTest {
     @Test
     fun aPrefixDecodesOnlyTheStartOfTheMember() {
         val data = StreamParity.text(300_000, 12)
-        for ((method, codec) in methods) {
+        // PPMd's decoder catches its own failures; the prefix's early stop must pass through it.
+        for ((method, codec) in methods + listOf(98 to Codecs.PPMD)) {
             val zip = zip(method, codec.compress(data), data.size.toLong(), Crc32.of(data))
             ZipReader(ByteArrayRandomAccessSource(zip), Codecs.REGISTRY).use { reader ->
                 val entry = reader.entries().single()
@@ -112,6 +113,18 @@ class ZipStreamedMethodsTest {
                     assertContentEquals(data.copyOf(minOf(n, data.size)), reader.readPrefix(entry, n), "$method prefix $n")
                 }
             }
+        }
+    }
+
+    private class Stop : RuntimeException("stop")
+
+    @Test
+    fun aSinkFailureLeavesThePpmdDecoderUnchanged() {
+        val data = StreamParity.text(10_000, 3)
+        val packed = Codecs.PPMD.compress(data)
+        val sink = io.github.yuroyami.archivekodec.codec.ByteSink { _, _, _ -> throw Stop() }
+        kotlin.test.assertFailsWith<Stop> {
+            Codecs.PPMD.decompress(io.github.yuroyami.archivekodec.codec.ByteSource.of(packed), sink, ArchiveLimits.DEFAULT)
         }
     }
 

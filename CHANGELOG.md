@@ -2,6 +2,28 @@
 
 ## 0.2.1 - unreleased
 
+- Fixed: a 7z BCJ2 coder allocated its declared output before checking it, so a 66-byte
+  archive could ask for 2 GiB while listing. The size is now checked against the array bound,
+  the ratio limit and what the four input streams can give. (#192)
+- Fixed: reading every entry of a non-solid 7z archive took quadratic time in the number of
+  folders. (#199)
+- Fixed: `SevenZipWriter` wrote a streamed file declared with size 0 as empty even when its
+  source held data; it now throws `ArchiveFormatException` as for any other size mismatch. (#200)
+- Fixed: the PPMd decoder reported an exception from the caller's sink or source as corrupt
+  data, which broke `readPrefix` on ZIP PPMd members and turned a cancelled extraction into a
+  failure. Those exceptions now pass through unchanged. (#193)
+- Fixed: zstd Huffman weights could overrun their table on a crafted frame. A streamed frame
+  with a dictionary keeps the dictionary in its window, refuses a dictionary match after the
+  first window as RFC 8878 requires, and a streamed window too large for an array is
+  `ArchiveUnsupportedException`. The streaming decoder also reuses one input buffer. (#256,
+  #257, #258, #259)
+- Fixed: bzip2 allocated its 3.6 MB block table for every concatenated stream, even an empty
+  one, and accepted a block that ends after four equal bytes without their run length. (#238,
+  #239)
+- Fixed: streamed Snappy refused a compressed chunk longer than any encoder writes while the
+  array decoder accepted it; both accept it now. SquashFS LZO sizes its output by its input,
+  and the streaming `Lz4.frameDecompress` overloads declare `@Throws` for Swift. (#260, #261,
+  #201)
 - Fixed: brotli's large-window distances past 2^31 threw an uncaught exception or decoded
   wrongly. A distance code whose value does not fit is now corrupt data. (#236)
 - Fixed: the shared LZ output checked the output and ratio limits only on its own buffer

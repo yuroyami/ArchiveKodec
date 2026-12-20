@@ -217,6 +217,8 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                 }
                 if (folder == null) folder = OpenFolder(chain).also { open = it }
                 if (prepared.linkData != null) folder.add(prepared.linkData) else folder.add(entry)
+            } else {
+                checkNoData(entry)
             }
             files += prepared.record
         } catch (error: Throwable) {
@@ -424,6 +426,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                 val p = prepared[index]
                 val next = p.chain
                 if (next == null) {
+                    main.checkNoData(entry)
                     folderOf[index] = -1
                     continue
                 }
@@ -573,6 +576,14 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
     }
 
     /** The folder files are being added to. */
+    /** A file written without a stream has size 0: a streamed source must hold no byte either. */
+    internal fun checkNoData(entry: EntrySpec) {
+        if (entry.type != EntryType.FILE || !entry.isStreamed) return
+        if (entry.openData().read(ByteArray(1), 0, 1) >= 0) {
+            throw ArchiveFormatException("7z: the data of ${describeName(entry.name)} is longer than its size ${entry.size}", entryName = entry.name)
+        }
+    }
+
     private inner class OpenFolder(val chain: List<SevenZipCoder>) {
         private val encrypted = password != null
         private val bcj2 = chain.first().kind == SevenZipCoder.Kind.BCJ2

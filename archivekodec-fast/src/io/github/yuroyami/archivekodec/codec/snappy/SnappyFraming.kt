@@ -119,7 +119,7 @@ import io.github.yuroyami.archivekodec.util.readUIntLe
         input.readFully(first, 0, first.size, "snappy frame identifier")
         if (!hasIdentifier(first)) throw ArchiveFormatException("snappy frame: missing stream identifier", 0)
         val header = ByteArray(4)
-        val payload = ByteArray(MAX_PAYLOAD)
+        var payload = ByteArray(MAX_PAYLOAD)
         var total = 0L
         while (!input.atEnd()) {
             val at = input.streamPosition
@@ -134,8 +134,18 @@ import io.github.yuroyami.archivekodec.util.readUIntLe
                 }
                 0, 1 -> {
                     if (length < 4) throw ArchiveFormatException("snappy frame: missing chunk checksum", at + 4)
-                    if (length > (if (type == 0) MAX_PAYLOAD else MAX_CHUNK_OUTPUT + 4)) {
+                    if (type == 1 && length > MAX_CHUNK_OUTPUT + 4) {
                         throw ArchiveFormatException("snappy frame: chunk output exceeds 65536 bytes", at + 8)
+                    }
+                    if (length > payload.size) {
+                        // The format bounds only a chunk's output: a compressed chunk may be longer
+                        // than any encoder writes, as the array decoder also accepts.
+                        if (length > limits.maxDecoderMemory) {
+                            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+                                "snappy frame: a $length B chunk exceeds the decoder memory limit ${limits.maxDecoderMemory} B",
+                            )
+                        }
+                        payload = ByteArray(length)
                     }
                     input.readFully(payload, 0, length, "snappy frame chunk payload")
                     val expected = readI32Le(payload, 0)

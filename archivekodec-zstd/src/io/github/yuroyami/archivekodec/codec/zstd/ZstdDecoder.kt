@@ -14,6 +14,9 @@ import io.github.yuroyami.archivekodec.util.readI32Le
 internal const val ZSTD_MAGIC = 0xFD2FB528.toInt()
 internal const val MAX_BLOCK_SIZE = 128 * 1024
 
+/** The largest window a streamed frame may use: an array must hold it and a slide of 1 MiB. */
+private const val MAX_STREAM_WINDOW: Long = Int.MAX_VALUE - 8L - (1L shl 20)
+
 internal val LL_BASE = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 40,
     48, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536)
 internal val LL_BITS = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3,
@@ -128,15 +131,18 @@ internal object ZstdDecoder {
         private var dictionaryContent: ByteArray? = null
 
         private fun fail(message: String, at: Int = pos): Nothing = throw ArchiveFormatException("zstd: $message", at.toLong())
+        /** The end of the bytes held in [input]; in streaming mode the array is a reused buffer. */
+        private var limit = input.size
         private fun need(n: Int) {
-            if (input.size - pos >= n) return
+            if (limit - pos >= n) return
             val from = source ?: fail("truncated frame")
-            // The bytes before pos are consumed: load the next n into a fresh window.
+            // The bytes before pos are consumed: move the rest to the front and read up to n.
+            val kept = limit - pos
             val window = if (input.size >= n) input else ByteArray(maxOf(n, 1 shl 17))
-            if (pos < input.size) input.copyInto(window, 0, pos, input.size)
-            val kept = input.size - pos
+            if (kept > 0) input.copyInto(window, 0, pos, limit)
             from.readFully(window, kept, n - kept, "zstd frame")
-            input = if (window.size == n) window else window.copyOf(n)
+            input = window
+            limit = n
             pos = 0
         }
         private fun byte(): Int { need(1); return input[pos++].toInt() and 0xFF }
@@ -187,7 +193,12 @@ internal object ZstdDecoder {
                     val what = if (dictionarySize > 0) "a $windowSize B window and a $dictionarySize B dictionary exceed" else "a $windowSize B window exceeds"
                     throw DecompressionBombException("zstd: $what the decoder memory limit ${limits.maxDecoderMemory} B")
                 }
-                out.window = maxOf(windowSize, 1024L).toInt()
+                // A match may reach through the whole window and on into the dictionary.
+                val window = maxOf(windowSize + dictionarySize, 1024L)
+                if (window > MAX_STREAM_WINDOW) {
+                    throw ArchiveUnsupportedException("zstd: a $windowSize B window is larger than a streamed decoder can hold", pos.toLong())
+                }
+                out.window = window.toInt()
             }
             val hasher = if (source != null && hasChecksum) XxHash64.Streaming() else null
             out.onWrite = hasher?.let { h -> { b, o, n -> h.update(b, o, n) } }
@@ -398,6 +409,8 @@ internal object ZstdDecoder {
                 } else {
                     // The match starts in the dictionary and may run on into the frame's output.
                     val content = dictionaryContent ?: failAt("match offset $offset is too far back")
+                    // RFC 8878 section 5: the dictionary is reachable only within the first window.
+                    if (available > windowSize) failAt("match offset $offset is too far back")
                     val back = offset - available
                     if (back > content.size) failAt("match offset $offset reaches before the dictionary")
                     val fromDictionary = minOf(back, matchLength.toLong()).toInt()

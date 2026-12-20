@@ -495,4 +495,27 @@ class Bzip2Test {
         assertFailsWith<IllegalArgumentException> { io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options { level = 0 } }
         assertFailsWith<IllegalArgumentException> { ArchiveKodec.bzip2.compress(data, io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.DEFAULT) }
     }
+
+    @Test
+    @Feature("bzip2", "corrupt")
+    fun aBlockThatEndsAfterFourEqualBytesIsCorrupt() {
+        // Blocks "AAAA" and "hello AAAA" with matching CRCs but no run length after the run.
+        for (stream in listOf(
+            "425a6839314159265359e16e657100000004002000200020a02898bb9229c284870b732b88",
+            "425a68393141592653594eba3cf20000031500400020000244a00021800c03266ab871772453850904eba3cf20",
+        )) {
+            assertFailsWith<ArchiveFormatException> { Codecs.BZIP2.decompress(io.github.yuroyami.archivekodec.hex(stream)) }
+        }
+    }
+
+    @Test
+    @Feature("bzip2", "limits")
+    fun emptyStreamsAllocateNoBlockTable() {
+        // 20,000 empty BZh9 streams: each would otherwise zero a 3.6 MB table.
+        val empty = io.github.yuroyami.archivekodec.hex("425a683917724538509000000000")
+        val many = ByteArray(empty.size * 20_000).also { for (i in 0 until 20_000) empty.copyInto(it, i * empty.size) }
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        assertEquals(0, Codecs.BZIP2.decompress(many).size)
+        assertTrue(started.elapsedNow().inWholeSeconds < 20, "took ${started.elapsedNow()}")
+    }
 }

@@ -21,13 +21,39 @@ private fun checkModelSize(size: Long, limits: ArchiveLimits) {
     if (size > Int.MAX_VALUE - 64) throw ArchiveUnsupportedException("PPMd: model size $size B is too large")
 }
 
-/** Run [block], reporting a model or range-coder failure on malformed input as corrupt data. */
+/**
+ * Run [block], reporting a model or range-coder failure on malformed input as corrupt data. What
+ * the caller's sink or source throws comes wrapped in [Passthrough] and leaves unchanged.
+ */
 private inline fun <T> guarded(block: () -> T): T = try {
     block()
+} catch (e: Passthrough) {
+    throw e.original
 } catch (e: ArchiveException) {
     throw e
 } catch (e: RuntimeException) {
-    throw ArchiveFormatException("PPMd: corrupt data (${e::class.simpleName})")
+    throw ArchiveFormatException("PPMd: corrupt data (${e::class.simpleName})", cause = e)
+}
+
+/** Carries an exception of the caller's sink or source through [guarded] untouched. */
+private class Passthrough(val original: Throwable) : RuntimeException(original)
+
+private class PassthroughSink(private val sink: io.github.yuroyami.archivekodec.codec.ByteSink) : io.github.yuroyami.archivekodec.codec.ByteSink {
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        try {
+            sink.write(bytes, offset, length)
+        } catch (e: Throwable) {
+            throw Passthrough(e)
+        }
+    }
+}
+
+private class PassthroughSource(private val source: io.github.yuroyami.archivekodec.codec.ByteSource) : io.github.yuroyami.archivekodec.codec.ByteSource {
+    override fun read(into: ByteArray, offset: Int, length: Int): Int = try {
+        source.read(into, offset, length)
+    } catch (e: Throwable) {
+        throw Passthrough(e)
+    }
 }
 
 /**
@@ -82,9 +108,9 @@ private inline fun <T> guarded(block: () -> T): T = try {
         source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
         expectedSize: Long? = null,
     ): Long {
-        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
-        val first = input.read()
-        val second = input.read()
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(PassthroughSource(source))
+        val first = guarded { input.read() }
+        val second = guarded { input.read() }
         if (second < 0) throw ArchiveFormatException("PPMd: missing header")
         val header = first or (second shl 8)
         val order = (header and 0xF) + 1
@@ -93,7 +119,7 @@ private inline fun <T> guarded(block: () -> T): T = try {
         if (order < 2) throw ArchiveFormatException("PPMd: model order $order is below 2")
         if (restore > 2) throw ArchiveFormatException("PPMd: invalid restore method $restore")
         checkModelSize(memory, limits)
-        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = 0)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = PassthroughSink(sink), window = 0)
         out.compressedProgress = { input.streamPosition }
         guarded {
             val rc = RangeDecoder8(PpmdInput(ByteArray(0), 0, 0, input))
@@ -120,8 +146,8 @@ private inline fun <T> guarded(block: () -> T): T = try {
             }
             if (!rc.finishedOk) throw ArchiveFormatException("PPMd: range coder did not finish cleanly")
         }
-        out.flush()
-        if (!input.atEnd()) throw ArchiveFormatException("PPMd: trailing bytes after stream", input.streamPosition)
+        guarded { out.flush() }
+        if (!guarded { input.atEnd() }) throw ArchiveFormatException("PPMd: trailing bytes after stream", input.streamPosition)
         return out.produced
     }
 

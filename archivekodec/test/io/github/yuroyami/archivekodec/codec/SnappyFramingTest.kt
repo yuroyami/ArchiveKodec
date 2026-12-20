@@ -174,4 +174,21 @@ class SnappyFramingTest {
 
     private fun chunk(type: Int, payload: ByteArray): ByteArray =
         byteArrayOf(type.toByte()) + ByteArray(3) { (payload.size ushr (8 * it)).toByte() } + payload
+
+    @Test
+    @Feature("snappy-framed", "decode")
+    fun aLongCompressedChunkDecodesOnBothPaths() {
+        // One 131,079-byte compressed chunk: a CRC, then varint 65536 and 65,536 one-byte literals.
+        val block = ByteArray(3 + 2 * 65536)
+        block[0] = 0x80.toByte(); block[1] = 0x80.toByte(); block[2] = 0x04
+        for (i in 0 until 65536) { block[3 + 2 * i] = 0; block[4 + 2 * i] = 'a'.code.toByte() }
+        val length = 4 + block.size
+        val stream = hex("ff060000734e61507059") + byteArrayOf(0, length.toByte(), (length ushr 8).toByte(), (length ushr 16).toByte()) +
+            hex("0388017d") + block
+        val expected = ByteArray(65536) { 'a'.code.toByte() }
+        assertContentEquals(expected, Codecs.SNAPPY_FRAMED.decompress(stream))
+        val out = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(65536)
+        Codecs.SNAPPY_FRAMED.decompress(io.github.yuroyami.archivekodec.codec.ByteSource.of(stream), io.github.yuroyami.archivekodec.codec.ByteSink { b, o, n -> out.append(b, o, n) }, ArchiveLimits.DEFAULT)
+        assertContentEquals(expected, out.toByteArray())
+    }
 }

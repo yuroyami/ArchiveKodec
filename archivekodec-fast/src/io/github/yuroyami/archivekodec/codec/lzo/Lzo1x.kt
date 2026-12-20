@@ -11,8 +11,13 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 internal object Lzo1x {
     private const val M2_MAX_OFFSET = 0x0800
 
-    /** Decode [input] from [from] to [to] into at most [size] bytes. */
-    fun decode(input: ByteArray, from: Int, to: Int, size: Int): ByteArray {
+    /**
+     * Decode [input] from [from] to [to] into at most [size] bytes. No input byte yields more
+     * than 255 output bytes (a zero byte extends a match by 255), so the output array is sized
+     * by the input as well, not by a generous limit alone.
+     */
+    fun decode(input: ByteArray, from: Int, to: Int, limit: Int): ByteArray {
+        val size = minOf(limit.toLong(), (to - from) * 256L + 1024).toInt()
         val out = ByteArray(size)
         var ip = from
         var op = 0

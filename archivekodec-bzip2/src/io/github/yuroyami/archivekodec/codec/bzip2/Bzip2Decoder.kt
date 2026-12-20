@@ -54,15 +54,19 @@ internal object Bzip2Decoder {
         return bits.bytePosition
     }
 
+    /** The block table, allocated at a stream's first block and kept for the streams after it. */
+    private class Table(var tt: IntArray? = null)
+
     private fun decodeAll(bits: BitReader, out: Output) {
         var streams = 0
+        val table = Table()
         while (streams == 0 || !bits.atEnd()) {
-            decodeStream(bits, out)
+            decodeStream(bits, out, table)
             streams++
         }
     }
 
-    private fun decodeStream(bits: BitReader, out: Output) {
+    private fun decodeStream(bits: BitReader, out: Output, table: Table = Table()) {
         val start = bits.bytePosition
         if (!bits.has(32)) throw ArchiveFormatException("bzip2: truncated stream header", start)
         if (bits.bits(8) != 'B'.code || bits.bits(8) != 'Z'.code || bits.bits(8) != 'h'.code) {
@@ -72,7 +76,6 @@ internal object Bzip2Decoder {
         if (level !in 1..9) throw ArchiveFormatException("bzip2: invalid block size level", start + 3)
         val maxBlock = level * 100_000
         out.checkDecoderMemory(4L * maxBlock)
-        val tt = IntArray(maxBlock)
         var combined = 0
         while (true) {
             val magic = bits.bits(24).toLong() shl 24 or bits.bits(24).toLong()
@@ -84,6 +87,8 @@ internal object Bzip2Decoder {
                     return
                 }
                 0x314159265359L -> {
+                    // An empty stream allocates nothing: a run of them costs no memory.
+                    val tt = table.tt?.takeIf { it.size >= maxBlock } ?: IntArray(maxBlock).also { table.tt = it }
                     val crc = decodeBlock(bits, out, tt, maxBlock)
                     combined = (combined shl 1 or (combined ushr 31)) xor crc
                 }
@@ -236,6 +241,8 @@ internal object Bzip2Decoder {
             if (value == previous) repeat++ else { repeat = 1; previous = value }
             out.write(value, crc)
         }
+        // A fourth equal byte is always followed by its run length, as libbzip2 requires.
+        if (repeat == 4) fail("block ends inside a run without its length")
         val actual = crc.value()
         if (actual != storedCrc) throw ArchiveFormatException("bzip2: block CRC mismatch", blockOffset)
         return actual

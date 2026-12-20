@@ -121,13 +121,22 @@ public class SevenZipReader(
         val substreamSizes: LongArray,
         val substreamCrcs: Array<Long?>,
     ) {
-        fun packOffset(stream: Int): Long = SIGNATURE_SIZE + packPosition + (0 until stream).sumOf { packSizes[it] }
+        private val packStarts = LongArray(packSizes.size + 1).also { starts ->
+            for (i in packSizes.indices) starts[i + 1] = starts[i] + packSizes[i]
+        }
+
+        fun packOffset(stream: Int): Long = SIGNATURE_SIZE + packPosition + packStarts[stream]
     }
 
     /** Where a listed file's bytes are: a folder, an offset in it, and a CRC. */
     private class Location(val folder: Int, val offset: Long, val crc: Long?)
 
-    private class Directory(val entries: List<ArchiveEntry>, val locations: List<Location?>, val streams: Streams?)
+    private class Directory(val entries: List<ArchiveEntry>, val locations: List<Location?>, val streams: Streams?) {
+        /** How many listed files each folder holds, counted once. */
+        val filesInFolder: IntArray by lazy {
+            IntArray(streams?.folders?.size ?: 0).also { counts -> for (l in locations) if (l != null) counts[l.folder]++ }
+        }
+    }
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
@@ -214,7 +223,7 @@ public class SevenZipReader(
         val streams = directory.streams
         if (location == null || listed.size == 0L || streams == null || cachedFolder == location.folder) return super.read(listed, sink, limits)
         val folder = streams.folders[location.folder]
-        val alone = directory.locations.count { it?.folder == location.folder } == 1
+        val alone = directory.filesInFolder[location.folder] == 1
         if ((!alone && folder.size <= STREAM_FOLDER) || chain(folder) == null) return super.read(listed, sink, limits)
         var written = 0L
         streamFolder(streams, location.folder, listOf(listed to location), limits, { _ -> sink }) { _, count -> written = count }
@@ -528,9 +537,14 @@ public class SevenZipReader(
         val coder = folder.coders[coderIndex]
         if (coder.method == BCJ2 && coder.inputs == 4 && coder.outputs == 1) {
             val size = folder.unpackSizes[output]
+            if (size < 0 || size > Int.MAX_VALUE - 8) throw ArchiveUnsupportedException("7z: a $size B BCJ2 output is larger than an array can hold")
             limits.checkOutputSize(size)
-            limits.checkRatio(packedTotal, size)
+            limits.checkRatio(maxOf(packedTotal, 1L), size)
             val parts = Array(4) { inputData(streams, folder, inputBase + it, limits, depth, password, packedTotal) }
+            // BCJ2 writes each byte of the main stream once and four for each call or jump.
+            if (size > parts[0].size.toLong() + parts[1].size + parts[2].size) {
+                throw ArchiveFormatException("7z: BCJ2 output of $size B is larger than its input streams can give")
+            }
             return Bcj2.decode(parts[0], parts[1], parts[2], parts[3], size.toInt())
         }
         if (coder.inputs != 1 || coder.outputs != 1) throw unsupported(coder.method)

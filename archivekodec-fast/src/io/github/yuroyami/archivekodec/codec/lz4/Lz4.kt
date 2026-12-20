@@ -659,6 +659,7 @@ public object Lz4 {
      * is read whole, and linked blocks keep the last 64 KiB of output as history, so memory
      * stays near one block. The ratio is measured against the compressed bytes read so far.
      */
+    @Throws(ArchiveException::class)
     public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
         frames(SourceBuffer(source), sink, limits, member = false, emptyList())
 
@@ -666,6 +667,7 @@ public object Lz4 {
      * Decode every frame read from [source] to [sink], as [frameDecompress] does, with
      * [dictionaries] picked for each frame as the array overload picks them.
      */
+    @Throws(ArchiveException::class)
     public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): Long =
         frames(SourceBuffer(source), sink, limits, member = false, dictionaries)
 
