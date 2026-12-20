@@ -2,6 +2,11 @@
 
 ## 0.2.1 - unreleased
 
+- `ArchiveException` gains a `(message, offset, entryName, cause)` constructor, the order its subclasses use, and the SPI `Sha1`, `Sha256` and `Sha512.update` default their length to `data.size - offset` like `Checksum.update`. (#217)
+- The SPI parts of `Inflate`, `ArchiveEntry.dataOffset`, `ArchiveEntry.slotIn` and `TarWriter.headerRecords` are marked `@ArchiveKodecSpi`, and the throwing ones declare `@Throws` for Java and Swift. (#204)
+- io's `extractTo` tests now run against real files on Node and mingwX64, which skipped them, with clean-up that never follows a link; Windows skips only the cases where `extractTo` would make a link. (#203)
+- CI's differential job runs the WIM, CAB, ISO/UDF, large-window brotli and LZ4/zstd dictionary interop tests, and the Calibre HUFF/CDIC check no longer claims a feature the CI run never exercises. Seven test marks that named features `features.tsv` lacks now name listed ones, so the compliance check passes again. (#205)
+- Docs: the ZipEditor, gzip options and TarStreamSink samples compile and finish their output; the memory table gives real figures for every codec; the format, sniffer, level and module lists match the code; `maxSegments`, `ArchiveOpenOptions` and `FormatRegistry` describe every reader that uses them; every page shows the current version, which CI now checks; `docs/java.md` lists each module's JPMS name; and `docs/api-stability.md` lists the types open to subclassing, the enum-growth rule and the accel modules' ABI exception. (#191, #202, #206 to #216)
 - HUFF/CDIC counts the output of nested phrases still being decoded against `maxDecoderMemory`, not only finished ones. The `.Z` encoder's dictionary is an open-addressed `IntArray` table instead of a boxed `HashMap`. (#263, #271)
 - LHA reads a level 1 header's extended headers in one piece after walking their chain, instead of copying the header once per extended header, and bounds the extended headers the self-extractor search walks in all. The LhaReader KDoc now says which name fields read `\` as `/`. (#267, #270)
 - RAR5 refuses variable-length numbers of 2^63 or more, which read as negative sizes and could hang a listing on a 42-byte file or escape as a non-archive exception. (#262)

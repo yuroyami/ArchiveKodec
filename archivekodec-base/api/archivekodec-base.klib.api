@@ -684,6 +684,7 @@ final class io.github.yuroyami.archivekodec.util/LzOutput { // io.github.yuroyam
 }
 
 open class io.github.yuroyami.archivekodec.base/ArchiveException : kotlin/Exception { // io.github.yuroyami.archivekodec.base/ArchiveException|null[0]
+    constructor <init>(kotlin/String, kotlin/Long?, kotlin/String?, kotlin/Throwable?) // io.github.yuroyami.archivekodec.base/ArchiveException.<init>|<init>(kotlin.String;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
     constructor <init>(kotlin/String, kotlin/Throwable? = ..., kotlin/Long? = ..., kotlin/String? = ...) // io.github.yuroyami.archivekodec.base/ArchiveException.<init>|<init>(kotlin.String;kotlin.Throwable?;kotlin.Long?;kotlin.String?){}[0]
 
     final val entryName // io.github.yuroyami.archivekodec.base/ArchiveException.entryName|{}entryName[0]

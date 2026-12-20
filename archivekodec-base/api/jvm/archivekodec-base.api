@@ -32,6 +32,7 @@ public final class io/github/yuroyami/archivekodec/base/ArchiveErrorKind : java/
 
 public class io/github/yuroyami/archivekodec/base/ArchiveException : java/lang/Exception {
 	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/Throwable;Ljava/lang/Long;Ljava/lang/String;)V

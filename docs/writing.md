@@ -200,15 +200,19 @@ keeps. It reads through a `RandomAccessSource` and writes through a `RandomAcces
 same bytes, such as a file opened twice with `archivekodec-io`:
 
 ```kotlin
-val source = FileRandomAccessSource(path)
-val sink = try { FileRandomAccessSink(path, truncate = false) } catch (e: Throwable) { source.close(); throw e }
-try {
-    ZipEditor.append(source, sink, listOf(EntrySpec.file("notes.txt", notes)))
-    ZipEditor.delete(source, sink, listOf("old/log.txt"), compact = true)
-} finally {
-    sink.close()
-    source.close()
+// A source's size is fixed when it opens, so each edit opens the file again.
+fun edit(path: String, change: (RandomAccessSource, RandomAccessSink) -> Unit) {
+    val source = FileRandomAccessSource(path)
+    val sink = try { FileRandomAccessSink(path, truncate = false) } catch (e: Throwable) { source.close(); throw e }
+    try {
+        change(source, sink)
+    } finally {
+        sink.close()
+        source.close()
+    }
 }
+edit(path) { source, sink -> ZipEditor.append(source, sink, listOf(EntrySpec.file("notes.txt", notes))) }
+edit(path) { source, sink -> ZipEditor.delete(source, sink, listOf("old/log.txt"), compact = true) }
 val smaller = ZipEditor.delete(zipBytes, listOf("big.bin"))  // or on a ByteArray
 ```
 

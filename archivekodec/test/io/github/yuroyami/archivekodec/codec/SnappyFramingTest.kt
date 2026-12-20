@@ -176,7 +176,7 @@ class SnappyFramingTest {
         byteArrayOf(type.toByte()) + ByteArray(3) { (payload.size ushr (8 * it)).toByte() } + payload
 
     @Test
-    @Feature("snappy-framed", "decode")
+    @Feature("snappy", "framed")
     fun aLongCompressedChunkDecodesOnBothPaths() {
         // One 131,079-byte compressed chunk: a CRC, then varint 65536 and 65,536 one-byte literals.
         val block = ByteArray(3 + 2 * 65536)

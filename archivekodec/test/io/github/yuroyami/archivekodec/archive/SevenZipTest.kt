@@ -474,7 +474,7 @@ class SevenZipTest {
     }
 
     @Test
-    @Feature("7z", "limits")
+    @Feature("7z", "bcj2")
     fun bcj2SizesAreCheckedBeforeTheOutputIsAllocated() {
         // BCJ2 alone with an unpack size of 2^31 - 9, from 66 bytes; and a Delta main coder with
         // BCJ2 bound into it, unpack sizes [1, 2^31]. Both are refused while listing.

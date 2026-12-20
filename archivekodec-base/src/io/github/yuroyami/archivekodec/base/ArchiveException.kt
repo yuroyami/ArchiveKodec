@@ -44,6 +44,9 @@ public enum class ArchiveErrorKind {
 /**
  * Base for expected archive and codec failures. [offset] identifies the source
  * byte when known; [entryName] identifies the member when known.
+ *
+ * The constructor that takes `(message, offset, entryName, cause)` has the order of
+ * [ArchiveFormatException] and its siblings; the primary one keeps the cause second.
  */
 public open class ArchiveException @JvmOverloads public constructor(
     message: String,
@@ -53,6 +56,9 @@ public open class ArchiveException @JvmOverloads public constructor(
     /** Stored member name associated with the failure, or null when unavailable. */
     public val entryName: String? = null,
 ) : Exception(message, cause) {
+    /** A failure at [offset] in [entryName], in the order the subclasses take. */
+    public constructor(message: String, offset: Long?, entryName: String?, cause: Throwable?) : this(message, cause, offset, entryName)
+
     /** What kind of failure this is; the same value in every facade. */
     public open val kind: ArchiveErrorKind
         get() = when (this) {

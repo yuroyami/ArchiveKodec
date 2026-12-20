@@ -17,7 +17,7 @@ public interface Encoder {
 
     /**
      * The compression levels this encoder takes as [LevelOptions], numbered as its reference
-     * tool numbers them, or null if it has none. DEFLATE, zlib and gzip take 0 to 9, bzip2 1 to
+     * tool numbers them, or null if it has none. DEFLATE, zlib and gzip take 0 to 12 (10 to 12 as libdeflate's near-optimal levels), bzip2 1 to
      * 9, LZ4 1 to 12, LZMA, LZMA2, xz and lzip 0 to 9, zstd -7 to 22, PPMd 1 to 9, brotli 0
      * to 11, lzop and LZO1X 1 to 9, and LZX and XPRESS Huffman 1 to 100.
      */

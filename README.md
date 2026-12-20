@@ -46,7 +46,7 @@ Central under the older name `io.github.yuroyami:kitearchive`.
 ```kotlin
 val gz = ArchiveKodec.gzip.compress(bytes)
 val raw = ArchiveKodec.deflate.compress(bytes)
-val back = ArchiveKodec.decompress(gz) // detects gzip, zlib, bzip2, xz, zstd, LZ4 and framed Snappy
+val back = ArchiveKodec.decompress(gz) // detects gzip, zlib, bzip2, xz, lzip, zstd, LZ4, lzop, Unix compress and framed Snappy
 ```
 
 Every codec takes a `ByteArray` and returns one. DEFLATE, zlib and gzip can also stream their
@@ -115,12 +115,12 @@ pages: [Java](docs/java.md), [Swift](docs/swift.md) and
 
 - **Codecs, both directions:** DEFLATE, Deflate64, gzip, zlib, bzip2, LZMA, LZMA2, xz, zstd,
   brotli, PPMd, LZ4 and Snappy.
-- **Image and e-book codecs:** LZW (PDF, TIFF and GIF), PackBits and PalmDOC in both
-  directions, and MOBI's HUFF/CDIC decode.
-- **Archives, read and write:** ZIP and ZIP64, TAR, GNU ar, cpio, 7z, ISO 9660 and SquashFS.
-- **Archives, read only:** RAR4 and RAR5, UDF, CAB, WIM, XAR, LHA, RPM, Apple disk images (DMG)
-  and HFS+.
-- **Apple codecs, decode only:** LZFSE and LZVN.
+- **Image and e-book codecs:** LZW (PDF, TIFF and GIF), PackBits, PalmDOC and MOBI's HUFF/CDIC,
+  in both directions.
+- **Archives, read and write:** ZIP and ZIP64, TAR, GNU ar, cpio, 7z, ISO 9660, SquashFS, CAB,
+  WIM, XAR, LHA, RPM, Apple disk images (DMG) and HFS+.
+- **Archives, read only:** RAR4 and RAR5, and UDF.
+- **Apple codecs, both directions:** LZFSE and LZVN.
 - **Checksums:** CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32.
 - **Encryption:** WinZip AES and 7z AES read and write, ZipCrypto read, on every target
   with the built-in constant-time AES.

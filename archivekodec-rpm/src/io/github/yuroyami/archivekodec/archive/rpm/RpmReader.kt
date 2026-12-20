@@ -699,7 +699,7 @@ public class RpmReader(
     }
 
     /** Ends a decode pass early. An [ArchiveException], so decoders pass it on; [stoppedBy] finds it wrapped or not. */
-    private class StopPass : ArchiveException("RPM payload pass stopped", null, null, null)
+    private class StopPass : ArchiveException("RPM payload pass stopped")
 
     private fun stoppedBy(error: Throwable, stop: StopPass): Boolean {
         var current: Throwable? = error

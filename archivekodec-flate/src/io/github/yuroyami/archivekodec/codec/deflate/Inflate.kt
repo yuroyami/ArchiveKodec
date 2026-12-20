@@ -25,6 +25,7 @@
 
 package io.github.yuroyami.archivekodec.codec.deflate
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import kotlin.jvm.JvmStatic
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -235,6 +236,8 @@ public object Inflate {
      * Run one decode under [options] for raw DEFLATE and zlib. [decode] fills the output and
      * returns the index after its stream. Damage is thrown, or kept as the result's error.
      */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
     public fun decodeRange(
         input: ByteArray, offset: Int, length: Int, options: InflateOptions, format: String,
         decode: (Output, InflateBlockListener?) -> Int,
@@ -288,6 +291,8 @@ public object Inflate {
     }
 
     /** ZIP's authoritative size constrains writes as well as the final stream length. */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
     public fun inflateExact(input: ByteArray, limits: ArchiveLimits, expectedSize: Long, deflate64: Boolean = false): ByteArray =
         inflateChecked(input, limits, expectedSize, deflate64)
 
@@ -310,6 +315,8 @@ public object Inflate {
      * [onBlock] runs before each block, outside the error handling, with the input count taken
      * from [origin].
      */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
     public fun inflateInto(
         input: ByteArray, offset: Int, end: Int, output: Output, deflate64: Boolean = false, keepHistory: Boolean = false,
         onBlock: InflateBlockListener? = null, origin: Int = offset,
@@ -348,6 +355,8 @@ public object Inflate {
      * [source]. The ratio limit counts the compressed bytes consumed since [origin], a stream
      * offset of [source]. Returns the stream offset after the DEFLATE stream.
      */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
     public fun inflateFrom(
         source: io.github.yuroyami.archivekodec.codec.SourceBuffer, output: Output, deflate64: Boolean = false,
         origin: Long = source.streamPosition,
@@ -391,6 +400,7 @@ public object Inflate {
      * buffer fills, and [finish] writes the rest. The limits are checked before every write
      * to the sink, so it never receives more than they allow.
      */
+    @ArchiveKodecSpi
     public class Output(
         private val limits: ArchiveLimits, private val compressedBytes: Int,
         private val expectedSize: Long? = null,

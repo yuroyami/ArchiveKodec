@@ -135,7 +135,7 @@ val web = Codecs.BROTLI.compress(bytes, BrotliOptions { quality = 11 })
 
 ```kotlin
 val fast = Deflate.encode(bytes, DeflateOptions { level = 1 })
-val smallest = Gzip.compress(bytes, DeflateOptions { iterations = 15 })
+val smallest = Gzip.compress(bytes, GzipHeader.DEFAULT, DeflateOptions { iterations = 15 })
 val primed = Zlib.compress(bytes, DeflateOptions { dictionary = sharedDictionary })
 val unprimed = Zlib.decompress(primed, ArchiveLimits.DEFAULT, sharedDictionary)
 val frame = Lz4.frameCompress(bytes, Lz4Options { blockSize = Lz4BlockSize.KB_64; contentChecksum = true })
@@ -221,10 +221,12 @@ direction. Tests write and read a `.tar.gz`, a `.tar.bz2` and a `.tar.xz` larger
 through that heap.
 
 ```kotlin
-ArchiveKodec.gzip.decompress(fileSource, TarStreamSink(object : TarStreamVisitor {
+val tar = TarStreamSink(object : TarStreamVisitor {
     override fun onEntry(entry: ArchiveEntry) { /* open the output for entry */ }
     override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) { /* write */ }
-}), limits)
+})
+ArchiveKodec.gzip.decompress(fileSource, tar, limits)
+tar.finish() // a TAR cut short inside a valid gzip fails here
 ```
 
 `ArStreamWriter` and `ArStreamReader` do the same for Unix `ar`. The writer stores names longer
@@ -660,20 +662,22 @@ From the code:
 | Codec | Encoder working memory | `decompress(source, sink)` keeps |
 | --- | --- | --- |
 | DEFLATE, zlib, gzip | 128 KiB hash heads, up to 128 KiB of chains, two 16,384-entry token buffers; a session adds a 1 MiB piece and 32 KiB of history | The 32 KiB window and about 1 MiB of output |
-| Deflate64 | As DEFLATE, with a 64 KiB window | (whole input) |
+| Deflate64 | As DEFLATE, with a 64 KiB window | The 64 KiB window and the output it has not yet passed on |
 | bzip2 | One block of level × 100,000 bytes and about 26 bytes per block byte to sort and code it, 23 MB at level 9 | One block and its table, which `maxDecoderMemory` caps |
 | LZMA, LZMA2, xz, lzip | Match chains of 4 bytes per dictionary byte (32 MiB at most) and 512 KiB of heads; the dictionary is the input size rounded up, at most 8 MiB; a session encodes 2 MiB blocks (xz) or members (lzip) | The dictionary, or the declared size of a `.lzma` stream if smaller: at most 8 MiB for this library's streams |
 | zstd | Match chains of 4 bytes per window byte (32 MiB at most); the window is the input up to 8 MiB, then 8 MiB | The frame's window: at most 8 MiB for this library's frames |
-| brotli | At quality 0 and 1 (a session without options), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | (whole input) |
-| PPMd | Without options (level 5), a model of up to 16 MiB, smaller for inputs under 1 MiB as 7-Zip does | (whole input) |
+| brotli | At quality 0 and 1 (a session without options), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | The stream's window, up to 16 MiB, or a large window, declared against `maxDecoderMemory` |
+| PPMd | Without options (level 5), a model of up to 16 MiB, smaller for inputs under 1 MiB as 7-Zip does | The model the stream asks for, declared against `maxDecoderMemory` |
 | LZ4 | 256 KiB of hash table; blocks up to 4 MiB; a session encodes 4 MiB frames | One block, at most 4 MiB (8 MiB in a legacy frame), and 64 KiB of history |
 | lzop | 64 KiB of hash heads; 256 KiB blocks | One block, at most 64 MiB |
 | Unix compress | A hash map of up to 65,536 codes | The 65,536-entry code table and 64 KiB of output |
-| Snappy, LZW, PackBits | A hash table of at most 64 KiB (Snappy, LZW), or none (PackBits) | (whole input) |
-| PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | (whole input) |
-| LZFSE (decode only) | (no encoder) | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
+| Snappy | A hash table of at most 64 KiB | Framed: one chunk, at most 64 KiB. Raw: (whole input) |
+| LZW | A hash table of at most 64 KiB | The 4,096-entry code table |
+| PackBits | None | One run, at most 128 bytes |
+| PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | The last 2 KiB of output, which matches reach back into |
+| LZFSE | 512 KiB of match history and one block's literals and matches | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
 
-`(whole input)` means the codec has no streaming decoder, so `decompress(source, sink)` reads
+`(whole input)` means the codec has no streaming decoder, which of the built-in codecs is true of raw Snappy alone, so `decompress(source, sink)` reads
 the whole input and decodes it in memory. `ArchiveLimits.maxDecoderMemory`, 256 MiB by default,
 caps the PPMd model, the bzip2 block table and the streaming windows before they are allocated;
 [Limits](limits.md#decoder-memory) lists what it covers. A whole-array decode checks no window,

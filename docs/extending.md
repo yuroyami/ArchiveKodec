@@ -79,8 +79,10 @@ Java and Swift do not check Kotlin opt-in markers, but the same caveat applies.
 ## The service-provider interface
 
 The modules share a set of declarations marked `@ArchiveKodecSpi`, in and around the package
-`io.github.yuroyami.archivekodec.spi`: method tables such as `MethodDecoder`, the decoders'
-output windows, the registrars' helpers. A third-party codec may use them after
+`io.github.yuroyami.archivekodec.spi`: method tables, the decoders' output windows, the
+registrars' helpers. `MethodDecoder` and `MethodEncoder` themselves are stable API whose
+implementation needs `@OptIn(ArchiveKodecImplementationApi::class)`, as [API stability](api-stability.md)
+describes. A third-party codec may use them after
 `@OptIn(ArchiveKodecSpi::class)`. They are stable within a major version, but only for modules
 of the same release: build against one ArchiveKodec version and use the BOM, so every module
 resolves to it. Each built-in registrar (`FlateCodecs.register` and the others) checks

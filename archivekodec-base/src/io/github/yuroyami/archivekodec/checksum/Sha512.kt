@@ -17,7 +17,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     private var total = 0L
     private val w = LongArray(80)
 
-    public fun update(data: ByteArray, offset: Int = 0, length: Int = data.size) {
+    public fun update(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
         var i = offset
         val end = offset + length
         total += length

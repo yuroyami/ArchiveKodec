@@ -33,7 +33,7 @@ The local plugins in `build-plugins/` add what the toolchain does not do by itse
 | --- | --- |
 | `abi-check` | The `abi` and `klibAbi` checks, and the `updateAbi` and `updateKlibAbi` commands |
 | `dokka` | The `dokka` and `dokkaSite` commands, which write the API reference to `build/dokka/html` |
-| `jvm-module` | A `module-info.class` in the JVM jars of the core and `archivekodec-io` |
+| `jvm-module` | A `module-info.class` in the JVM jar of every module but `archivekodec-crypto`, named as docs/java.md lists |
 | `version-constant` | The `version` check and the `updateVersion` command for `ArchiveKodec.VERSION` |
 
 Two scripts build what no plugin can make. `scripts/apple_frameworks.py` links the Apple

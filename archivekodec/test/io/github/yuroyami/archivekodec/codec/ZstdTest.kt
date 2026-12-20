@@ -475,7 +475,7 @@ class ZstdTest {
     }
 
     @Test
-    @Feature("zstd", "corrupt")
+    @Feature("zstd", "decode")
     fun huffmanWeightsPastTheLastSymbolAreCorrupt() {
         // FSE-coded weights that overflow after the 255th weight, so the implied one would be 257th.
         val frame = io.github.yuroyami.archivekodec.hex("28b52ffd00006d010042460a24103f2edc17cc8dccd9d1ee4108d7f1ac1215de047303c1c1473f441ccc9f2f584a112a010000008000")
@@ -486,7 +486,7 @@ class ZstdTest {
     }
 
     @Test
-    @Feature("zstd", "limits")
+    @Feature("zstd", "frames")
     fun aStreamedWindowLargerThanAnArrayIsUnsupported() {
         // Window_Log 31, then one raw block holding "a".
         val frame = io.github.yuroyami.archivekodec.hex("28b52ffd00a809000061")

@@ -30,6 +30,8 @@ internal interface TestFiles {
     fun isFolder(path: String): Boolean
     fun exists(path: String): Boolean
     fun deleteTree(path: String)
+    /** False where extractTo refuses to make symbolic links (Windows); the tests can still make them. */
+    val extractsLinks: Boolean get() = true
 }
 
 internal expect fun testFiles(): TestFiles?
@@ -122,6 +124,7 @@ class ExtractToTest {
         val plain = ArchiveKodec.open(archive).use { it.extractTo(out) }
         assertEquals(listOf("a/b/l"), plain.skipped.map { it.name })
         assertTrue(!files.exists("$out/a/b/l"))
+        if (!files.extractsLinks) return@withTree
         files.deleteTree(out)
         files.mkdir(out)
         val linked = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { symbolicLinks = true }) }
@@ -143,6 +146,7 @@ class ExtractToTest {
 
     @Test
     fun aLinkCannotRedirectALaterFile() = withTree { files, _, out ->
+        if (!files.extractsLinks) return@withTree
         // d -> sub, then d/f: links come last, so d/f makes a real folder d and the link loses.
         val archive = tar(EntrySpec.directory("sub/"), EntrySpec.symbolicLink("d", "sub"), EntrySpec.file("d/f", text("f")))
         assertFailsWith<ArchivePathException> {

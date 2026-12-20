@@ -29,7 +29,7 @@ import io.github.yuroyami.archivekodec.security.DecompressionBombException
  * Ends a decode pass early. It is an [ArchiveException], so a decoder or sink that declares only
  * those passes it on, and one that wraps it keeps it as the cause; [stoppedBy] finds it either way.
  */
-internal class StopPass : ArchiveException("decode pass stopped", null, null, null)
+internal class StopPass : ArchiveException("decode pass stopped")
 
 /** True if [error] is [stop], or wraps it. */
 internal fun stoppedBy(error: Throwable, stop: StopPass): Boolean {

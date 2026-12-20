@@ -68,7 +68,7 @@ The error for a missing method names the module to add and the registrar to call
 | `archivekodec-xar` | XAR and .pkg | archive-api, flate, bzip2, lzma, lzfse |
 | `archivekodec-lha` | LHA and LZH | archive-api |
 | `archivekodec-rpm` | RPM | archive-api, unix, flate, bzip2, lzma, zstd |
-| `archivekodec-dmg` | DMG and HFS+, read only | archive-api, flate, bzip2, lzma, lzfse |
+| `archivekodec-dmg` | DMG and HFS+ | archive-api, flate, bzip2, lzma, lzfse |
 | `archivekodec` | The umbrella: every module above, `ArchiveKodec`, `Codecs.REGISTRY`, `Formats.REGISTRY` | all of the above |
 | `archivekodec-io` | Files, `extract`, `extractTo`, kotlinx-io | archivekodec |
 | `archivekodec-crypto` | The platform's AES | archivekodec |

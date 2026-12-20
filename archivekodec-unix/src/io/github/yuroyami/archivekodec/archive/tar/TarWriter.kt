@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -224,6 +225,8 @@ public object TarWriter {
      * The records before one member's data: a GNU long-name record when the name fits no ustar
      * split, a pax record when the size passes the 11 octal digits of ustar, then the header.
      */
+    @ArchiveKodecSpi
+    @Throws(ArchiveFormatException::class)
     public fun headerRecords(name: String, isDirectory: Boolean, size: Long, mode: Int, uid: Int, gid: Int, time: Long): ByteArray {
         val encoded = encodeName(name, isDirectory)
         val out = ByteArrayBuilder(1536)

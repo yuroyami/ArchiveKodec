@@ -49,7 +49,7 @@ class ZipReaderTest {
 
 
     @Test
-    @Feature("zip", "read")
+    @Feature("zip", "header-consistency")
     fun aLocalExtraFieldPaddedByZipalignStillLists() {
         // zipalign pads a STORED member's local extra field with 1 to 3 zero bytes; the central
         // record stays clean.

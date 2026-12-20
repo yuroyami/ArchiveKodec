@@ -12,7 +12,7 @@ reader takes one.
 | `maxUncompressedBytes` | 2 GiB | The output of one decode or one entry read |
 | `maxCompressionRatio` | 10,000 | Output bytes for each input byte |
 | `maxEntries` | 100,000 | The entries of one listing |
-| `maxSegments` | 100,000 | The segments of one initramfs listing, the chunks of a DMG partition, the extents of an HFS+ fork |
+| `maxSegments` | 100,000 | The pieces a reader follows: initramfs and cpio segments, volumes of a 7z, ZIP, RAR or CAB set, parts of a split WIM or RAR member, chunks of a DMG partition, extents of an HFS+ fork or a UDF file |
 | `maxDecoderMemory` | 256 MiB | Memory that a header asks a decoder to allocate, and the phrases a HuffCdic decoder keeps |
 | `rejectUnsafeNames` | `true` | Whether a listing refuses unsafe entry names |
 
@@ -123,8 +123,11 @@ ArchiveKodec.open(source, limits).use { reader ->
 }
 ```
 
-`maxSegments` applies to `InitramfsReader`, where it counts empty segments too, to the chunks
-of each DMG partition and to the extents of each HFS+ fork.
+`maxSegments` applies to `InitramfsReader`, where it counts empty segments too, and to
+`CpioReader`; to the volumes a multi-volume 7z, a split ZIP, a RAR set or a CAB set joins; to
+the parts of a split WIM and of a RAR member that spans volumes; to the chunks of each DMG
+partition; and to the extents of each HFS+ fork and UDF file. Lowering it for one of these
+lowers it for all of them.
 
 ## What the limits do not cover
 

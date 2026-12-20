@@ -54,11 +54,41 @@ public class Example {
 ## Modules and bytecode
 
 The jars hold Java 8 class files (major version 52), compiled against the Java 8 API.
-`archivekodec` and `archivekodec-io` declare the JPMS module names
-`io.github.yuroyami.archivekodec` and `io.github.yuroyami.archivekodec.io` in a
-`module-info.class`. `archivekodec-crypto` declares none, so Java takes
-`archivekodec.crypto.jvm` from the file name. Its classes are in
-`io.github.yuroyami.archivekodec.crypto.platform`, so it shares no package with the core, and
-the two jars load together on the module path.
+Every module's jar declares a JPMS module name in a `module-info.class`, to `requires` on the
+module path:
+
+| Artifact | JPMS module |
+| --- | --- |
+| `archivekodec` | `io.github.yuroyami.archivekodec` |
+| `archivekodec-archive-api` | `io.github.yuroyami.archivekodec.archive.api` |
+| `archivekodec-base` | `io.github.yuroyami.archivekodec.base` |
+| `archivekodec-brotli` | `io.github.yuroyami.archivekodec.brotli` |
+| `archivekodec-brotli-encoder` | `io.github.yuroyami.archivekodec.brotli.encoder` |
+| `archivekodec-bzip2` | `io.github.yuroyami.archivekodec.bzip2` |
+| `archivekodec-cab-wim` | `io.github.yuroyami.archivekodec.cabwim` |
+| `archivekodec-crypto-builtin` | `io.github.yuroyami.archivekodec.crypto.builtin` |
+| `archivekodec-dmg` | `io.github.yuroyami.archivekodec.dmg` |
+| `archivekodec-document` | `io.github.yuroyami.archivekodec.document` |
+| `archivekodec-fast` | `io.github.yuroyami.archivekodec.fast` |
+| `archivekodec-flate` | `io.github.yuroyami.archivekodec.flate` |
+| `archivekodec-io` | `io.github.yuroyami.archivekodec.io` |
+| `archivekodec-iso` | `io.github.yuroyami.archivekodec.iso` |
+| `archivekodec-lha` | `io.github.yuroyami.archivekodec.lha` |
+| `archivekodec-lzfse` | `io.github.yuroyami.archivekodec.lzfse` |
+| `archivekodec-lzma` | `io.github.yuroyami.archivekodec.lzma` |
+| `archivekodec-parallel` | `io.github.yuroyami.archivekodec.parallel` |
+| `archivekodec-ppmd` | `io.github.yuroyami.archivekodec.ppmd` |
+| `archivekodec-rar` | `io.github.yuroyami.archivekodec.rar` |
+| `archivekodec-rpm` | `io.github.yuroyami.archivekodec.rpm` |
+| `archivekodec-sevenzip` | `io.github.yuroyami.archivekodec.sevenzip` |
+| `archivekodec-squashfs` | `io.github.yuroyami.archivekodec.squashfs` |
+| `archivekodec-unix` | `io.github.yuroyami.archivekodec.unix` |
+| `archivekodec-xar` | `io.github.yuroyami.archivekodec.xar` |
+| `archivekodec-zip` | `io.github.yuroyami.archivekodec.zip` |
+| `archivekodec-zstd` | `io.github.yuroyami.archivekodec.zstd` |
+
+`archivekodec-crypto` declares none, so Java takes `archivekodec.crypto.jvm` from the file
+name. Its classes are in `io.github.yuroyami.archivekodec.crypto.platform`, so it shares no
+package with the core, and the jars load together on the module path.
 
 A Maven project depends on the platform artifact, as [Install](index.md#install) shows.

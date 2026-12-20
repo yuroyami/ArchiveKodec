@@ -497,7 +497,7 @@ class Bzip2Test {
     }
 
     @Test
-    @Feature("bzip2", "corrupt")
+    @Feature("bzip2", "decode")
     fun aBlockThatEndsAfterFourEqualBytesIsCorrupt() {
         // Blocks "AAAA" and "hello AAAA" with matching CRCs but no run length after the run.
         for (stream in listOf(
@@ -509,7 +509,7 @@ class Bzip2Test {
     }
 
     @Test
-    @Feature("bzip2", "limits")
+    @Feature("bzip2", "concatenated")
     fun emptyStreamsAllocateNoBlockTable() {
         // 20,000 empty BZh9 streams: each would otherwise zero a 3.6 MB table.
         val empty = io.github.yuroyami.archivekodec.hex("425a683917724538509000000000")

@@ -30,7 +30,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | [lzw](#lzw) | 2 | 0 | 0 |
 | [packbits](#packbits) | 1 | 0 | 0 |
 | [palmdoc](#palmdoc) | 1 | 0 | 0 |
-| [huffcdic](#huffcdic) | 4 | 0 | 0 |
+| [huffcdic](#huffcdic) | 3 | 0 | 1 |
 | [lzfse](#lzfse) | 3 | 0 | 0 |
 | [zip](#zip) | 20 | 1 | 0 |
 | [tar](#tar) | 11 | 0 | 0 |
@@ -92,8 +92,8 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Decode at any level | Accepted | `Bzip2Test.decodesSystemBzip2Output` |
-| Decode concatenated streams | Accepted | `Bzip2Test.concatenatedStreamsDecodeAsOne` |
+| Decode at any level | Accepted | `Bzip2Test.aBlockThatEndsAfterFourEqualBytesIsCorrupt`, `Bzip2Test.decodesSystemBzip2Output` |
+| Decode concatenated streams | Accepted | `Bzip2Test.concatenatedStreamsDecodeAsOne`, `Bzip2Test.emptyStreamsAllocateNoBlockTable` |
 | Decode randomized blocks | Untested |  |
 | Refuse a wrong block or stream CRC | Accepted | `Bzip2Test.corruptionIsDetected` |
 | Encode at levels 1 to 9 | Accepted | `Bzip2Test.everyLevelWritesItsBlockSize` |
@@ -154,7 +154,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Decode the cabinet form of LZX, windows of 2^15 to 2^21 bytes | Accepted | `MsCodecsTest.lzxDeclaresItsWindowAgainstTheLimits` |
+| Decode the cabinet form of LZX, windows of 2^15 to 2^21 bytes | Accepted | `MsCodecsTest.lzxDeclaresItsWindowAgainstTheLimits`, `MsCodecsTest.lzxRefusesRepeatedOffsetsAboveTwoToTheThirtyOne` |
 | Encode LZX at wimlib's levels 1 to 100, lazy and near-optimal parsing | Accepted | `MsCodecsTest.lzxRoundTripsAtEachWindow` |
 | Encode and decode with x86 E8 call translation | Accepted | `MsCodecsTest.lzxTranslatesE8Calls` |
 
@@ -183,8 +183,8 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Decode all block, literal and table modes | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.decodesLibzstdFrames` |
-| Skippable and concatenated frames | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.skippableAndConcatenatedFrames` |
+| Decode all block, literal and table modes | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.decodesLibzstdFrames`, `ZstdTest.huffmanWeightsPastTheLastSymbolAreCorrupt` |
+| Skippable and concatenated frames | Accepted | `ZstdStreamingTest.framesSkippableFramesAndChecksumsStream`, `ZstdTest.aStreamedWindowLargerThanAnArrayIsUnsupported`, `ZstdTest.skippableAndConcatenatedFrames` |
 | The xxHash64 content checksum | Accepted | `ZstdStreamingTest.damageAndLimitsFail`, `ZstdTest.corruptionIsDetected` |
 | Decode with a dictionary | Accepted | `ZstdDictionaryTest.readsRawContentFrames`, `ZstdDictionaryTest.readsZstdsDictionaryAndFrames` |
 | Encode | Accepted | `ZstdTest.encoderRoundTrips` |
@@ -198,7 +198,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode with context modeling and block switching | Accepted | `BrotliTest.decodesReferenceStreams` |
 | The static dictionary with all 121 transforms | Accepted | `BrotliTest.decodesReferenceStreams` |
 | Encode | Accepted | `BrotliTest.encoderRoundTrips` |
-| Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER | Accepted | `BrotliLargeWindowTest.readsLargeWindowStreamsOnlyWhenAskedTo` |
+| Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER | Accepted | `BrotliLargeWindowTest.distanceSymbolsPastTheLimitAreRefused`, `BrotliLargeWindowTest.readsLargeWindowStreamsOnlyWhenAskedTo` |
 | Encode large-window streams, byte for byte as brotli --large_window | Accepted | `BrotliLargeWindowTest.writesWhatTheBrotliToolWrites` |
 
 ## ppmd
@@ -227,7 +227,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | Decode and encode a raw block | Accepted | `SnappyCompressionTest.copyOffsetsSelectAllThreeWireForms`, `SnappyTest.decodesForeignCopyAndOverlapVectors`, `SnappyTest.decodesLibsnappyStreamWithHighOffsetBits` |
-| Decode and encode framed .sz with CRC-32C checks | Accepted | `SnappyFramingTest.decodesIndependentStoredCompressedAndMultipleChunks`, `SnappyFramingTest.encoderHandlesChunkBoundariesAndUsesStoredFallback`, `SnappyFramingTest.rejectsCorruptChecksumsInBothChunkTypes` |
+| Decode and encode framed .sz with CRC-32C checks | Accepted | `SnappyFramingTest.aLongCompressedChunkDecodesOnBothPaths`, `SnappyFramingTest.decodesIndependentStoredCompressedAndMultipleChunks`, `SnappyFramingTest.encoderHandlesChunkBoundariesAndUsesStoredFallback`, and 1 more |
 | Concatenated streams, repeated identifiers and skippable chunks | Accepted | `SnappyFramingTest.acceptsConcatenationRepeatIdentifiersAndUninterpretedSkippableChunks` |
 
 ## lzw
@@ -256,7 +256,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode HUFF/CDIC MOBI text | Accepted | `HuffCdicTest.codesOfThreeNineAndTwelveBitsAcrossTwoCdicRecords`, `HuffCdicTest.eightBitCodesPickPhrasesAndAPhraseMadeOfPhrases` |
 | Encode a book's text records with one shared phrase dictionary (HUFF and CDIC records) | Accepted | `HuffCdicTest.aBookOfTextCompressesBetterThanPalmDoc`, `HuffCdicTest.encodedRecordsReadBackIncludingTheEdgeCases`, `HuffCdicTest.randomRecordsAndOptionsReadBack`, and 2 more |
 | Store dictionary phrases as HUFF/CDIC data of shorter phrases | Accepted | `HuffCdicTest.phrasesAreStoredAsCodesWhenThatIsSmaller` |
-| Calibre's MOBI reader decodes the encoded records | Accepted | `HuffCdicCalibreInteropTest.calibreReadsWhatTheEncoderWrites` |
+| Calibre's MOBI reader decodes the encoded records | Untested |  |
 
 ## lzfse
 
@@ -276,7 +276,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | ZIP64 sizes, offsets and counts | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `ZipEndMetadataInteropTest.conditionalZip64EntryPayloadsAgreeWithJdk`, `ZipInteropTest.zip64LongCommentsAgreeWithJdkCentralDirectoryReader` |
 | A launcher or self-extracting prefix before the archive | Accepted | `ZipPrefixTest.classicLaunchersOpenThroughBothFacadeOverloadsAndDirectReader`, `ZipPrefixTest.zip64LaunchersResolveEndAndLocalHeaderOffsets` |
 | Members whose sizes follow their data (flag bit 3) | Accepted | `ZipCodecRegistryInteropTest.jdkInflaterReplacementReadsForeignZipIncludingDataDescriptors`, `ZipReadingOptionsTest.descriptorEntriesReadWithAndWithoutTheSignature` |
-| Refuse a local header that contradicts the central directory | Accepted | `ZipHeaderConsistencyTest.listingRejectsALocalMethodContradiction`, `ZipHeaderConsistencyTest.listingRejectsALocalNameContradiction` |
+| Refuse a local header that contradicts the central directory | Accepted | `ZipHeaderConsistencyTest.listingRejectsALocalMethodContradiction`, `ZipHeaderConsistencyTest.listingRejectsALocalNameContradiction`, `ZipReaderTest.aLocalExtraFieldPaddedByZipalignStillLists` |
 | Refuse overlapping members | Accepted | `ZipOverlapInteropTest.jdkDecodesBothOverlappingMembersWithValidChecksumsButReaderRejectsTheirStructure`, `ZipOverlapTest.originalReportedStoreFixtureIsRejected`, `ZipOverlapTest.storedPayloadContainingAnotherCompleteMemberIsRejected` |
 | UTF-8 names (flag bit 11) and the Unicode path extra field | Accepted | `ZipNameEncodingTest.independentJavaUtf8NamesIncludeSupplementaryCharacters`, `ZipUnicodePathTest.independentJavaUnicodePathFixturePreservesStoredFallbackBytes` |
 | CP437 names | Accepted | `ZipNameEncodingTest.independentJavaCp437NamesAndAllHighBytesDecodeExactly`, `ZipNameEncodingTest.unflaggedUtf8LookingBytesAreCp437WithoutGuessing` |
@@ -314,7 +314,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Copy, LZMA, LZMA2, PPMd, Deflate, Deflate64 and bzip2 folders | Accepted | `SevenZipTest.everySupportedCoderReads` |
 | Delta and the branch filters | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums` |
-| The BCJ2 filter | Accepted | `SevenZipBcj2InteropTest.readsWhat7ZipWritesWithBcj2` |
+| The BCJ2 filter | Accepted | `SevenZipBcj2InteropTest.readsWhat7ZipWritesWithBcj2`, `SevenZipTest.bcj2SizesAreCheckedBeforeTheOutputIsAllocated` |
 | 7-Zip-zstd's zstd coder (04F71101) | Accepted | `SevenZipTest.sevenZipZstdFoldersDecode` |
 | Compressed headers | Accepted | `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce`, `SevenZipTest.treeMetadata` |
 | Solid folders, decoded once | Accepted | `SevenZipTest.bcjFilteredLargeMembersMatchTheirChecksums`, `SevenZipTest.solidFolderListsBothFilesAndDecodesOnce` |

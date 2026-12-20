@@ -170,17 +170,21 @@ def latest_release():
 
 
 def check_readme_version():
-    """Fail when the README or the docs name an artifact version other than the release in progress or the latest
-    release, which is what people can install until the next one is out."""
+    """Fail when the README or any page of the docs names an artifact version other than the release in progress or
+    the latest release, which is what people can install until the next one is out."""
     template = (ROOT / "library.module-template.yaml").read_text()
     version = re.search(r"(?m)^\s+version:\s*([^\s#]+)", template.split("publishing:", 1)[1]).group(1)
     release = version.removesuffix("-SNAPSHOT")
     published = latest_release()
     coordinate = re.compile(r"""io\.github\.yuroyami:(archivekodec[a-z-]*):([0-9][^"\s)`]*)""")
-    for page in (ROOT / "README.md", ROOT / "docs/index.md"):
+    pages = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    for page in pages:
         found = coordinate.findall(page.read_text())
         if not found:
-            raise RuntimeError(f"{page.name} names no archivekodec coordinates")
+            # README and the docs' front page must show how to depend on the library; other pages may not.
+            if page.name in ("README.md", "index.md"):
+                raise RuntimeError(f"{page.name} names no archivekodec coordinates")
+            continue
         # Between releases the pages name the latest release; a release commit moves them to its version.
         stale = [item for item in found if item[1] not in (release, version, published)]
         if stale:

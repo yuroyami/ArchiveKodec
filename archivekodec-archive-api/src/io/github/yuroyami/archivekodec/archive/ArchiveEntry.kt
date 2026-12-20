@@ -189,6 +189,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
      * Container-internal source position: a ZIP local-header offset, otherwise the
      * payload offset; -1 on entries no built-in reader located.
      */
+    @ArchiveKodecSpi
     @get:JvmSynthetic
     public var dataOffset: Long = builder.origin?.dataOffset ?: -1L
         private set
@@ -369,6 +370,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
     }
 
     /** Listing index when [owner] issued this entry or its copy, otherwise -1. */
+    @ArchiveKodecSpi
     public fun slotIn(owner: Any): Int = if (issuer === owner) slot else -1
 
     /**

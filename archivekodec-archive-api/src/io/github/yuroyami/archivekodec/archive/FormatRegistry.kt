@@ -8,14 +8,14 @@ import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmSynthetic
 
 /**
- * Immutable ordered format descriptors. Start with [DEFAULT], or with [EMPTY] and [of] for a fixed
- * set, and derive a new registry with [with] or [plus]. New or replaced descriptors run first;
+ * Immutable ordered format descriptors. Start with the umbrella's `Formats.REGISTRY`, or with
+ * [EMPTY] and [of] for a fixed set, and derive a new registry with [with] or [plus]. New or replaced descriptors run first;
  * other descriptors retain their order. This makes a detector at an arbitrary offset able to
  * override a short built-in signature. Probe failures propagate and never trigger a fallback.
  *
- * Order is precedence: the first descriptor that matches wins. [DEFAULT] lists the built-in
- * formats in `Magic`'s order, ISO 9660 first and TAR second, because their headers can hold
- * the shorter signatures of other formats.
+ * Order is precedence: the first descriptor that matches wins. `Formats.REGISTRY` lists the
+ * built-in formats with DMG, ISO 9660 and HFS+ first and TAR after them, because their
+ * headers can hold the shorter signatures of other formats.
  *
  * Header probes share one read of up to 512 bytes. Custom probes receive the complete source
  * and should bounds-check their reads. Registries own no resources and do not modify the source.

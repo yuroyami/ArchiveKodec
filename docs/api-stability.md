@@ -13,9 +13,20 @@ Kotlin/JS klib dump (`api/*.klib.api`), so a binary-incompatible change fails CI
 Minor releases add API: new functions, new options with defaults, new formats and codecs.
 Error messages are not API; exception types are.
 
+Public enums may gain constants in a minor release: `EntryType`, `ArchiveErrorKind`,
+`ZipMethod`, `InflateError`, `CrcPolicy`, `SquashfsWriter.Compression`, `DmgWriter.Layout` and
+the others. A `when` over one needs an `else` branch, or it stops compiling when a constant is
+added.
+
+`archivekodec-accel-apple` and `archivekodec-accel-node` are the exception to the ABI dumps:
+the ABI check wires its tasks to JVM classes, which these Apple-only and JS-only modules do
+not have, so their public API (one object each, `AppleCodecs` and `NodeCodecs`) is held to
+these rules by review and by their tests instead of by a dump.
+
 ## Implemented by ArchiveKodec, called by you
 
-`Codec`, its `Encoder` and `Decoder`, and `ArchiveReader` carry
+`Codec`, its `Encoder` and `Decoder`, `ArchiveReader`, `MethodDecoder`, `MethodEncoder`,
+`CryptoProvider` and `StagedArchiveWrite` carry
 `@SubclassOptInRequired(ArchiveKodecImplementationApi::class)`.
 
 - Calling them is stable, as above.

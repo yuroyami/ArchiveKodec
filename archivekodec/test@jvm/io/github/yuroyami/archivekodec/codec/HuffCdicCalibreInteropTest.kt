@@ -1,7 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
-import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdic
 import io.github.yuroyami.archivekodec.codec.huffcdic.HuffCdicOptions
 import java.io.File
@@ -20,8 +19,9 @@ import kotlin.test.fail
  * plain phrases, and a book of random sentences whose phrases fill several CDIC records, decode
  * record by record to the input in Calibre too.
  *
- * It runs when calibre-debug is on the PATH. With ARCHIVEKODEC_DIFFERENTIAL=1, as in CI's
- * differential job, a missing Calibre fails it.
+ * It runs when calibre-debug is on the PATH. With ARCHIVEKODEC_DIFFERENTIAL=1, a missing
+ * Calibre fails it. No CI job installs Calibre, so it marks no feature in the compliance
+ * matrix, which counts only what CI runs.
  */
 class HuffCdicCalibreInteropTest {
     private val calibre: Boolean by lazy {
@@ -32,7 +32,6 @@ class HuffCdicCalibreInteropTest {
 
     private val canterbury = javaClass.classLoader.getResource("canterbury/README.md")!!.let { File(it.toURI()).parentFile }
 
-    @Feature("huffcdic", "encode-calibre")
     @Test
     fun calibreReadsWhatTheEncoderWrites() {
         if (!calibre) return println("Skipped the Calibre HUFF/CDIC check: calibre-debug is not installed")

@@ -302,6 +302,14 @@ jobs:
           --include-classes 'io.github.yuroyami.archivekodec.archive.RpmInteropTest'
           --include-classes 'io.github.yuroyami.archivekodec.archive.DmgInteropTest'
           --include-classes 'io.github.yuroyami.archivekodec.archive.*WriterInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.WimLinksInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.WimSplitInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.CabQuantumInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.CabSetInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.archive.IsoUdfZisofsInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.codec.BrotliLargeWindowInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.codec.Lz4DictionaryInteropTest'
+          --include-classes 'io.github.yuroyami.archivekodec.codec.ZstdDictionaryInteropTest'
       - name: Hold each encoder to its Canterbury ratio target
         run: python3 scripts/compression-ratios.py --work "$RUNNER_TEMP/ratios" --corpus canterbury --check
 

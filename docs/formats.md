@@ -8,7 +8,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | Codec | Decode | Encode |
 | --- | --- | --- |
 | STORE | Yes | Yes |
-| DEFLATE (RFC 1951) | Yes, with an optional preset dictionary | zlib's levels 0 to 9 and strategies, 9 to 15 window bits, preset dictionaries |
+| DEFLATE (RFC 1951) | Yes, with an optional preset dictionary | zlib's levels 0 to 9, libdeflate's 10 to 12, and strategies, 9 to 15 window bits, preset dictionaries |
 | Deflate64 (ZIP method 9) | Yes (64 KiB window, long matches) | Yes (64 KiB window, long matches) |
 | zlib (RFC 1950) | Yes, with FDICT when you pass the dictionary | Yes, with FDICT |
 | gzip (RFC 1952) | All members, with header and trailer checks | Yes |
@@ -144,7 +144,7 @@ ArchiveKodec.sniff(header)     // ArchiveFormat.ZIP, TAR, GZIP and so on
 ArchiveKodec.sniff(source)     // reads the first 512 bytes of a RandomAccessSource
 ```
 
-The sniffer recognizes ZIP, TAR, ar, cpio, gzip, zlib, bzip2, xz, zstd, LZ4, 7z, RAR,
+The sniffer recognizes ZIP, TAR, ar, cpio, gzip, zlib, bzip2, xz, lzip, zstd, LZ4, lzop, Unix compress, 7z, RAR,
 ISO 9660, CAB, WIM, SquashFS, XAR, LHA, RPM, DMG, HFS+ and framed Snappy. It never returns brotli or LZMA, because raw
 Snappy and brotli have no signature and an LZMA header is not reliable.
 

@@ -24,7 +24,7 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
      */
     public val nameDecoder: ArchiveNameDecoder? = builder.nameDecoder
     /**
-     * Codec bindings used by built-in ZIP readers, or null for each reader's own methods
+     * Codec bindings used by the built-in ZIP and 7z readers, or null for each reader's own methods
      * ([io.github.yuroyami.archivekodec.archive.zip.ZipReader.METHODS] for ZIP).
      * [io.github.yuroyami.archivekodec.ArchiveKodec.open] replaces null with `Codecs.REGISTRY`.
      */
@@ -33,15 +33,16 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     public val externalMembers: ExternalMemberResolver? = builder.externalMembers
     /**
      * Supplies the other volumes of a multi-volume archive: the parts of a `.7z.001` set, of a
-     * byte-split `.zip.001` set, and the disks of a split ZIP opened on its last part
-     * (`name.zip` after `name.z01`, ...). Null reads only the volume the reader was given, and
-     * refuses an archive that needs more.
+     * byte-split `.zip.001` set, the disks of a split ZIP opened on its last part (`name.zip`
+     * after `name.z01`, ...), the volumes of a RAR set, the cabinets of a CAB set and the parts
+     * of a split WIM. Null reads only the volume the reader was given, and refuses an archive
+     * that needs more.
      */
     public val volumes: VolumeResolver? = builder.volumes
-    /** Supplies passwords for encrypted ZIP and 7z members; null refuses encrypted data. */
+    /** Supplies passwords for encrypted ZIP, 7z and RAR members; null refuses encrypted data. */
     public val password: ArchivePasswordProvider? = builder.password
     /**
-     * AES, HMAC and PBKDF2 for WinZip AES and 7z AES, or null for the built-in provider
+     * AES, HMAC and PBKDF2 for WinZip AES, 7z AES and RAR's AES, or null for the built-in provider
      * (`BuiltInCryptoProvider`). ZipCrypto needs none.
      */
     public val crypto: CryptoProvider? = builder.crypto
@@ -54,9 +55,9 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     public class Builder public constructor() {
         /** Policy passed to each reader and gzip decoding stage. */
         public var limits: ArchiveLimits = ArchiveLimits.DEFAULT
-        /** Null preserves ZIP's CP437 and the other readers' UTF-8 defaults. 7z and WIM ignore it. */
+        /** Null preserves ZIP's CP437 and the other readers' UTF-8 defaults. See [ArchiveOpenOptions.nameDecoder] for the formats that ignore it. */
         public var nameDecoder: ArchiveNameDecoder? = null
-        /** Registered implementations for ZIP payload decoding. */
+        /** Registered implementations for ZIP and 7z payload decoding. */
         public var codecs: CodecRegistry? = null
         /** Resolver for externally stored members, initially null. */
         public var externalMembers: ExternalMemberResolver? = null
