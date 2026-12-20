@@ -120,7 +120,8 @@ class StructureLoopTest {
             plainIso,
         )
         IsoReader(ByteArrayRandomAccessSource(image(255))).use { assertEquals(256, it.entries().size) }
-        rejects("nest more than 255 deep") { IsoReader(ByteArrayRandomAccessSource(image(256))).use { it.entries() } }
+        // The writer refuses a tree the reader would refuse, so no image of 256 is written.
+        rejects("nests more than 255 directories deep") { image(256) }
     }
 
     // ---- UDF ----
@@ -203,6 +204,14 @@ class StructureLoopTest {
         assertEquals(0, u16le(cab, files + 8))
         putLe(cab, files + 8, 5, 2)
         rejects("file names folder 5 of 1") { CabReader(ByteArrayRandomAccessSource(cab)).use { it.entries() } }
+    }
+
+    @Test
+    fun cabFoldersDeclaringMoreDataBlocksThanTheFileHoldsAreRejected() {
+        val cab = CabWriter.writeEntries(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())), CabWriter.Options { method = CodecId.STORE })
+        assertEquals(1, u16le(cab, 26), "one folder")
+        putLe(cab, 36 + 4, 0xFFFF, 2) // the folder's cCFData
+        rejects("data blocks") { CabReader(ByteArrayRandomAccessSource(cab)).use { it.entries() } }
     }
 
     // ---- WIM ----

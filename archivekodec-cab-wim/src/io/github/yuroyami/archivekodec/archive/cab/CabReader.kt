@@ -573,6 +573,9 @@ public class CabReader(
         }
 
         val parts = ArrayList<Part>(folderCount)
+        // Each data block header takes its own bytes of the file: folders that share one run of
+        // blocks would otherwise multiply into folders x blocks pieces.
+        var blocks = 0L
         for (i in 0 until folderCount) {
             val recordSize = 8 + folderReserve
             if (position + recordSize > size) fail("folder table runs past the end of the file", position)
@@ -581,6 +584,8 @@ public class CabReader(
             val method = type and 0x0F
             if (method > METHOD_LZX) throw ArchiveUnsupportedException("CAB: unknown compression type $method", position + 6)
             val last = i == folderCount - 1
+            blocks += readU16Le(record, 4)
+            if (blocks * (8 + dataReserve) > size) fail("the folders declare $blocks data blocks, more than the file holds", position + 4)
             val pieces = pieces(from, volume, readU32Le(record, 0), readU16Le(record, 4), dataReserve, last && next != null)
             val splits = pieces.lastOrNull()?.splits == true
             parts += Part(

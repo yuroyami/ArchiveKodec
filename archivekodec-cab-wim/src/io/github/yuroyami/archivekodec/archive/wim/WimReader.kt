@@ -201,6 +201,10 @@ public class WimReader(
 
     /** The solid chunk expanded last, kept since neighbouring files usually share it. */
     private var cachedSolid: Solid? = null
+
+    /** Bytes expanded to read link targets while listing, bounded by maxUncompressedBytes. */
+    private var linkExpansion = 0L
+    private val reparseCache = HashMap<String, ByteArray>()
     private var cachedChunk = -1
     private var cachedBytes: ByteArray? = null
 
@@ -314,18 +318,39 @@ public class WimReader(
         val runFiles = ArrayList<Resource>()
         var runForeignPart = 0
         fun endRun() {
+            // Where each solid starts in the run, and the next solid that holds any bytes: a file
+            // is placed by a binary search rather than a walk over every solid before it.
+            val count = runSolids.size
+            val starts = LongArray(count + 1)
+            for (k in 0 until count) {
+                starts[k + 1] = starts[k] + runSolids[k].size
+                if (starts[k + 1] < 0) fail("solid resources in a run add up past 2^63 bytes", table.offset)
+            }
+            val nextFull = IntArray(count + 1).also { it[count] = count }
+            for (k in count - 1 downTo 0) nextFull[k] = if (runSolids[k].size > 0) k else nextFull[k + 1]
             for (file in runFiles) {
                 if (runForeignPart != 0) {
                     // Its resources are in a part that is not read: reading it is refused.
                     byHash.getOrPut(file.hash.toKey()) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
                     continue
                 }
-                var offset = file.offset
+                // The first solid the file's offset does not pass; then, as a walk would, past an
+                // end that the file starts on, and past solids of no bytes when it has some.
+                var lo = 0
+                var hi = count
+                while (lo < hi) {
+                    val mid = (lo + hi) ushr 1
+                    if (file.offset <= starts[mid + 1]) hi = mid else lo = mid + 1
+                }
+                var k = lo
                 var home: Solid? = null
-                for (solid in runSolids) {
+                var offset = 0L
+                while (k < count && file.offset >= 0) {
+                    val solid = runSolids[k]
+                    offset = file.offset - starts[k]
                     if (offset <= solid.size && file.size <= solid.size - offset) { home = solid; break }
                     if (offset < solid.size) break
-                    offset -= solid.size
+                    k = if (offset == 0L) nextFull[k + 1] else k + 1
                 }
                 home ?: fail("a file in a solid run lies outside its resources", table.offset)
                 byHash.getOrPut(file.hash.toKey()) { Resource(offset, file.size, file.size, file.flags, home.part, file.hash, home) }
@@ -730,7 +755,15 @@ public class WimReader(
             val hash = dentry.reparseHash ?: fail("link '$fullName' has no reparse data")
             val resource = byHash[hash.toKey()] ?: noResource("reparse data of '$fullName'")
             if (resource.size > MAX_REPARSE) fail("reparse data of '$fullName' is ${resource.size} bytes, over $MAX_REPARSE")
-            val bytes = resourceBytes(resource, limits)
+            // Links that share reparse data read it once. Each read of data in a solid resource
+            // expands up to two whole chunks, so the listing charges that to maxUncompressedBytes.
+            val bytes = reparseCache.getOrPut(hash.toKey()) {
+                linkExpansion += resource.solid?.let { 2L * it.chunkSize } ?: resource.stored
+                if (linkExpansion > limits.maxUncompressedBytes) {
+                    throw DecompressionBombException("WIM: link targets expand more than ${limits.maxUncompressedBytes} B while listing", resource.offset, null, null)
+                }
+                resourceBytes(resource, limits)
+            }
             val symlink = dentry.reparseTag == TAG_SYMLINK
             val namesAt = if (symlink) 12 else 8
             if (bytes.size < namesAt) fail("reparse data of '$fullName' is too short")

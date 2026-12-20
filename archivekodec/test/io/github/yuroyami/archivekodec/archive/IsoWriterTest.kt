@@ -286,7 +286,7 @@ class IsoWriterTest {
         val chain = (0 until 5000).map { EntrySpec.hardLink("l$it", if (it == 4999) "f" else "l${it + 1}") } + EntrySpec.file("f", byteArrayOf(7))
         val listed = read(IsoWriter.writeEntries(chain))
         assertContentEquals(byteArrayOf(7), listed.getValue("l0").second)
-        val deepest = (1..254).joinToString("/") { "d" } + "/f"
+        val deepest = (1..255).joinToString("/") { "d" } + "/f"
         assertContentEquals(byteArrayOf(1), read(IsoWriter.writeEntries(listOf(EntrySpec.file(deepest, byteArrayOf(1))))).getValue(deepest).second)
         assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("d/$deepest", byteArrayOf(1)))) }
         assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("n".repeat(4097), byteArrayOf(1)))) }

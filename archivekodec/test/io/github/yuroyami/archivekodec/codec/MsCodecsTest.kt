@@ -133,6 +133,19 @@ class MsCodecsTest {
         assertFailsWith<IllegalArgumentException> { CabWimCodecs.lzxDecoder(22) }
     }
 
+    @Feature("lzx", "decode")
+    @Test
+    fun lzxRefusesRepeatedOffsetsAboveTwoToTheThirtyOne() {
+        // No E8 translation, an uncompressed block of one byte, then R0 = 0x80000000, R1 = R2 = 1.
+        val header = byteArrayOf(0x00, 0x30, 0x10, 0x00)
+        fun block(r0: Int) = header + ByteArray(12).also { b ->
+            for ((i, r) in intArrayOf(r0, 1, 1).withIndex()) for (k in 0 until 4) b[4 * i + k] = (r ushr (8 * k)).toByte()
+        } + byteArrayOf('A'.code.toByte(), 0)
+        assertContentEquals(byteArrayOf('A'.code.toByte()), CabWimCodecs.lzxDecoder(15).decompress(block(1)))
+        assertFailsWith<ArchiveException> { CabWimCodecs.lzxDecoder(15).decompress(block(Int.MIN_VALUE)) }
+        assertFailsWith<ArchiveException> { CabWimCodecs.lzxDecoder(15).decompress(block(-1)) }
+    }
+
     @Feature("lzo1x", "encode")
     @Test
     fun lzo1xRoundTripsAtLzopsLevels() {

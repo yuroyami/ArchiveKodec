@@ -134,7 +134,8 @@ internal class Lzx private constructor(
             UNCOMPRESSED -> {
                 alignForBytes()
                 r0 = rawInt(); r1 = rawInt(); r2 = rawInt()
-                if (r0 == 0 || r1 == 0 || r2 == 0) fail("repeated offset of zero")
+                // Stored as unsigned 32-bit values: one of 2^31 or more is no offset a window holds.
+                if (r0 <= 0 || r1 <= 0 || r2 <= 0) fail("repeated offset of zero or above the window")
             }
             else -> fail("invalid block type $blockType")
         }
@@ -182,7 +183,7 @@ internal class Lzx private constructor(
                     r2 = r1; r1 = r0; r0 = offset
                 }
             }
-            if (offset > base + at || offset > windowSize) fail("match offset $offset reaches before the stream")
+            if (offset <= 0 || offset > base + at || offset > windowSize) fail("match offset $offset reaches before the stream")
             if (matchLength > out.size - at) fail("match runs past the end of the output")
             var from = at - offset
             repeat(matchLength) { out[at++] = out[from++] }

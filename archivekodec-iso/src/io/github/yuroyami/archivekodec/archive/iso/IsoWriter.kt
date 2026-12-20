@@ -385,7 +385,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
             name.dropLast(1)
         } else name
         val parts = trimmed.split('/')
-        if (parts.size > MAX_DEPTH) fail("the name has more than $MAX_DEPTH components, deeper than images are read", entryName)
+        if (parts.size > MAX_DEPTH + 1) fail("the name nests more than $MAX_DEPTH directories deep, deeper than images are read", entryName)
         if (parts.any { it.isEmpty() || it == "." || it == ".." }) fail("the name has an empty, \".\" or \"..\" component", entryName)
         for (part in parts) if (part.encodeToByteArray().decodeToString() != part) fail("the name is not valid Unicode", entryName)
         if (rockRidge && parts.any { it.length > RockRidge.MAX_TEXT }) fail("a name component is longer than ${RockRidge.MAX_TEXT} characters, more than images are read with", entryName)
