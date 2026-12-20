@@ -44,6 +44,10 @@
   loads kotlin.random's platform default, which reads `android.os.Build`, a class a bare `dalvikvm`
   cannot load; ART 5.0 then aborts the runtime. The test computes the same double from
   `nextBits`, so its cases are unchanged.
+- Docs: the documentation site builds again in strict mode. `docs/speed.md` linked to
+  `design/stage-5-speed.md` by a relative path outside the site; it and `benchmarks/native.py`,
+  which writes it, now link to the file on GitHub, and the page is in the site's navigation under
+  Reference.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.

@@ -102,6 +102,7 @@ nav:
       - Limits: limits.md
       - API stability: api-stability.md
       - Benchmarks: benchmarks.md
+      - Speed against native: speed.md
       - Security review package: review.md
       - Mutation testing: mutation.md
       - API reference: https://yuroyami.github.io/ArchiveKodec/api/
