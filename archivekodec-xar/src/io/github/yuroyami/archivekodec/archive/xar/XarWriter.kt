@@ -172,6 +172,14 @@ public object XarWriter {
                 checkMethod(spec)
                 val directory = spec.type == EntryType.DIRECTORY
                 val parts = split(spec.name, directory)
+                // The table of contents nests one <file> per component, and the writer walks it
+                // recursively: refuse a tree deeper than readers handle.
+                if (parts.size > MAX_DEPTH) fail("a path of ${parts.size} components is deeper than $MAX_DEPTH", spec.name)
+                checkText(spec.name, spec.name, "name")
+                spec.linkTarget?.let { checkText(it, spec.name, "link target") }
+                spec.ownerName?.let { checkText(it, spec.name, "owner name") }
+                spec.groupName?.let { checkText(it, spec.name, "group name") }
+                for (key in spec.xattrs.keys) checkText(key, spec.name, "attribute name")
                 var dir = root
                 for (part in parts.dropLast(1)) {
                     val child = dir.children[part]
@@ -451,6 +459,28 @@ public object XarWriter {
     }
 
     private fun fail(message: String, name: String): Nothing = throw ArchiveFormatException("XAR: $message", entryName = name)
+
+    /** The deepest path the writer takes, the depth the tree readers here allow. */
+    private const val MAX_DEPTH = 255
+
+    /**
+     * Refuse text that XML 1.0 cannot carry, or that is not valid UTF-16: a control character
+     * makes the whole table ill-formed for xar, bsdtar and 7-Zip, and a lone surrogate would be
+     * replaced. Names alone have a base64 form, for control characters only.
+     */
+    private fun checkText(value: String, entry: String, what: String) {
+        var i = 0
+        while (i < value.length) {
+            val c = value[i]
+            when {
+                c.isHighSurrogate() && i + 1 < value.length && value[i + 1].isLowSurrogate() -> i++
+                c.isSurrogate() -> fail("the $what is not valid UTF-16", entry)
+                what != "name" && (c.code < 0x20 && c != '\t' && c != '\n' && c != '\r' || c.code == 0xFFFE || c.code == 0xFFFF) ->
+                    fail("the $what holds U+${c.code.toString(16).padStart(4, '0').uppercase()}, which XML cannot carry", entry)
+            }
+            i++
+        }
+    }
 
     private fun digest(style: String): XarDigest = XarDigest.of(style)!!
 

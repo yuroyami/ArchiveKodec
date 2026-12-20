@@ -437,6 +437,9 @@ public class RpmReader(
 
         fun has(tag: Int): Boolean = tag in tags
 
+        /** The number of values [tag] declares, before any is read; null when it is absent. */
+        fun countOf(tag: Int): Int? = at(tag)?.let { (type, _, count) -> if (type == STRING) 1 else count }
+
         private fun at(tag: Int): Triple<Int, Int, Int>? {
             val i = tags[tag] ?: return null
             val p = 16 + 16 * i
@@ -534,11 +537,24 @@ public class RpmReader(
         if (format != "cpio") throw ArchiveUnsupportedException("RPM: payload format '$format' is not supported", payloadOffset)
         val decoder = decoderFor(main.string(TAG_PAYLOADCOMPRESSOR), payloadOffset)
 
-        // File paths: compressed names, or the old full names.
+        // File paths: compressed names, or the old full names. The count is checked first, and
+        // the joined paths are charged to maxDecoderMemory before they are built: one long
+        // directory name shared by every file would otherwise cost its length per file.
+        limits.checkEntryCount(main.countOf(TAG_BASENAMES) ?: main.countOf(TAG_OLDFILENAMES) ?: 0)
         val paths: List<ByteArray> = main.stringBytes(TAG_BASENAMES)?.let { bases ->
             val dirs = main.stringBytes(TAG_DIRNAMES) ?: fail("header has BASENAMES but no DIRNAMES")
             val indexes = main.numbers(TAG_DIRINDEXES) ?: fail("header has BASENAMES but no DIRINDEXES")
             if (indexes.size != bases.size) fail("DIRINDEXES has ${indexes.size} values for ${bases.size} names")
+            var joined = 0L
+            for (i in bases.indices) {
+                val d = indexes[i]
+                if (d < 0 || d >= dirs.size) fail("DIRINDEXES names directory $d of ${dirs.size}")
+                // Each path is kept as bytes, as a key and as a name: about four copies.
+                joined += 4L * (dirs[d.toInt()].size + bases[i].size)
+                if (joined > limits.maxDecoderMemory) {
+                    throw DecompressionBombException("RPM: the file paths exceed the decoder memory limit ${limits.maxDecoderMemory} B")
+                }
+            }
             bases.mapIndexed { i, base ->
                 val d = indexes[i]
                 if (d < 0 || d >= dirs.size) fail("DIRINDEXES names directory $d of ${dirs.size}")
@@ -547,7 +563,11 @@ public class RpmReader(
         } ?: main.stringBytes(TAG_OLDFILENAMES) ?: emptyList()
         val n = paths.size
         limits.checkEntryCount(n)
-        fun numbers(tag: Int): LongArray? = main.numbers(tag)?.also { if (it.size != n) fail("tag $tag has ${it.size} values for $n files") }
+        fun numbers(tag: Int): LongArray? {
+            // Checked before the array is made: a count is no larger than the header, but eight times it.
+            main.countOf(tag)?.let { if (it != n) fail("tag $tag has $it values for $n files") }
+            return main.numbers(tag)
+        }
         fun strings(tag: Int): List<String>? = main.strings(tag)?.also { if (it.size != n) fail("tag $tag has ${it.size} values for $n files") }
         val sizes = numbers(TAG_LONGFILESIZES) ?: numbers(TAG_FILESIZES) ?: LongArray(n)
         val modes = numbers(TAG_FILEMODES) ?: LongArray(n) { 0x81A4 }

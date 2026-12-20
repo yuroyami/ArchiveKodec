@@ -33,6 +33,17 @@ internal class Udf private constructor(
     private val entries = ArrayList<ArchiveEntry>()
     private val items = ArrayList<Item>()
     private val visited = HashSet<Long>()
+
+    /** Bytes the listing holds at once: ancestor directories being walked and each file's extents. */
+    private var held = 0L
+    private val extentCache = HashMap<Long, Pair<LongArray, Long>>()
+
+    private fun hold(bytes: Long, offset: Long?) {
+        held += bytes
+        if (held > limits.maxDecoderMemory) {
+            throw DecompressionBombException("UDF: the listing holds more than the decoder memory limit ${limits.maxDecoderMemory} B", offset, null, null)
+        }
+    }
     private lateinit var maps: List<PartitionMap>
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("UDF: $message", offset)
@@ -552,6 +563,15 @@ internal class Udf private constructor(
         if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", directory.sector * blockSize)
         if (!visited.add(directory.sector)) fail("directory at sector ${directory.sector} is reached twice", directory.sector * blockSize)
         val data = contents(directory)
+        hold(data.size.toLong(), directory.sector * blockSize)
+        try {
+            entriesOf(directory, data, prefix, depth)
+        } finally {
+            held -= data.size
+        }
+    }
+
+    private fun entriesOf(directory: FileEntry, data: ByteArray, prefix: String, depth: Int) {
         var p = 0
         while (p < data.size) {
             if (data.size - p < 38 || tag(data, p, data.size - p) != 257) fail("malformed file identifier descriptor", directory.sector * blockSize)
@@ -608,7 +628,11 @@ internal class Udf private constructor(
                 stored = entry.length
             }
             else -> {
-                val (runs, recorded) = extents(entry)
+                // Many identifiers can name one file entry: parse its extents once and share them.
+                val (runs, recorded) = extentCache[entry.sector] ?: extents(entry).also {
+                    hold(it.first.size * 8L, entry.sector * blockSize)
+                    extentCache[entry.sector] = it
+                }
                 extents = runs
                 stored = recorded
             }

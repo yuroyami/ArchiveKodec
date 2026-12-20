@@ -63,9 +63,10 @@ internal class XarXml(private val text: String, private val maxDepth: Int = 4096
                     p = end + 2
                 }
                 text.startsWith("<!", p) -> {
-                    if (text.indexOf('[', p).let { it >= 0 && it < text.indexOf('>', p) }) fail("internal DTD subsets are not supported")
                     val end = text.indexOf('>', p)
                     if (end < 0) fail("unterminated declaration")
+                    // Look for '[' only up to the '>': a scan of the rest of the text per declaration is quadratic.
+                    for (i in p until end) if (text[i] == '[') fail("internal DTD subsets are not supported")
                     p = end + 1
                 }
                 text.startsWith("</", p) -> {
@@ -138,15 +139,18 @@ internal class XarXml(private val text: String, private val maxDepth: Int = 4096
     }
 
     private fun decodeEntities(from: Int, to: Int): CharSequence {
-        val amp = text.indexOf('&', from)
-        if (amp < 0 || amp >= to) return text.subSequence(from, to)
+        // Search only [from, to): indexOf would scan the rest of the TOC for every text run.
+        var amp = from
+        while (amp < to && text[amp] != '&') amp++
+        if (amp >= to) return text.subSequence(from, to)
         val out = StringBuilder(to - from)
         var i = from
         while (i < to) {
             val c = text[i]
             if (c != '&') { out.append(c); i++; continue }
-            val semi = text.indexOf(';', i)
-            if (semi < 0 || semi >= to || semi - i > 12) fail("unterminated entity reference")
+            var semi = i + 1
+            while (semi < to && semi - i <= 12 && text[semi] != ';') semi++
+            if (semi >= to || text[semi] != ';') fail("unterminated entity reference")
             val ref = text.substring(i + 1, semi)
             when {
                 ref == "lt" -> out.append('<')

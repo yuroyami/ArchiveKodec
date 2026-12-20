@@ -21,6 +21,7 @@ import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -223,6 +224,15 @@ public class IsoReader(
     private val entries = ArrayList<ArchiveEntry>()
     private val items = ArrayList<Item>()
     private val visited = HashSet<Long>()
+    /** Path characters and directory bytes the listing holds, charged to maxDecoderMemory. */
+    private var retained = 0L
+
+    private fun charge(bytes: Long) {
+        retained += bytes
+        if (retained > limits.maxDecoderMemory) {
+            throw DecompressionBombException("ISO 9660: the listing's paths and directories exceed the decoder memory limit ${limits.maxDecoderMemory} B")
+        }
+    }
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("ISO 9660: $message", offset)
 
@@ -230,6 +240,7 @@ public class IsoReader(
         // A failed parse may be retried: start from nothing every time.
         entries.clear()
         items.clear()
+        retained = 0
         visited.clear()
         val size = source.size
         if (size < SYSTEM_AREA + SECTOR) fail("image is smaller than its system area and first descriptor", 0)
@@ -304,6 +315,8 @@ public class IsoReader(
 
     private fun readDirectory(extent: Long, length: Long): ByteArray {
         if (length > Int.MAX_VALUE || extent < 0 || extent + length > source.size) fail("directory extent lies outside the image", extent)
+        // Each ancestor's directory stays held while its children are walked.
+        charge(length)
         return source.readFully(extent, length.toInt())
     }
 
@@ -315,6 +328,14 @@ public class IsoReader(
     private fun walk(extent: Long, length: Long, prefix: String, depth: Int) {
         if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", extent)
         if (!visited.add(extent)) fail("directory at $extent is reached twice", extent)
+        try {
+            walkRecords(extent, length, prefix, depth)
+        } finally {
+            retained -= length // held only while its children are walked
+        }
+    }
+
+    private fun walkRecords(extent: Long, length: Long, prefix: String, depth: Int) {
         val data = readDirectory(extent, length)
         val records = ArrayList<Record>()
         var p = 0
@@ -363,6 +384,7 @@ public class IsoReader(
             if (name.isEmpty() || name == "." || name == "..") continue
             val childLink = rock?.childLink
             val isDirectory = record.flags and 0x02 != 0 || childLink != null
+            charge(4L * (prefix.length + name.length))
             val path = prefix + name
             limits.checkEntryCount(entries.size + 1)
             val total = (0 until extents.size step 2).sumOf { extents[it + 1] }
@@ -503,6 +525,9 @@ internal class RockRidge private constructor() {
     companion object {
         private const val MAX_CONTINUATIONS = 32
 
+        /** The longest NM name or SL target read, in characters; Linux takes 255 and 4095. */
+        internal const val MAX_TEXT = 4096
+
         /** Parse [area], following "CE" continuation areas that [read] fetches (block, offset, length). */
         fun parse(area: ByteArray, read: (Long, Long, Long) -> ByteArray): RockRidge {
             val result = RockRidge()
@@ -513,6 +538,7 @@ internal class RockRidge private constructor() {
             var hasLink = false
             var pending: ByteArray? = area
             var hops = 0
+            val areas = HashSet<Pair<Long, Long>>()
             while (pending != null) {
                 val data: ByteArray = pending
                 pending = null
@@ -526,6 +552,7 @@ internal class RockRidge private constructor() {
                             val flags = data[p + 4].toInt()
                             if (flags and 0x06 == 0) {
                                 name.append(data.copyOfRange(p + 5, p + length).decodeToString())
+                                if (name.length > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge name is longer than $MAX_TEXT characters")
                                 hasName = true
                             }
                         }
@@ -563,6 +590,7 @@ internal class RockRidge private constructor() {
                                     flags and 0x08 != 0 -> link.append('/')
                                     else -> link.append(data.copyOfRange(c + 2, c + 2 + size).decodeToString())
                                 }
+                                if (link.length > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge link target is longer than $MAX_TEXT characters")
                                 linkComponentOpen = flags and 0x01 != 0
                                 c += 2 + size
                             }
@@ -600,8 +628,13 @@ internal class RockRidge private constructor() {
                         }
                         "CL" -> if (length >= 12) result.childLink = readU32Le(data, p + 4)
                         "RE" -> result.relocated = true
-                        "CE" -> if (length >= 28 && hops++ < MAX_CONTINUATIONS) {
-                            pending = read(readU32Le(data, p + 4), readU32Le(data, p + 12), readU32Le(data, p + 20))
+                        "CE" -> if (length >= 28) {
+                            val block = readU32Le(data, p + 4)
+                            val offset = readU32Le(data, p + 12)
+                            // A continuation area read twice is a loop; past the limit, the text would come back cut short.
+                            if (!areas.add(block to offset)) throw ArchiveFormatException("ISO 9660: a Rock Ridge continuation area is read twice")
+                            if (hops++ >= MAX_CONTINUATIONS) throw ArchiveFormatException("ISO 9660: more than $MAX_CONTINUATIONS Rock Ridge continuation areas")
+                            pending = read(block, offset, readU32Le(data, p + 20))
                         }
                         "ST" -> break
                     }

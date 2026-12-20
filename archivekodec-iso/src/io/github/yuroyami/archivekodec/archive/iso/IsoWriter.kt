@@ -326,7 +326,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         if (strict && archiveComment != null) fail("an image has no archive comment; strict writing refuses to drop it")
         for ((index, spec) in specs.withIndex()) add(spec, index)
         // Hard links resolve once every name is in, through chains of links.
-        for (node in nodes) if (node.type == EntryType.HARD_LINK) resolve(node, 0)
+        for (node in nodes) if (node.type == EntryType.HARD_LINK) resolve(node)
         for (node in nodes) node.link?.let { it.nlink++ }
         for (node in nodes) node.link?.let { node.nlink = it.nlink }
         options.boot?.let { boot ->
@@ -349,15 +349,22 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         nameTree(root)
     }
 
-    private fun resolve(node: Node, depth: Int): Node {
-        if (node.type != EntryType.HARD_LINK) return node
-        node.link?.let { return it }
-        val spec = node.spec!!
-        if (depth > nodes.size) fail("hard links form a cycle", spec.name)
-        val target = lookup(spec.linkTarget!!) ?: fail("hard link target \"${describeName(spec.linkTarget!!)}\" is not an entry", spec.name)
-        val file = resolve(target, depth + 1)
-        if (file.type != EntryType.FILE || file.catalog) fail("hard link target \"${describeName(spec.linkTarget!!)}\" is not a file", spec.name)
-        node.link = file
+    private fun resolve(start: Node): Node {
+        // Walk the chain without recursion, so a long chain of links cannot exhaust the stack.
+        val chain = ArrayList<Node>()
+        var node = start
+        while (node.type == EntryType.HARD_LINK && node.link == null) {
+            if (chain.size > nodes.size) fail("hard links form a cycle", start.spec!!.name)
+            chain += node
+            val target = node.spec!!.linkTarget!!
+            node = lookup(target) ?: fail("hard link target \"${describeName(target)}\" is not an entry", node.spec!!.name)
+        }
+        val file = node.link ?: node
+        for (link in chain) {
+            val target = link.spec!!.linkTarget!!
+            if (file.type != EntryType.FILE || file.catalog) fail("hard link target \"${describeName(target)}\" is not a file", link.spec!!.name)
+            link.link = file
+        }
         return file
     }
 
@@ -378,8 +385,10 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
             name.dropLast(1)
         } else name
         val parts = trimmed.split('/')
+        if (parts.size > MAX_DEPTH) fail("the name has more than $MAX_DEPTH components, deeper than images are read", entryName)
         if (parts.any { it.isEmpty() || it == "." || it == ".." }) fail("the name has an empty, \".\" or \"..\" component", entryName)
         for (part in parts) if (part.encodeToByteArray().decodeToString() != part) fail("the name is not valid Unicode", entryName)
+        if (rockRidge && parts.any { it.length > RockRidge.MAX_TEXT }) fail("a name component is longer than ${RockRidge.MAX_TEXT} characters, more than images are read with", entryName)
         return parts
     }
 
@@ -405,6 +414,9 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
             return
         }
         if (type == EntryType.SYMBOLIC_LINK && '\u0000' in spec.linkTarget!!) fail("the link target contains NUL", name)
+        if (type == EntryType.SYMBOLIC_LINK && rockRidge && spec.linkTarget!!.length > RockRidge.MAX_TEXT) {
+            fail("the link target is longer than ${RockRidge.MAX_TEXT} characters, more than images are read with", name)
+        }
         val parts = split(name, type == EntryType.DIRECTORY, name)
         val parent = directoryFor(parts, name)
         val last = parts.last()
@@ -1142,6 +1154,8 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
     companion object {
         const val SECTOR = 2048
         const val COPY_BUFFER = 64 * 1024
+        /** IsoReader's limit on directory nesting. */
+        const val MAX_DEPTH = 255
         const val HIDDEN = 0x02
         const val JOLIET_MAX = 64
         /** The component bytes of one SL entry: 255 less its 5-byte head. */

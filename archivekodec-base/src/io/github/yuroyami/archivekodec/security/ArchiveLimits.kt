@@ -66,8 +66,10 @@ public class ArchiveLimits private constructor(builder: Builder) {
      * 2.9 and RAR5 windows, the bzip2 block table (4 bytes per byte of block size, 3.6 MB at
      * level 9), an LZMA literal table whose lc + lp exceeds 4 (up to 6 MiB), and the dictionary
      * window of a streamed xz, lzip or `.lzma` decode and of a streamed zstd frame. HuffCdic
-     * also bounds the decoded phrases it keeps, in all, by this limit.
-     * Default 256 MiB, which covers every ZIP PPMd stream and 7-Zip's settings up to -mx9.
+     * also bounds the decoded phrases it keeps, in all, by this limit. Listings charge to it
+     * the names, paths and metadata they keep, and the directories they hold while walking a
+     * tree (TAR, RPM, XAR, ISO 9660 and UDF), so a small archive cannot make a listing
+     * outgrow it. Default 256 MiB, which covers every ZIP PPMd stream and 7-Zip's settings up to -mx9.
      */
     public val maxDecoderMemory: Long = builder.maxDecoderMemory
 

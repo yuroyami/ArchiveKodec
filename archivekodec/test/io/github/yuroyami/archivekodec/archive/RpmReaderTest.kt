@@ -370,5 +370,11 @@ class RpmReaderTest {
         RpmReader(ByteArrayRandomAccessSource(bomb), ArchiveLimits.UNBOUNDED).use { rpm ->
             assertFailsWith<DecompressionBombException> { rpm.read(rpm.entries().single()) }
         }
+        // One long directory shared by many files costs its length once per path built.
+        val shared = RpmTestPackage(compressor = "gzip", compress = { Codecs.GZIP.compress(it) }).apply {
+            for (i in 0 until 100) file("/" + "d".repeat(10_000) + "/f$i", hello)
+        }.build()
+        assertEquals(100, RpmReader(ByteArrayRandomAccessSource(shared)).use { it.entries().size })
+        assertFailsWith<DecompressionBombException> { RpmReader(ByteArrayRandomAccessSource(shared), ArchiveLimits { maxDecoderMemory = 1 shl 20 }).entries() }
     }
 }

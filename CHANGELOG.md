@@ -2,6 +2,8 @@
 
 ## 0.2.1 - unreleased
 
+- RPM, XAR, ISO 9660 and UDF listings charge the paths, attributes and directories they keep to `maxDecoderMemory`, and check declared counts before allocating, so kilobyte inputs no longer list into gigabytes. UDF parses each file entry's extents once and shares them. The XAR table-of-contents parser no longer scans the rest of the text per declaration or entity. Rock Ridge names and link targets above 4096 characters, a repeated continuation area, and more than 32 of them now fail instead of reading back cut short. (#218, #219, #220, #223, #224, #233)
+- XarWriter and IsoWriter refuse paths deeper than 255 components, and XarWriter refuses names, link targets, owners and attribute names that XML cannot carry. IsoWriter resolves hard-link chains without recursion and refuses Rock Ridge text longer than IsoReader reads. (#231, #232, #233)
 - Fixed: TAR numeric fields ended at their first NUL or space only for the parsers of other
   tools, so a size like `0000001\0000` hid the next member from ArchiveKodec alone. Unknown
   type flags now list as regular files in every TAR reader, GNU volume labels are skipped, an

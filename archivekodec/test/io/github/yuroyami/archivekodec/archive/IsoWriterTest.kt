@@ -280,6 +280,21 @@ class IsoWriterTest {
         assertEquals(0x41C0, late.getValue("d/").first.unixMode)
     }
 
+    @Test
+    fun longHardLinkChainsAndDeepTreesStayWithinWhatIsRead() {
+        // Links listed in reverse, each naming the next: resolved without recursion.
+        val chain = (0 until 5000).map { EntrySpec.hardLink("l$it", if (it == 4999) "f" else "l${it + 1}") } + EntrySpec.file("f", byteArrayOf(7))
+        val listed = read(IsoWriter.writeEntries(chain))
+        assertContentEquals(byteArrayOf(7), listed.getValue("l0").second)
+        val deepest = (1..254).joinToString("/") { "d" } + "/f"
+        assertContentEquals(byteArrayOf(1), read(IsoWriter.writeEntries(listOf(EntrySpec.file(deepest, byteArrayOf(1))))).getValue(deepest).second)
+        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("d/$deepest", byteArrayOf(1)))) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("n".repeat(4097), byteArrayOf(1)))) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.symbolicLink("s", "t".repeat(4097)))) }
+        val cycle = listOf(EntrySpec.hardLink("a", "b"), EntrySpec.hardLink("b", "a"))
+        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(cycle) }
+    }
+
     /** Keeps nothing; for refusals that must come before any write. */
     private class RecordingSink : RandomAccessSink {
         override var size = 0L

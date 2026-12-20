@@ -11,6 +11,7 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.lzfse.Lzfse
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -157,6 +158,23 @@ class XarWriterTest {
         assertFailsWith<IllegalArgumentException> { XarWriter.Options { checksum = "crc32" } }
         assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(3)), 4) })) }
         assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
+    }
+
+    @Test
+    fun deepTreesUnwritableTextAndLongPathsAreBounded() {
+        val deep = (1..256).joinToString("/") { "d" }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec(deep) { type = EntryType.DIRECTORY })) }
+        XarWriter.writeEntries(listOf(EntrySpec((1..255).joinToString("/") { "d" }) { type = EntryType.DIRECTORY }))
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec.symbolicLink("s", "a\u0001b"))) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { ownerName = "x\uD800" })) }
+        assertFailsWith<ArchiveFormatException> { XarWriter.writeEntries(listOf(EntrySpec("a") { xattrs = mapOf("k\u0002" to byteArrayOf(1)) })) }
+        // A long directory name repeats in every child's path: the listing charges each path.
+        val dir = "p".repeat(2000)
+        val many = XarWriter.writeEntries((0 until 100).map { EntrySpec.file("$dir/f$it", byteArrayOf(1)) })
+        XarReader(ByteArrayRandomAccessSource(many)).use { assertEquals(101, it.entries().size) }
+        assertFailsWith<DecompressionBombException> {
+            XarReader(ByteArrayRandomAccessSource(many), ArchiveLimits { maxDecoderMemory = 300_000 }).use { it.entries() }
+        }
     }
 
     private companion object {

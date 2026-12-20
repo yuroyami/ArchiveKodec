@@ -254,6 +254,16 @@ public class XarReader(
             }
         }
 
+        // Paths and decoded extended attributes the listing keeps, charged to maxDecoderMemory:
+        // a long directory name repeats in each child's path, and many <ea> may name one stream.
+        var retained = 0L
+        fun charge(bytes: Long) {
+            retained += bytes
+            if (retained > limits.maxDecoderMemory) {
+                throw DecompressionBombException("xar: the listing's paths and attributes exceed the decoder memory limit ${limits.maxDecoderMemory} B")
+            }
+        }
+
         // Every <file>, depth first, each before its children.
         val records = ArrayList<Record>()
         val pending = ArrayList<Pair<XmlElement, String>>()
@@ -266,6 +276,7 @@ public class XarReader(
             if (name.isEmpty()) fail("a <file> has an empty name")
             val typeElement = element.child("type")
             val type = typeElement?.text?.trim() ?: "file"
+            charge(4L * (prefix.length + name.length))
             val path = prefix + name
             val target = if (type == "symlink") element.child("link")?.text ?: "" else null
             records.add(Record(element.attributes["id"], path, type, typeElement?.attributes?.get("link"), element.child("data")?.let { data(it, heap) }, target, element))
@@ -336,7 +347,7 @@ public class XarReader(
                     isHardLink = true
                     linkTarget = records[first].path
                 }
-                val attributes = extendedAttributes(element, heap)
+                val attributes = extendedAttributes(element, heap, ::charge)
                 if (attributes.isNotEmpty()) xattrs = attributes
             }.locatedAt(memberData?.offset ?: heap)
             entries.add(entry)
@@ -358,13 +369,14 @@ public class XarReader(
         ).also { if (it.offset < heap) fail("data offset is negative") }
     }
 
-    private fun extendedAttributes(element: XmlElement, heap: Long): Map<String, ByteArray> {
+    private fun extendedAttributes(element: XmlElement, heap: Long, charge: (Long) -> Unit): Map<String, ByteArray> {
         val result = LinkedHashMap<String, ByteArray>()
         for (ea in element.children) {
             if (ea.name != "ea") continue
             val name = ea.childText("name") ?: continue
             val data = data(ea, heap)
             if (data.size > MAX_ATTRIBUTE) continue
+            charge(data.size + 2L * name.length)
             val out = ByteArrayBuilder(data.size.toInt().coerceAtLeast(1), data.size.toInt())
             decode(data, { b, o, n -> out.append(b, o, n) }, limits)
             result[name] = out.takeByteArray()
