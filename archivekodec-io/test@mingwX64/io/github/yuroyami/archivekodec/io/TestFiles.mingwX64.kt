@@ -52,7 +52,12 @@ import platform.windows.WriteFile
 internal actual fun testFiles(): TestFiles? = object : TestFiles {
     override val extractsLinks: Boolean get() = false
 
-    private fun native(path: String) = path.replace('/', '\\')
+    // An absolute path in the extended-length form, which may pass the 260-character MAX_PATH;
+    // these paths hold no `.` or `..`, which that form would not resolve.
+    private fun native(path: String): String {
+        val windows = path.replace('/', '\\')
+        return if (windows.length > 2 && windows[1] == ':' && windows[2] == '\\') "\\\\?\\$windows" else windows
+    }
 
     private fun attributes(path: String): UInt? =
         GetFileAttributesW(native(path)).takeIf { it != INVALID_FILE_ATTRIBUTES }
@@ -89,11 +94,13 @@ internal actual fun testFiles(): TestFiles? = object : TestFiles {
     override fun mkdir(path: String) { check(CreateDirectoryW(native(path), null) != 0) { "cannot make $path" } }
 
     override fun link(path: String, target: String) {
-        val nativeTarget = native(target)
-        // A link to a folder needs the directory flag; the target is resolved from the link's folder.
-        val parent = native(path).substringBeforeLast('\\')
+        // The target is stored as given, relative or not, so it is not made extended-length.
+        val nativeTarget = target.replace('/', '\\')
+        // A link to a folder needs the directory flag; the target is resolved from the link's
+        // folder, in the plain form, which resolves `..` (the test paths here are short).
+        val parent = path.replace('/', '\\').substringBeforeLast('\\')
         val resolved = if (nativeTarget.startsWith("\\") || nativeTarget.getOrNull(1) == ':') nativeTarget else "$parent\\$nativeTarget"
-        val folder = attributes(resolved)?.let { has(it, FILE_ATTRIBUTE_DIRECTORY) } == true
+        val folder = GetFileAttributesW(resolved).let { it != INVALID_FILE_ATTRIBUTES && has(it, FILE_ATTRIBUTE_DIRECTORY) }
         // 1 is SYMBOLIC_LINK_FLAG_DIRECTORY, 2 SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE.
         val flags = (if (folder) 1 else 0) or 2
         check(CreateSymbolicLinkW(native(path), nativeTarget, flags.convert()).toInt() != 0) { "cannot link $path" }

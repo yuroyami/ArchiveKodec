@@ -4,7 +4,11 @@ import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.UShortVar
+import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.toKStringFromUtf16
 import platform.windows.CREATE_NEW
 import platform.windows.CloseHandle
 import platform.windows.CreateDirectoryW
@@ -20,6 +24,7 @@ import platform.windows.FILE_SHARE_READ
 import platform.windows.GENERIC_READ
 import platform.windows.GENERIC_WRITE
 import platform.windows.GetFileAttributesW
+import platform.windows.GetFullPathNameW
 import platform.windows.GetLastError
 import platform.windows.INVALID_FILE_ATTRIBUTES
 import platform.windows.INVALID_HANDLE_VALUE
@@ -30,7 +35,27 @@ internal actual fun openSafeTree(directory: String): SafeTree {
     if (attributes == INVALID_FILE_ATTRIBUTES || attributes and FILE_ATTRIBUTE_DIRECTORY.convert() == 0u) {
         throw ArchiveIOException("$directory is not a folder", IllegalArgumentException(directory))
     }
-    return WindowsSafeTree(directory.trimEnd('\\', '/'))
+    return WindowsSafeTree(extendedLength(directory).trimEnd('\\', '/'))
+}
+
+/**
+ * The full path of [directory] in the extended-length form (`\\?\C:\...`, `\\?\UNC\server\...`),
+ * so the paths below it may pass Windows' 260-character MAX_PATH. That form skips the path
+ * normalisation, so the full path is taken first: it turns `/` into `\` and resolves `.` and `..`.
+ */
+@OptIn(ExperimentalForeignApi::class)
+private fun extendedLength(directory: String): String = memScoped {
+    val size = GetFullPathNameW(directory, 0u, null, null)
+    if (size == 0u) return@memScoped directory
+    val buffer = allocArray<UShortVar>(size.toInt())
+    val written = GetFullPathNameW(directory, size, buffer, null)
+    if (written == 0u || written >= size) return@memScoped directory
+    val full = buffer.toKStringFromUtf16()
+    when {
+        full.startsWith("\\\\?\\") -> full
+        full.startsWith("\\\\") -> "\\\\?\\UNC\\" + full.substring(2)
+        else -> "\\\\?\\$full"
+    }
 }
 
 /**
