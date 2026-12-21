@@ -2,6 +2,7 @@
 
 ## 0.2.1 - unreleased
 
+- The `.Z` encoder's table starts at 1 Ki slots and doubles while half full, instead of allocating 1 MiB for every input, which made short inputs 30 to 45 times slower. ar listings check the entry ceiling before they decode a GNU long name again.
 - Fuzzing reaches the paths that parse untrusted input apart from the whole-array decoders and `read(entry)`: every codec is also decoded streamed from uneven pieces and, when it splits, part by part, each compared with the array result; archives are also read into sinks and through `readEach`; and new `stream zip`, `stream tar` and `stream ar` targets drive `ZipStreamReader`, `TarStreamReader`, `ArStreamReader` and `TarStreamSink`. `SplittableDecoder.decodePart` declares `@Throws` for Java. (#186)
 - Kotlin floor corrected: every module needs Kotlin 2.4 or newer, not 2.1. The modules depend on kotlin-stdlib 2.5.0, which a 2.3 compiler refuses and a 2.1 compiler crashes on, and `archivekodec-io` and `archivekodec-parallel` also need kotlinx libraries with 2.3 metadata. CI now compiles and runs a consumer of the umbrella and one of `archivekodec-io` with Kotlin 2.4.0, and a final release refuses pre-release library versions such as kotlinx.coroutines 1.12.0-rc01, which a beta may still use. (#183)
 - Every jar and AAR carries `META-INF/LICENSE` and `META-INF/NOTICE`; the npm package carries LICENSE, NOTICE and the README with its licence, description, homepage and repository in `package.json`; and each XCFramework zip holds LICENSE and NOTICE. (#185)

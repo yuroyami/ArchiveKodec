@@ -200,12 +200,13 @@ public class ArReader(
                     }
                     val table = nameTable ?: throw ArchiveFormatException("ar: missing long-name table", pos, rawName)
                     if (off !in table.indices) throw ArchiveFormatException("ar: long-name offset $off exceeds table", pos, rawName)
-                    // Members may share a table entry: decode each offset once.
+                    // The entry ceiling comes before any name is decoded. Members may share a
+                    // table entry: decode each offset once.
+                    limits.checkEntryCount(out.size + 1)
                     val (nameBytes, name) = longNames.getOrPut(off) {
                         val bytes = extractLongName(table, off, nulDelimitedNames, pos, rawName)
                         bytes to nameDecoder.decodeStoredName(bytes, pos)
                     }
-                    limits.checkEntryCount(out.size + 1)
                     out.add(ArchiveEntry(name, size, false) {
                         lastModifiedEpochSeconds = mtime
                         unixMode = mode

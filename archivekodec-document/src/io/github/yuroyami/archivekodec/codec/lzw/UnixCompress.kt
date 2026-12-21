@@ -24,7 +24,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     private const val BLOCK_MODE = 0x80
     private const val CHECK_GAP = 10_000
     private const val SLOT_BITS = 17
-    private const val SLOTS = 1 shl SLOT_BITS
+    private const val MIN_SLOT_BITS = 10
 
     public fun isCompress(bytes: ByteArray): Boolean = bytes.size >= 3 && bytes[0] == 0x1F.toByte() && bytes[1] == 0x9D.toByte()
 
@@ -181,16 +181,39 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     public class Encoder(private val maxBits: Int, public val out: ByteArrayBuilder) {
         private val maxMaxCode = 1 shl maxBits
         // (prefix code shl 8 or next byte) to code, one table for every width: open addressing
-        // over primitive arrays, at most 64 Ki entries in 128 Ki slots, so nothing is boxed.
-        private val keys = IntArray(SLOTS).also { it.fill(-1) }
-        private val values = IntArray(SLOTS)
+        // over primitive arrays, so nothing is boxed. It starts at 1 Ki slots and doubles while
+        // half full, up to 128 Ki slots for the 64 Ki codes, so a short input stays cheap.
+        private var slotBits = MIN_SLOT_BITS
+        private var keys = IntArray(1 shl slotBits).also { it.fill(-1) }
+        private var values = IntArray(1 shl slotBits)
+        private var used = 0
 
         private fun slotOf(key: Int): Int {
-            var slot = (key * -0x61c88647) ushr (32 - SLOT_BITS)
+            val mask = (1 shl slotBits) - 1
+            var slot = (key * -0x61c88647) ushr (32 - slotBits)
             while (true) {
                 val k = keys[slot]
                 if (k == -1 || k == key) return slot
-                slot = (slot + 1) and (SLOTS - 1)
+                slot = (slot + 1) and mask
+            }
+        }
+
+        /** Store [key] at [slot] (from [slotOf]), growing the table once it is half full. */
+        private fun put(slot: Int, key: Int, value: Int) {
+            keys[slot] = key
+            values[slot] = value
+            if (++used * 2 <= keys.size || slotBits == SLOT_BITS) return
+            val oldKeys = keys
+            val oldValues = values
+            slotBits++
+            keys = IntArray(1 shl slotBits).also { it.fill(-1) }
+            values = IntArray(1 shl slotBits)
+            for (i in oldKeys.indices) {
+                val k = oldKeys[i]
+                if (k == -1) continue
+                val at = slotOf(k)
+                keys[at] = k
+                values[at] = oldValues[i]
             }
         }
         private var bits = INIT_BITS
@@ -259,8 +282,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                 output(ent)
                 ent = c
                 if (freeEnt < maxMaxCode) {
-                    keys[slot] = key
-                    values[slot] = freeEnt++
+                    put(slot, key, freeEnt++)
                 } else if (inCount >= checkpoint) {
                     // ncompress's cl_block: clear the table once the ratio stops improving.
                     checkpoint = inCount + CHECK_GAP
@@ -270,6 +292,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                     } else {
                         ratio = 0
                         keys.fill(-1)
+                        used = 0
                         freeEnt = FIRST
                         clearFlag = true
                         output(CLEAR)
