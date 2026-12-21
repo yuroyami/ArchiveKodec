@@ -191,7 +191,9 @@ class StructureLoopTest {
             (1..depth).map { EntrySpec.directory("a/".repeat(it)) } + EntrySpec.file("a/".repeat(depth) + "f", byteArrayOf(1)),
         )
         SquashfsReader(ByteArrayRandomAccessSource(image(1024))).use { assertEquals(1025, it.entries().size) }
-        rejects("nest more than 1024 deep") { SquashfsReader(ByteArrayRandomAccessSource(image(1025))).use { it.entries() } }
+        // The image is built outside the timed refusal, which bounds the reader alone.
+        val deep = image(1025)
+        rejects("nest more than 1024 deep") { SquashfsReader(ByteArrayRandomAccessSource(deep)).use { it.entries() } }
     }
 
     // ---- CAB ----
@@ -253,7 +255,9 @@ class StructureLoopTest {
             WimWriter.Options { compression = CodecId.STORE },
         )
         WimReader(ByteArrayRandomAccessSource(image(1024))).use { assertEquals(1025, it.entries().size) }
-        rejects("nest more than 1024 deep") { WimReader(ByteArrayRandomAccessSource(image(1025))).use { it.entries() } }
+        // The image is built outside the timed refusal, which bounds the reader alone.
+        val deep = image(1025)
+        rejects("nest more than 1024 deep") { WimReader(ByteArrayRandomAccessSource(deep)).use { it.entries() } }
     }
 
     // ---- HFS+ ----
