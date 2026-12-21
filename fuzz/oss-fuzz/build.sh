@@ -40,7 +40,7 @@ SCRIPT
   chmod +x "$OUT/$name"
 }
 
-# Every target the nightly workflow fuzzes: archive-any, then archive-<format> and codec-<id>.
+# Every target the nightly workflow fuzzes: archive-any, then archive-<format>, codec-<id> and stream-<format>.
 python3 scripts/fuzz.py list --skip-build | python3 -c '
 import json, sys
 for target in json.load(sys.stdin)["include"]:
@@ -52,6 +52,8 @@ for target in json.load(sys.stdin)["include"]:
     else
       write_target "archive_${id}_fuzzer" ArchiveFuzzer "-Dfuzz.format=$id"
     fi
+  elif [[ "$kind" == "stream" ]]; then
+    write_target "stream_${id}_fuzzer" StreamReaderFuzzer "-Dfuzz.format=$id"
   else
     write_target "codec_${id}_fuzzer" CodecFuzzer "-Dfuzz.codec=$id"
   fi

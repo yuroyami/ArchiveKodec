@@ -96,6 +96,7 @@ jobs:
           args=("$TARGET" --seconds "$SECONDS_EACH" --seeds archivekodec/testResources@jvm)
           if [[ "$TARGET" == archive && "$ID" != any ]]; then args+=(--format "$ID"); fi
           if [[ "$TARGET" == codec ]]; then args+=(--codec "$ID"); fi
+          if [[ "$TARGET" == stream ]]; then args+=(--format "$ID"); fi
           python3 scripts/fuzz.py "${args[@]}"
       - name: Keep the findings
         if: ${{ failure() }}

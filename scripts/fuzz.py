@@ -9,6 +9,7 @@ output folder; keep each one as a test fixture once it is fixed.
   python3 scripts/fuzz.py archive                    # every archive format, detected
   python3 scripts/fuzz.py archive --format zip       # one format, chosen by id
   python3 scripts/fuzz.py codec --codec zstd --seconds 3600
+  python3 scripts/fuzz.py stream --format tar        # a streaming reader: zip, tar or ar
   python3 scripts/fuzz.py list                       # every target, as a CI matrix in JSON
   python3 scripts/fuzz.py classpath                  # the harnesses' class path, for fuzz/oss-fuzz/build.sh
 """
@@ -113,8 +114,8 @@ def kotlin_stdlib():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("target", choices=("archive", "codec", "list", "classpath"))
-    parser.add_argument("--format", help="archive: a format id such as zip or seven_zip (default: detect)")
+    parser.add_argument("target", choices=("archive", "codec", "stream", "list", "classpath"))
+    parser.add_argument("--format", help="archive: a format id such as zip or seven_zip (default: detect); stream: zip, tar or ar")
     parser.add_argument("--codec", default="deflate", help="codec: a codec id such as zstd (default: deflate)")
     parser.add_argument("--seconds", type=int, default=600, help="how long to run (default: 600)")
     parser.add_argument("--seeds", type=Path, action="append", default=[], help="a folder of seed inputs; repeatable")
@@ -149,7 +150,9 @@ def main():
         print(json.dumps({"include": targets}))
         return
 
-    name = f"archive-{args.format or 'any'}" if args.target == "archive" else f"codec-{args.codec}"
+    if args.target == "stream" and args.format not in ("zip", "tar", "ar"):
+        raise RuntimeError("stream needs --format zip, tar or ar")
+    name = {"archive": f"archive-{args.format or 'any'}", "codec": f"codec-{args.codec}", "stream": f"stream-{args.format}"}[args.target]
     corpus = WORK / "corpus" / name
     output = WORK / "findings" / name
     corpus.mkdir(parents=True, exist_ok=True)
@@ -157,7 +160,7 @@ def main():
     properties = [f"-Dfuzz.format={args.format}"] if args.format else []
     if args.target == "codec":
         properties = [f"-Dfuzz.codec={args.codec}"]
-    target_class = "ArchiveFuzzer" if args.target == "archive" else "CodecFuzzer"
+    target_class = {"archive": "ArchiveFuzzer", "codec": "CodecFuzzer", "stream": "StreamReaderFuzzer"}[args.target]
     # Jazzer started from its own jar ignores --cp, so every class goes on the JVM class path.
     run(
         "java", "-cp", os.pathsep.join(map(str, (jazzer, api, *CORE_JARS, stdlib, classes))),

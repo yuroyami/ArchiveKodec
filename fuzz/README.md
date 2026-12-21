@@ -7,8 +7,9 @@ endless loop, or memory past the fuzzer's cap is a finding.
 
 | Harness | What it does |
 | --- | --- |
-| `CodecFuzzer` | Decodes the input with one decoder of `Codecs.REGISTRY`, chosen with `-Dfuzz.codec=<id>` |
-| `ArchiveFuzzer` | Opens the input as an archive (detected, or `-Dfuzz.format=<id>`), lists it, and reads every entry twice, so state a failed read leaves behind is exercised |
+| `CodecFuzzer` | Decodes the input with one decoder of `Codecs.REGISTRY`, chosen with `-Dfuzz.codec=<id>`: as a whole array, streamed from a source that hands out uneven pieces into a sink, and, for a `SplittableDecoder`, part by part as `archivekodec-parallel` does. A stream or a split that succeeds with other bytes than the array is a finding |
+| `ArchiveFuzzer` | Opens the input as an archive (detected, or `-Dfuzz.format=<id>`), lists it, reads every entry whole, then again into a sink (the streaming readers of ZIP, CAB, 7z and RAR), so state a failed read leaves behind is exercised, then all at once through `readEach` (the solid paths of 7z, WIM and RPM) |
+| `StreamReaderFuzzer` | Reads the input with `ZipStreamReader`, `TarStreamReader` or `ArStreamReader` (`-Dfuzz.format=zip`, `tar` or `ar`) from a source that hands out uneven pieces, and for tar also pushes it through a `TarStreamSink` |
 
 Both use small limits (16 MiB of output, 64 MiB of decoder memory), so a broken limit shows long
 before the 4 GiB memory cap. `ArchiveFuzzer` supplies the password `password`, to reach the
@@ -17,6 +18,7 @@ decryption paths.
 ```bash
 python3 scripts/fuzz.py archive --seconds 3600 --seeds path/to/sample/archives
 python3 scripts/fuzz.py codec --codec zstd
+python3 scripts/fuzz.py stream --format tar
 ```
 
 `python3 scripts/fuzz.py list` prints every target, one per decoder and format of the registries,

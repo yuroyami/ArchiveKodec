@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
@@ -48,6 +49,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
     public fun parts(data: ByteArray): List<StreamPart>?
 
     /** Decode one part under [limits]; it must give exactly its declared size, if it declares one. */
+    @Throws(ArchiveException::class)
     public fun decodePart(data: ByteArray, part: StreamPart, limits: ArchiveLimits): ByteArray
 }
 

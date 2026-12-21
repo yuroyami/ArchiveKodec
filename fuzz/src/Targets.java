@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.TreeSet;
 
 /**
- * Prints one fuzz target per line, "codec id" for every decoder of {@code Codecs.REGISTRY} and
- * "archive id" for every format of {@code Formats.REGISTRY}, so CI fuzzes a new codec or format
- * without an edit. STORE is skipped: it copies its input.
+ * Prints one fuzz target per line, "codec id" for every decoder of {@code Codecs.REGISTRY},
+ * "archive id" for every format of {@code Formats.REGISTRY} and "stream id" for every streaming
+ * reader of {@link StreamReaderFuzzer}, so CI fuzzes a new codec or format without an edit.
+ * STORE is skipped: it copies its input.
  */
 public final class Targets {
     public static void main(String[] args) {
@@ -21,5 +22,6 @@ public final class Targets {
         for (FormatSpec spec : Formats.REGISTRY.getFormats()) formats.add(spec.getId().getId());
         for (String id : codecs) System.out.println("codec " + id);
         for (String id : formats) System.out.println("archive " + id);
+        for (String id : StreamReaderFuzzer.FORMATS) System.out.println("stream " + id);
     }
 }
