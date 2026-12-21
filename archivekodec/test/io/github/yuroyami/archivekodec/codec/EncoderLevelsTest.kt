@@ -17,7 +17,7 @@ import kotlin.test.assertFailsWith
 
 /**
  * Every encoder takes [LevelOptions] over its [Encoder.levels], the same as its own options at that
- * level, and gives the same bytes on every platform (design/stage-4-encoder-parity.md, D1 and D2).
+ * level, and gives the same bytes on every platform.
  */
 class EncoderLevelsTest {
     private val encoders = Codecs.REGISTRY.implemented.distinct().filter { it != CodecId.STORE }

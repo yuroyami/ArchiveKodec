@@ -19,7 +19,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The RPM writer (design/stage-6-symmetry.md, step 13d and D9) read back by [RpmReader], which
+ * The RPM writer read back by [RpmReader], which
  * checks the header digest and every file's SHA-256: each payload compression, the sorted file
  * list with directories, links, hard links and devices, owners, modes and times, determinism and
  * what it refuses. RpmWriterInteropTest has rpm and rpm2cpio read the same packages.

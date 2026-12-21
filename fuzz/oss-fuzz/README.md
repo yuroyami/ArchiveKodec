@@ -1,6 +1,6 @@
 # OSS-Fuzz
 
-The files of an OSS-Fuzz project for ArchiveKodec (design/stage-8-hardening.md D5), ready to
+The files of an OSS-Fuzz project for ArchiveKodec, ready to
 copy to `projects/archivekodec/` in [google/oss-fuzz](https://github.com/google/oss-fuzz).
 Submitting them is the owner's step: it needs a Google account for the project's contact and
 acceptance of OSS-Fuzz's terms.

@@ -48,7 +48,7 @@ import kotlin.text.CharacterCodingException
  * namespaces through the xattr table, and inodes through the export table, as `mksquashfs`
  * writes for NFS.
  *
- * Output is a function of the entries and settings (design/stage-6-symmetry.md, D4), as
+ * Output is a function of the entries and settings, as
  * `mksquashfs -reproducible`: the image time is [Settings.modificationTime], a missing time
  * is 0, directories are sorted, inodes are numbered in a fixed order, and the data is written
  * in the order of the entries. Parent directories that no entry names are made with mode 0755,

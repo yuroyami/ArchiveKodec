@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** ZIP in place (design/stage-6-symmetry.md, plan step 12): ZipEditor's append and delete. */
+/** ZIP in place: ZipEditor's append and delete. */
 class ZipEditorTest {
     private val text = "Appending keeps every member where it was.\n".repeat(300).encodeToByteArray()
     private val noise = ByteArray(5000) { (it * 7919 + (it shr 3)).toByte() }

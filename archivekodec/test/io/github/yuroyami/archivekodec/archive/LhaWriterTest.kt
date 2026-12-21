@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The LHA writer (design/stage-6-symmetry.md, step 13c and D9) read back by [LhaReader]: each
+ * The LHA writer read back by [LhaReader]: each
  * method at each header level, directories and symbolic links, modes, owners and times, the
  * stored fallback, determinism and what it refuses. LhaWriterInteropTest has Lhasa's `lha` and
  * bsdtar test and extract the same archives.

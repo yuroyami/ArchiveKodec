@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the core's common tests on an Android device or emulator (design/stage-1-measurement.md, S4).
+"""Run the core's common tests on an Android device or emulator.
 
 The host JVM runs the Android unit tests, but not Android's runtime (ART), its core library or
 its 32-bit devices. This script takes the common tests as the JVM build compiles them, dexes

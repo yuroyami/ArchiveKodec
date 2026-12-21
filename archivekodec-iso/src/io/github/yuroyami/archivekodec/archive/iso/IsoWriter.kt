@@ -47,7 +47,7 @@ import kotlin.jvm.JvmStatic
  * the path tables, the directories (each followed by its continuation areas) and then the file
  * data in the order given, so streaming readers (libarchive) meet every directory before any
  * data. Entries may come in any order; missing parent directories are added with mode 0755.
- * Output is a function of the entries and options alone (design/stage-6-symmetry.md, D4): no
+ * Output is a function of the entries and options alone: no
  * clock is read; a missing time is [Options.time], and with none either the field is zero
  * ("not specified") and the Rock Ridge `TF` entry is left out. Directories nested deeper than
  * ECMA-119's eight levels are written in place, not relocated, as Linux, libarchive and xorriso

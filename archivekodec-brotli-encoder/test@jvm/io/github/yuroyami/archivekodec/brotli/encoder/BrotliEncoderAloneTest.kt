@@ -15,8 +15,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * archivekodec-brotli-encoder works with only the modules it depends on beside it
- * (design/stage-4-encoder-parity.md, D5). These tests run on that module's own classpath.
+ * archivekodec-brotli-encoder works with only the modules it depends on beside it.
+ * These tests run on that module's own classpath.
  */
 class BrotliEncoderAloneTest {
     private val loader = javaClass.classLoader

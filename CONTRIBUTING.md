@@ -169,8 +169,8 @@ same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
 
 ### Release candidates
 
-From 1.0 on, a release goes through the `Release candidate` workflow (design/stage-9-release.md,
-D6) instead of steps 3 and 4 of the `Publish` route. Set the version (a beta or candidate such as
+From 1.0 on, a release goes through the `Release candidate` workflow
+instead of steps 3 and 4 of the `Publish` route. Set the version (a beta or candidate such as
 `1.0.0-beta01` or `1.0.0-rc1`, or the release itself) as in steps 1 and 2, push it to `main`, wait
 for CI's `Verification` to pass on that commit, then run the workflow by hand from `main`. It:
 

@@ -80,7 +80,7 @@ class ModuleCodecsTest {
     }
 
     /**
-     * archivekodec-brotli alone encodes qualities 0 and 1 (design/stage-4-encoder-parity.md, D5);
+     * archivekodec-brotli alone encodes qualities 0 and 1;
      * the core's brotli is the add-on's, which writes the same bytes at those qualities.
      */
     @Test

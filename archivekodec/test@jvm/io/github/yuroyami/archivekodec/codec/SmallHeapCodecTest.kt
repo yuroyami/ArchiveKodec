@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * Stage 2's acceptance check for codecs (design/stage-2-bounded-memory.md), run with
+ * Stage 2's acceptance check for codecs, run with
  * ARCHIVEKODEC_SMALL_HEAP=1 (ARCHIVEKODEC_SMALL_HEAP_ONLY=id,id for some): every codec of
  * Codecs.REGISTRY encodes [SIZE] bytes through its EncoderSession into a file, then decodes
  * that file from a ByteSource into a sink, each in a child JVM whose heap is a third of the data.

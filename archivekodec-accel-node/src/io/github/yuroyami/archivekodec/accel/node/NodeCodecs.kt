@@ -18,7 +18,7 @@ import io.github.yuroyami.archivekodec.wrapper.GzipCodec
 import io.github.yuroyami.archivekodec.wrapper.ZlibCodec
 
 /**
- * DEFLATE, zlib, gzip and brotli through Node's own zlib (D4 of design/stage-5-speed.md).
+ * DEFLATE, zlib, gzip and brotli through Node's own zlib.
  *
  * Each codec here is the pure codec of the same id with two calls handed to Node when it runs
  * in Node.js ([isAvailable]):

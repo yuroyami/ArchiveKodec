@@ -1,6 +1,6 @@
 # Security review package
 
-This page is for the independent review of design/stage-8-hardening.md (D7). It gives a
+This page is for the independent security review of ArchiveKodec. It gives a
 reviewer the threat model, the trust boundaries, how the limits are enforced, the
 cryptography, and the parsers in order of risk. Findings go to the private advisory channel
 in [SECURITY.md](https://github.com/yuroyami/ArchiveKodec/blob/main/SECURITY.md), or to issues
@@ -102,7 +102,7 @@ code it reaches. Each is fuzzed by its own target (`python3 scripts/fuzz.py list
   pull-request smoke run, and `fuzz/oss-fuzz/` for OSS-Fuzz. Fixed findings are kept as
   fixtures under `archivekodec/testResources@jvm/fuzz-regressions/` and run on every platform.
 - Limits: `DecoderMemoryTest`, `WindowBoundTest`, the `*Limits*` and `*Bomb*` tests, and the
-  structure tests of design/stage-8-hardening.md D2.
+  structure tests (`StructureLoopTest`, `TimeBoundTest`).
 - Interoperability: each format is read against files from the reference tools and written
   for them (`*InteropTest`).
 - Supply chain: provenance attestations, a CycloneDX SBOM and a reproducible-build check on

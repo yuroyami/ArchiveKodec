@@ -18,8 +18,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * archivekodec-zip works with only the modules it depends on beside it (design/stage-3-module-split.md,
- * D6). These tests run on that module's own classpath, so a class of another module is not there.
+ * archivekodec-zip works with only the modules it depends on beside it.
+ * These tests run on that module's own classpath, so a class of another module is not there.
  */
 class ZipAloneTest {
     private val loader = javaClass.classLoader
@@ -68,7 +68,7 @@ class ZipAloneTest {
     }
 
     /**
-     * The basic ZIP profile (design/stage-3-module-split.md, D6): this module alone reads STORE and
+     * The basic ZIP profile: this module alone reads STORE and
      * DEFLATE members, and each method of another module names the artifact and registration to add.
      */
     @Test

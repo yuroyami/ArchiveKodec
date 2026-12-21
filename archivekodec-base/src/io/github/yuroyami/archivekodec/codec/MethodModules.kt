@@ -4,7 +4,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import kotlin.jvm.JvmStatic
 
 /**
- * Which artifact implements each built-in codec (design/stage-3-module-split.md, D3), so a reader
+ * Which artifact implements each built-in codec, so a reader
  * whose registry lacks a method can name the module to add. One table for every format.
  */
 @ArchiveKodecSpi

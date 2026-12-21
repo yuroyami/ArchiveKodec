@@ -7,8 +7,8 @@ reference command-line tools, and check that each tool and ArchiveKodec decode e
 
 The Silesia Corpus is fetched into WORK/silesia by scripts/fetch-silesia.sh and checked by SHA-256.
 The Canterbury Corpus is the committed copy in archivekodec/testResources@jvm/canterbury, and with
---check each ArchiveKodec / reference ratio is held to benchmarks/ratio-targets.json (the ratio gate
-of design/stage-4-encoder-parity.md; --write-targets records today's ratios there). Silesia's targets
+--check each ArchiveKodec / reference ratio is held to benchmarks/ratio-targets.json (the ratio gate;
+--write-targets records today's ratios there). Silesia's targets
 are kept apart, in benchmarks/ratio-targets-silesia.json, and checked only when asked.
 ArchiveKodec runs in the benchmarks-jvm app (BENCHMARK_SUITE=ratios). The report goes to
 WORK/ratios.json and WORK/ratios.md. Sizes do not depend on speed; no time is measured.
@@ -518,7 +518,7 @@ def main():
         print(f"Every ratio is within {TARGETS[args.corpus].name}.")
 
 
-# The largest ArchiveKodec / reference ratio each codec aims for (design/stage-4-encoder-parity.md, D4).
+# The largest ArchiveKodec / reference ratio each codec aims for.
 GOALS = {"brotli": 1.02}
 DEFAULT_GOAL = 1.01
 
@@ -543,8 +543,7 @@ def write_targets(rows, codecs, corpus="canterbury"):
     path.write_text(json.dumps({
         "about": f"The {corpus.capitalize()} ratio gate: per codec, setting and reference tool, the largest "
                  "ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by "
-                 f"scripts/compression-ratios.py --corpus {corpus} --write-targets; see "
-                 "design/stage-4-encoder-parity.md, D3.",
+                 f"scripts/compression-ratios.py --corpus {corpus} --write-targets.",
         "targets": targets}, indent=2) + "\n")
     print(f"Wrote {len(targets)} targets to {path}")
 

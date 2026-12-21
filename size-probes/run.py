@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the size probes four ways and compare their sizes with the baseline.
 
-The probes (design/stage-1-measurement.md, M4) are four small programs over the public API;
+The probes are four small programs over the public API;
 see README.md. Each is built as a JVM app shrunk by R8 to dex, a Kotlin/JS app bundled and
 minified by esbuild (gzip size), a wasmJs app optimized by Binaryen's wasm-opt -Oz, and a
 linuxX64 release executable, stripped. Tool versions are pinned in versions.json.

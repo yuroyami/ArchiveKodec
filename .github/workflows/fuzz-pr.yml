@@ -1,7 +1,7 @@
 name: Fuzz pull request
 
-# Every fuzz target, 5 minutes each, on a pull request that changes library code
-# (design/stage-1-measurement.md, S3). Targets come from the registries, as in the nightly run,
+# Every fuzz target, 5 minutes each, on a pull request that changes library code.
+# Targets come from the registries, as in the nightly run,
 # and each starts from the nightly corpus in the Actions cache. A finding fails the job and is
 # kept as an artifact; once fixed, it goes to archivekodec/testResources@jvm/fuzz-regressions.
 on:

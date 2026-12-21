@@ -36,7 +36,7 @@ internal interface TestFiles {
 
 internal expect fun testFiles(): TestFiles?
 
-/** extractTo (design/stage-8-hardening.md, step 3), on real file systems. */
+/** extractTo, on real file systems. */
 class ExtractToTest {
     private fun tar(vararg entries: EntrySpec): ByteArray = TarWriter.writeEntries(entries.toList())
 

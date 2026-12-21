@@ -19,7 +19,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * The WIM writer (design/stage-6-symmetry.md, step 8 and D8) read back by [WimReader]: each
+ * The WIM writer read back by [WimReader]: each
  * compression and chunk size, deduplication of given and streamed data, several images,
  * alternate data streams, hard links, times and attributes, determinism and what it refuses.
  * WimWriterInteropTest has wimlib-imagex verify and apply the same WIMs.
@@ -244,7 +244,7 @@ class WimWriterTest {
             return ByteArray(size) { x = x xor (x shl 13); x = x xor (x ushr 17); x = x xor (x shl 5); x.toByte() }
         }
 
-        /** Size and CRC-32 of each WIM, the same on every platform (design/stage-6-symmetry.md, D4). */
+        /** Size and CRC-32 of each WIM, the same on every platform. */
         val GOLDEN = mapOf(
             "store" to "141336:74b1304",
             "lzx" to "27210:d9aff7e4",

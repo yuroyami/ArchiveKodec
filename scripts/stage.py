@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage a release candidate on Maven Central without releasing it (design/stage-9-release.md, D6).
+"""Stage a release candidate on Maven Central without releasing it.
 
     scripts/stage.py bundle OUT.zip     zip every signed file of this version in Maven Local
                                         (the modules and the BOM), adding missing checksums

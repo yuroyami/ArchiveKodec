@@ -4,7 +4,7 @@ PIT changes one operation at a time in a module's compiled classes (a `<` into `
 removed call, a return value) and runs the tests that reach it. A mutant the tests catch is
 killed; one they miss survived. The score is the share killed; test strength leaves out
 mutants no test reaches. `scripts/mutation.py` runs it on the JVM, weekly in CI
-(`.github/workflows/mutation.yml`); see design/stage-8-hardening.md, D4.
+(`.github/workflows/mutation.yml`).
 
 Recorded at commit `65816bb` with PIT 1.30.2.
 

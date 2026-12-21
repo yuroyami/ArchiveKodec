@@ -41,8 +41,8 @@ import platform.zlib.z_stream
 import platform.zlib.zlibVersion
 
 /**
- * DEFLATE, zlib and gzip through the libz that ships with every Apple OS (D4 of
- * design/stage-5-speed.md). Nothing is bundled: Kotlin/Native's `platform.zlib` links the
+ * DEFLATE, zlib and gzip through the libz that ships with every Apple OS.
+ * Nothing is bundled: Kotlin/Native's `platform.zlib` links the
  * system's `libz.dylib`.
  *
  * Each codec here is the pure codec of the same id with two calls handed to libz:

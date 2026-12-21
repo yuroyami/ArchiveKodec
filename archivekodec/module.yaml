@@ -33,7 +33,7 @@ description: >-
 apply:
   - ../library.module-template.yaml
 
-# The modules split out so far (design/stage-1-module-boundaries.md). Exported, so a consumer of
+# The modules split out so far. Exported, so a consumer of
 # the core sees the same API as before. Everything else is kotlin-stdlib only.
 dependencies:
   - ../archivekodec-base: exported

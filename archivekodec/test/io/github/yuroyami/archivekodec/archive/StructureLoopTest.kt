@@ -28,7 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 
 /**
- * Loops and out-of-range references in archive structures (design/stage-8-hardening.md, D2):
+ * Loops and out-of-range references in archive structures:
  * a small archive from our writer, patched so a directory reaches itself or a record names
  * something that is not there, is rejected with [ArchiveFormatException], and quickly.
  */

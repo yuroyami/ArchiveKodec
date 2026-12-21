@@ -16,7 +16,7 @@ import kotlin.jvm.JvmStatic
  *
  * Every property but [name] is optional: a null time, owner or mode is written as the format's
  * zero or left out, never read from a clock or the file system, so the same entries give the
- * same bytes on every platform (design/stage-6-symmetry.md, D4).
+ * same bytes on every platform.
  *
  * The data is either an owned array ([Builder.data] with bytes), which [openData] can read any
  * number of times, or a [ByteSource] with its [size], which is read once by the writer: such a

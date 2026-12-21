@@ -20,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * Stage 2's acceptance check for readers (design/stage-2-bounded-memory.md, step 7), run with
+ * Stage 2's acceptance check for readers, run with
  * ARCHIVEKODEC_SMALL_HEAP=1 (ARCHIVEKODEC_SMALL_HEAP_ONLY=row,row for some): each row builds an
  * archive holding one [SIZE]-byte entry, with this library's streaming writer or a reference
  * tool, and a child JVM with a [HEAP_MIB] MiB heap reads the entry into a CRC-32 sink through a

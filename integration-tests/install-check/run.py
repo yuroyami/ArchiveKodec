@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install a release candidate the way a user would, into empty caches, and run a smoke test.
 
-design/stage-9-release.md, D6. Each consumer starts from nothing: Gradle with its own empty
+Each consumer starts from nothing: Gradle with its own empty
 GRADLE_USER_HOME, Maven with its own empty local repository, npm with its own empty cache. Each
 resolves ArchiveKodec only from the repository it is given, and everything else (the Kotlin
 standard library, the build plugins, the bundler) from the public registries.

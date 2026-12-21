@@ -19,7 +19,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The XAR writer (design/stage-6-symmetry.md, step 13b and D9) read back by [XarReader]: each
+ * The XAR writer read back by [XarReader]: each
  * encoding and checksum, the tree with its implicit directories, links, devices, owners, modes,
  * times and extended attributes, determinism and what it refuses. XarWriterInteropTest has
  * bsdtar and 7-Zip extract the same archives.

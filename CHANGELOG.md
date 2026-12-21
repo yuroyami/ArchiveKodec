@@ -153,15 +153,13 @@
   `src@js` folder, which the module split moved to `archivekodec-js`, so `./kotlin do dokka`
   failed; CI's docs job now runs `dokka` and `dokkaSite` as separate commands, so such a failure
   stops the job with its own error.
-- Docs: the documentation site builds again in strict mode. `docs/speed.md` linked to
-  `design/stage-5-speed.md` by a relative path outside the site; it and `benchmarks/native.py`,
-  which writes it, now link to the file on GitHub, and the page is in the site's navigation under
-  Reference.
+- Docs: the documentation site builds again in strict mode, and `docs/speed.md` is in the
+  site's navigation under Reference.
 - Build: the `Release candidate` workflow releases a pre-release version (`1.0.0-beta01`,
   `1.0.0-rc1`) as a pre-release: on Maven Central, but on npm's `next` tag and as a GitHub
   pre-release, not as the latest release.
-- Changed (breaking, source and binary): the opt-in markers are renamed for 1.0
-  (design/stage-9-release.md, D1). `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
+- Changed (breaking, source and binary): the opt-in markers are renamed for 1.0.
+  `InternalArchiveKodecApi` is now `ArchiveKodecSpi`, in the new
   package `io.github.yuroyami.archivekodec.spi`, and is the service-provider interface: stable
   within a major version for modules of the same release. `ExperimentalArchiveImplementation`
   is now `ArchiveKodecImplementationApi`, with the same rule: calling is stable, implementing
@@ -234,11 +232,11 @@
   (`checksum = "sha512"`, header algorithm 4, which 7-Zip checks). RPM checks SHA-224, SHA-384
   and SHA-512 file digests (`_binary_filedigest_algorithm` 9 to 11). Before, these went
   unchecked.
-- Changed: Stage 6 is closed (design/stage-6-symmetry.md, step 14). Every format and codec the
+- Changed: every format and codec the
   library reads is now written too, except RAR. The CI differential job runs every writer's
   interop test against the reference tools. The size-probe baseline was recorded again: the
   ZIP read probes grew by 3 KB in JS gzip for split-ZIP reading, and zlib is unchanged.
-- Added: `DmgWriter` writes Apple disk images (design/stage-6-symmetry.md, step 13f) as
+- Added: `DmgWriter` writes Apple disk images as
   `hdiutil create` lays them out: `writeVolume` puts an `HfsWriter` volume in a GUID partition
   table (protective MBR, both GPTs, the volume from sector 40) or alone, and `writeImage` wraps
   raw bytes as one partition. Chunks of 1 MiB (512 B to 16 MiB) are compressed with zlib (the
@@ -247,7 +245,7 @@
   the data fork's and the master CRC-32. It streams, holding one chunk, and derives GUIDs and
   the segment ID from the content. `dmg2img` and 7-Zip read the images, and `fsck.hfsplus`
   accepts the volume `dmg2img` unpacks.
-- Added: `HfsWriter` writes HFS+ and HFSX volume images (design/stage-6-symmetry.md, step 13e)
+- Added: `HfsWriter` writes HFS+ and HFSX volume images
   from `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, in one pass that reads each entry's
   data once: the volume header and its alternate, the allocation file, the catalog B-tree (of
   any depth) with thread records, the extents overflow and attributes B-trees. Names are
@@ -257,7 +255,7 @@
   private folder, with macOS's link chains), symbolic links, devices, FIFOs and sockets keep
   their modes, owners, four dates and inline extended attributes. `fsck.hfsplus -n -f` accepts
   every block size from 512 bytes to 64 KiB, and 7-Zip extracts the files.
-- Added: `RpmWriter` writes binary RPM packages (design/stage-6-symmetry.md, step 13d) from a
+- Added: `RpmWriter` writes binary RPM packages from a
   `RpmWriter.Package` (name, epoch, version, release, architecture, OS, summary, description,
   license, group, URL, build time and host when given, requires, provides and conflicts) and
   `EntrySpec` lists, laid out as rpmbuild 4.18 writes them: the lead, the signature header (the
@@ -267,7 +265,7 @@
   newc payload compressed with gzip (the default), bzip2, xz or zstd, or stored, with its
   SHA-256. No clock is read and nothing is signed. `rpm -K --nosignature`, `rpm -qp`,
   `rpm -qlvp` and `rpm2cpio | cpio -idm` (rpm 4.18.2) check, list and extract every compression.
-- Added: `LhaWriter` writes LHA archives (design/stage-6-symmetry.md, step 13c) from
+- Added: `LhaWriter` writes LHA archives from
   `EntrySpec` lists, to a `ByteArray` or a `ByteSink`, as LHa for UNIX writes them: `-lh5-`
   (the default), `-lh6-` and `-lh7-` members from a new LZ77 and static Huffman encoder written
   from the format (Lhasa has no encoder), `-lh0-` when a method does not shrink a member, per
@@ -275,7 +273,7 @@
   directories and symbolic links (`name|target`), modes, uid and gid, owner and group names,
   modification times and CRC-16 checks. No clock is read. Lhasa 0.4.0's `lha t` and `lha x` and
   bsdtar 3.7.2 test and extract the archives at every method and level.
-- Added: `XarWriter` writes XAR archives (design/stage-6-symmetry.md, step 13b) from
+- Added: `XarWriter` writes XAR archives from
   `EntrySpec` lists, to a `ByteArray` or a `ByteSink`: member data stored, zlib
   (`application/x-gzip`, the default, as `xar -c`), bzip2, xz or LZFSE, per archive or per
   entry; SHA-1, SHA-256 or MD5 table and data checksums; directories (missing parents added),
@@ -284,13 +282,13 @@
   extended attributes. No clock is read. bsdtar 3.7.2 lists and extracts the archives (all but
   LZFSE and SHA-256, which it does not read), and 7-Zip 23.01 tests and extracts those it reads
   (stored, gzip and bzip2 data, no links or devices).
-- Added: LZFSE and LZVN encoders (design/stage-6-symmetry.md, step 13a), ported from Apple's
+- Added: LZFSE and LZVN encoders, ported from Apple's
   lzfse 1.0 (BSD-3-Clause): `Lzfse.compress` writes the bytes `lzfse -encode` writes (a raw
   block under 8 bytes, one LZVN block under 4 KiB when smaller, LZFSE v2 blocks above), checked
   byte for byte against the tool on the Canterbury corpus, noise, runs and a multi-block mix,
   and `Lzfse.compressLzvn` writes raw LZVN streams. `LzfseCodecs.LZFSE`, `LZVN` and `ALL` are
   now `Codec`s (they were `Decoder`s, unreleased), and `LzfseCodecs.register` adds both halves.
-- Added: `WimWriter` writes WIM images (design/stage-6-symmetry.md, step 8 and D8) from
+- Added: `WimWriter` writes WIM images from
   `EntrySpec` lists, one image (`writeEntries`) or several (`writeImages`, with names,
   descriptions and creation times in the XML data), to a `ByteArray` or a `RandomAccessSink`:
   uncompressed, or XPRESS Huffman or LZX chunks of 2^12 to 2^21 bytes at wimlib's levels 1 to 100
@@ -302,13 +300,13 @@
   extracts them; sizes are within 3% of wimlib's own capture.
 - Fixed: `WimReader` named XPRESS entries' codec `CodecId("xpress")` rather than
   `CodecId.XPRESS_HUFFMAN`; LZX entries were already `CodecId.LZX`.
-- Added: `IsoWriter` writes ISO 9660 images (design/stage-6-symmetry.md, step 9) from
+- Added: `IsoWriter` writes ISO 9660 images from
   `EntrySpec` lists: levels 1 to 3, Rock Ridge 1.10 (PX, PN, SL, NM, TF, ZF; SUSP SP, CE and ER),
   Joliet, files of 4 GiB or more in several extents, an El Torito no-emulation boot entry with
   an optional boot information table, and zisofs version 1 (`Options.zisofs`, or a ZLIB
   method per entry). The same entries and options give the same bytes. xorriso 1.5.6, bsdtar
   3.7.2 and 7-Zip extract what `IsoReader` reads, and isovfy finds no errors.
-- Added: a HUFF/CDIC encoder (MOBI compression 17480; design/stage-6-symmetry.md, step 11).
+- Added: a HUFF/CDIC encoder (MOBI compression 17480).
   `HuffCdic.encode(records, HuffCdicOptions)` builds one phrase dictionary for all the text
   records of a book (the repeated substrings of a suffix array over a sample of the book, kept
   by what they save in an optimal parse, and the 256 single bytes), a canonical code of up to
@@ -317,7 +315,7 @@
   where that is smaller. The output is deterministic. On the English Canterbury texts as one
   book it takes 35.6% of the text against PalmDOC's 57.0%; our decoder and Calibre's read it
   back (`HuffCdicCalibreInteropTest`, when `calibre-debug` is installed).
-- Added: ZIP editing in place and folder archiving (design/stage-6-symmetry.md, step 12).
+- Added: ZIP editing in place and folder archiving.
   `ZipEditor.append` adds entries after the last member with a new central directory, and
   `ZipEditor.delete` removes entries by rewriting the directory, leaving their data or, with
   `compact`, moving the later members down; kept members are copied byte for byte (data
@@ -331,7 +329,7 @@
   cpio, 7z, ISO 9660 or SquashFS, in sorted order with streamed file data and progress, symbolic links recorded as
   relative links and links out of the folder refused unless followed (`FolderLinks`), and
   `folderEntries` for other writers.
-- Added: the groundwork of complete writing (design/stage-6-symmetry.md, D1, D2, D4). `MethodEncoder`
+- Added: the groundwork of complete writing. `MethodEncoder`
   and `CodecRegistry.withMethodEncoder` bind encoders to archive methods, as `MethodDecoder` does
   for decoders. `ZipWriter` and `ZipStreamWriter` write Deflate64 (9) with any registry, and
   bzip2 (12), LZMA (14, with the end marker), zstd (93), xz (95) and PPMd (98) through the
@@ -349,7 +347,7 @@
   `nm --print-armap` read. The 7z module has a BCJ2 encoder, after the LZMA SDK's `Bcj2Enc.c`,
   byte-identical to the SDK's C encoder, which `SevenZipWriter` uses. The same input gives the same
   bytes: no writer reads a clock.
-- Added: a 7z writer (design/stage-6-symmetry.md, step 5). `SevenZipWriter.writeEntries` writes
+- Added: a 7z writer. `SevenZipWriter.writeEntries` writes
   `EntrySpec`s to a `ByteArray` or a `RandomAccessSink`, and `SevenZipStreamWriter` one at a time,
   as `SevenZipWriteOptions` sets: Copy, LZMA and LZMA2, and PPMd, bzip2, Deflate and Deflate64
   through the codec registry (`MethodEncoder`s bound with `withMethodEncoder`, D1); up to three
@@ -360,7 +358,7 @@
   attributes and Unix modes. 7-Zip 23.01 tests and extracts every combination to the same files
   (RISC-V needs 7-Zip 24), and libarchive 3.7.2 all but AES, Deflate64 and stacked filters. The
   same entries and options give the same bytes, encryption aside.
-- Added: a SquashFS writer (design/stage-6-symmetry.md, step 10). `SquashfsWriter.writeEntries`
+- Added: a SquashFS writer. `SquashfsWriter.writeEntries`
   writes SquashFS 4.0 images from `EntrySpec`s, to a `RandomAccessSink` a block at a time or as
   a `ByteArray`, with gzip, LZMA, LZO, xz (with branch filters), LZ4 (and HC) or zstd and their
   compressor options as `mksquashfs` writes them, blocks of 4 KiB to 1 MiB, fragments, holes,
@@ -638,8 +636,7 @@
   and `Encoder.encoder(sink)` hold a window or a 2 MiB block instead of the whole input. Raw
   LZMA2 names no dictionary, so its streaming decoder keeps `maxDecoderMemory` of history (at most
   1 GiB) and refuses a match that reaches further back. A new CI check moves 128 MiB through every
-  codec in a 40 MiB heap, with the codecs that still buffer listed as known gaps
-  (`design/stage-2-bounded-memory.md`).
+  codec in a 40 MiB heap, with the codecs that still buffer listed as known gaps.
 - Changed (development tooling): fuzzing covers every decoder and format of the registries (43
   targets, from 12), nightly and for 5 minutes each on pull requests that change library code;
   fixed findings run on every platform from `testResources@jvm/fuzz-regressions`. The core's
@@ -693,8 +690,7 @@
   `archivekodec-flate` alone gets no archive reader and no other codec. Each JVM jar has its own
   `module-info`, and no two share a package. Helpers the modules share are public and marked
   `InternalArchiveKodecApi`.
-- Changed: packages now follow the modules that 0.3 splits the library into
-  (design/stage-1-module-boundaries.md). Moved, old package to new:
+- Changed: packages now follow the modules that the library is split into. Moved, old package to new:
   - `ArchiveException` and its subclasses `ArchiveFormatException`, `ArchiveSizeException`,
     `ArchiveUnsupportedException`, `ArchiveIOException`, `ArchiveClosedException`,
     `ArchivePasswordException` and `ArchiveAuthenticationException`, and

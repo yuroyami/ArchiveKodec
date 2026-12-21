@@ -4,7 +4,7 @@ import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 
-// The basic-ZIP profile of design/stage-3-module-split.md (D6): the zip probe's archive, read by
+// The basic-ZIP profile: the zip probe's archive, read by
 // a consumer of archivekodec-zip alone, with the ZIP reader's own methods (STORE, DEFLATE and
 // Deflate64). See size-probes/README.md.
 

@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * The first proof of the split (design/stage-1-module-boundaries.md, D6): a consumer of
+ * The first proof of the split: a consumer of
  * archivekodec-flate gets DEFLATE, gzip and zlib with only the base module beside it. These tests
  * run on that module's own classpath, so a class of another module is not there to be found.
  */

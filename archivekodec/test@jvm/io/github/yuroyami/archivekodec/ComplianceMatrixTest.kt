@@ -6,8 +6,8 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * Writes docs/compliance.md from the feature table and the [Feature] marks on the tests
- * (design/stage-1-measurement.md, S5), and fails when the committed file differs. Run it with
+ * Writes docs/compliance.md from the feature table and the [Feature] marks on the tests,
+ * and fails when the committed file differs. Run it with
  * ARCHIVEKODEC_COMPLIANCE_WRITE=1 to write the file instead.
  */
 class ComplianceMatrixTest {

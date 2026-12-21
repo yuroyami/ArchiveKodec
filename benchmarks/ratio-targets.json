@@ -1,5 +1,5 @@
 {
-  "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by scripts/compression-ratios.py --corpus canterbury --write-targets; see design/stage-4-encoder-parity.md, D3.",
+  "about": "The Canterbury ratio gate: per codec, setting and reference tool, the largest ArchiveKodec / reference size allowed (allowed) and the one aimed for (goal). Written by scripts/compression-ratios.py --corpus canterbury --write-targets.",
   "targets": {
     "brotli default / brotli -q 1": {
       "goal": 1.02,

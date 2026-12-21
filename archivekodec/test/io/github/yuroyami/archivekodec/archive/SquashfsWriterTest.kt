@@ -28,7 +28,7 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
- * The SquashFS writer (design/stage-6-symmetry.md, step 10): every compressor and its options,
+ * The SquashFS writer: every compressor and its options,
  * fragments, holes, duplicates, links, devices, FIFOs, sockets, owners and extended attributes,
  * read back by [SquashfsReader], with golden hashes for D4. `SquashfsWriterInteropTest` has
  * `unsquashfs` and `mksquashfs` check the same images.
@@ -137,7 +137,7 @@ class SquashfsWriterTest {
     @Test
     @Feature("squashfs", "write-reproducible")
     fun theSameEntriesGiveTheSameBytes() {
-        // Golden hashes: the same bytes on every platform and every run (design/stage-6-symmetry.md, D4).
+        // Golden hashes: the same bytes on every platform and every run.
         val golden = mapOf(
             Compression.GZIP to "407f9053f23f262d241e4877f06a614d43b0176ad37f8aaf377d084f94975164",
             Compression.LZMA to "ffacbe84fcd638beca0f59b5c492214f6ce22c268aeb3ffeb35718e48a9e79e2",

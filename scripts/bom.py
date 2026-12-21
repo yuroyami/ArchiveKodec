@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ArchiveKodec BOM, io.github.yuroyami:archivekodec-bom (design/stage-3-module-split.md, D5).
+"""The ArchiveKodec BOM, io.github.yuroyami:archivekodec-bom.
 
 The Kotlin Toolchain has no POM-only module, so this script writes the BOM, a POM whose
 dependencyManagement pins every published module, and each module's platform artifacts, to the

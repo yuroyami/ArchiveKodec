@@ -21,7 +21,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * zstd dictionaries (design/stage-7-read-everything.md, step 5): frames `zstd -D` wrote decode,
+ * zstd dictionaries: frames `zstd -D` wrote decode,
  * frames written with a dictionary round-trip at every level, and training picks the content
  * `zstd --train` picks. The fixtures come from the zstd 1.5.5 CLI, on the records [record] makes,
  * one file each, named r000, r001 and on.

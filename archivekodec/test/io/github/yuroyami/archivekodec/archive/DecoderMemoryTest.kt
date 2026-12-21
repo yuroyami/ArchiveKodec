@@ -20,8 +20,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * Decoders declare the memory a header asks for before they allocate it (design/stage-8-hardening.md
- * D1): one byte under the declared amount fails with a [DecompressionBombException] that names
+ * Decoders declare the memory a header asks for before they allocate it:
+ * one byte under the declared amount fails with a [DecompressionBombException] that names
  * the decoder memory limit, and the declared amount itself decodes.
  */
 class DecoderMemoryTest {

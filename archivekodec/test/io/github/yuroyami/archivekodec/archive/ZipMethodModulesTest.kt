@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 
 /**
  * A ZIP reader given only its own methods names the module that decodes a missing one, and
- * reads the member once that module's registration is added (design/stage-3-module-split.md, D3, D4).
+ * reads the member once that module's registration is added.
  */
 class ZipMethodModulesTest {
     private val data = "composed from modules ".repeat(500).encodeToByteArray()

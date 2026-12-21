@@ -11,7 +11,7 @@ the entry files and the package.json that the Kotlin Gradle plugin wrote before:
 
 The subpaths are the `npm` names of modules.toml. Kotlin/JS writes one ES module per source
 file, so a subpath's entry, which re-exports archivekodec-js/src/subpaths/<name>.kt, imports
-only that file's module and what it uses, never the umbrella (design/stage-9-release.md, D3).
+only that file's module and what it uses, never the umbrella.
 """
 import argparse
 import json

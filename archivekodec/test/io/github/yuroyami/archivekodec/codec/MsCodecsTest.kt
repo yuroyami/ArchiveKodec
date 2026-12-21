@@ -18,7 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The codecs that gained encoders in Stage 6 (design/stage-6-symmetry.md, D6): LZX, XPRESS
+ * The codecs that gained encoders in Stage 6: LZX, XPRESS
  * Huffman and LZNT1 from archivekodec-cab-wim, LZO1X from archivekodec-fast. Each decodes the
  * reference examples and round trips its own output at its levels, whole and through a session.
  */

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the published JVM jars twice from clean checkouts and compare them (design/stage-8-hardening.md D6).
+"""Build the published JVM jars twice from clean checkouts and compare them.
 
     python3 scripts/reproducible.py [--revision HEAD] [--keep]
 

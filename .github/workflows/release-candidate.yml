@@ -1,6 +1,6 @@
 name: Release candidate
 
-# design/stage-9-release.md, D6. Releases the version in library.module-template.yaml from a
+# Releases the version in library.module-template.yaml from a
 # commit on main that CI verified. It builds every artifact once, checks the jars are
 # reproducible, attests the provenance of every jar, AAR, klib, module file, POM, the npm tarball
 # and the XCFramework zips, and writes the CycloneDX SBOM. The owner then approves `stage`

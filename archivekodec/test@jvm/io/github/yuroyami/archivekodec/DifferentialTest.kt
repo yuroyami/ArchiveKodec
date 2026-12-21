@@ -40,7 +40,7 @@ import kotlin.test.Test
 import kotlin.test.fail
 
 /**
- * The live differential lane (design/stage-1-measurement.md, S1): ArchiveKodec against the reference
+ * The live differential lane: ArchiveKodec against the reference
  * tools, both ways, over a matrix of each tool's options.
  *
  * - It reads what each compressor and archiver writes, and
@@ -488,7 +488,7 @@ class DifferentialTest {
         }
     }
 
-    /** The ZIP methods beyond STORED and DEFLATED, which the writers find in `Codecs.REGISTRY` (design/stage-6-symmetry.md, D1). */
+    /** The ZIP methods beyond STORED and DEFLATED, which the writers find in `Codecs.REGISTRY`. */
     private val zipMethods = ZipMethod.entries.filter { it != ZipMethod.STORED && it != ZipMethod.DEFLATED }
 
     private fun sameFiles(actual: Map<String, ByteArray>, expected: Map<String, ByteArray>): Boolean =

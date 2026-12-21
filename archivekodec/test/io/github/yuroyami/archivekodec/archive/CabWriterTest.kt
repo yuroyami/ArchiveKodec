@@ -19,7 +19,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The CAB writer (design/stage-6-symmetry.md, step 7) read back by [CabReader]: stored, MSZIP and
+ * The CAB writer read back by [CabReader]: stored, MSZIP and
  * LZX folders, files across folders, cabinet sets, determinism and what it refuses.
  * CabWriterInteropTest has cabextract and gcab read the same cabinets.
  */
@@ -210,7 +210,7 @@ class CabWriterTest {
             return ByteArray(size) { x = x xor (x shl 13); x = x xor (x ushr 17); x = x xor (x shl 5); x.toByte() }
         }
 
-        /** Size and CRC-32 of each cabinet, the same on every platform (design/stage-6-symmetry.md, D4). */
+        /** Size and CRC-32 of each cabinet, the same on every platform. */
         val GOLDEN = mapOf(
             "store" to "139223:245e3ba1",
             "mszip" to "25682:ca32b3ce",

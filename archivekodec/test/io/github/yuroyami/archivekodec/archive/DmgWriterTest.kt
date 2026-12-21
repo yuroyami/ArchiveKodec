@@ -21,7 +21,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
- * The DMG writer (design/stage-6-symmetry.md, step 13f and D9) read back by [DmgReader]: HFS+
+ * The DMG writer read back by [DmgReader]: HFS+
  * volumes in each chunk compression and layout, raw images as one partition, determinism and
  * what it refuses. DmgWriterInteropTest has `dmg2img`, 7-Zip and `fsck.hfsplus` read the images.
  */

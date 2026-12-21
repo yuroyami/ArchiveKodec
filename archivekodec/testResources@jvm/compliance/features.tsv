@@ -1,4 +1,4 @@
-# The compliance matrix's feature list (design/stage-1-measurement.md, S5). One row per format
+# The compliance matrix's feature list. One row per format
 # feature: format, feature id, what it is. Tests mark what they check with
 # @Feature(format, feature, Support.Accepted or Support.Refused); ComplianceMatrixTest writes
 # docs/compliance.md from both. A feature no test marks shows as untested.

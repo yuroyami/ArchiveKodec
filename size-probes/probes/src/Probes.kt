@@ -8,7 +8,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.wrapper.Zlib
 
-// The four size probes of design/stage-1-measurement.md (M4). Each app module under size-probes/
+// The four size probes. Each app module under size-probes/
 // calls one of them from its main, so each build keeps only what that probe reaches. Each returns
 // a number that main prints, so no compiler can drop the work. See size-probes/README.md.
 

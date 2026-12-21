@@ -7,7 +7,7 @@ import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 // What the root module and the subpath modules share. Nothing here is exported, and nothing here
-// may use the umbrella module: each subpath imports only its own module (design/stage-9-release.md, D3).
+// may use the umbrella module: each subpath imports only its own module.
 
 internal const val DEFAULT_MAX_BYTES: Double = 2.0 * 1024 * 1024 * 1024
 

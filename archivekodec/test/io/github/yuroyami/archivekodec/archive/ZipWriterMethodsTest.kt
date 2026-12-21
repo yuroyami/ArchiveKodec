@@ -22,7 +22,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** ZIP methods beyond STORE and DEFLATE on write, bound through the codec registry (design/stage-6-symmetry.md, D1). */
+/** ZIP methods beyond STORE and DEFLATE on write, bound through the codec registry. */
 class ZipWriterMethodsTest {
     private val data: ByteArray = ByteArray(40_000) { (it * 7 % 13 + it / 900).toByte() } + "the quick brown fox ".repeat(500).encodeToByteArray()
     private val methods = ZipMethod.entries.filter { it.code > 8 }

@@ -26,7 +26,7 @@ internal class TarPlan(
 )
 
 /**
- * The pax writer of design/stage-6-symmetry.md, D2: an [EntrySpec] as ustar where it fits and
+ * The pax writer: an [EntrySpec] as ustar where it fits and
  * pax records where it does not, as GNU tar and bsdtar write `--format=pax`.
  */
 internal object TarEntryWriter {

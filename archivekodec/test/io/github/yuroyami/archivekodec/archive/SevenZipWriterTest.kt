@@ -32,7 +32,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The 7z writer (design/stage-6-symmetry.md, step 5): every coder and option read back by
+ * The 7z writer: every coder and option read back by
  * [SevenZipReader], golden hashes, and the refusals. SevenZipWriterInteropTest and
  * DifferentialTest check the same archives against 7-Zip and bsdtar.
  */

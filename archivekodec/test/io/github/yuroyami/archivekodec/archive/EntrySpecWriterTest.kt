@@ -20,7 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
-/** The entry model on write (design/stage-6-symmetry.md, D2): EntrySpec, pax TAR and ar with symbol indexes. */
+/** The entry model on write: EntrySpec, pax TAR and ar with symbol indexes. */
 class EntrySpecWriterTest {
     private val text = "The pax writer keeps what ustar cannot hold.\n".repeat(40).encodeToByteArray()
     private val longName = "deep/" + "d".repeat(120) + "/" + "f".repeat(120) + ".txt"

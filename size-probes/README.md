@@ -1,7 +1,7 @@
 # Size probes
 
 What a consumer pays in binary size for using ArchiveKodec, measured on five small programs
-over the public API (design/stage-1-measurement.md, M4, and design/stage-3-module-split.md, D6):
+over the public API:
 
 | Probe | Uses |
 |---|---|
@@ -65,7 +65,7 @@ boundary a consumer can see.
 | basic-zip | 84,136 | 52,976 | 172,296 | 804,200 |
 | full | 552,452 | 283,950 | 732,102 | 2,547,952 |
 
-Recorded again at the close of Stage 6 (design/stage-6-symmetry.md, step 14) for JS, wasmJs and
+Recorded again at the close of Stage 6 for JS, wasmJs and
 linuxX64; the JVM row is still the one before it, since R8 needs the Android SDK's `android.jar`,
 which the size-probe job installs. zip and basic-zip grow by 3 KB in JS gzip, 9.8 KB in wasm and
 28 KB native for Stage 7's split and byte-split ZIP reading (`ConcatenatedSource`,

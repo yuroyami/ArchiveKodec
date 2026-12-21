@@ -18,8 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Known algorithmic attacks cost at most [FACTOR] times an ordinary input of the same size
- * (design/stage-8-hardening.md, D2). Each cost is the best of three runs after a warm-up, in
+ * Known algorithmic attacks cost at most [FACTOR] times an ordinary input of the same size.
+ * Each cost is the best of three runs after a warm-up, in
  * CPU time of the test thread, so the bound is relative to the runner, not wall-clock.
  */
 class TimeBoundTest {

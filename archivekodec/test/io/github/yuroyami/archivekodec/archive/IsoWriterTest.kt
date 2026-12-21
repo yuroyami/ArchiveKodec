@@ -17,7 +17,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The ISO 9660 writer (design/stage-6-symmetry.md, step 9), read back by [IsoReader]: Rock
+ * The ISO 9660 writer, read back by [IsoReader]: Rock
  * Ridge, Joliet and plain trees, the three levels' names, zisofs, El Torito and strict writing.
  * xorriso, bsdtar, 7-Zip and isoinfo read the same images in IsoWriterInteropTest and the
  * differential lane.

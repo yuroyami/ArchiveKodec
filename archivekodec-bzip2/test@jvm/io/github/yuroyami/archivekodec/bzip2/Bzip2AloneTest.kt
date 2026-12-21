@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * archivekodec-bzip2 works with only the modules it depends on beside it (design/stage-3-module-split.md,
- * D6). These tests run on that module's own classpath, so a class of another module is not there.
+ * archivekodec-bzip2 works with only the modules it depends on beside it.
+ * These tests run on that module's own classpath, so a class of another module is not there.
  */
 class Bzip2AloneTest {
     private val loader = javaClass.classLoader

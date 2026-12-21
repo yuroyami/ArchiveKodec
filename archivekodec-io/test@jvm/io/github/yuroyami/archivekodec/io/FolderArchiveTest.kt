@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 import kotlinx.io.files.Path
 
-/** `archive(folder, ...)`, the mirror of `extract`, and ZipEditor over files (design/stage-6-symmetry.md, step 12). */
+/** `archive(folder, ...)`, the mirror of `extract`, and ZipEditor over files. */
 class FolderArchiveTest {
     private val noise = Random(5).nextBytes(200_000)
     private val text = "folder to archive\n".repeat(100).encodeToByteArray()

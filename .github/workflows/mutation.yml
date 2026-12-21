@@ -1,7 +1,7 @@
 name: Mutation
 
-# PIT mutation testing of the codec modules and the limit checks, every week, as a report
-# (design/stage-8-hardening.md, D4). Each target's summary is an artifact; the report job
+# PIT mutation testing of the codec modules and the limit checks, every week, as a report.
+# Each target's summary is an artifact; the report job
 # renders docs/mutation.md from them, to copy into the repository by hand. A target with a
 # gate in scripts/mutation-gates.json fails its job when its score falls under it.
 on:

@@ -18,7 +18,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * The HFS+ writer (design/stage-6-symmetry.md, step 13e and D9) read back by [HfsReader]:
+ * The HFS+ writer read back by [HfsReader]:
  * folders, files, resource forks, symbolic and hard links, devices, modes, owners, the four dates
  * and extended attributes, on HFS+ and HFSX with several block sizes; names decomposed and
  * ordered; determinism and what it refuses. HfsWriterInteropTest has `fsck.hfsplus` check the

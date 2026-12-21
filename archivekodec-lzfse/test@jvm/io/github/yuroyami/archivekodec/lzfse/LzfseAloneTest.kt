@@ -12,8 +12,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * archivekodec-lzfse works with only archivekodec-base beside it (design/stage-3-module-split.md,
- * D6). These tests run on that module's own classpath, so a class of another module is not there.
+ * archivekodec-lzfse works with only archivekodec-base beside it.
+ * These tests run on that module's own classpath, so a class of another module is not there.
  */
 class LzfseAloneTest {
     private val loader = javaClass.classLoader

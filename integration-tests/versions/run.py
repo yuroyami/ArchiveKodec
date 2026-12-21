@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that the published modules hold together at one version (design/stage-3-module-split.md, D5).
+"""Check that the published modules hold together at one version.
 
 Run it after `./kotlin publish mavenLocal` of every published module (`scripts/modules.py
 --published`), with the signing variables set as for that command. It

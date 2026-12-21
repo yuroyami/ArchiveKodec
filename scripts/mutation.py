@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mutation testing of the codec modules with PIT, on the JVM (design/stage-8-hardening.md, D4).
+"""Mutation testing of the codec modules with PIT, on the JVM.
 
 Compiles the core and its JVM tests, downloads a pinned PIT and checks its SHA-256, and runs
 PIT's command line over one module's classes with the umbrella's tests. Each run writes
@@ -206,7 +206,7 @@ def report():
         "removed call, a return value) and runs the tests that reach it. A mutant the tests catch is",
         "killed; one they miss survived. The score is the share killed; test strength leaves out",
         "mutants no test reaches. `scripts/mutation.py` runs it on the JVM, weekly in CI",
-        "(`.github/workflows/mutation.yml`); see design/stage-8-hardening.md, D4.", "",
+        "(`.github/workflows/mutation.yml`).", "",
         f"Recorded at commit `{commit}` with PIT 1.30.2.", "",
         "| Target | Mutants | Killed | Score | Test strength | Gate |",
         "|---|---:|---:|---:|---:|---:|",

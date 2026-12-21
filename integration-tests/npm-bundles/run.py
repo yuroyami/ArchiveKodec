@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bundle the npm subpaths with esbuild and Rollup and check what each bundle holds.
 
-design/stage-9-release.md, D3: importing `archivekodec/zlib` alone bundles no ZIP or zstd code,
+Importing `archivekodec/zlib` alone bundles no ZIP or zstd code,
 and importing two subpaths bundles the Kotlin runtime once. Each check runs with both bundlers,
 and every bundle is also run in Node, so a missing import fails here rather than in an app.
 

@@ -7,7 +7,7 @@ import kotlin.test.fail
 
 /**
  * Checks the packages of the core and of the modules split from it against modules.toml, the module
- * manifest (design/stage-3-module-split.md, D1). Every package belongs to one future module; this fails when a package holds files of two
+ * manifest. Every package belongs to one future module; this fails when a package holds files of two
  * modules, when a file sits in the wrong artifact, or when a file names a declaration of a module its own module may not use. The check
  * reads imports and qualified names, which is how every cross-package reference is written here.
  */

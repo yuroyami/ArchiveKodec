@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the CycloneDX SBOM of a release (design/stage-8-hardening.md D6).
+"""Write the CycloneDX SBOM of a release.
 
     python3 scripts/sbom.py [--output build/sbom/archivekodec-<version>.cdx.json]
 
