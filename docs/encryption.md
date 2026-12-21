@@ -130,7 +130,7 @@ so an archive that one writes, the other reads.
 
 ```kotlin
 dependencies {
-    implementation("io.github.yuroyami:archivekodec-crypto:0.2.0")
+    implementation("io.github.yuroyami:archivekodec-crypto:1.0.0-beta01")
 }
 ```
 

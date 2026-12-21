@@ -22,11 +22,11 @@ native binary. The core artifact depends on `kotlin-stdlib` and nothing else.
 
 | Artifact | Coordinates | What it adds |
 | --- | --- | --- |
-| Core | `io.github.yuroyami:archivekodec:0.2.0` | Codecs, archive readers and writers, checksums, the sniffer and the limits |
-| Files | `io.github.yuroyami:archivekodec-io:0.2.0` | A file source, `extract` and kotlinx-io adapters |
-| Crypto | `io.github.yuroyami:archivekodec-crypto:0.2.0` | Optional: the platform's AES, faster for large encrypted archives |
+| Core | `io.github.yuroyami:archivekodec:1.0.0-beta01` | Codecs, archive readers and writers, checksums, the sniffer and the limits |
+| Files | `io.github.yuroyami:archivekodec-io:1.0.0-beta01` | A file source, `extract` and kotlinx-io adapters |
+| Crypto | `io.github.yuroyami:archivekodec-crypto:1.0.0-beta01` | Optional: the platform's AES, faster for large encrypted archives |
 
-After 0.2.0 the core is built from smaller artifacts, which it depends on and exports:
+From 1.0.0-beta01 the core is built from smaller artifacts, which it depends on and exports:
 `archivekodec-base`, `archivekodec-flate` (DEFLATE, gzip, zlib), `archivekodec-archive-api`,
 `archivekodec-unix` (TAR, ar, cpio), `archivekodec-document` (LZW, PackBits, PalmDoc,
 HUFF/CDIC), `archivekodec-brotli` (the decoder and qualities 0 and 1),
@@ -37,18 +37,18 @@ HUFF/CDIC), `archivekodec-brotli` (the decoder and qualities 0 and 1),
 `archivekodec-lzfse` (LZFSE and LZVN), `archivekodec-xar`, `archivekodec-lha`,
 `archivekodec-rpm` and `archivekodec-dmg` (DMG and HFS+). The
 core keeps the facade. Depending on the core still brings everything. An app that
-needs only gzip, say, can depend on `archivekodec-flate` alone once these are published.
+needs only gzip, say, can depend on `archivekodec-flate` alone.
 
 ```kotlin
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec:0.2.0")
-            implementation("io.github.yuroyami:archivekodec-io:0.2.0")
+            implementation("io.github.yuroyami:archivekodec:1.0.0-beta01")
+            implementation("io.github.yuroyami:archivekodec-io:1.0.0-beta01")
         }
         // Optional: the platform's AES. archivekodec-crypto has no JS or Wasm build.
         jvmMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec-crypto:0.2.0")
+            implementation("io.github.yuroyami:archivekodec-crypto:1.0.0-beta01")
         }
     }
 }
@@ -59,8 +59,8 @@ coordinates in its `module.yaml`:
 
 ```yaml
 dependencies:
-  - io.github.yuroyami:archivekodec:0.2.0
-  - io.github.yuroyami:archivekodec-io:0.2.0
+  - io.github.yuroyami:archivekodec:1.0.0-beta01
+  - io.github.yuroyami:archivekodec-io:1.0.0-beta01
 ```
 
 A JVM or Android project that is not multiplatform uses the same coordinates, and Gradle picks
@@ -71,14 +71,14 @@ the platform artifact (`archivekodec-io-jvm` for the files module):
 <dependency>
   <groupId>io.github.yuroyami</groupId>
   <artifactId>archivekodec-jvm</artifactId>
-  <version>0.2.0</version>
+  <version>1.0.0-beta01</version>
 </dependency>
 ```
 
 ### Keeping the modules at one version
 
 Every module is released together, under one version, and each asks for its siblings at that
-version. From the release after 0.2.0, `io.github.yuroyami:archivekodec-bom` pins all of
+version. From 1.0.0-beta01, `io.github.yuroyami:archivekodec-bom` pins all of
 them, platform artifacts included. Gradle resolves a mix upward on its own: a build that asks for
 an older `archivekodec-zstd` beside a newer `archivekodec` gets the newer `archivekodec-zstd`.
 A version catalog keeps the version in one place:
@@ -86,7 +86,7 @@ A version catalog keeps the version in one place:
 ```toml
 # gradle/libs.versions.toml
 [versions]
-archivekodec = "0.2.1"
+archivekodec = "1.0.0-beta01"
 
 [libraries]
 archivekodec-bom = { module = "io.github.yuroyami:archivekodec-bom", version.ref = "archivekodec" }
@@ -112,7 +112,7 @@ add the enforcer's `requireUpperBoundDeps` rule to fail a build that mixes them:
     <dependency>
       <groupId>io.github.yuroyami</groupId>
       <artifactId>archivekodec-bom</artifactId>
-      <version>0.2.1</version>
+      <version>1.0.0-beta01</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>

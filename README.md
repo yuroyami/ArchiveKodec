@@ -23,13 +23,13 @@ binary, and the core artifact depends on `kotlin-stdlib` and nothing else.
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec:0.2.0")
+            implementation("io.github.yuroyami:archivekodec:1.0.0-beta01")
             // Optional: a file source, extract and kotlinx-io adapters.
-            implementation("io.github.yuroyami:archivekodec-io:0.2.0")
+            implementation("io.github.yuroyami:archivekodec-io:1.0.0-beta01")
         }
         // Optional: the platform's AES, faster for large encrypted archives. Not on JS or Wasm.
         jvmMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec-crypto:0.2.0")
+            implementation("io.github.yuroyami:archivekodec-crypto:1.0.0-beta01")
         }
     }
 }

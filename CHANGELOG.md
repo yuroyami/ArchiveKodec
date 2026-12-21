@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.1 - unreleased
+## 1.0.0-beta01 - 2026-12-21
 
 - `extractTo` on Windows opens the destination by its extended-length path (`\\?\C:\...`), so files whose full path passes Windows' 260-character limit are written instead of failing with error 3.
 - The `.Z` encoder's table starts at 1 Ki slots and doubles while half full, instead of allocating 1 MiB for every input, which made short inputs 30 to 45 times slower. ar listings check the entry ceiling before they decode a GNU long name again.

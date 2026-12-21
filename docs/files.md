@@ -7,7 +7,7 @@ project.
 
 ```kotlin
 dependencies {
-    implementation("io.github.yuroyami:archivekodec-io:0.2.0")
+    implementation("io.github.yuroyami:archivekodec-io:1.0.0-beta01")
 }
 ```
 
