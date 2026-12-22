@@ -264,7 +264,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | --- | --- | --- |
 | Decode LZFSE streams: raw, LZVN and LZFSE blocks, concatenated streams, whole or streamed | Accepted | `LzfseInteropTest.whatTheToolWritesDecodesAndTheEncoderWritesTheSame`, `LzfseTest.aStreamedDecodeWritesWhatAWholeOneReturns`, `LzfseTest.rawLzvnAndLzfseBlocksDecode` |
 | Decode raw LZVN streams | Accepted | `LzfseTest.rawLzvnDecodes` |
-| Encode LZFSE streams byte for byte as lzfse -encode, and raw LZVN streams | Accepted | `LzfseInteropTest.whatTheToolWritesDecodesAndTheEncoderWritesTheSame`, `LzfseTest.outputIsDeterministic`, `LzfseTest.theEncoderWritesWhatTheToolWrote`, and 1 more |
+| Encode LZFSE streams byte for byte as lzfse -encode, and raw LZVN streams | Accepted | `LzfseInteropTest.whatTheToolWritesDecodesAndTheEncoderWritesTheSame`, `LzfseTest.sessionsWriteWhatTheArrayCallWrites`, `LzfseTest.theEncoderWritesWhatTheToolWrote`, and 1 more |
 
 ## zip
 
