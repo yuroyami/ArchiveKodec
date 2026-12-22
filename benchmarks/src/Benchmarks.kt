@@ -39,7 +39,7 @@ internal expect fun runtime(): String
 internal expect fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case>
 /** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora`, `crypto`, `speed` or `streams`. */
 internal fun suite(): String = environment("BENCHMARK_SUITE") ?: "codecs"
-/** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; empty runs all. */
+/** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; the streams suite takes operations alone. Empty runs all. */
 internal fun only(): String = environment("BENCHMARK_ONLY") ?: ""
 /** A file from benchmarks/reference, or null when it does not exist. */
 internal fun readReference(name: String): ByteArray? =

@@ -100,26 +100,28 @@ processor's instructions. Pass `KotlinCryptoProvider` if that matters more than 
 
 ### Speed
 
-The built-in AES runs in software, so it is much slower than AES that uses the processor's
-AES instructions. One smoke run of `python3 benchmarks/run.py --suite crypto` on an Apple M2
-MacBook Air, with OpenJDK 21.0.13 and Node 26.11.0, gave these numbers:
+On the JVM and Android, the built-in provider uses the platform's `javax.crypto`. Everywhere else its
+AES runs in software, which is much slower than the processor's AES instructions. One smoke run of
+`python3 benchmarks/run.py --suite crypto` on a shared Linux x86_64 cloud worker, an Intel Xeon at
+2.30 GHz with OpenJDK 21 and Node 26.15.1, gave these numbers. "Pure Kotlin" is the same provider on
+the JVM without `javax.crypto`:
 
-| Operation | JVM | Node |
-| --- | ---: | ---: |
-| AES-128 encryption | 54.1 MB/s | 47.3 MB/s |
-| AES-256 encryption | 39.7 MB/s | 35.1 MB/s |
-| AES-256 CBC decryption, as 7z uses it | 29.3 MB/s | 29.2 MB/s |
-| HMAC-SHA1 | 209.6 MB/s | 175.3 MB/s |
-| Write one stored 64 KiB WinZip AES-256 entry | 14.6 MB/s | 11.0 MB/s |
-| Read one stored 64 KiB WinZip AES-256 entry | 14.5 MB/s | 11.0 MB/s |
-| PBKDF2 for one WinZip AES-256 entry | 2.35 ms | 3.69 ms |
-| Open a 7z AES archive with 2^19 key rounds | 58.6 ms | 94.3 ms |
+| Operation | JVM | Pure Kotlin on the JVM | Node |
+| --- | ---: | ---: | ---: |
+| AES-128 encryption | 1,156.3 MB/s | 67.9 MB/s | 34.0 MB/s |
+| AES-256 encryption | 1,790.4 MB/s | 62.3 MB/s | 25.1 MB/s |
+| AES-256 CBC decryption, as 7z uses it | 472.2 MB/s | 51.6 MB/s | 19.0 MB/s |
+| HMAC-SHA1 | 1,690.8 MB/s | 377.4 MB/s | 147.5 MB/s |
+| HMAC-SHA256 | 1,505.6 MB/s | 230.7 MB/s | 66.0 MB/s |
+| Write one stored 64 KiB WinZip AES-256 entry | 50.0 MB/s | | 8.7 MB/s |
+| Read one stored 64 KiB WinZip AES-256 entry | 45.8 MB/s | | 5.8 MB/s |
+| PBKDF2 for one WinZip AES-256 entry | 1.16 ms | 2.13 ms | 5.41 ms |
+| PBKDF2 for one RAR 5 archive, 32,800 rounds | 6.76 ms | 23.80 ms | 123.39 ms |
+| Open a 7z AES archive with 2^19 key rounds | 7.07 ms | | 165.89 ms |
 
-On the same machine, the JDK's AES-256 ran at 1,305.5 MB/s and its HMAC-SHA1 at
-1,190.3 MB/s, because the JDK uses the processor's AES and SHA instructions. Each WinZip AES
-entry has its own salt, so each entry costs one PBKDF2 run, and that run takes most of the
-time for small entries. Other work ran on the machine during the run, so treat the numbers as a
-rough guide. [Benchmarks](benchmarks.md#encryption) describes the suite.
+Each WinZip AES entry has its own salt, so each entry costs one PBKDF2 run, and that run takes most of
+the time for small entries. The machine is shared, so treat the numbers as a rough guide.
+[Benchmarks](benchmarks.md#encryption) describes the suite.
 
 Every call blocks the calling thread until it ends. In a browser, read large encrypted
 archives in a web worker, so that the page stays responsive.

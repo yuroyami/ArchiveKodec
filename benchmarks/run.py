@@ -66,7 +66,7 @@ CRYPTO_PER_CALL = {"pbkdf2.sha1.1000", "kotlin.pbkdf2.sha1.1000", "pbkdf2.sha256
 
 
 def key(row):
-    return row["platform"], row["operation"], row["corpus"], row["bytes"]
+    return row["platform"], row["operation"], row.get("corpus"), row["bytes"]
 
 
 def operations(codecs, rows, target):
@@ -398,6 +398,14 @@ def stream_costs(report):
     return costs
 
 
+def slow_streams(report, limits):
+    """The stream operations over their limit, as keys."""
+    costs = stream_costs(report)
+    return [key(row) for row in report["results"]
+            if costs[row["platform"]][row["operation"]]
+            > limits["costs"].get(row["platform"], {}).get(row["operation"], math.inf) * limits["max_slowdown"]]
+
+
 def check_streams(report, limits):
     """Fail on an operation far slower than recorded, or a session whose output is larger than the array call's."""
     messages = []
@@ -509,8 +517,9 @@ def merge_rerun(report, rerun_results, rerun_calibration):
     return merged
 
 
-def rerun_slow(kotlin, environment, slow, report, baseline):
-    only = ",".join(f"{operation}|{corpus}|{size}" for _, operation, corpus, size in slow)
+def rerun_slow(kotlin, environment, slow, report):
+    # The rows of the streams suite have no corpus, and their operation alone names them.
+    only = ",".join(operation if corpus is None else f"{operation}|{corpus}|{size}" for _, operation, corpus, size in slow)
     targets = [target for target in PLATFORMS if any(identity[0] == target for identity in slow)]
     results, _, calibrations = run_harness(kotlin, dict(environment, BENCHMARK_ONLY=only), targets)
     wanted = set(slow)
@@ -594,7 +603,14 @@ def main():
         print(f"Saved {len(results)} measurements to {args.output}")
         print_streams(report)
         if args.check:
-            check_streams(report, json.loads(STREAM_LIMITS.read_text()))
+            limits = json.loads(STREAM_LIMITS.read_text())
+            slow = slow_streams(report, limits)
+            if slow:
+                # As for the codecs suite: a second run tells a stall from a slowdown.
+                print(f"Re-running {len(slow)} operations over the limit: {slow}")
+                report = rerun_slow(kotlin, environment, slow, report)
+                args.output.write_text(json.dumps(report, indent=2) + "\n")
+            check_streams(report, limits)
             print("Stream limits passed")
         if args.record_baseline:
             # A run of some platforms replaces those and keeps the others.
@@ -624,7 +640,7 @@ def main():
             # Shared runners stall now and then. Time the failing operations once more, with fresh
             # calibration, and keep the faster of the two runs for each.
             print(f"Re-running {len(slow)} operations over the limit: {slow}")
-            rerun = rerun_slow(kotlin, environment, slow, report, baseline)
+            rerun = rerun_slow(kotlin, environment, slow, report)
             args.output.write_text(json.dumps(rerun, indent=2) + "\n")
             report = rerun
         means = compare(report, baseline)

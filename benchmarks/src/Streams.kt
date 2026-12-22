@@ -20,6 +20,8 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 
@@ -45,7 +47,9 @@ internal fun runStreamBenchmarks(platform: String, profile: String) {
     calibrate(platform, "first", warmupNs, sampleNs, samples)
 
     // [invoke] returns the size of its output, which the report keeps: a session must not grow it.
+    val only = only().split(',').filter { it.isNotEmpty() }.toSet()
     fun report(operation: String, size: Int, invoke: () -> Long) {
+        if (only.isNotEmpty() && operation !in only) return
         val output = invoke()
         val timing = time(Case(operation) { invoke() }, warmupNs, sampleNs, samples, 3)
         println("BENCHMARK_RESULT {\"suite\":\"streams\",\"platform\":${quote(platform)},\"operation\":${quote(operation)}," +
@@ -58,13 +62,21 @@ internal fun runStreamBenchmarks(platform: String, profile: String) {
     for (id in codecIds()) {
         val encoder = checkNotNull(Codecs.REGISTRY.encoder(id)) { "$id has no encoder" }
         val decoder = checkNotNull(Codecs.REGISTRY.decoder(id)) { "$id has no decoder" }
-        val encoded = encoder.compress(input)
+        // Without options, a session of these codecs uses a lower level than the array call, to save memory.
+        // Both rows get the session's level, so their sizes and times compare.
+        val options: CodecOptions? = when (id) {
+            CodecId.BROTLI -> LevelOptions(1)
+            CodecId.LZMA, CodecId.LZMA2, CodecId.XZ, CodecId.LZIP -> LevelOptions(3)
+            else -> null
+        }
+        fun compress(): ByteArray = if (options == null) encoder.compress(input) else encoder.compress(input, options)
+        val encoded by lazy { compress() }
         report("${id.name}.decode.array", size) { decoder.decompress(encoded, LIMITS).size.toLong() }
         report("${id.name}.decode.stream", size) { decoder.decompress(ByteSource.of(encoded), Counter(), LIMITS) }
-        report("${id.name}.encode.array", size) { encoder.compress(input).size.toLong() }
+        report("${id.name}.encode.array", size) { compress().size.toLong() }
         report("${id.name}.encode.session", size) {
             val out = Counter()
-            val session = encoder.encoder(out)
+            val session = if (options == null) encoder.encoder(out) else encoder.encoder(out, options)
             for (at in 0 until size step 65536) session.write(input, at, minOf(65536, size - at))
             session.finish()
             out.size

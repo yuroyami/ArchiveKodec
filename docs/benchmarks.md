@@ -40,8 +40,10 @@ hold the entry points.
 - ZIP and TAR archives of 10,000 files of 100 bytes, or 100,000 with `--profile full`.
 
 `--check` compares each operation with `benchmarks/stream-limits.json`. That file holds times divided by
-the calibration loop, so they compare across machines, and the limit is 3 times. The check also fails when
-an encoder session writes over 2 percent more than the array call. `--record-baseline` replaces the
+the calibration loop, so they compare across machines, and the limit is 3 times. An operation over
+it is timed once more before the check fails. The check also fails when an encoder session writes over
+2 percent more than the array call at the same level. brotli runs at quality 1 and the LZMA family at
+level 3 here, the levels of a session without options. `--record-baseline` replaces the
 costs of the platforms that ran. Kotlin/Native has no recorded costs.
 
 ## Workloads and timing

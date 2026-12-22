@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from run import (CONSUMER_OPERATIONS, SMALL_ENTRY_OPERATIONS, validate_corpora)
-from run import STREAM_OPERATIONS, check_streams, stream_costs
+from run import STREAM_OPERATIONS, check_streams, slow_streams, stream_costs
 from run import REFERENCE, CHECKSUMS, check_references, JDK_OPERATIONS, REQUIRED_CODECS, compare, merge_rerun, validate
 
 NO_OUTPUT = CHECKSUMS | {"jdk.crc32", "jdk.crc32c", "jdk.adler32"}
@@ -258,6 +258,20 @@ class StreamsSuiteTest(unittest.TestCase):
         slow_down_stream["cpu_ns_per_call"] = [4000.0]
         with self.assertRaisesRegex(ValueError, "rar.read: 4.00x"):
             check_streams(report, self.limits())
+
+    def test_a_second_run_clears_a_stall_and_keeps_a_slowdown(self):
+        report = self.report()
+        for row in report["results"]:
+            if row["operation"] in ("rar.read", "lha.lh5.read"):
+                row["cpu_ns_per_call"] = [4000.0]
+            row["mb_per_second"] = 1.0
+        slow = slow_streams(report, self.limits())
+        self.assertEqual({"rar.read", "lha.lh5.read"}, {operation for _, operation, _, _ in slow})
+        again = [dict(row, cpu_ns_per_call=[1000.0 if row["operation"] == "rar.read" else 4000.0])
+                 for row in report["results"] if row["operation"] in ("rar.read", "lha.lh5.read")]
+        merged = merge_rerun(report, again, report["calibration"])
+        with self.assertRaisesRegex(ValueError, "^Stream benchmark regression:\njvm/lha.lh5.read: 4.00x[^\n]*$"):
+            check_streams(merged, self.limits())
 
     def test_fails_a_session_that_writes_more_than_the_array_call(self):
         report = self.report()
