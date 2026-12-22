@@ -13,14 +13,20 @@ import dev.whyoleg.cryptography.algorithms.AES
 import dev.whyoleg.cryptography.algorithms.HMAC
 import dev.whyoleg.cryptography.algorithms.PBKDF2
 import dev.whyoleg.cryptography.algorithms.SHA1
+import dev.whyoleg.cryptography.algorithms.SHA256
+import dev.whyoleg.cryptography.operations.HashFunction
+import dev.whyoleg.cryptography.operations.SignFunction
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.crypto.AesKey
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
-import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
+import io.github.yuroyami.archivekodec.crypto.Hasher
 
 /**
  * A [CryptoProvider] backed by cryptography-kotlin, so AES runs in the platform's
  * implementation: hardware-accelerated and constant-time where the platform offers it.
- * The core's built-in [BuiltInCryptoProvider] gives the same bytes on every platform. Use
- * this provider when encrypted archives are large and AES speed matters.
+ * The core's `BuiltInCryptoProvider` gives the same bytes and already uses the platform's AES on
+ * the JVM and Android. Use this provider for fast AES on native targets.
  *
  * [provider] defaults to cryptography-kotlin's default, which this artifact supplies: the
  * JDK on the JVM and Android, OpenSSL 3 on Linux, Windows and Android Native, and Apple's
@@ -31,7 +37,7 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  *     password = ArchivePasswordProvider.of(secret)
  *     crypto = CryptographyKotlinProvider()
  * }
- * ArchiveKodec.open(bytes, null, options).use { reader -> ... }
+ * ArchiveKodec.open(bytes, options).use { reader -> ... }
  * ```
  *
  * Instances hold no mutable state and may be shared between threads.
@@ -42,29 +48,90 @@ public class CryptographyKotlinProvider public constructor(
     /** Use cryptography-kotlin's default provider. */
     public constructor() : this(CryptographyProvider.Default)
 
-    override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray =
-        provider.get(PBKDF2).secretDerivation(SHA1, iterations, length.bytes, salt).deriveSecretToByteArrayBlocking(password)
+    override fun aes(key: ByteArray): AesKey {
+        require(key.size == 16 || key.size == 24 || key.size == 32) { "an AES key is 16, 24 or 32 bytes, not ${key.size}" }
+        return PlatformAes(provider, key.copyOf())
+    }
 
-    override fun hmacSha1(key: ByteArray, data: ByteArray): ByteArray =
-        provider.get(HMAC).keyDecoder(SHA1).decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, key)
-            .signatureGenerator().generateSignatureBlocking(data)
+    override fun hasher(hash: CryptoHash): Hasher = PlatformHasher(hash.size, provider.get(hash.id()).hasher().createHashFunction())
 
-    // WinZip AES counts blocks little-endian, which no standard CTR mode does, so the
-    // counter blocks are built by the caller and encrypted here one at a time in ECB.
-    override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray): ByteArray =
-        provider.get(AES.ECB).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)
-            .cipher(padding = false).encryptBlocking(blocks)
+    // Providers refuse an empty key. HMAC fills a short key with zeros, so one zero byte is the same key.
+    override fun hmac(hash: CryptoHash, key: ByteArray): Hasher = PlatformHmac(
+        hash.size,
+        provider.get(HMAC).keyDecoder(hash.id()).decodeFromByteArrayBlocking(HMAC.Key.Format.RAW, if (key.isEmpty()) ByteArray(1) else key)
+            .signatureGenerator().createSignFunction(),
+    )
 
-    override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
-        provider.get(AES.CBC).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)
-            .cipher(padding = false).decryptWithIvBlocking(iv, data)
-
-    override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray =
-        provider.get(AES.CBC).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key)
-            .cipher(padding = false).encryptWithIvBlocking(iv, data)
+    override fun pbkdf2(hash: CryptoHash, password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray =
+        provider.get(PBKDF2).secretDerivation(hash.id(), iterations, length.bytes, salt).deriveSecretToByteArrayBlocking(password)
 
     override fun randomBytes(count: Int): ByteArray = CryptographySystem.getDefaultRandom().nextBytes(count)
 
     /** Name the underlying provider. */
     override fun toString(): String = "CryptographyKotlinProvider(${provider.name})"
+}
+
+private fun CryptoHash.id() = when (this) {
+    CryptoHash.SHA1 -> SHA1
+    CryptoHash.SHA256 -> SHA256
+}
+
+/** Each mode's key and cipher are made on first use. */
+@OptIn(ArchiveKodecImplementationApi::class)
+private class PlatformAes(private val provider: CryptographyProvider, private val key: ByteArray) : AesKey {
+    // WinZip AES counts blocks little-endian, which no standard CTR mode does, so xorCounter
+    // builds the counter blocks and encrypts them here in ECB.
+    private val ecb by lazy(LazyThreadSafetyMode.NONE) {
+        provider.get(AES.ECB).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key).cipher(padding = false)
+    }
+    private val cbc by lazy(LazyThreadSafetyMode.NONE) {
+        provider.get(AES.CBC).keyDecoder().decodeFromByteArrayBlocking(AES.Key.Format.RAW, key).cipher(padding = false)
+    }
+
+    override fun encryptBlocks(data: ByteArray, offset: Int, length: Int) {
+        requireBlocks(null, length)
+        ecb.encryptBlocking(data.copyOfRange(offset, offset + length)).copyInto(data, offset)
+    }
+
+    override fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
+        requireBlocks(iv, length)
+        if (length == 0) return
+        val cipher = data.copyOfRange(offset, offset + length)
+        cbc.decryptWithIvBlocking(iv, cipher).copyInto(data, offset)
+        cipher.copyInto(iv, 0, length - 16, length)
+    }
+
+    override fun encryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
+        requireBlocks(iv, length)
+        if (length == 0) return
+        cbc.encryptWithIvBlocking(iv, data.copyOfRange(offset, offset + length)).copyInto(data, offset)
+        data.copyInto(iv, 0, offset + length - 16, offset + length)
+    }
+
+    override fun close() = key.fill(0)
+}
+
+private fun requireBlocks(iv: ByteArray?, length: Int) {
+    require(iv == null || iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv?.size}" }
+    require(length >= 0 && length % 16 == 0) { "AES input must be a multiple of 16 bytes, not $length" }
+}
+
+@OptIn(ArchiveKodecImplementationApi::class)
+private class PlatformHasher(override val size: Int, private val function: HashFunction) : Hasher {
+    override fun update(data: ByteArray, offset: Int, length: Int) = function.update(data, offset, offset + length)
+    override fun finishInto(out: ByteArray, offset: Int) {
+        function.hashIntoByteArray(out, offset)
+        function.reset()
+    }
+    override fun close() = function.close()
+}
+
+@OptIn(ArchiveKodecImplementationApi::class)
+private class PlatformHmac(override val size: Int, private val function: SignFunction) : Hasher {
+    override fun update(data: ByteArray, offset: Int, length: Int) = function.update(data, offset, offset + length)
+    override fun finishInto(out: ByteArray, offset: Int) {
+        function.signIntoByteArray(out, offset)
+        function.reset()
+    }
+    override fun close() = function.close()
 }

@@ -1,12 +1,14 @@
 package io.github.yuroyami.archivekodec.crypto.platform
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
-import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
@@ -45,21 +47,21 @@ class CryptographyKotlinProviderTest {
     fun writesAndReadsWinZipAes() {
         val text = "an encrypted archive, ".repeat(500).encodeToByteArray()
         val zip = ZipWriter.write(
-            listOf(ZipWriter.FileSpec("a.txt", text), ZipWriter.FileSpec("b.bin", byteArrayOf(1, 2, 3), ZipMethod.STORED)),
-            ZipEncryption("correct horse".toCharArray(), 256, crypto),
+            listOf(EntrySpec.file("a.txt", text), EntrySpec.file("b.bin", byteArrayOf(1, 2, 3)) { method = CodecId.STORE }),
+            ZipWriteOptions { encryption = ZipEncryption("correct horse".toCharArray(), 256, crypto) },
         )
         val options = ArchiveOpenOptions { password = ArchivePasswordProvider.of("correct horse"); this.crypto = this@CryptographyKotlinProviderTest.crypto }
-        ArchiveKodec.open(zip, null, options).use { reader ->
+        ArchiveKodec.open(zip, options).use { reader ->
             val entries = reader.entries()
             assertEquals(ArchiveEncryption.WINZIP_AES_256, entries[0].encryption)
             assertContentEquals(text, reader.read(entries[0]))
             assertContentEquals(byteArrayOf(1, 2, 3), reader.read(entries[1]))
         }
-        ArchiveKodec.open(zip, null, options.copy { password = ArchivePasswordProvider.of("wrong") }).use { reader ->
+        ArchiveKodec.open(zip, options.copy { password = ArchivePasswordProvider.of("wrong") }).use { reader ->
             assertFailsWith<ArchivePasswordException> { reader.read(reader.entries()[0]) }
         }
         val tampered = zip.copyOf().also { it[100] = (it[100].toInt() xor 1).toByte() }
-        ArchiveKodec.open(tampered, null, options).use { reader ->
+        ArchiveKodec.open(tampered, options).use { reader ->
             assertFailsWith<ArchiveAuthenticationException> { reader.read(reader.entries()[0]) }
         }
     }

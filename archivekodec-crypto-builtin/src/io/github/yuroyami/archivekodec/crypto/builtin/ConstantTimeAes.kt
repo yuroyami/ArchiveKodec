@@ -29,19 +29,21 @@
 
 package io.github.yuroyami.archivekodec.crypto.builtin
 
-import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.crypto.AesKey
 
 /**
  * AES (FIPS 197) in BearSSL's bitsliced form: no lookup tables and no branch on the key or the
  * data. Two blocks go through the rounds together, and the S-box is the circuit of Boyar and
  * Peralta.
  */
-@ArchiveKodecSpi public class ConstantTimeAes(key: ByteArray) {
+@OptIn(ArchiveKodecImplementationApi::class)
+internal class ConstantTimeAes(key: ByteArray) : AesKey {
     private val rounds: Int
     private val roundKeys: IntArray
 
     init {
-        require(key.size == 16 || key.size == 24 || key.size == 32) { "an AES key is 16, 24 or 32 bytes, not ${key.size}" }
+        checkAesKey(key)
         val nk = key.size / 4
         rounds = nk + 6
         val words = IntArray(4 * (rounds + 1))
@@ -72,37 +74,33 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     }
 
     /** Wipe the expanded key; the instance must not be used afterwards. */
-    public fun clear() {
+    override fun close() {
         roundKeys.fill(0)
     }
 
-    /** Encrypt [input], a multiple of 16 bytes, block by block (ECB). */
-    public fun encryptEcb(input: ByteArray): ByteArray {
-        require(input.size % 16 == 0) { "AES input must be a multiple of 16 bytes, not ${input.size}" }
-        val out = ByteArray(input.size)
+    override fun encryptBlocks(data: ByteArray, offset: Int, length: Int) {
+        checkBlocks(null, data, offset, length)
+        val end = offset + length
         val q = IntArray(8)
-        var offset = 0
-        while (offset < input.size) {
-            val pair = offset + 16 < input.size
-            load(q, input, offset, pair)
+        var at = offset
+        while (at < end) {
+            val pair = at + 16 < end
+            load(q, data, at, pair)
             ortho(q)
             encryptRounds(q)
             ortho(q)
-            store(q, out, offset, pair)
-            offset += 32
+            store(q, data, at, pair)
+            at += 32
         }
-        return out
     }
 
-    /**
-     * XOR [data] in place with the keystream of WinZip AES: the encrypted counter blocks [first],
-     * [first] + 1 and so on, each a little-endian number in a 16-byte block.
-     */
-    public fun xorCounterKeystream(data: ByteArray, first: Long) {
+    override fun xorCounter(data: ByteArray, offset: Int, length: Int, firstBlock: Long) {
+        require(offset >= 0 && length >= 0 && length <= data.size - offset) { "invalid range: offset $offset, length $length, size ${data.size}" }
+        val end = offset + length
         val q = IntArray(8)
-        var counter = first
-        var offset = 0
-        while (offset < data.size) {
+        var counter = firstBlock
+        var at = offset
+        while (at < end) {
             // Words 0 and 1 of each block hold the 64-bit little-endian counter; the others are zero.
             q.fill(0, 4, 8)
             q[0] = counter.toInt()
@@ -112,38 +110,36 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
             ortho(q)
             encryptRounds(q)
             ortho(q)
-            if (offset + 32 <= data.size) {
+            if (at + 32 <= end) {
                 for (j in 0 until 4) {
-                    xorLe(q[2 * j], data, offset + 4 * j)
-                    xorLe(q[2 * j + 1], data, offset + 16 + 4 * j)
+                    xorLe(q[2 * j], data, at + 4 * j)
+                    xorLe(q[2 * j + 1], data, at + 16 + 4 * j)
                 }
             } else {
-                for (i in offset until data.size) {
-                    val k = i - offset
+                for (i in at until end) {
+                    val k = i - at
                     val word = q[2 * ((k and 15) ushr 2) + (k ushr 4)]
                     data[i] = (data[i].toInt() xor (word ushr (8 * (k and 3)))).toByte()
                 }
             }
             counter += 2
-            offset += 32
+            at += 32
         }
     }
 
-    /** Decrypt [data], a multiple of 16 bytes, in CBC mode with no padding. */
-    public fun decryptCbc(iv: ByteArray, data: ByteArray): ByteArray {
-        require(iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv.size}" }
-        require(data.size % 16 == 0) { "AES-CBC input must be a multiple of 16 bytes, not ${data.size}" }
-        val out = ByteArray(data.size)
+    override fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
+        checkBlocks(iv, data, offset, length)
         val q = IntArray(8)
         // The ciphertext block before the current pair, starting with the IV.
         var p0 = readLe(iv, 0)
         var p1 = readLe(iv, 4)
         var p2 = readLe(iv, 8)
         var p3 = readLe(iv, 12)
-        var offset = 0
-        while (offset < data.size) {
-            val pair = offset + 16 < data.size
-            load(q, data, offset, pair)
+        var at = offset
+        val end = offset + length
+        while (at < end) {
+            val pair = at + 16 < end
+            load(q, data, at, pair)
             ortho(q)
             decryptRounds(q)
             ortho(q)
@@ -151,56 +147,59 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
             q[2] = q[2] xor p1
             q[4] = q[4] xor p2
             q[6] = q[6] xor p3
-            p0 = readLe(data, offset)
-            p1 = readLe(data, offset + 4)
-            p2 = readLe(data, offset + 8)
-            p3 = readLe(data, offset + 12)
+            p0 = readLe(data, at)
+            p1 = readLe(data, at + 4)
+            p2 = readLe(data, at + 8)
+            p3 = readLe(data, at + 12)
             if (pair) {
                 q[1] = q[1] xor p0
                 q[3] = q[3] xor p1
                 q[5] = q[5] xor p2
                 q[7] = q[7] xor p3
-                p0 = readLe(data, offset + 16)
-                p1 = readLe(data, offset + 20)
-                p2 = readLe(data, offset + 24)
-                p3 = readLe(data, offset + 28)
+                p0 = readLe(data, at + 16)
+                p1 = readLe(data, at + 20)
+                p2 = readLe(data, at + 24)
+                p3 = readLe(data, at + 28)
             }
-            store(q, out, offset, pair)
-            offset += 32
+            store(q, data, at, pair)
+            at += 32
         }
-        return out
+        writeLe(p0, iv, 0)
+        writeLe(p1, iv, 4)
+        writeLe(p2, iv, 8)
+        writeLe(p3, iv, 12)
+        q.fill(0)
     }
 
-    /**
-     * Encrypt [data], a multiple of 16 bytes, in CBC mode with no padding. Each block depends on
-     * the one before it, so blocks go through the rounds one at a time.
-     */
-    public fun encryptCbc(iv: ByteArray, data: ByteArray): ByteArray {
-        require(iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv.size}" }
-        require(data.size % 16 == 0) { "AES-CBC input must be a multiple of 16 bytes, not ${data.size}" }
-        val out = ByteArray(data.size)
+    // Each block depends on the one before it, so blocks go through the rounds one at a time.
+    override fun encryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
+        checkBlocks(iv, data, offset, length)
         val q = IntArray(8)
         // The previous ciphertext block, starting with the IV.
         var c0 = readLe(iv, 0)
         var c1 = readLe(iv, 4)
         var c2 = readLe(iv, 8)
         var c3 = readLe(iv, 12)
-        var offset = 0
-        while (offset < data.size) {
-            q[0] = readLe(data, offset) xor c0
-            q[2] = readLe(data, offset + 4) xor c1
-            q[4] = readLe(data, offset + 8) xor c2
-            q[6] = readLe(data, offset + 12) xor c3
+        var at = offset
+        val end = offset + length
+        while (at < end) {
+            q[0] = readLe(data, at) xor c0
+            q[2] = readLe(data, at + 4) xor c1
+            q[4] = readLe(data, at + 8) xor c2
+            q[6] = readLe(data, at + 12) xor c3
             q[1] = 0; q[3] = 0; q[5] = 0; q[7] = 0
             ortho(q)
             encryptRounds(q)
             ortho(q)
             c0 = q[0]; c1 = q[2]; c2 = q[4]; c3 = q[6]
-            store(q, out, offset, false)
-            offset += 16
+            store(q, data, at, false)
+            at += 16
         }
         q.fill(0)
-        return out
+        writeLe(c0, iv, 0)
+        writeLe(c1, iv, 4)
+        writeLe(c2, iv, 8)
+        writeLe(c3, iv, 12)
     }
 
     private fun encryptRounds(q: IntArray) {

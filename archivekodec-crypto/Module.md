@@ -6,7 +6,7 @@
 
 This module is optional. The core's built-in `BuiltInCryptoProvider` already reads and
 writes encrypted archives on every platform. This provider uses each platform's own AES,
-HMAC and PBKDF2, which is faster where the processor has AES instructions:
+HMAC and PBKDF2. That is faster on native targets, where the built-in provider is Kotlin code:
 
 - the JDK on the JVM and Android
 - a bundled OpenSSL 3 on Linux, Windows and Android Native

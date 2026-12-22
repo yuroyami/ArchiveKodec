@@ -28,9 +28,12 @@ apply:
   - ../library.module-template.yaml
 
 dependencies:
-  - //archivekodec: exported
+  - //archivekodec-base: exported
   - $libs.cryptography.core: exported
   - $libs.cryptography.provider.optimal
+
+test-dependencies:
+  - //archivekodec
 
 settings:
   kotlin:

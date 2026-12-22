@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.cryptobuiltin
 
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,7 +47,7 @@ class CryptoBuiltinAloneTest {
     @Test
     fun hmacAndPbkdf2MatchPublishedVectors() {
         // RFC 6070, test vector 2: "password", "salt", 2 iterations.
-        val key = BuiltInCryptoProvider.pbkdf2HmacSha1("password".encodeToByteArray(), "salt".encodeToByteArray(), 2, 20)
+        val key = BuiltInCryptoProvider.pbkdf2(CryptoHash.SHA1, "password".encodeToByteArray(), "salt".encodeToByteArray(), 2, 20)
         assertEquals("ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957", key.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') })
         assertEquals(16, BuiltInCryptoProvider.randomBytes(16).size)
     }
