@@ -32,7 +32,8 @@ JVM_DELEGATED = {"crc32": "jdk.crc32", "adler32": "jdk.adler32", "crc32c": "jdk.
 # Codecs the umbrella registry must keep. The harness reports the ones it found in its metadata;
 # a codec dropped from the registry fails here instead of disappearing from the report.
 REQUIRED_CODECS = {"deflate", "deflate64", "bzip2", "lzma", "lzma2", "xz", "lzip", "zstd", "brotli", "ppmd",
-                   "gzip", "zlib", "lz4", "snappy", "snappy-framed", "lzw", "packbits", "palmdoc", "compress", "lzop"}
+                   "gzip", "zlib", "lz4", "snappy", "snappy-framed", "lzw", "packbits", "palmdoc", "compress", "lzop",
+                   "lzfse", "lzvn"}
 # The streams suite: archive reads and writes beside the four rows of every codec.
 STREAM_LIMITS = ROOT / "benchmarks/stream-limits.json"
 RAR_FILE = ROOT / "archivekodec/testResources@jvm/rar4/ppmd_lzss_conversion.rar"
