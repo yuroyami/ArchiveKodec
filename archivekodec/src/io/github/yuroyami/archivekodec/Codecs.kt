@@ -23,6 +23,7 @@ import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codec
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate64Codec
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateCodec
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4Codec
+import io.github.yuroyami.archivekodec.codec.lzfse.LzfseCodecs
 import io.github.yuroyami.archivekodec.codec.lzma.LzipCodec
 import io.github.yuroyami.archivekodec.codec.lzma.Lzma2Codec
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodec
@@ -36,7 +37,7 @@ import io.github.yuroyami.archivekodec.codec.cabwim.XpressHuffmanCodec
 import io.github.yuroyami.archivekodec.codec.lzx.LzxOptions
 import io.github.yuroyami.archivekodec.codec.lzw.CompressCodec
 import io.github.yuroyami.archivekodec.codec.lzw.LzwCodec
-import io.github.yuroyami.archivekodec.codec.packbits.PackbitsCodec
+import io.github.yuroyami.archivekodec.codec.packbits.PackBitsCodec
 import io.github.yuroyami.archivekodec.codec.palmdoc.PalmdocCodec
 import io.github.yuroyami.archivekodec.codec.ppmd.PpmdCodec
 import io.github.yuroyami.archivekodec.codec.snappy.SnappyCodec
@@ -140,7 +141,7 @@ public object Codecs {
 
     /**
      * LZX as a cabinet folder holds it: an E8 header, then 32 KiB frames of verbatim, aligned and
-     * uncompressed blocks. Decoding takes a 2 MiB window; `CabWimCodecs.lzxDecoder` takes others.
+     * uncompressed blocks. Decoding takes a 2 MiB window; `CabWimCodecs.decoder` takes others.
      * Encoding takes [LzxOptions] or LevelOptions: wimlib's levels 1 to 100 (50 by default), the
      * window and E8 translation.
      */
@@ -221,7 +222,15 @@ public object Codecs {
      * decodes it, with an expected size.
      */
     @JvmStatic
-    public val PACKBITS: Codec get() = PackbitsCodec
+    public val PACKBITS: Codec get() = PackBitsCodec
+
+    /** LZFSE streams, Apple's own format, as `lzfse -encode` writes them. */
+    @JvmStatic
+    public val LZFSE: Codec get() = LzfseCodecs.LZFSE
+
+    /** Raw LZVN streams, as in Apple's compressed files. */
+    @JvmStatic
+    public val LZVN: Codec get() = LzfseCodecs.LZVN
 
     /** PalmDOC compression of one PalmDOC or MOBI text record. */
     @JvmStatic
@@ -232,7 +241,7 @@ public object Codecs {
     public fun byId(id: CodecId): Codec? = REGISTRY.byId(id)
 
     /**
-     * Look up a [CodecId.displayName], ignoring case. Unknown or unavailable names
+     * Look up a [CodecId.name], ignoring case. Unknown or unavailable names
      * return null. Names are codec identifiers, not HTTP Content-Encoding aliases;
      * `deflate` selects raw DEFLATE and `snappy` selects raw Snappy blocks.
      */
@@ -259,8 +268,8 @@ public object Codecs {
     public val REGISTRY: CodecRegistry = listOf<(CodecRegistry) -> CodecRegistry>(
         FlateCodecs::register, Bzip2Codecs::register, LzmaCodecs::register, ZstdCodecs::register,
         BrotliEncoderCodecs::register, PpmdCodecs::register, FastCodecs::register, DocumentCodecs::register,
-        CabWimCodecs::register,
-    ).fold(CodecRegistry.EMPTY.with(STORE, zipMethod = 0)) { registry, register -> register(registry) }
+        CabWimCodecs::register, LzfseCodecs::register,
+    ).fold(CodecRegistry.EMPTY.with(STORE).withMethod("zip", "0", CodecId.STORE)) { registry, register -> register(registry) }
 
     /** The codec id of a compressed-stream [format], or null for containers and unknown formats. */
     internal fun formatCodec(format: ArchiveFormat): CodecId? = when (format) {

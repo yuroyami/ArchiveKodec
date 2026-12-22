@@ -10,7 +10,7 @@ import kotlin.test.assertEquals
 /** MS-DOS archivers mark directories by attribute and do not always end the name with "/" (libarchive test_read_format_zip_msdos). */
 class ZipAttributeDirectoryTest {
     private fun zip(host: Int, attributes: Long, data: ByteArray = ByteArray(0)): ByteArray {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("def", data, ZipMethod.STORED)))
+        val bytes = ZipWriter.write(listOf(zipFile("def", data, ZipMethod.STORED)))
         val central = readU32Le(bytes, bytes.size - 6).toInt()
         bytes[central + 5] = host.toByte()
         for (i in 0 until 4) bytes[central + 38 + i] = (attributes ushr (8 * i)).toByte()

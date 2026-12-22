@@ -34,10 +34,10 @@ class IssuedEntryTest {
     }
 
     private val archives: Map<String, ByteArray> = mapOf(
-        "ZIP" to ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, ZipMethod.STORED))),
-        "TAR" to TarWriter.write(listOf(TarWriter.FileSpec("a.txt", data))),
-        "ar" to ArWriter.write(listOf(ArWriter.FileSpec("a.txt", data))),
-        "cpio" to CpioWriter.write(listOf(CpioWriter.FileSpec("a.txt", data))),
+        "ZIP" to ZipWriter.write(listOf(zipFile("a.txt", data, ZipMethod.STORED))),
+        "TAR" to TarWriter.write(listOf(plainFile("a.txt", data))),
+        "ar" to ArWriter.write(listOf(plainFile("a.txt", data))),
+        "cpio" to CpioWriter.write(listOf(plainFile("a.txt", data))),
     )
 
     private fun open(format: String, source: RandomAccessSource): ArchiveReader = when (format) {
@@ -118,7 +118,7 @@ class IssuedEntryTest {
     @Test
     fun equalMetadataAtDifferentPositionsReadsEachMember() {
         val second = "xyz".encodeToByteArray()
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("same", data), TarWriter.FileSpec("same", second)))
+        val tar = TarWriter.write(listOf(plainFile("same", data), plainFile("same", second)))
         TarReader(ByteArrayRandomAccessSource(tar)).use { reader ->
             val (first, last) = reader.entries()
             assertEquals(first, last)
@@ -126,7 +126,7 @@ class IssuedEntryTest {
             assertContentEquals(second, reader.read(last))
             assertContentEquals(second, reader.read(last.copy()))
         }
-        val cpio = CpioWriter.write(listOf(CpioWriter.FileSpec("same", data), CpioWriter.FileSpec("same", second)))
+        val cpio = CpioWriter.write(listOf(plainFile("same", data), plainFile("same", second)))
         InitramfsReader(ByteArrayRandomAccessSource(cpio)).use { reader ->
             val (first, last) = reader.entries()
             assertEquals(first, last)

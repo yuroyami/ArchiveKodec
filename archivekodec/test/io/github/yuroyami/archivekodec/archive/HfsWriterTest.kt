@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.HfsReader
 import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
@@ -64,11 +65,11 @@ class HfsWriterTest {
         HfsReader(ByteArrayRandomAccessSource(volume)).use { r -> r.entries().map { it to if (it.isDirectory) ByteArray(0) else r.read(it, ArchiveLimits.DEFAULT) } }
 
     private val variants = mapOf(
-        "hfs+" to HfsWriter.Options.DEFAULT,
-        "hfsx" to HfsWriter.Options { caseSensitive = true; volumeName = "Case Volume" },
-        "512" to HfsWriter.Options { blockSize = 512 },
-        "64k" to HfsWriter.Options { blockSize = 65536 },
-        "sized" to HfsWriter.Options { size = 4L shl 20 },
+        "hfs+" to HfsWriteOptions.DEFAULT,
+        "hfsx" to HfsWriteOptions { caseSensitive = true; volumeName = "Case Volume" },
+        "512" to HfsWriteOptions { blockSize = 512 },
+        "64k" to HfsWriteOptions { blockSize = 65536 },
+        "sized" to HfsWriteOptions { size = 4L shl 20 },
     )
 
     /** The names as HFS+ stores them: decomposed. */
@@ -79,7 +80,7 @@ class HfsWriterTest {
     fun eachVariantReadsBack() {
         for ((label, options) in variants) {
             for (streamed in listOf(false, true)) {
-                val volume = HfsWriter.writeEntries(entries(streamed), options)
+                val volume = HfsWriter.write(entries(streamed), options)
                 if (label == "sized") assertEquals(4 shl 20, volume.size)
                 val read = read(volume)
                 val byName = read.associate { it.first.name to it }
@@ -135,20 +136,20 @@ class HfsWriterTest {
     @Test
     fun namesFoldOnHfsPlusAndNotOnHfsx() {
         val pair = listOf(EntrySpec.file("Read.me", byteArrayOf(1)), EntrySpec.file("read.ME", byteArrayOf(2)))
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(pair) }
-        assertEquals(2, read(HfsWriter.writeEntries(pair, HfsWriter.Options { caseSensitive = true })).size)
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(pair) }
+        assertEquals(2, read(HfsWriter.write(pair, HfsWriteOptions { caseSensitive = true })).size)
         // Composed and decomposed forms are one name on both.
         val forms = listOf(EntrySpec.file("\u00e9", byteArrayOf(1)), EntrySpec.file("e\u0301", byteArrayOf(2)))
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(forms, HfsWriter.Options { caseSensitive = true }) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(forms, HfsWriteOptions { caseSensitive = true }) }
         // HFS+ keeps the OHM, KELVIN and ANGSTROM signs apart from the letters they resemble.
         val signs = listOf("k" to "\u212A", "\u03C9" to "\u2126", "\u00E5" to "\u212B").flatMap { (a, b) -> listOf(EntrySpec.file("x$a", byteArrayOf(1)), EntrySpec.file("x$b", byteArrayOf(2))) }
-        assertEquals(6, read(HfsWriter.writeEntries(signs)).size)
+        assertEquals(6, read(HfsWriter.write(signs)).size)
         // Ignorable characters are folded away on HFS+.
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec.file("ab", byteArrayOf()), EntrySpec.file("a\u200Db", byteArrayOf()))) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec.file("ab", byteArrayOf()), EntrySpec.file("a\u200Db", byteArrayOf()))) }
         // Many names: catalog B-trees of several levels.
         val many = (0 until 6000).map { EntrySpec.file("d${it % 3}/F-%05d.txt".replace("%05d", it.toString().padStart(5, '0')), ByteArray(it % 3) { 9 }) }
-        for (options in listOf(HfsWriter.Options.DEFAULT, HfsWriter.Options { caseSensitive = true })) {
-            val read = read(HfsWriter.writeEntries(many, options)).filter { !it.first.isDirectory }
+        for (options in listOf(HfsWriteOptions.DEFAULT, HfsWriteOptions { caseSensitive = true })) {
+            val read = read(HfsWriter.write(many, options)).filter { !it.first.isDirectory }
             assertEquals(6000, read.size)
             assertEquals(many.map { it.name }.sorted(), read.map { it.first.name }.sorted())
         }
@@ -158,10 +159,10 @@ class HfsWriterTest {
     @Test
     fun outputIsDeterministic() {
         val got = variants.filterKeys { it != "64k" }.mapValues { (_, options) ->
-            val volume = HfsWriter.writeEntries(entries(), options)
-            assertContentEquals(volume, HfsWriter.writeEntries(entries(streamed = true), options), "streamed")
+            val volume = HfsWriter.write(entries(), options)
+            assertContentEquals(volume, HfsWriter.write(entries(streamed = true), options), "streamed")
             val out = ByteArrayBuilder(volume.size)
-            val size = HfsWriter.writeEntries(entries(), ByteSink { b, o, l -> out.append(b, o, l) }, options)
+            val size = HfsWriter.write(entries(), ByteSink { b, o, l -> out.append(b, o, l) }, options)
             assertEquals(volume.size.toLong(), size)
             assertContentEquals(volume, out.takeByteArray(), "sink")
             "${volume.size}:${Crc32.of(volume).toString(16)}"
@@ -171,9 +172,9 @@ class HfsWriterTest {
 
     @Test
     fun whatHfsCannotHoldIsRefused() {
-        val strictly = ArchiveWriteOptions { strict = true }
-        fun refused(spec: EntrySpec, write: ArchiveWriteOptions = strictly) {
-            assertFailsWith<ArchiveFormatException>(spec.toString()) { HfsWriter.writeEntries(listOf(spec), options = write) }
+        val strictly = HfsWriteOptions { strict = true }
+        fun refused(spec: EntrySpec, write: HfsWriteOptions = strictly) {
+            assertFailsWith<ArchiveFormatException>(spec.toString()) { HfsWriter.write(listOf(spec), options = write) }
         }
         refused(EntrySpec("a") { ownerName = "me" })
         refused(EntrySpec("a") { windowsAttributes = 1 })
@@ -181,38 +182,37 @@ class HfsWriterTest {
         refused(EntrySpec("a") { lastModified = ArchiveTime(-2_082_844_801L) })
         refused(EntrySpec("a") { lastModified = ArchiveTime(4_294_967_296L - 2_082_844_800L) })
         refused(EntrySpec("a") { xattrs = mapOf("big" to ByteArray(HfsWriter.MAX_INLINE_ATTRIBUTE + 1)) })
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(emptyList(), options = ArchiveWriteOptions { strict = true; comment = "c" }) }
         // Dropped quietly when not strict.
-        val loose = read(HfsWriter.writeEntries(listOf(EntrySpec("a") {
+        val loose = read(HfsWriter.write(listOf(EntrySpec("a") {
             ownerName = "me"; lastModified = ArchiveTime(-2_082_844_801L); xattrs = mapOf("big" to ByteArray(5000), "small" to ByteArray(4))
         })))
         assertNull(loose.single().first.lastModified)
         assertEquals(setOf("small"), loose.single().first.xattrs.keys)
-        HfsWriter.writeEntries(listOf(EntrySpec("a") { xattrs = mapOf("max" to ByteArray(HfsWriter.MAX_INLINE_ATTRIBUTE)) }), options = strictly)
+        HfsWriter.write(listOf(EntrySpec("a") { xattrs = mapOf("max" to ByteArray(HfsWriter.MAX_INLINE_ATTRIBUTE)) }), options = strictly)
 
-        val any = ArchiveWriteOptions.DEFAULT
+        val any = HfsWriteOptions.DEFAULT
         refused(EntrySpec("../a") {}, any)
         refused(EntrySpec("/a") {}, any)
         refused(EntrySpec("a//b") {}, any)
         refused(EntrySpec("a\u0000b") {}, any)
         refused(EntrySpec("x".repeat(256)) {}, any)
-        HfsWriter.writeEntries(listOf(EntrySpec("x".repeat(255)) {}))
+        HfsWriter.write(listOf(EntrySpec("x".repeat(255)) {}))
         refused(EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "nowhere" }, any)
         refused(EntrySpec("d") { type = EntryType.CHARACTER_DEVICE; deviceMajor = 256 }, any)
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("d/") { type = EntryType.DIRECTORY }, EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "d" })) }
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("a") {}, EntrySpec("a/b") {})) }
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
-        assertFailsWith<ArchiveFormatException> { HfsWriter.writeEntries(listOf(EntrySpec("a") { data(ByteArray(1 shl 20)) }), HfsWriter.Options { size = 1L shl 20 }) }
-        assertFailsWith<IllegalArgumentException> { HfsWriter.Options { blockSize = 1000 } }
-        assertFailsWith<IllegalArgumentException> { HfsWriter.Options { volumeName = "a:b" } }
-        assertFailsWith<IllegalArgumentException> { HfsWriter.Options { volumeName = "" } }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("d/") { type = EntryType.DIRECTORY }, EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "d" })) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("a") {}, EntrySpec("a/b") {})) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
+        assertFailsWith<ArchiveFormatException> { HfsWriter.write(listOf(EntrySpec("a") { data(ByteArray(1 shl 20)) }), HfsWriteOptions { size = 1L shl 20 }) }
+        assertFailsWith<IllegalArgumentException> { HfsWriteOptions { blockSize = 1000 } }
+        assertFailsWith<IllegalArgumentException> { HfsWriteOptions { volumeName = "a:b" } }
+        assertFailsWith<IllegalArgumentException> { HfsWriteOptions { volumeName = "" } }
     }
 
     @Test
     fun anEmptyVolumeReadsBack() {
-        val volume = HfsWriter.writeEntries(emptyList())
+        val volume = HfsWriter.write(emptyList())
         assertEquals(emptyList(), read(volume).map { it.first.name })
         assertEquals(0x48, volume[1024].toInt())
     }

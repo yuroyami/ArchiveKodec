@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException

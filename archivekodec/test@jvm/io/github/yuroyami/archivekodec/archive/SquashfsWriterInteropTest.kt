@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
@@ -87,9 +88,9 @@ class SquashfsWriterInteropTest {
         }
     }
 
-    private fun settings(block: SquashfsWriter.Settings.Builder.() -> Unit) = SquashfsWriter.Settings(block)
+    private fun settings(block: SquashfsWriteOptions.Builder.() -> Unit) = SquashfsWriteOptions(block)
 
-    private val configurations: List<Pair<String, SquashfsWriter.Settings>> by lazy {
+    private val configurations: List<Pair<String, SquashfsWriteOptions>> by lazy {
         Compression.entries.map { compression -> compression.name.lowercase() to settings { this.compression = compression } } + listOf(
             "gzip 6, window 12, filtered" to settings {
                 compressorOptions = DeflateOptions { level = 6; windowBits = 12; strategy = DeflateStrategy.FILTERED }
@@ -143,7 +144,7 @@ class SquashfsWriterInteropTest {
         try {
             for ((k, configuration) in configurations.withIndex()) {
                 val (label, settings) = configuration
-                val image = File(work, "$k.sq").apply { writeBytes(SquashfsWriter.writeEntries(entries(), settings)) }
+                val image = File(work, "$k.sq").apply { writeBytes(SquashfsWriter.write(entries(), settings)) }
                 val out = File(work, "out$k")
                 run("unsquashfs", "-no-xattrs", "-d", out.path, image.path)
                 checkExtracted(out, label)
@@ -162,7 +163,7 @@ class SquashfsWriterInteropTest {
         val work = Files.createTempDirectory("archivekodec-squashfs").toFile()
         try {
             for (compression in Compression.entries) {
-                val image = File(work, "x.sq").apply { writeBytes(SquashfsWriter.writeEntries(entries(), settings { this.compression = compression })) }
+                val image = File(work, "x.sq").apply { writeBytes(SquashfsWriter.write(entries(), settings { this.compression = compression })) }
                 val out = File(work, "out")
                 run("unsquashfs", "-d", out.path, image.path)
                 checkExtracted(out, compression.name)
@@ -187,8 +188,8 @@ class SquashfsWriterInteropTest {
         val work = Files.createTempDirectory("archivekodec-squashfs").toFile()
         try {
             val small = listOf(EntrySpec.file("a", text))
-            fun stat(settings: SquashfsWriter.Settings): String {
-                val image = File(work, "s.sq").apply { writeBytes(SquashfsWriter.writeEntries(small, settings)) }
+            fun stat(settings: SquashfsWriteOptions): String {
+                val image = File(work, "s.sq").apply { writeBytes(SquashfsWriter.write(small, settings)) }
                 return run("unsquashfs", "-stat", image.path)
             }
             val expected = listOf(
@@ -223,7 +224,7 @@ class SquashfsWriterInteropTest {
         if (!onPath("mksquashfs") || !root) return println("Skipped the listing check: it needs mksquashfs and root")
         val work = Files.createTempDirectory("archivekodec-squashfs").toFile()
         try {
-            val ours = File(work, "ours.sq").apply { writeBytes(SquashfsWriter.writeEntries(entries(), settings { })) }
+            val ours = File(work, "ours.sq").apply { writeBytes(SquashfsWriter.write(entries(), settings { })) }
             val tree = File(work, "tree")
             run("unsquashfs", "-d", tree.path, ours.path)
             val theirs = File(work, "theirs.sq")

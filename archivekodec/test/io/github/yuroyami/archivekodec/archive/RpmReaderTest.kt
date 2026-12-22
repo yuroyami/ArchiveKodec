@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
@@ -376,5 +377,32 @@ class RpmReaderTest {
         }.build()
         assertEquals(100, RpmReader(ByteArrayRandomAccessSource(shared)).use { it.entries().size })
         assertFailsWith<DecompressionBombException> { RpmReader(ByteArrayRandomAccessSource(shared), ArchiveLimits { maxDecoderMemory = 1 shl 20 }).entries() }
+    }
+
+    @Test
+    fun namesOutsideUtf8KeepTheirBytes() {
+        // RpmTestPackage writes text, so 0xFF bytes replace a marker of the same length.
+        val marker = "QQQ".encodeToByteArray()
+        val built = RpmTestPackage().apply { file("/aQQQ", hello); symlink("/link", "aQQQ") }.build()
+        for (i in 0..built.size - 3) if (built[i] == marker[0] && built[i + 1] == marker[1] && built[i + 2] == marker[2]) built.fill(-1, i, i + 3)
+        val raw = byteArrayOf('a'.code.toByte(), -1, -1, -1)
+        for ((decoder, name) in listOf(null to "a\uFFFD\uFFFD\uFFFD", ArchiveNameDecoder.CP437 to "a\u00A0\u00A0\u00A0")) {
+            RpmReader(ByteArrayRandomAccessSource(built), ArchiveOpenOptions { nameDecoder = decoder }).use { rpm ->
+                val (file, link) = rpm.entries()
+                assertEquals(name, file.name)
+                assertContentEquals(raw, file.nameBytes)
+                assertEquals(name, link.linkTarget)
+                assertEquals(4, link.size)
+                assertContentEquals(raw, rpm.read(link))
+            }
+        }
+    }
+
+    @Test
+    fun aStringArrayIsNotReadWhenItsCountIsWrong() {
+        for (tag in listOf(1036, 1118)) {
+            val bytes = RpmTestPackage().apply { file("/a", hello); extraTags[tag] = 8 to ByteArray(1000) }.build()
+            assertFailsWith<ArchiveFormatException>("$tag") { RpmReader(ByteArrayRandomAccessSource(bytes)).entries() }
+        }
     }
 }

@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import java.nio.file.Files
@@ -16,8 +18,8 @@ class ZipTimestampInteropTest {
     fun defaultDatesAreValidAndReproducibleInBothHeaders() {
         val expected = LocalDateTime.of(1980, 1, 1, 0, 0)
         val files = listOf(
-            ZipWriter.FileSpec("stored.txt", byteArrayOf(65, 66, 67), ZipMethod.STORED),
-            ZipWriter.FileSpec("deflated.txt", ByteArray(256) { it.toByte() }, ZipMethod.DEFLATED),
+            zipFile("stored.txt", byteArrayOf(65, 66, 67), ZipMethod.STORED),
+            zipFile("deflated.txt", ByteArray(256) { it.toByte() }, ZipMethod.DEFLATED),
         )
         val bytes = ZipWriter.write(files)
         assertContentEquals(bytes, ZipWriter.write(files))
@@ -48,9 +50,9 @@ class ZipTimestampInteropTest {
     @Test
     fun setTimesModesAndCommentsAreReadByTheJdk() {
         val files = listOf(
-            ZipWriter.FileSpec("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED) {
-                lastModifiedEpochSeconds = 981_184_091 // 2001-02-03 07:08:11 UTC
-                unixMode = 0x81ED
+            zipFile("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED) {
+                modificationTime = 981_184_091 // 2001-02-03 07:08:11 UTC
+                mode = 0x81ED
                 comment = "entry note"
             },
         )

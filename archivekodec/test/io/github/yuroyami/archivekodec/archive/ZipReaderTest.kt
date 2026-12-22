@@ -35,8 +35,8 @@ class ZipReaderTest {
     fun writerReaderRoundTrip() {
         val big = ("lorem ipsum dolor sit amet ").repeat(200).encodeToByteArray()
         val files = listOf(
-            ZipWriter.FileSpec("hello.txt", "Hello, ArchiveKodec!".encodeToByteArray(), ZipMethod.STORED),
-            ZipWriter.FileSpec("big.txt", big, ZipMethod.DEFLATED),
+            zipFile("hello.txt", "Hello, ArchiveKodec!".encodeToByteArray(), ZipMethod.STORED),
+            zipFile("big.txt", big, ZipMethod.DEFLATED),
         )
         val bytes = ZipWriter.write(files)
 

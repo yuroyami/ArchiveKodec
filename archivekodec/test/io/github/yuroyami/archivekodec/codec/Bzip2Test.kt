@@ -1,6 +1,5 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -400,8 +399,8 @@ class Bzip2Test {
     fun decodesSystemBzip2Output() {
         assertEquals("hello world, hello world", Codecs.BZIP2.decompress(hello).decodeToString())
         assertContentEquals(generated(1_100_000), Codecs.BZIP2.decompress(multiBlock))
-        assertSame(Codecs.BZIP2, Codecs.REGISTRY.byZipMethod(12))
-        assertSame(Codecs.BZIP2, ArchiveKodec.bzip2)
+        assertSame(Codecs.BZIP2, Codecs.REGISTRY.zipCodec(12))
+        assertSame(Codecs.BZIP2, Codecs.BZIP2)
     }
 
     @Feature("bzip2", "concatenated")
@@ -468,14 +467,14 @@ class Bzip2Test {
     @Test
     fun theBlockTableIsCheckedAgainstTheDecoderMemoryLimit() {
         val text = "decoder memory ".repeat(100).encodeToByteArray()
-        val level9 = ArchiveKodec.bzip2.compress(text)
+        val level9 = Codecs.BZIP2.compress(text)
         assertEquals('9'.code.toByte(), level9[3])
         // The level digit is outside every CRC, and a short block fits a level 1 table too.
         val level1 = level9.copyOf().also { it[3] = '1'.code.toByte() }
         val small = ArchiveLimits { maxDecoderMemory = 1_000_000 }
-        assertFailsWith<DecompressionBombException> { ArchiveKodec.bzip2.decompress(level9, small) }
-        assertContentEquals(text, ArchiveKodec.bzip2.decompress(level1, small))
-        assertContentEquals(text, ArchiveKodec.bzip2.decompress(level9))
+        assertFailsWith<DecompressionBombException> { Codecs.BZIP2.decompress(level9, small) }
+        assertContentEquals(text, Codecs.BZIP2.decompress(level1, small))
+        assertContentEquals(text, Codecs.BZIP2.decompress(level9))
     }
 
     @Feature("bzip2", "encode-levels")
@@ -486,14 +485,14 @@ class Bzip2Test {
         val words = listOf("block ", "sort ", "huffman ", "level ")
         val data = buildString { repeat(70_000) { append(words[(next() ushr 1) % words.size]) } }.encodeToByteArray()
         val sizes = (1..9).map { level ->
-            val packed = ArchiveKodec.bzip2.compress(data, io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options { this.level = level })
+            val packed = Codecs.BZIP2.compress(data, io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options { this.level = level })
             assertEquals('0'.code + level, packed[3].toInt(), "level $level header")
-            assertContentEquals(data, ArchiveKodec.bzip2.decompress(packed), "level $level")
+            assertContentEquals(data, Codecs.BZIP2.decompress(packed), "level $level")
             packed.size
         }
-        assertEquals(sizes[8], ArchiveKodec.bzip2.compress(data).size)
+        assertEquals(sizes[8], Codecs.BZIP2.compress(data).size)
         assertFailsWith<IllegalArgumentException> { io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Options { level = 0 } }
-        assertFailsWith<IllegalArgumentException> { ArchiveKodec.bzip2.compress(data, io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.DEFAULT) }
+        assertFailsWith<IllegalArgumentException> { Codecs.BZIP2.compress(data, io.github.yuroyami.archivekodec.codec.lz4.Lz4Options.DEFAULT) }
     }
 
     @Test

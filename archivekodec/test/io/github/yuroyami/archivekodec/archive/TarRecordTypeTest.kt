@@ -1,6 +1,8 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -19,6 +21,30 @@ class TarRecordTypeTest {
         h[154] = 0
         h[155] = 32
         return h
+    }
+
+    @Test
+    fun linksWithASizeDoNotHideTheFollowingFile() {
+        val body = ByteArray(512).also { "DATA".encodeToByteArray().copyInto(it) }
+        val real = header("real", '0', "00000000004".encodeToByteArray()) + body
+        val hidden = header("hidden.txt", '0', "00000000004".encodeToByteArray()) + body
+        for (type in listOf('1', '2')) {
+            val bytes = real + header("l", type, "00000002000".encodeToByteArray()) + hidden + ByteArray(1024)
+            assertEquals(listOf("real", "l", "hidden.txt"), TarReader(ByteArrayRandomAccessSource(bytes)).entries().map { it.name })
+            val stream = TarStreamReader(ByteSource.of(bytes))
+            assertEquals(listOf("real", "l", "hidden.txt"), generateSequence { stream.next()?.name }.toList())
+        }
+    }
+
+    @Test
+    fun aHardLinkInAPaxArchiveMayCarryData() {
+        val body = ByteArray(512).also { "DATA".encodeToByteArray().copyInto(it) }
+        val record = "11 path=ab\n".encodeToByteArray()
+        val pax = header("pax", 'x', "00000000013".encodeToByteArray()) + record.copyOf(512)
+        val bytes = pax + header("real", '0', "00000000004".encodeToByteArray()) + body +
+            header("l", '1', "00000000004".encodeToByteArray()) + body +
+            header("last", '0', "00000000004".encodeToByteArray()) + body + ByteArray(1024)
+        assertEquals(listOf("ab", "l", "last"), TarReader(ByteArrayRandomAccessSource(bytes)).entries().map { it.name })
     }
 
     @Test

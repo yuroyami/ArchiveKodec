@@ -98,7 +98,7 @@ class MsCodecsTest {
     @Test
     fun lzxRoundTripsAtEachWindow() {
         for (window in listOf(15, 16, 17, 21)) {
-            val decoder = CabWimCodecs.lzxDecoder(window)
+            val decoder = CabWimCodecs.decoder(LzxOptions { windowBits = window })
             for (level in listOf(1, 34, 35, 100)) for (data in sources) {
                 val options = LzxOptions { windowBits = window; this.level = level }
                 val packed = Codecs.LZX.compress(data, options)
@@ -125,12 +125,12 @@ class MsCodecsTest {
     fun lzxDeclaresItsWindowAgainstTheLimits() {
         val packed = Codecs.LZX.compress(text(10_000))
         assertFailsWith<DecompressionBombException> { Codecs.LZX.decompress(packed, ArchiveLimits { maxDecoderMemory = 1L shl 20 }) }
-        assertContentEquals(text(10_000), CabWimCodecs.lzxDecoder(15).decompress(Codecs.LZX.compress(text(10_000), LzxOptions { windowBits = 15 }), ArchiveLimits { maxDecoderMemory = 1L shl 20 }))
+        assertContentEquals(text(10_000), CabWimCodecs.decoder(LzxOptions { windowBits = 15 }).decompress(Codecs.LZX.compress(text(10_000), LzxOptions { windowBits = 15 }), ArchiveLimits { maxDecoderMemory = 1L shl 20 }))
         // A match beyond a smaller decoder's window fails, never reads outside it.
         val far = text(40_000).let { it + noise(70_000) + it }
         val wide = Codecs.LZX.compress(far, LzxOptions { windowBits = 17 })
-        assertFailsWith<ArchiveException> { CabWimCodecs.lzxDecoder(15).decompress(wide) }
-        assertFailsWith<IllegalArgumentException> { CabWimCodecs.lzxDecoder(22) }
+        assertFailsWith<ArchiveException> { CabWimCodecs.decoder(LzxOptions { windowBits = 15 }).decompress(wide) }
+        assertFailsWith<IllegalArgumentException> { CabWimCodecs.decoder(LzxOptions { windowBits = 22 }) }
     }
 
     @Feature("lzx", "decode")
@@ -141,9 +141,9 @@ class MsCodecsTest {
         fun block(r0: Int) = header + ByteArray(12).also { b ->
             for ((i, r) in intArrayOf(r0, 1, 1).withIndex()) for (k in 0 until 4) b[4 * i + k] = (r ushr (8 * k)).toByte()
         } + byteArrayOf('A'.code.toByte(), 0)
-        assertContentEquals(byteArrayOf('A'.code.toByte()), CabWimCodecs.lzxDecoder(15).decompress(block(1)))
-        assertFailsWith<ArchiveException> { CabWimCodecs.lzxDecoder(15).decompress(block(Int.MIN_VALUE)) }
-        assertFailsWith<ArchiveException> { CabWimCodecs.lzxDecoder(15).decompress(block(-1)) }
+        assertContentEquals(byteArrayOf('A'.code.toByte()), CabWimCodecs.decoder(LzxOptions { windowBits = 15 }).decompress(block(1)))
+        assertFailsWith<ArchiveException> { CabWimCodecs.decoder(LzxOptions { windowBits = 15 }).decompress(block(Int.MIN_VALUE)) }
+        assertFailsWith<ArchiveException> { CabWimCodecs.decoder(LzxOptions { windowBits = 15 }).decompress(block(-1)) }
     }
 
     @Feature("lzo1x", "encode")

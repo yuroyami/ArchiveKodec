@@ -30,6 +30,20 @@ so no compilation overlaps a measurement run. `--platforms jvm,js` limits a run 
 them. The `benchmarks-jvm`, `benchmarks-js`, `benchmarks-wasm` and `benchmarks-native` apps
 hold the entry points.
 
+## Streams and archives
+
+`python3 benchmarks/run.py --suite streams` measures work that the baseline run leaves out:
+
+- Each codec from an array to an array, from a source to a sink, and through an encoder session.
+- zstd with a window of 128 MiB, decoded from a source.
+- Reads of whole archives with PPMd, LZX, LZMS, LHA, RAR, 7z AES and ZIP AES.
+- ZIP and TAR archives of 10,000 files of 100 bytes, or 100,000 with `--profile full`.
+
+`--check` compares each operation with `benchmarks/stream-limits.json`. That file holds times divided by
+the calibration loop, so they compare across machines, and the limit is 3 times. The check also fails when
+an encoder session writes over 2 percent more than the array call. `--record-baseline` replaces the
+costs of the platforms that ran. Kotlin/Native has no recorded costs.
+
 ## Workloads and timing
 
 The versioned corpora use a fixed xorshift32 seed of 42, implemented in common
@@ -133,11 +147,12 @@ run it, since the corpus takes hours.
 python3 benchmarks/run.py --suite crypto
 ```
 
-The crypto suite measures the built-in provider, `BuiltInCryptoProvider`, on random data:
+The crypto suite measures `BuiltInCryptoProvider` on random data, then `KotlinCryptoProvider`
+(the `kotlin.` cases), which on the JVM is a different path:
 
-- AES-128 and AES-256 in ECB mode, AES-256 CBC decryption, HMAC-SHA1, and the write and read
+- AES-128 and AES-256 in ECB mode, AES-256 CBC decryption, HMAC-SHA1 and HMAC-SHA256, and the write and read
   of one stored WinZip AES-256 entry, in MB/s of input.
-- The PBKDF2 of one WinZip AES-256 entry, and the opening of a 7z AES archive that 7-Zip wrote
+- The PBKDF2 of one WinZip AES-256 entry and of one RAR 5 key, and the opening of a 7z AES archive that 7-Zip wrote
   with 2^19 key rounds, in milliseconds per call.
 
 On the JVM it adds the JDK's AES-256 and HMAC-SHA1 as references. The suite has no baseline,

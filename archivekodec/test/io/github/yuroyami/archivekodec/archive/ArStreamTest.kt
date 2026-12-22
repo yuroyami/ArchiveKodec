@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamReader
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter
+import io.github.yuroyami.archivekodec.archive.ar.ArWriteOptions
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.StreamParity
@@ -87,10 +88,10 @@ class ArStreamTest {
     }
 
     private val specs = listOf(
-        ArWriter.FileSpec("a.txt", "odd!!".encodeToByteArray()),
-        ArWriter.FileSpec("a name longer than sixteen bytes.txt", "even".encodeToByteArray()) { modificationTime = 1_700_000_000; mode = 0x8180 },
-        ArWriter.FileSpec("empty", ByteArray(0)),
-        ArWriter.FileSpec("with space", StreamParity.text(5000, 3)),
+        plainFile("a.txt", "odd!!".encodeToByteArray()),
+        plainFile("a name longer than sixteen bytes.txt", "even".encodeToByteArray()) { modificationTime = 1_700_000_000; mode = 0x8180 },
+        plainFile("empty", ByteArray(0)),
+        plainFile("with space", StreamParity.text(5000, 3)),
     )
 
     @Test
@@ -98,7 +99,7 @@ class ArStreamTest {
         assertEquals(listOf("a_rather_long_object_name.o", "short.txt", "e.txt"),
             ArReader(ByteArrayRandomAccessSource(gnu)).use { r -> r.entries().map { it.name } })
         assertSame(gnu, "GNU ar")
-        for (style in ArWriter.NameStyle.entries) assertSame(ArWriter.write(specs, style), "$style")
+        for (style in ArWriter.NameStyle.entries) assertSame(ArWriter.write(specs, ArWriteOptions { nameStyle = style }), "$style")
         assertSame(ArWriter.write(emptyList()), "empty")
     }
 
@@ -106,11 +107,11 @@ class ArStreamTest {
     fun theStreamWriterWritesWhatBothReadersRead() {
         val out = ByteArrayBuilder(1024)
         val writer = ArStreamWriter { b, o, n -> out.append(b, o, n) }
-        for (spec in specs) writer.putFile(spec.name, spec.payload.size.toLong(), ByteSource.of(spec.payload), spec.mode, spec.modificationTime)
+        for (spec in specs) writer.put(spec)
         writer.finish()
         val archive = out.takeByteArray()
         // The same bytes as ArWriter's BSD style, which is what a streaming writer can produce.
-        assertContentEquals(ArWriter.write(specs, ArWriter.NameStyle.BSD), archive)
+        assertContentEquals(ArWriter.write(specs, ArWriteOptions { nameStyle = ArWriter.NameStyle.BSD }), archive)
         assertSame(archive, "stream writer")
         val empty = ByteArrayBuilder(8)
         ArStreamWriter { b, o, n -> empty.append(b, o, n) }.finish()
@@ -122,7 +123,7 @@ class ArStreamTest {
 
     @Test
     fun truncationsCorruptionsAndUnsafeNamesFailLikeArReader() {
-        val archive = ArWriter.write(specs.take(3), ArWriter.NameStyle.GNU)
+        val archive = ArWriter.write(specs.take(3))
         for (cut in archive.indices) assertSame(archive.copyOf(cut), "cut at $cut")
         for (at in archive.indices) {
             for (value in listOf(0x20, 0x41, 0x2F)) {
@@ -133,6 +134,6 @@ class ArStreamTest {
         assertFailsWith<ArchiveUnsupportedException> { ArStreamReader(ByteSource.of(thin)).next() }
         val unsafe = ArWriter.write(specs.take(1)).also { "../".encodeToByteArray().copyInto(it, 8) }
         assertFailsWith<ArchivePathException> { ArStreamReader(ByteSource.of(unsafe)).next() }
-        assertEquals("../xt", ArStreamReader(ByteSource.of(unsafe), ArchiveLimits { rejectUnsafeNames = false }).next()!!.name)
+        assertEquals("../xt", ArStreamReader(ByteSource.of(unsafe), ArchiveLimits.DEFAULT).next()!!.name)
     }
 }

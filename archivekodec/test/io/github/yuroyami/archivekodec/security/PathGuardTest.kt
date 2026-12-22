@@ -63,4 +63,15 @@ class PathGuardTest {
 
     @Test
     fun rejectsEmpty() = assertFalse(PathGuard.isSafe(""))
+
+    @Test
+    fun aBackslashIsPartOfANameButNeverAWayOut() {
+        assertEquals("a\\b.txt", PathGuard.sanitize("./a\\b.txt"))
+        assertEquals("d/a\\b", PathGuard.resolveLink("d/link", "a\\b"))
+        for (name in listOf("a\\..\\..\\b", "x/..\\b", "\\a", "a\\C:\\b", "a/\\..")) assertFalse(PathGuard.isSafe(name), name)
+        for (target in listOf("\\a", "..\\..\\a", "x\\..\\..\\a")) assertFailsWith<ArchivePathException>(target) { PathGuard.resolveLink("d/link", target) }
+        assertEquals(null, PortableNames.problem("a/b"))
+        assertTrue(PortableNames.problem("a\\b") != null)
+        assertEquals(null, PortableNames.problem(PortableNames.escape("a\\b")))
+    }
 }

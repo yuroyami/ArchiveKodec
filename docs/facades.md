@@ -9,25 +9,25 @@ JVM, the npm consumer check for JavaScript, and the Swift package tests.
 
 | Operation | Kotlin | Java | JavaScript | Swift |
 |---|---|---|---|---|
-| Compress bytes with one codec | `ArchiveKodec.gzip.compress(data)` | `ArchiveKodec.getGzip().compress(data)` | `compress` | `kodec.compress(codec: kodec.gzip, data: data)` |
-| Decompress bytes with one codec, within limits | `ArchiveKodec.gzip.decompress(data, limits)` | `ArchiveKodec.getGzip().decompress(data, limits)` | `decompress` | `kodec.decompress(codec: kodec.gzip, data: data, limits: limits)` |
+| Compress bytes with one codec | `Codecs.GZIP.compress(data)` | `Codecs.getGZIP().compress(data)` | `compress` | `kodec.compress(codec: Codecs.shared.GZIP, data: data)` |
+| Decompress bytes with one codec, within limits | `Codecs.GZIP.decompress(data, limits)` | `Codecs.getGZIP().decompress(data, limits)` | `decompress` | `kodec.decompress(codec: Codecs.shared.GZIP, data: data, limits: limits)` |
 | Decompress bytes, detecting the codec | `ArchiveKodec.decompress(data, limits)` | `ArchiveKodec.decompress(data, limits)` | `decompressAny` | `kodec.decompress(data: data, limits: limits)` |
-| Look up a codec by name [^1] | `ArchiveKodec.codec("zstd")` | `ArchiveKodec.codec("zstd")` | `codecs` | `kodec.codec(name: "zstd")` |
+| Look up a codec by name [^1] | `Codecs.byName("zstd")` | `Codecs.byName("zstd")` | `codecs` | `Codecs.shared.byName(name: "zstd")` |
 | Compress a stream piece by piece [^2] | `codec.encoder(sink)` | `codec.encoder(sink)` | — | `codec.encoder(sink: sink)` |
 | Decompress a stream piece by piece [^3] | `codec.decompress(source, sink, limits)` | `codec.decompress(source, sink, limits)` | — | `codec.decompress(source: source, sink: sink, limits: limits)` |
-| Detect the format from the first bytes | `ArchiveKodec.sniff(header)` | `ArchiveKodec.sniff(header)` | `sniff` | `kodec.sniff(header: header)` |
-| Open an archive held in memory | `ArchiveKodec.open(bytes, limits)` | `ArchiveKodec.open(bytes, limits)` | `open` | `kodec.open(data: data, limits: limits)` |
-| Open with a format, a password and limits | `ArchiveKodec.open(bytes, format, ArchiveOpenOptions { ... })` | `ArchiveKodec.open(bytes, format, options)` | `open` | `kodec.open(data: data, format: format, options: options)` |
+| Detect the format from the first bytes | `ArchiveKodec.sniff(header)` | `ArchiveKodec.sniff(header)` | `sniff` | `kodec.sniff(bytes: header)` |
+| Open an archive held in memory | `ArchiveKodec.open(bytes)` | `ArchiveKodec.open(bytes)` | `open` | `kodec.open(data: data)` |
+| Open with a format, a password and limits | `ArchiveKodec.open(bytes) { password = provider }` | `ArchiveKodec.open(bytes, options)` | `open` | `kodec.open(data: data, options: options)` |
 | List the entries | `reader.entries()` | `reader.entries()` | `Archive#entries` | `reader.entries()` |
 | Read one entry's contents | `reader.read(entry)` | `reader.read(entry)` | `Archive#read` | `kodec.read(reader: reader, entry: entry)` |
 | Read an entry whose name repeats | `reader.read(reader.entries()[i])` | `reader.read(reader.entries().get(i))` | `Archive#readAt` | `kodec.read(reader: reader, entry: entries[i])` |
 | Read many entries in one pass [^4] | `reader.readEach(entries, sinks)` | `reader.readEach(entries, sinks)` | — | `reader.readEach(entries: entries, sinks: sinks)` |
 | Close an archive | `reader.close()` | `reader.close()` | `Archive#close` | `reader.close()` |
 | Extract into a folder safely [^5] | `reader.extractTo(directory, options)` | — | — | — |
-| Write a ZIP archive | `ZipWriter.writeEntries(entries, options)` | `ZipWriter.writeEntries(entries, options)` | `zip` | `ZipWriter.shared.writeEntries(entries: entries, options: options)` |
-| Write a ZIP archive with WinZip AES | `ZipWriter.write(files, ZipEncryption(password, 256))` | `ZipWriter.write(files, new ZipEncryption(password, 256))` | `zip` | `ZipWriter.shared.write(files: files, encryption: encryption)` |
-| Write a TAR archive | `TarWriter.writeEntries(entries, options)` | `TarWriter.writeEntries(entries, options)` | `write (archivekodec/tar)` | `TarWriter.shared.writeEntries(entries: entries, options: options)` |
-| Write a 7z archive | `SevenZipWriter.writeEntries(entries, options, sevenZip)` | `SevenZipWriter.writeEntries(entries, options, sevenZip)` | `write (archivekodec/7z)` | `SevenZipWriter.shared.writeEntries(entries: entries, options: options, sevenZip: sevenZip)` |
+| Write a ZIP archive | `ZipWriter.write(entries, options)` | `ZipWriter.write(entries, options)` | `zip` | `ZipWriter.shared.write(entries: entries, options: options)` |
+| Write a ZIP archive with WinZip AES | `ZipWriter.write(entries, ZipWriteOptions { encryption = ZipEncryption(password) })` | `ZipWriter.write(entries, options)` | `zip` | `ZipWriter.shared.write(entries: entries, options: options)` |
+| Write a TAR archive | `TarWriter.write(entries, options)` | `TarWriter.write(entries, options)` | `write (archivekodec/tar)` | `TarWriter.shared.write(entries: entries, options: options)` |
+| Write a 7z archive | `SevenZipWriter.write(entries, options)` | `SevenZipWriter.write(entries, options)` | `write (archivekodec/7z)` | `SevenZipWriter.shared.write(entries: entries, options: options)` |
 | Bound the work an input may cause [^6] | `ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = n }` | `new ArchiveLimits.Builder() ... .build()` | `decompress` | `ArchiveLimits.companion.DEFAULT.doCopy { $0.maxUncompressedBytes = n }` |
 | Tell failures apart | `(e as ArchiveException).kind` | `e.getKind()` | `error.kind` | `((error as NSError).kotlinException as? ArchiveException)?.kind` |
 

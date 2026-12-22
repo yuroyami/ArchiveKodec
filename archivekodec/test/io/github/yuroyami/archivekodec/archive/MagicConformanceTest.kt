@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -15,7 +16,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.Magic
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class MagicConformanceTest {
     // Independent v7 reference header: "f.txt", size 1, mode 0644.

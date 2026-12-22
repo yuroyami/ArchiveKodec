@@ -17,7 +17,7 @@ import kotlin.test.fail
 /**
  * brotli's large-window streams against the brotli CLI, both ways: ArchiveKodec writes what
  * `brotli -q N --large_window=W` writes, byte for byte, `brotli -d` reads it, and
- * BrotliCodecs.LARGE_WINDOW_DECODER reads the tool's. The inputs are Canterbury text at every
+ * BrotliCodecs.decoder(largeWindow = true) reads the tool's. The inputs are Canterbury text at every
  * quality, and 17 MiB of noise followed by text and a repeat of its start, which only a window
  * over 2^24 reaches back to.
  *
@@ -52,7 +52,7 @@ class BrotliLargeWindowInteropTest {
             run("-q", "$quality", "--large_window=$window", "-o", reference.path, inputFile.path)
             val theirs = reference.readBytes()
             assertContentEquals(theirs, ours, "$name, quality $quality, window $window")
-            assertContentEquals(input, BrotliCodecs.LARGE_WINDOW_DECODER.decompress(theirs, limits), "$name, brotli -q $quality --large_window=$window")
+            assertContentEquals(input, BrotliCodecs.decoder(largeWindow = true).decompress(theirs, limits), "$name, brotli -q $quality --large_window=$window")
             val oursFile = File(dir, "ours.br").apply { writeBytes(ours) }
             val back = File(dir, "ours.out")
             run("-d", "-o", back.path, oursFile.path)

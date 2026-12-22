@@ -72,7 +72,7 @@ class Lz4DictionaryInteropTest {
                     val reference = File(dir, "theirs.lz4")
                     run(*(listOf("-$level", "-B4") + (if (linked) listOf("-BD") else listOf()) +
                         listOf("-D", dictionaryFile.path, inputFile.path, reference.path)).toTypedArray())
-                    assertContentEquals(input, FastCodecs.lz4Decoder(dictionary).decompress(reference.readBytes()), "lz4 -$level -D, set $i, linked $linked")
+                    assertContentEquals(input, FastCodecs.decoder(dictionary).decompress(reference.readBytes()), "lz4 -$level -D, set $i, linked $linked")
                     if (id == null) {
                         ours += frame.size
                         theirs += reference.length()

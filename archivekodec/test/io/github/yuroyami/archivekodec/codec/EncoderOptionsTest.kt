@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -25,7 +27,6 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Codecs
-import io.github.yuroyami.archivekodec.codec.deflate.deflateOptions
 
 /** Encoder options (#86). */
 class EncoderOptionsTest {
@@ -99,7 +100,7 @@ class EncoderOptionsTest {
         // The dictionary does not count against the output limit.
         assertContentEquals(data, Zlib.decompress(stream, ArchiveLimits { maxUncompressedBytes = data.size.toLong() }, dictionary))
         assertFailsWith<IllegalArgumentException> { Gzip.compress(data, GzipHeader.DEFAULT, options) }
-        assertFailsWith<IllegalArgumentException> { ZipWriter.FileSpec("a", data) { deflateOptions = options } }
+        assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(zipFile("a", data) { this.options = options })) }
     }
 
     @Test
@@ -121,8 +122,8 @@ class EncoderOptionsTest {
     @Test
     fun zipEntriesTakeDeflateOptions() {
         val files = listOf(
-            ZipWriter.FileSpec("fast.txt", mixed) { deflateOptions = DeflateOptions { level = 1 } },
-            ZipWriter.FileSpec("small.txt", mixed) { deflateOptions = DeflateOptions { level = 9 } },
+            zipFile("fast.txt", mixed) { options = DeflateOptions { level = 1 } },
+            zipFile("small.txt", mixed) { options = DeflateOptions { level = 9 } },
         )
         ZipReader(ByteArrayRandomAccessSource(ZipWriter.write(files))).use { reader ->
             val entries = reader.entries()

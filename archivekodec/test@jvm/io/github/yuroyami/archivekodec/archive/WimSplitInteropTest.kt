@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
@@ -78,7 +79,7 @@ class WimSplitInteropTest {
                 File(work, "out").mkdirs()
                 for (image in 1..2) run(work, tool, "apply", "s.swm", "$image", "out/$image", "--ref=s*.swm")
                 val first = File(work, "s.swm")
-                (ArchiveKodec.open(FileSource(first), null, ArchiveOpenOptions { volumes = SwmParts(first) }) as WimReader).use { wim ->
+                (ArchiveKodec.open(FileSource(first), ArchiveOpenOptions { volumes = SwmParts(first) }) as WimReader).use { wim ->
                     var files = 0
                     for (entry in wim.entries()) {
                         if (entry.isDirectory) continue

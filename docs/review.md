@@ -65,7 +65,9 @@ memory is allocated or the output returned. `docs/limits.md` documents each limi
 | Use | Code | Source and tests |
 | --- | --- | --- |
 | AES (WinZip AES, 7z AES, RAR 3 and 5) | `archivekodec-crypto-builtin/.../ConstantTimeAes.kt` | Ported from BearSSL's bitsliced `aes_ct` (MIT): no table lookups and no branches on key or data. FIPS 197 appendix C and SP 800-38A CBC vectors in `BuiltInCryptoProviderTest` |
-| HMAC-SHA1, PBKDF2-HMAC-SHA1 (WinZip AES) | `archivekodec-crypto-builtin/.../HmacSha1.kt` | RFC 2202 and RFC 6070 vectors; agreement with the table-driven reference at block boundaries |
+| The JVM and Android path | `archivekodec-crypto-builtin/.../PlatformCrypto.jvm.kt` | `javax.crypto`; the same tests run on it and on the Kotlin code |
+| HMAC (WinZip AES, RAR 5) | `archivekodec-crypto-builtin/.../KotlinHasher.kt` | RFC 2202 and RFC 4231 vectors; agreement with the table-driven reference at block boundaries |
+| PBKDF2 | `archivekodec-base/.../CryptoProvider.kt` | RFC 6070 and RFC 7914 vectors |
 | SHA-1, SHA-256 | `archivekodec-base/.../checksum/` | `ShaTest`, FIPS 180 vectors |
 | Random bytes | `secureRandomBytes` per platform | The operating system's CSPRNG on each platform |
 | Platform provider | `archivekodec-crypto` (cryptography-kotlin) | Optional; same tests through `CryptoProvider` |

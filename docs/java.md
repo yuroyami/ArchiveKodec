@@ -8,8 +8,10 @@ checked archive exceptions, so Java callers must catch or declare them.
 ```java
 import io.github.yuroyami.archivekodec.ArchiveKodec;
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry;
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions;
 import io.github.yuroyami.archivekodec.archive.ArchiveReader;
 import io.github.yuroyami.archivekodec.archive.ArchiveReaders;
+import io.github.yuroyami.archivekodec.archive.EntrySpec;
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter;
 import io.github.yuroyami.archivekodec.checksum.Crc32;
 import io.github.yuroyami.archivekodec.security.ArchiveLimits;
@@ -27,8 +29,10 @@ public class Example {
         settings.setMaxUncompressedBytes(1024 * 1024);
         settings.setMaxEntries(100);
         byte[] zip = ZipWriter.write(Collections.singletonList(
-            new ZipWriter.FileSpec("hello.txt", restored)));
-        ArchiveReader reader = ArchiveKodec.open(zip, settings.build());
+            EntrySpec.file("hello.txt", restored)));
+        ArchiveOpenOptions.Builder options = new ArchiveOpenOptions.Builder();
+        options.setLimits(settings.build());
+        ArchiveReader reader = ArchiveKodec.open(zip, options.build());
         try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(reader)) {
             ArchiveEntry entry = reader.entries().get(0);
             byte[] content = reader.read(entry); // uses this reader's limits
@@ -40,11 +44,11 @@ public class Example {
 
 ## Where things are
 
-- Codec instances are static getters such as `Codecs.getGZIP()` or `ArchiveKodec.getGzip()`.
-  Each codec is its own object, created on first use. `codec.decompress(bytes)` uses `ArchiveLimits.DEFAULT`.
+- Codec instances are static getters such as `Codecs.getGZIP()`. Each codec is
+  its own object, created on first use. `codec.decompress(bytes)` uses `ArchiveLimits.DEFAULT`.
 - A checksum updates with `checksum.update(bytes)` or `checksum.update(bytes, offset)`.
 - Builders replace Kotlin's lambda configuration: `ArchiveLimits.Builder`,
-  `GzipHeader.Builder` and `ZipWriter.FileSpec.Builder(name, data)`, each with `build()`.
+  `GzipHeader.Builder` and `EntrySpec.Builder(name)`, each with `build()`.
 - The top-level functions live in `RandomAccessSources` (such as
   `RandomAccessSources.readFully(source, offset, length)`) and `ArchiveReaders` (such as
   `ArchiveReaders.asAutoCloseable(reader)`).

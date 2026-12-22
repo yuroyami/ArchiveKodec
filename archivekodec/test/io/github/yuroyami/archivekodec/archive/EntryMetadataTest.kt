@@ -1,9 +1,12 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
+import io.github.yuroyami.archivekodec.archive.cpio.CpioWriteOptions
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
@@ -67,7 +70,7 @@ class EntryMetadataTest {
     @Test
     fun dosTimeIsReadAsUtcAndUnixModeFromTheHostByte() {
         // The fixture from #88: a STORE entry patched to host 3, 2001-02-03 07:08:10 and 0o100755.
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED)))
+        val zip = ZipWriter.write(listOf(zipFile("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED)))
         val cd = 46
         zip[cd + 5] = 3
         val time = (7 shl 11) or (8 shl 5) or 5
@@ -91,13 +94,13 @@ class EntryMetadataTest {
 
     @Test
     fun zipWriterSettingsRoundTrip() {
-        val spec = ZipWriter.FileSpec("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED) {
-            lastModifiedEpochSeconds = 981_184_091
-            unixMode = execMode
+        val spec = zipFile("run.sh", "#!/bin/sh\n".encodeToByteArray(), ZipMethod.STORED) {
+            modificationTime = 981_184_091
+            mode = execMode
             comment = "entry note é"
         }
-        val dir = ZipWriter.FileSpec("bin/", byteArrayOf()) { unixMode = 0x41ED }
-        val plain = ZipWriter.FileSpec("plain.txt", "x".encodeToByteArray())
+        val dir = zipFile("bin/", byteArrayOf()) { mode = 0x41ED }
+        val plain = zipFile("plain.txt", "x".encodeToByteArray())
         val zip = ZipWriter.write(listOf(spec, dir, plain), "archive note")
         ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
             val (file, folder, other) = reader.entries()
@@ -118,47 +121,41 @@ class EntryMetadataTest {
     @Test
     fun dosFieldsRoundOddSecondsDownAndTimesOutsideIntUseDosOnly() {
         // 2096 does not fit the 32-bit extended timestamp, so only the DOS field is written.
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("late", byteArrayOf()) { lastModifiedEpochSeconds = 4_000_000_001 }))
+        val zip = ZipWriter.write(listOf(zipFile("late", byteArrayOf()) { modificationTime = 4_000_000_001 }))
         ZipReader(ByteArrayRandomAccessSource(zip)).use { assertEquals(4_000_000_000L, it.entries().single().lastModifiedEpochSeconds) }
         // Before 1980 the DOS field clamps, but the extended timestamp keeps the real time.
-        val early = ZipWriter.write(listOf(ZipWriter.FileSpec("early", byteArrayOf()) { lastModifiedEpochSeconds = 0 }))
+        val early = ZipWriter.write(listOf(zipFile("early", byteArrayOf()) { modificationTime = 0 }))
         ZipReader(ByteArrayRandomAccessSource(early)).use { assertEquals(0L, it.entries().single().lastModifiedEpochSeconds) }
     }
 
     @Test
     fun defaultSpecsKeepTheirBytesAndInvalidSettingsAreRefused() {
-        val plain = ZipWriter.FileSpec("a.txt", "abc".encodeToByteArray(), ZipMethod.STORED)
+        val plain = zipFile("a.txt", "abc".encodeToByteArray(), ZipMethod.STORED)
         val bytes = ZipWriter.write(listOf(plain))
         assertEquals(30 + 5 + 3 + 46 + 5 + 22, bytes.size)
         assertContentEquals(bytes, ZipWriter.write(listOf(plain), ""))
-        assertFailsWith<IllegalArgumentException> { ZipWriter.FileSpec("a", byteArrayOf()) { unixMode = 0x10000 } }
-        assertFailsWith<IllegalArgumentException> { ZipWriter.FileSpec("a", byteArrayOf()) { comment = "x".repeat(65_536) } }
-        assertFailsWith<IllegalArgumentException> { ZipWriter.FileSpec("a", byteArrayOf()) { comment = "\uD800" } }
+        assertFailsWith<IllegalArgumentException> { EntrySpec("a") { mode = 0x1000 } }
+        assertFailsWith<ArchiveFormatException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "x".repeat(65_536) })) }
+        assertFailsWith<ArchiveFormatException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "\uD800" })) }
         assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(plain), "x".repeat(65_536)) }
-        val timed = plain.copy { lastModifiedEpochSeconds = 5 }
-        assertNotEquals(plain, timed)
-        assertEquals(timed, plain.copy { lastModifiedEpochSeconds = 5 })
-        assertEquals(timed.hashCode(), plain.copy { lastModifiedEpochSeconds = 5 }.hashCode())
-        assertTrue(timed.toString().endsWith("lastModifiedEpochSeconds=5)"), timed.toString())
-        assertTrue(plain.toString().endsWith("method=STORED)"), plain.toString())
     }
 
     @Test
     fun writerMetadataRoundTripsThroughTarArAndCpio() {
         val payload = "x".encodeToByteArray()
-        val tarBytes = TarWriter.write(listOf(TarWriter.FileSpec("f", payload) { mode = 0x1ED; modificationTime = 1_234 }))
+        val tarBytes = TarWriter.write(listOf(plainFile("f", payload) { mode = 0x1ED; modificationTime = 1_234 }))
         assertEquals(listOf(Triple("f", 1_234L, execMode)), metadata(TarReader(ByteArrayRandomAccessSource(tarBytes))))
-        val arBytes = ArWriter.write(listOf(ArWriter.FileSpec("f", payload) { mode = dataMode; modificationTime = 1_234 }))
+        val arBytes = ArWriter.write(listOf(plainFile("f", payload) { mode = dataMode; modificationTime = 1_234 }))
         assertEquals(listOf(Triple("f", 1_234L, dataMode)), metadata(ArReader(ByteArrayRandomAccessSource(arBytes))))
         for (dialect in CpioWriter.Dialect.entries) {
-            val cpio = CpioWriter.write(listOf(CpioWriter.FileSpec("f", payload) { mode = execMode; modificationTime = 1_234 }), dialect)
+            val cpio = CpioWriter.write(listOf(plainFile("f", payload) { mode = execMode; modificationTime = 1_234 }), CpioWriteOptions { this.dialect = dialect })
             assertEquals(listOf(Triple("f", 1_234L, execMode)), metadata(CpioReader(ByteArrayRandomAccessSource(cpio))), "$dialect")
         }
     }
 
     @Test
     fun tarWithEmptyTimeAndModeFieldsReportsNull() {
-        val bytes = TarWriter.write(listOf(TarWriter.FileSpec("f", byteArrayOf())))
+        val bytes = TarWriter.write(listOf(plainFile("f", byteArrayOf())))
         for (i in 100 until 108) bytes[i] = 0
         for (i in 136 until 148) bytes[i] = 0
         // Re-checksum the edited header.

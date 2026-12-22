@@ -6,9 +6,11 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.StreamParity
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -27,28 +29,29 @@ import kotlin.test.assertTrue
 class ZipStreamTest {
     private fun stream(comment: String? = null, write: ZipStreamWriter.() -> Unit): ByteArray {
         val out = ByteArrayBuilder(1024)
-        val writer = ZipStreamWriter { b, o, n -> out.append(b, o, n) }
+        val writer = ZipStreamWriter({ b, o, n -> out.append(b, o, n) }, ZipWriteOptions { this.comment = comment })
         writer.write()
-        if (comment == null) writer.finish() else writer.finish(comment)
+        writer.finish()
         return out.takeByteArray()
     }
 
     private val specs = listOf(
-        ZipWriter.FileSpec("text.txt", StreamParity.text(300_000, 1)) { lastModifiedEpochSeconds = 1_700_000_001; unixMode = 0x81A4; comment = "deflated" },
-        ZipWriter.FileSpec("stored.bin", StreamParity.text(70_000, 2), ZipMethod.STORED) { unixMode = 0x81ED },
-        ZipWriter.FileSpec("empty", ByteArray(0)),
-        ZipWriter.FileSpec("empty-stored", ByteArray(0), ZipMethod.STORED) { comment = "nothing" },
-        ZipWriter.FileSpec("dir/", ByteArray(0), ZipMethod.STORED) { unixMode = 0x41ED; lastModifiedEpochSeconds = 1_000_000_000 },
-        ZipWriter.FileSpec("dir/héllo wörld ✓ 日本.txt", "non-ASCII".encodeToByteArray()) { comment = "commentaire é" },
-        ZipWriter.FileSpec("fast.txt", StreamParity.text(5000, 3)) { deflateOptions = DeflateOptions { level = 1 } },
-        ZipWriter.FileSpec("big.txt", StreamParity.text(2_500_000, 4)),
+        zipFile("text.txt", StreamParity.text(300_000, 1)) { modificationTime = 1_700_000_001; mode = 0x81A4; comment = "deflated" },
+        zipFile("stored.bin", StreamParity.text(70_000, 2), ZipMethod.STORED) { mode = 0x81ED },
+        zipFile("empty", ByteArray(0)),
+        zipFile("empty-stored", ByteArray(0), ZipMethod.STORED) { comment = "nothing" },
+        zipFile("dir/", ByteArray(0), ZipMethod.STORED) { mode = 0x41ED; modificationTime = 1_000_000_000 },
+        zipFile("dir/héllo wörld ✓ 日本.txt", "non-ASCII".encodeToByteArray()) { comment = "commentaire é" },
+        zipFile("fast.txt", StreamParity.text(5000, 3)) { options = DeflateOptions { level = 1 } },
+        zipFile("big.txt", StreamParity.text(2_500_000, 4)),
     )
 
+    private val EntrySpec.bytes: ByteArray get() = data ?: ByteArray(0)
+
     /** Write [specs] through the stream writer, reading each from a source of [step] bytes per read. */
-    private fun streamSpecs(specs: List<ZipWriter.FileSpec>, step: Int, comment: String? = null): ByteArray = stream(comment) {
+    private fun streamSpecs(specs: List<EntrySpec>, step: Int, comment: String? = null): ByteArray = stream(comment) {
         for (s in specs) {
-            if (s.name.endsWith('/')) putDirectory(s.name, s.lastModifiedEpochSeconds, s.unixMode, s.comment)
-            else putFile(s.name, StreamParity.trickle(s.data, step), s.method, s.lastModifiedEpochSeconds, s.unixMode, s.comment, s.deflateOptions)
+            put(if (s.type == EntryType.DIRECTORY) s else s.copy { data(StreamParity.trickle(s.data!!, step)) })
         }
     }
 
@@ -64,20 +67,20 @@ class ZipStreamTest {
     @Test
     fun entriesRoundTripThroughZipReader() {
         for (step in listOf(1, 4093, 65_536)) {
-            val selected = if (step == 1) specs.filter { it.data.size < 100_000 } else specs
+            val selected = if (step == 1) specs.filter { it.bytes.size < 100_000 } else specs
             val zip = streamSpecs(selected, step)
             ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
                 val entries = reader.entries()
                 assertEquals(selected.map { it.name }, entries.map { it.name })
                 for ((spec, entry) in selected.zip(entries)) {
-                    assertEquals(spec.data.size.toLong(), entry.size, spec.name)
-                    assertEquals(Crc32.of(spec.data), entry.crc32, spec.name)
-                    assertEquals(spec.method.code, entry.zipMethod, spec.name)
+                    assertEquals(spec.bytes.size.toLong(), entry.size, spec.name)
+                    assertEquals(Crc32.of(spec.bytes), entry.crc32, spec.name)
+                    assertEquals(spec.method ?: CodecId.STORE, entry.codec, spec.name)
                     assertEquals(spec.comment, entry.comment, spec.name)
-                    assertEquals(spec.unixMode, entry.unixMode, spec.name)
-                    assertEquals(spec.lastModifiedEpochSeconds ?: 315_532_800L, entry.lastModifiedEpochSeconds, spec.name)
+                    assertEquals(spec.mode, entry.unixMode?.and(0xFFF), spec.name)
+                    assertEquals(spec.lastModified?.epochSeconds ?: 315_532_800L, entry.lastModifiedEpochSeconds, spec.name)
                     assertEquals(spec.name.endsWith('/'), entry.isDirectory, spec.name)
-                    assertContentEquals(spec.data, reader.read(entry), spec.name)
+                    assertContentEquals(spec.bytes, reader.read(entry), spec.name)
                     assertTrue(reader.verify(entry), spec.name)
                 }
             }
@@ -88,7 +91,7 @@ class ZipStreamTest {
     fun bothWritersListTheSameEntries() {
         assertEquals(listing(ZipWriter.write(specs)), listing(streamSpecs(specs, 65_536)))
         // Without data to stream, the two write the same bytes: empty files and directories need no descriptor.
-        val dataless = specs.filter { it.data.isEmpty() }
+        val dataless = specs.filter { it.bytes.isEmpty() }
         assertContentEquals(ZipWriter.write(dataless, "archive é"), streamSpecs(dataless, 1, "archive é"))
         assertContentEquals(ZipWriter.write(emptyList()), stream {})
     }
@@ -146,14 +149,13 @@ class ZipStreamTest {
         for (name in listOf("/abs", "a\\b", "../up", "a/../b", "C:x", "ctl\u0001", "bad\uD800", "x".repeat(65_536))) {
             assertFailsWith<ArchiveFormatException>(name.take(10)) { writer.putFile(name, data) }
             assertFailsWith<ArchiveFormatException>(name.take(10)) { writer.putDirectory(name) }
-            assertFailsWith<ArchiveFormatException>(name.take(10)) { ZipWriter.write(listOf(ZipWriter.FileSpec(name, ByteArray(1)))) }
+            assertFailsWith<ArchiveFormatException>(name.take(10)) { ZipWriter.write(listOf(zipFile(name, ByteArray(1)))) }
         }
-        assertFailsWith<IllegalArgumentException> { writer.putFile("dir/", data) }
-        assertFailsWith<IllegalArgumentException> { writer.putFile("a", data, unixMode = 0x10000) }
-        assertFailsWith<IllegalArgumentException> { writer.putFile("a", data, comment = "x".repeat(65_536)) }
-        assertFailsWith<IllegalArgumentException> { writer.putDirectory("d", comment = "\uD800") }
+        assertFailsWith<ArchiveFormatException> { writer.put(EntrySpec("dir/") { data(data) }) }
+        assertFailsWith<ArchiveFormatException> { writer.putFile("a", data, comment = "x".repeat(65_536)) }
+        assertFailsWith<ArchiveFormatException> { writer.putDirectory("d", comment = "\uD800") }
         assertFailsWith<IllegalArgumentException> { writer.putFile("a", data, deflateOptions = DeflateOptions { dictionary = ByteArray(4) }) }
-        assertFailsWith<IllegalArgumentException> { writer.finish("x".repeat(65_536)) }
+        assertFailsWith<IllegalArgumentException> { ZipWriteOptions { comment = "x".repeat(65_536) } }
         assertEquals(0, out.size)
         // A source that breaks its contract is refused rather than looped on.
         assertFailsWith<ArchiveFormatException> { writer.putFile("zero", ByteSource { _, _, _ -> 0 }) }
@@ -162,14 +164,13 @@ class ZipStreamTest {
     @Test
     fun putsAfterFinishFailAndASecondFinishDoesNothing() {
         val out = ByteArrayBuilder(64)
-        val writer = ZipStreamWriter { b, o, n -> out.append(b, o, n) }
+        val writer = ZipStreamWriter({ b, o, n -> out.append(b, o, n) }, ZipWriteOptions { comment = "first" })
         writer.putFile("a", ByteSource.of("a".encodeToByteArray()))
-        writer.finish("first")
+        writer.finish()
         val size = out.size
         assertFailsWith<IllegalStateException> { writer.putFile("b", ByteSource.of(ByteArray(1))) }
         assertFailsWith<IllegalStateException> { writer.putDirectory("c") }
         writer.finish()
-        writer.finish("second")
         assertEquals(size, out.size)
         val zip = out.takeByteArray()
         assertEquals("first", zip.copyOfRange(zip.size - 5, zip.size).decodeToString())
@@ -195,7 +196,6 @@ class ZipStreamTest {
         assertSame(failure, assertFailsWith<Throwable> { writer.putFile("empty", ByteSource.of(ByteArray(0))) })
         assertSame(failure, assertFailsWith<Throwable> { writer.putDirectory("dir") })
         assertSame(failure, assertFailsWith<Throwable> { writer.finish() })
-        assertSame(failure, assertFailsWith<Throwable> { writer.finish("comment") })
         assertEquals(size, sink.out.size)
     }
 

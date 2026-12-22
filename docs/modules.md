@@ -36,7 +36,7 @@ A module brings the modules it needs: `archivekodec-zip` brings `flate`, `archiv
 member compressed with zstd, say, needs `archivekodec-zstd` added and its registrar passed:
 
 ```kotlin
-val reader = ZipReader(source, ZstdCodecs.register(ZipReader.METHODS))
+val reader = ZipReader(source, ArchiveOpenOptions { codecs = ZstdCodecs.register(ZipReader.METHODS) })
 ```
 
 The error for a missing method names the module to add and the registrar to call.
@@ -58,7 +58,7 @@ The error for a missing method names the module to add and the registrar to call
 | `archivekodec-lzma` | LZMA, LZMA2, xz, lzip, BCJ and delta filters | base |
 | `archivekodec-fast` | LZ4, Snappy, LZO1X and lzop | base |
 | `archivekodec-lzfse` | LZFSE and LZVN | base |
-| `archivekodec-crypto-builtin` | The built-in AES, HMAC-SHA1, PBKDF2 and secure random | base |
+| `archivekodec-crypto-builtin` | The built-in AES, HMAC, PBKDF2 and secure random | base |
 | `archivekodec-zip` | ZIP | archive-api, flate, crypto-builtin |
 | `archivekodec-sevenzip` | 7z | archive-api, lzma, crypto-builtin |
 | `archivekodec-rar` | RAR4 and RAR5, read only | archive-api, ppmd, crypto-builtin |
@@ -70,8 +70,8 @@ The error for a missing method names the module to add and the registrar to call
 | `archivekodec-rpm` | RPM | archive-api, unix, flate, bzip2, lzma, zstd |
 | `archivekodec-dmg` | DMG and HFS+ | archive-api, flate, bzip2, lzma, lzfse |
 | `archivekodec` | The umbrella: every module above, `ArchiveKodec`, `Codecs.REGISTRY`, `Formats.REGISTRY` | all of the above |
-| `archivekodec-io` | Files, `extract`, `extractTo`, kotlinx-io | archivekodec |
-| `archivekodec-crypto` | The platform's AES | archivekodec |
+| `archivekodec-io` | Files, `extract`, `extractTo`, `archive`, kotlinx-io | archive-api |
+| `archivekodec-crypto` | The platform's AES | base |
 | `archivekodec-parallel` | Parallel codecs and archives | base, archive-api, kotlinx-coroutines |
 | `archivekodec-accel-node` | Node's zlib and brotli (Kotlin/JS only) | flate, brotli-encoder |
 | `archivekodec-accel-apple` | The system libz (Apple platforms only) | flate |

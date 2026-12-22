@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriteOptions
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsReader
@@ -69,7 +70,7 @@ class SquashfsWriterTest {
         EntrySpec.file("implicit/deep/file.txt", "deep\n".encodeToByteArray()),
     ) + (0 until 300).map { EntrySpec.file("many/a_file_named_${it.toString().padStart(3, '0')}", ByteArray(0)) { uid = it % 3L } }
 
-    private fun settings(compression: Compression) = SquashfsWriter.Settings { this.compression = compression; blockSize = 4096 }
+    private fun settings(compression: Compression) = SquashfsWriteOptions { this.compression = compression; blockSize = 4096 }
 
     private fun read(image: ByteArray): Map<String, Pair<ArchiveEntry, ByteArray>> = SquashfsReader(ByteArrayRandomAccessSource(image)).use { reader ->
         reader.entries().associate { it.name to (it to reader.read(it)) }
@@ -125,13 +126,13 @@ class SquashfsWriterTest {
     @Feature("squashfs", "write-xattrs")
     @Feature("squashfs", "xattrs")
     fun everyCompressorRoundTripsThroughTheReader() {
-        for (compression in Compression.entries) checkTree(SquashfsWriter.writeEntries(entries(), settings(compression)), compression.name)
-        checkTree(SquashfsWriter.writeEntries(entries(), SquashfsWriter.Settings { blockSize = 4096; alwaysFragments = true }), "always fragments")
-        checkTree(SquashfsWriter.writeEntries(entries(), SquashfsWriter.Settings {
+        for (compression in Compression.entries) checkTree(SquashfsWriter.write(entries(), settings(compression)), compression.name)
+        checkTree(SquashfsWriter.write(entries(), SquashfsWriteOptions { blockSize = 4096; alwaysFragments = true }), "always fragments")
+        checkTree(SquashfsWriter.write(entries(), SquashfsWriteOptions {
             compressMetadata = false; compressData = false; compressFragments = false; fragments = false; sparse = false
             exportTable = false; padding = false
         }), "uncompressed")
-        checkTree(SquashfsWriter.writeEntries(entries(), SquashfsWriter.Settings { blockSize = 1 shl 20 }), "1 MiB blocks")
+        checkTree(SquashfsWriter.write(entries(), SquashfsWriteOptions { blockSize = 1 shl 20 }), "1 MiB blocks")
     }
 
     @Test
@@ -146,9 +147,9 @@ class SquashfsWriterTest {
             Compression.LZ4 to "b6d85e7437b50ed92c440a2c5de28a6b266098c3884d17ba9af8740cd827b48a",
             Compression.ZSTD to "8f55220d0f9365a3287faf8ddfb97d8bbfdeed229824d05a24710314a068a884",
         )
-        val actual = Compression.entries.associateWith { sha256(SquashfsWriter.writeEntries(entries(), settings(it))) }
+        val actual = Compression.entries.associateWith { sha256(SquashfsWriter.write(entries(), settings(it))) }
         assertEquals(golden, actual)
-        assertEquals(actual.getValue(Compression.GZIP), sha256(SquashfsWriter.writeEntries(entries(), settings(Compression.GZIP))))
+        assertEquals(actual.getValue(Compression.GZIP), sha256(SquashfsWriter.write(entries(), settings(Compression.GZIP))))
     }
 
     private fun u16(image: ByteArray, at: Int) = (image[at].toInt() and 0xFF) or ((image[at + 1].toInt() and 0xFF) shl 8)
@@ -170,7 +171,7 @@ class SquashfsWriterTest {
     fun compressorOptionsAreWrittenAsMksquashfsWritesThem() {
         val small = listOf(EntrySpec.file("a", text))
         fun options(compression: Compression, options: io.github.yuroyami.archivekodec.codec.CodecOptions? = null, blockSize: Int = 131_072) =
-            SquashfsWriter.writeEntries(small, SquashfsWriter.Settings { this.compression = compression; compressorOptions = options; this.blockSize = blockSize })
+            SquashfsWriter.write(small, SquashfsWriteOptions { this.compression = compression; compressorOptions = options; this.blockSize = blockSize })
                 .let { assertEquals(compression.id, u16(it, 20)); hex(compressorOptions(it)) }
         assertEquals(null, options(Compression.GZIP))
         assertEquals("060000000c000200", options(Compression.GZIP, DeflateOptions {
@@ -194,7 +195,7 @@ class SquashfsWriterTest {
             Compression.LZ4 to ZstdOptions { level = 3 },
         )) {
             assertFailsWith<IllegalArgumentException>("$compression $bad") {
-                SquashfsWriter.writeEntries(small, SquashfsWriter.Settings { this.compression = compression; compressorOptions = bad })
+                SquashfsWriter.write(small, SquashfsWriteOptions { this.compression = compression; compressorOptions = bad })
             }
         }
     }
@@ -202,7 +203,7 @@ class SquashfsWriterTest {
     @Test
     fun keptLinkTargetsAndAttributesCountAgainstTheDecoderMemory() {
         val links = (0 until 100).map { EntrySpec.symbolicLink("l$it", "t".repeat(4000)) { xattrs = mapOf("user.v" to ByteArray(2000)) } }
-        val image = SquashfsWriter.writeEntries(links)
+        val image = SquashfsWriter.write(links)
         assertEquals(100, read(image).size)
         assertFailsWith<DecompressionBombException> {
             SquashfsReader(ByteArrayRandomAccessSource(image), ArchiveLimits { maxDecoderMemory = 500_000 }).use { it.entries() }
@@ -212,7 +213,7 @@ class SquashfsWriterTest {
     @Test
     fun theSuperblockRecordsTheSettings() {
         val small = listOf(EntrySpec.file("a", text), EntrySpec.file("b", "tail".encodeToByteArray()))
-        val image = SquashfsWriter.writeEntries(small, SquashfsWriter.Settings { blockSize = 8192; modificationTime = 1_234_567_890 })
+        val image = SquashfsWriter.write(small, SquashfsWriteOptions { blockSize = 8192; modificationTime = 1_234_567_890 })
         assertEquals(0x73717368L, u32(image, 0))
         assertEquals(3L, u32(image, 4)) // two files and the root
         assertEquals(1_234_567_890L, u32(image, 8))
@@ -223,7 +224,7 @@ class SquashfsWriterTest {
         assertEquals(-1L, u64(image, 56)) // no xattrs
         assertEquals(0, image.size % 4096)
         assertTrue(u64(image, 40) <= image.size)
-        val plain = SquashfsWriter.writeEntries(small, SquashfsWriter.Settings {
+        val plain = SquashfsWriter.write(small, SquashfsWriteOptions {
             compressMetadata = false; compressData = false; compressFragments = false; fragments = false
             deduplicate = false; exportTable = false; padding = false; alwaysFragments = true
         })
@@ -231,17 +232,17 @@ class SquashfsWriterTest {
         assertEquals(-1L, u64(plain, 88)) // no export table
         assertEquals(0L, u32(plain, 16)) // no fragments
         assertEquals(u64(plain, 40), plain.size.toLong())
-        assertFailsWith<IllegalArgumentException> { SquashfsWriter.Settings { blockSize = 2048 } }
-        assertFailsWith<IllegalArgumentException> { SquashfsWriter.Settings { blockSize = 3 shl 12 } }
-        assertFailsWith<IllegalArgumentException> { SquashfsWriter.Settings { blockSize = 2 shl 20 } }
-        assertFailsWith<IllegalArgumentException> { SquashfsWriter.Settings { modificationTime = 1L shl 32 } }
+        assertFailsWith<IllegalArgumentException> { SquashfsWriteOptions { blockSize = 2048 } }
+        assertFailsWith<IllegalArgumentException> { SquashfsWriteOptions { blockSize = 3 shl 12 } }
+        assertFailsWith<IllegalArgumentException> { SquashfsWriteOptions { blockSize = 2 shl 20 } }
+        assertFailsWith<IllegalArgumentException> { SquashfsWriteOptions { modificationTime = 1L shl 32 } }
     }
 
     @Test
     @Feature("squashfs", "write-directory-index")
     fun aDirectoryAcrossMetadataBlocksGetsAnIndex() {
         val names = (0 until 800).map { "a_rather_long_file_name_${it.toString().padStart(4, '0')}" }
-        val image = SquashfsWriter.writeEntries(names.map { EntrySpec.file(it, ByteArray(0)) }, SquashfsWriter.Settings { compressMetadata = false })
+        val image = SquashfsWriter.write(names.map { EntrySpec.file(it, ByteArray(0)) }, SquashfsWriteOptions { compressMetadata = false })
         // Uncompressed metadata: the root inode is in the inode table at its reference's block and offset.
         val root = u64(image, 32)
         val inodes = u64(image, 64)
@@ -265,7 +266,7 @@ class SquashfsWriterTest {
             EntrySpec.file("first", first),
             EntrySpec("again") { data(ByteSource.of(first), first.size.toLong()) },
         )
-        val image = SquashfsWriter.writeEntries(entries, SquashfsWriter.Settings { blockSize = 4096; padding = false })
+        val image = SquashfsWriter.write(entries, SquashfsWriteOptions { blockSize = 4096; padding = false })
         val end = u64(image, 40).toInt()
         // The second copy was written, found to repeat the first, and written over by the tables;
         // what lay past the tables is zeros.
@@ -274,14 +275,14 @@ class SquashfsWriterTest {
         val listed = read(image.copyOf(end))
         assertContentEquals(first, listed.getValue("again").second)
         assertEquals(listed.getValue("first").first.dataOffset, listed.getValue("again").first.dataOffset)
-        val unshared = SquashfsWriter.writeEntries(entries.take(1) + EntrySpec.file("again", first), SquashfsWriter.Settings { blockSize = 4096; deduplicate = false })
+        val unshared = SquashfsWriter.write(entries.take(1) + EntrySpec.file("again", first), SquashfsWriteOptions { blockSize = 4096; deduplicate = false })
         assertTrue(u64(unshared, 40) > end + 40_000)
     }
 
     @Test
     fun badEntriesAreRefused() {
         fun refused(vararg entries: EntrySpec, strict: Boolean = false) = assertFailsWith<ArchiveFormatException>(entries.last().toString()) {
-            SquashfsWriter.writeEntries(entries.toList(), options = ArchiveWriteOptions { this.strict = strict })
+            SquashfsWriter.write(entries.toList(), options = SquashfsWriteOptions { this.strict = strict })
         }
         refused(EntrySpec.file("a", ByteArray(1)), EntrySpec.file("a", ByteArray(1)))
         refused(EntrySpec.file("a/../b", ByteArray(1)))
@@ -307,18 +308,16 @@ class SquashfsWriterTest {
         )
         for (entry in dropped) {
             refused(entry, strict = true)
-            assertEquals(2, read(SquashfsWriter.writeEntries(listOf(entry, EntrySpec.file("u", ByteArray(0))))).size)
+            assertEquals(2, read(SquashfsWriter.write(listOf(entry, EntrySpec.file("u", ByteArray(0))))).size)
         }
         refused(EntrySpec.file("t", ByteArray(1)), EntrySpec.hardLink("h", "t") { mode = 0x1C0 }, strict = true)
         // A registry without the compressor names the module to add.
         val missing = assertFailsWith<ArchiveUnsupportedException> {
-            SquashfsWriter.writeEntries(listOf(EntrySpec.file("a", ByteArray(1))), SquashfsWriter.Settings { compression = Compression.XZ },
-                ArchiveWriteOptions { codecs = CodecRegistry.EMPTY })
+            SquashfsWriter.write(listOf(EntrySpec.file("a", ByteArray(1))), SquashfsWriteOptions { compression = Compression.XZ; codecs = CodecRegistry.EMPTY })
         }
         assertTrue("archivekodec-lzma" in missing.message!!, missing.message)
         assertTrue("archivekodec-fast" in assertFailsWith<ArchiveUnsupportedException> {
-            SquashfsWriter.writeEntries(listOf(EntrySpec.file("a", ByteArray(1))), SquashfsWriter.Settings { compression = Compression.LZO },
-                ArchiveWriteOptions { codecs = CodecRegistry.EMPTY })
+            SquashfsWriter.write(listOf(EntrySpec.file("a", ByteArray(1))), SquashfsWriteOptions { compression = Compression.LZO; codecs = CodecRegistry.EMPTY })
         }.message!!)
     }
 
@@ -328,7 +327,7 @@ class SquashfsWriterTest {
             val method = compression.id.toString()
             assertSame(SquashfsWriter.METHODS.methodEncoder("squashfs", method), Codecs.REGISTRY.methodEncoder("squashfs", method), compression.name)
         }
-        val image = SquashfsWriter.writeEntries(entries(), settings(Compression.ZSTD), ArchiveWriteOptions { codecs = Codecs.REGISTRY })
-        assertContentEquals(SquashfsWriter.writeEntries(entries(), settings(Compression.ZSTD)), image)
+        val image = SquashfsWriter.write(entries(), settings(Compression.ZSTD).copy { codecs = Codecs.REGISTRY })
+        assertContentEquals(SquashfsWriter.write(entries(), settings(Compression.ZSTD)), image)
     }
 }

@@ -37,7 +37,7 @@ class ZipDirectoryTest {
     }
 
     private fun directory(count: Int = 1): Directory {
-        val bytes = ZipWriter.write((0 until count).map { ZipWriter.FileSpec("entry$it", byteArrayOf(it.toByte()), ZipMethod.STORED) })
+        val bytes = ZipWriter.write((0 until count).map { zipFile("entry$it", byteArrayOf(it.toByte()), ZipMethod.STORED) })
         val offset = readU32Le(bytes, bytes.size - 6).toInt()
         return Directory(bytes.copyOfRange(0, offset), bytes.copyOfRange(offset, bytes.size - 22))
     }

@@ -2,6 +2,9 @@ package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdDictionary
+import io.github.yuroyami.archivekodec.codec.zstd.ZstdOptions
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
@@ -219,13 +222,13 @@ class StreamingCodecTest {
         val endings = mapOf(
             Codecs.DEFLATE to byteArrayOf(3, 0), // a final, empty fixed-Huffman block
             Codecs.DEFLATE64 to byteArrayOf(3, 0),
-            Codecs.ZSTD to byteArrayOf(), Codecs.LZ4 to byteArrayOf(), Codecs.SNAPPY_FRAMED to byteArrayOf(),
+            Codecs.LZ4 to byteArrayOf(), Codecs.SNAPPY_FRAMED to byteArrayOf(),
             Codecs.LZOP to byteArrayOf(0, 0, 0, 0), // the end-of-stream block
             Codecs.BROTLI to byteArrayOf(3), // ISLAST, ISLASTEMPTY
             Codecs.LZMA2 to byteArrayOf(0), // the end marker
         )
         val fullFlushing = listOf(Codecs.DEFLATE, Codecs.ZLIB, Codecs.GZIP, Codecs.DEFLATE64, Codecs.ZSTD, Codecs.LZ4,
-            Codecs.XZ, Codecs.BZIP2, Codecs.LZOP, Codecs.SNAPPY_FRAMED)
+            Codecs.LZMA2, Codecs.XZ, Codecs.LZIP, Codecs.BZIP2, Codecs.LZOP, Codecs.SNAPPY_FRAMED)
         for (codec in (endings.keys + fullFlushing).distinct()) for (full in listOf(false, true)) {
             if (full && codec !in fullFlushing) continue
             val name = "${codec.id} full=$full"
@@ -237,6 +240,14 @@ class StreamingCodecTest {
             endings[codec]?.let { ending ->
                 assertTrue(a.contentEquals(codec.decompress(prefix + ending, ArchiveLimits.UNBOUNDED)), "$name: the flushed prefix")
             }
+            // A streaming decoder gives everything written without the stream's end.
+            if (codec in listOf(Codecs.ZSTD, Codecs.XZ, Codecs.LZMA2)) {
+                val source = codec.source(ByteSource.of(prefix), ArchiveLimits.UNBOUNDED)
+                val read = ByteArray(a.size)
+                var at = 0
+                while (at < read.size) at += source.read(read, at, read.size - at).also { check(it > 0) { "$name ends at $at" } }
+                assertContentEquals(a, read, name)
+            }
             session.write(b, 0, b.size)
             session.finish()
             val stream = sink.out.takeByteArray()
@@ -246,8 +257,48 @@ class StreamingCodecTest {
                 assertTrue(b.contentEquals(codec.decompress(tail, ArchiveLimits.UNBOUNDED)), "$name: the tail stands alone")
             }
         }
-        for (codec in listOf(Codecs.BROTLI, Codecs.LZMA2, Codecs.LZMA, Codecs.PPMD)) {
+        for (codec in listOf(Codecs.BROTLI, Codecs.LZMA, Codecs.PPMD)) {
             assertFailsWith<UnsupportedOperationException>(codec.id.toString()) { codec.encoder(Collector()).fullFlush() }
+        }
+    }
+
+    /** Sessions of these codecs keep one window for all input, so they lose nearly nothing against `compress`. */
+    @Test
+    fun longSessionsStayAsSmallAsOneShotOutput() {
+        // A block of noise that comes back 3 MB later: only a window over the whole input finds it.
+        val noise = kotlin.random.Random(5).nextBytes(700_000)
+        val input = noise + data(3_000_000, 31) + noise + ByteArray(400_000) + data(1_000_000, 32)
+        val cases = listOf<Pair<Codec, CodecOptions>>(
+            Codecs.ZSTD to LevelOptions(9), Codecs.ZSTD to LevelOptions(17),
+            Codecs.LZMA2 to LevelOptions(3), Codecs.LZMA2 to LevelOptions(4),
+            Codecs.XZ to LevelOptions(3), Codecs.LZIP to LevelOptions(6),
+        )
+        for ((codec, options) in cases) {
+            val whole = codec.compress(input, options)
+            for (piece in listOf(4097, input.size)) {
+                val stream = encode(codec, input, piece, options)
+                assertContentEquals(input, codec.decompress(stream, ArchiveLimits.UNBOUNDED), "${codec.id} $options piece $piece")
+                assertTrue(stream.size < whole.size * 1.01, "${codec.id} $options: ${stream.size} bytes against ${whole.size}")
+            }
+        }
+    }
+
+    /** Input of several windows, so the encoders move their buffers and tables many times. */
+    @Test
+    fun sessionsSlideOverInputOfManyWindows() {
+        val block = data(300_000, 41) + kotlin.random.Random(6).nextBytes(60_000)
+        val input = ByteArray(12_000_000) { block[(it + it / 1_000_003) % block.size] }
+        val dictionary = ZstdDictionary.of(data(300_000, 41))
+        val cases = listOf<Pair<Codec, CodecOptions>>(
+            Codecs.ZSTD to LevelOptions(1), Codecs.ZSTD to LevelOptions(3), Codecs.ZSTD to LevelOptions(5),
+            Codecs.ZSTD to LevelOptions(13), Codecs.ZSTD to LevelOptions(16),
+            Codecs.ZSTD to ZstdOptions { level = 1; this.dictionary = dictionary },
+            Codecs.LZMA2 to LevelOptions(0), Codecs.XZ to LevelOptions(1), Codecs.LZIP to LevelOptions(1),
+        )
+        for ((codec, options) in cases) {
+            val stream = encode(codec, input, 1_000_000, options)
+            val decoder = if ((options as? ZstdOptions)?.dictionary != null) ZstdCodecs.decoder(dictionary) else codec
+            assertContentEquals(input, decoder.decompress(stream, ArchiveLimits.UNBOUNDED), "${codec.id} $options")
         }
     }
 

@@ -22,11 +22,13 @@ ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path.home() / ("Library/Caches/JetBrains/Kotlin" if sys.platform == "darwin" else ".cache/JetBrains/Kotlin")
 
 # Framework name -> module and the libraries whose API the framework re-exports to Swift. "*" is
-# every module of this repository that the module depends on: the umbrella's formats and codecs
-# live in their own modules, and Swift sees only the types of the modules a framework exports.
+# every module of this repository that is linked in: the umbrella's formats and codecs live in
+# their own modules, and Swift sees only the types of the modules a framework exports. "with" names
+# a module that the first one does not depend on. A Swift app links one framework, so the one with
+# the file calls must hold the formats as well.
 FRAMEWORKS = {
     "ArchiveKodecKit": {"module": "archivekodec", "export": ["*"]},
-    "ArchiveKodecIo": {"module": "archivekodec-io", "export": ["*", "kotlinx-io-core"]},
+    "ArchiveKodecIo": {"module": "archivekodec-io", "with": ["archivekodec"], "export": ["*", "kotlinx-io-core"]},
 }
 # Toolchain platform -> Kotlin/Native target, and the XCFramework slice that lipo merges it into.
 PLATFORMS = {
@@ -99,6 +101,10 @@ def link(name, spec, platform, build_type, compiler):
     shutil.rmtree(out_dir / f"{name}.framework", ignore_errors=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     deps, project = dependency_klibs(module, platform)
+    for extra in spec.get("with", []):
+        extra_deps, extra_project = dependency_klibs(extra, platform)
+        deps = {**deps, **extra_deps, extra: module_klib(extra, platform)}
+        project = list(dict.fromkeys([*project, *extra_project, extra]))
     exports = [m for e in spec["export"] for m in (project if e == "*" else [e])]
     missing = [e for e in exports if e not in deps]
     if missing:

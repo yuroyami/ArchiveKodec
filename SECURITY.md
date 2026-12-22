@@ -42,8 +42,8 @@ The library promises these properties, so any input that breaks one is in scope:
   counts, as well as output past a limit.
 - **Failures are exceptions.** Malformed input throws an `ArchiveException`, never another
   exception type, a crash, or an endless loop.
-- **Names are checked.** With `rejectUnsafeNames` on (the default), listings refuse names that
-  `PathGuard` considers unsafe, and `extract` never writes through a symbolic link.
+- **Names are checked.** `extract` refuses a name that `PathGuard` considers unsafe and never
+  writes through a symbolic link. With `rejectUnsafeNames` on, a listing refuses such a name too.
 - **Integrity checks run.** A stored CRC, checksum or authentication code that does not match
   fails the read, unless the caller chose a lenient policy.
 

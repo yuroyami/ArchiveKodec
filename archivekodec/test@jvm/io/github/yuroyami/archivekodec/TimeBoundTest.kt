@@ -1,7 +1,13 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.use
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.iso.IsoReader
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
 import io.github.yuroyami.archivekodec.archive.putLe
 import io.github.yuroyami.archivekodec.archive.zip.ZipFormat
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -126,12 +132,22 @@ class TimeBoundTest {
         val count = 65_535
         val limits = ArchiveLimits.UNBOUNDED
         val shared = zipOfOneSharedHeader(count)
-        val distinct = ZipWriter.write((0 until count).map { ZipWriter.FileSpec(it.toString().padStart(5, '0'), byteArrayOf(7), ZipMethod.STORED) })
+        val distinct = ZipWriter.write((0 until count).map { zipFile(it.toString().padStart(5, '0'), byteArrayOf(7), ZipMethod.STORED) })
         fun list(bytes: ByteArray): () -> Unit = {
             val reader = ZipReader(ByteArrayRandomAccessSource(bytes), ArchiveNameDecoder.UTF8, limits)
             try { assertEquals(count, reader.entries().size) } finally { reader.close() }
         }
         assertBounded("ZIP of $count records at one local header", list(shared), list(distinct))
+    }
+
+    @Test
+    fun isoNamesThatStartAlike() {
+        fun image(prefix: String): () -> Unit = {
+            val entries = (0 until 8000).map { EntrySpec.file("d/$prefix$it", ByteArray(0)) }
+            val names = IsoReader(ByteArrayRandomAccessSource(IsoWriter.write(entries))).use { reader -> reader.entries().map { it.name } }
+            assertEquals(8000, names.count { it.startsWith("d/") && it != "d/" })
+        }
+        assertBounded("8,000 ISO names sharing 41 characters", image("a".repeat(41)), image(""))
     }
 
     private companion object {

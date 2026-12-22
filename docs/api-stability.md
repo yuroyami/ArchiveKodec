@@ -61,13 +61,7 @@ expected to settle in.
 
 ## Deprecated
 
-These were deprecated before 1.0. They keep working through 1.x and go in 2.0.
-
-| Declaration | Use instead |
-|---|---|
-| The exception typealiases in `io.github.yuroyami.archivekodec` (`ArchiveException` and the others) | The same types in `io.github.yuroyami.archivekodec.base` |
-| `Gzip.DEFAULT_MAXIMUM_SIZE` | `ArchiveLimits.DEFAULT`, or your own `ArchiveLimits` |
-| `Gzip.decompress(input, maximumSize)` and `Zlib.decompress(input, maximumSize)` | `decompress(input, ArchiveLimits)` |
+Nothing is deprecated at 1.0.
 
 ## Not covered
 

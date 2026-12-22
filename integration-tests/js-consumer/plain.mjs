@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 
-const hello = new Int8Array([104, 101, 108, 108, 111]);
+const hello = new Uint8Array([104, 101, 108, 108, 111]);
 assert.deepEqual(ak.gunzip(ak.gzip(hello)), hello);
 assert.deepEqual(ak.inflate(ak.deflate(hello, 9)), hello);
 assert.deepEqual(ak.unzlib(ak.zlib(hello, 1)), hello);
@@ -15,11 +15,10 @@ assert.equal(ak.sniff(ak.gzip(hello)), "gzip");
 assert.ok(ak.codecs().includes("zstd"));
 assert.match(ak.version(), /^\d+\.\d+/);
 
-// A Uint8Array goes in as a view, and comes back out the same way.
+// Bytes are Uint8Array in both directions.
 const text = new TextEncoder().encode("héllo, archive");
-const asInt8 = new Int8Array(text.buffer, text.byteOffset, text.length);
-const big = new Int8Array(200_000).fill(7);
-const zipped = ak.zip([new ak.ZipMember("notes/a.txt", asInt8), new ak.ZipMember("b.bin", big)]);
+const big = new Uint8Array(200_000).fill(7);
+const zipped = ak.zip([new ak.ZipMember("notes/a.txt", text), new ak.ZipMember("b.bin", big)]);
 assert.equal(ak.sniff(zipped), "zip");
 
 const archive = ak.open(zipped);
@@ -33,24 +32,31 @@ assert.equal(entries[0].isDirectory, false);
 assert.equal(entries[0].codec, "deflate");
 assert.ok(entries[0].lastModified === null || typeof entries[0].lastModified === "number");
 const back = archive.read("notes/a.txt");
-assert.equal(new TextDecoder().decode(new Uint8Array(back.buffer, back.byteOffset, back.length)), "héllo, archive");
+assert.equal(new TextDecoder().decode(back), "héllo, archive");
 assert.deepEqual(archive.readAt(1), big);
 
 // Failures are Errors with a message.
 assert.throws(() => archive.read("missing"), (e) => e instanceof Error && /no member named 'missing'/.test(e.message));
 assert.throws(() => archive.readAt(5), Error);
-assert.throws(() => ak.gunzip(new Int8Array([1, 2, 3])), Error);
+assert.throws(() => ak.gunzip(new Uint8Array([1, 2, 3])), Error);
 assert.throws(() => ak.compress("nope", hello), /no codec named 'nope'/);
+assert.throws(() => ak.gzip("hello"), /must be a Uint8Array/);
+
+// The level reaches every codec that has levels.
+const lines = new TextEncoder().encode(Array.from({ length: 4000 }, (_, i) => `line ${(i * 7919) % 1000} of the text\n`).join(""));
+assert.ok(ak.compress("zstd", lines, 19).length < ak.compress("zstd", lines, 1).length);
+assert.throws(() => ak.compress("snappy", lines, 5), /no levels/);
+assert.throws(() => ak.compress("zstd", lines, 99), /levels are -7 to 22/);
 assert.throws(() => ak.gunzip(ak.gzip(big), 1000), Error);
 assert.throws(() => ak.open(zipped, null, null, -1), /maxBytes/);
-assert.throws(() => ak.open(new Int8Array(64)), Error);
+assert.throws(() => ak.open(new Uint8Array(64)), Error);
 assert.deepEqual(ak.open(zipped, "zip", null, 1000).read("notes/a.txt"), back);
 assert.throws(() => ak.open(zipped, null, null, 1000).readAt(1), Error);
 archive.close();
 assert.throws(() => archive.read("notes/a.txt"), Error);
 
 // WinZip AES: written with a password, read back, and refused without the right one.
-const secret = ak.zip([new ak.ZipMember("notes/a.txt", asInt8), new ak.ZipMember("b.bin", big)], "pässword", 128);
+const secret = ak.zip([new ak.ZipMember("notes/a.txt", text), new ak.ZipMember("b.bin", big)], "pässword", 128);
 const locked = ak.open(secret, null, "pässword");
 assert.equal(locked.entries[0].isEncrypted, true);
 assert.deepEqual(locked.read("notes/a.txt"), back);
@@ -84,11 +90,11 @@ const aesHeaders7z = Buffer.from(
     "agoBrhOwqgAA",
     "base64",
 );
-const sevenZip = ak.open(new Int8Array(aesHeaders7z.buffer, aesHeaders7z.byteOffset, aesHeaders7z.length), null, "SECRET");
+const sevenZip = ak.open(aesHeaders7z, null, "SECRET");
 assert.deepEqual(sevenZip.entries.map((e) => [e.name, e.size, e.isEncrypted]), [["in.txt", 3000, true]]);
 assert.equal(sevenZip.read("in.txt").length, 3000);
 sevenZip.close();
-assert.throws(() => ak.open(new Int8Array(aesHeaders7z.buffer, aesHeaders7z.byteOffset, aesHeaders7z.length), null, "wrong"), /wrong password/);
+assert.throws(() => ak.open(aesHeaders7z, null, "wrong"), /wrong password/);
 
 // Every JavaScript name of facades.toml is exported, and failures carry the kinds it lists.
 const facades = JSON.parse(readFileSync(new URL("./facades.json", import.meta.url), "utf8"));
@@ -114,8 +120,8 @@ const kindOf = (call) => {
   }
   assert.fail("expected a failure");
 };
-assert.equal(kindOf(() => ak.gunzip(ak.gzip(new Int8Array(5000)), 100)), "limit");
-assert.equal(kindOf(() => ak.open(new Int8Array(64).fill(0x50), "zip")), "format");
+assert.equal(kindOf(() => ak.gunzip(ak.gzip(new Uint8Array(5000)), 100)), "limit");
+assert.equal(kindOf(() => ak.open(new Uint8Array(64).fill(0x50), "zip")), "format");
 assert.equal(kindOf(() => ak.compress("no-such-codec", hello)), "unsupported");
 assert.equal(kindOf(() => ak.open(ak.zip([new ak.ZipMember("a", hello)], "pw")).read("a")), "password");
 assert.equal(kindOf(() => ak.gunzip(ak.gzip(hello), -1)), undefined);

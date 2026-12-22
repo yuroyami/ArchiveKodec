@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -8,7 +9,7 @@ import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class TarDirectoryNameTest {
     private fun header(name: String, type: Char = '5', marker: String = "ustar\u000000", prefix: String = "", size: Int = 0): ByteArray =

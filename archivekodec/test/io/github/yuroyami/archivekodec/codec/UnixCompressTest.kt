@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.archive.plainFile
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -110,7 +112,7 @@ class UnixCompressTest {
 
     @Test
     fun aTarZOpensInOneCall() {
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("a.txt", "inside".encodeToByteArray())))
+        val tar = TarWriter.write(listOf(plainFile("a.txt", "inside".encodeToByteArray())))
         ArchiveKodec.open(Codecs.COMPRESS.compress(tar)).use { reader ->
             assertEquals(ArchiveFormat.TAR, reader.format)
             assertContentEquals("inside".encodeToByteArray(), reader.read(reader.entries().single()))

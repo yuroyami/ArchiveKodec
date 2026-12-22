@@ -1,6 +1,5 @@
 package io.github.yuroyami.archivekodec.codec
 
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -508,10 +507,10 @@ class LzmaXzTest {
     @Test
     fun facadeAndRegistry() {
         assertContentEquals(hello, ArchiveKodec.decompress(helloXz))
-        assertSame(Codecs.XZ, ArchiveKodec.xz)
-        assertSame(Codecs.LZMA, ArchiveKodec.lzma)
-        assertSame(Codecs.LZMA2, ArchiveKodec.lzma2)
-        assertSame(Codecs.LZMA, Codecs.REGISTRY.byZipMethod(14))
+        assertSame(Codecs.XZ, Codecs.XZ)
+        assertSame(Codecs.LZMA, Codecs.LZMA)
+        assertSame(Codecs.LZMA2, Codecs.LZMA2)
+        assertSame(Codecs.LZMA, Codecs.REGISTRY.zipCodec(14))
     }
 
     @Feature("xz", "concatenated")
@@ -600,7 +599,7 @@ class LzmaXzTest {
         val header = byteArrayOf(properties.toByte(), 0, 0, 1, 0) + ByteArray(8) { -1 } + ByteArray(32)
         val small = io.github.yuroyami.archivekodec.security.ArchiveLimits { maxDecoderMemory = 1_000_000 }
         assertFailsWith<io.github.yuroyami.archivekodec.security.DecompressionBombException> {
-            io.github.yuroyami.archivekodec.ArchiveKodec.lzma.decompress(header, small)
+            io.github.yuroyami.archivekodec.Codecs.LZMA.decompress(header, small)
         }
     }
 }

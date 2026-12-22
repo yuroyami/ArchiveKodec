@@ -14,9 +14,8 @@ dependencies {
 ## Open a file
 
 `FileRandomAccessSource` opens a file read-only and reads it on demand, so a large ZIP, TAR, 7z
-or other seekable archive is listed and read without loading it. `open` reads a compressed
-layer such as `.tar.gz` or `.tar.xz` whole and decodes it in memory; to stream one, decode it
-into a `TarStreamSink`, as [Compression](compression.md#stream-both-sides) shows:
+or other seekable archive is listed and read without loading it. A `.tar.gz` or
+`.tar.xz` is read forward through its decoder, as [Reading](reading.md) explains:
 
 ```kotlin
 val source = FileRandomAccessSource("/data/backup.zip")
@@ -54,7 +53,7 @@ coroutine is cancelled:
 val passwords = PromptedPasswords { name -> askUser("Password for $name") } // a suspending prompt
 val options = ArchiveOpenOptions { password = passwords }
 val source = FileRandomAccessSource(path)
-val reader = try { ArchiveKodec.open(source, format = null, options = options) } catch (e: Throwable) { source.close(); throw e }
+val reader = try { ArchiveKodec.open(source, options) } catch (e: Throwable) { source.close(); throw e }
 reader.use {
     val wanted = reader.entries().filter { it.name.startsWith("docs/") }
     reader.extract(wanted, progress = { done, total -> bar.update(done, total) }, passwords = passwords) { entry ->
@@ -94,16 +93,18 @@ anything. Hard links are written as ordinary files with the data of the member t
 ```kotlin
 reader.use {
     val result = reader.extractTo(outDir, ExtractOptions { collisions = NameCollision.RENAME })
-    for ((entry, path) in result.written) println("${entry.name} -> $path")
+    for (file in result.written) println("${file.entry.name} -> ${file.path}")
 }
 ```
 
 It is the safe choice for an archive you did not make:
 
 - Every name passes `PathGuard.sanitize`, and each part of a name may be at most 255 bytes.
+  All names are checked before the first folder is made.
 - Files are created new. A name that is taken, by an earlier entry or a file already in the
-  folder, fails with `ArchivePathException`, or is skipped or renamed to `name (1).ext`, by
-  `collisions`. The file system itself reports a taken name, so names that differ only on it
+  folder, fails with `ArchivePathException`, or is skipped, renamed to `name (1).ext` or replaced,
+  by `collisions`. `NameCollision.REPLACE` writes the new file under a temporary name and then
+  moves it over the old one, so a stopped extraction never leaves half a file under a real name. The file system itself reports a taken name, so names that differ only on it
   (`README` and `readme` on a case-insensitive disk, two Unicode forms of one name on macOS)
   are caught the same way.
 - No symbolic link inside the folder is followed. A folder on the way that is a link, or a
@@ -113,6 +114,10 @@ It is the safe choice for an archive you did not make:
   to the path it resolves to. A link cannot redirect a later write, because nothing is
   written after the links.
 - Hard links are written as copies. Devices, FIFOs and sockets are never created.
+- Files and folders get the permission bits (`0777`, less the umask) and modification times of
+  their entries, as with `tar` and `unzip`. Turn that off with `restorePermissions = false` and
+  `restoreTimes = false`. Setuid, setgid and sticky bits are never set.
+- All entries together may write 16 GiB. Change that with `maxTotalBytes`.
 - `portableNames = true` refuses names that Windows cannot create (`CON`, `a:b`, a trailing
   dot) on every platform, so an archive extracts the same way everywhere; `escapeNames = true`
   writes them as `PortableNames.escape` gives instead. On Windows these rules always apply.
@@ -128,7 +133,11 @@ It is the safe choice for an archive you did not make:
 With `openat`, another process changing the folder while the extraction runs cannot redirect
 a write. Elsewhere each folder is checked before it is used, so such a race is outside what
 `extractTo` guards against. An entry that fails leaves the files before it, and its own
-partial file is deleted.
+partial file is deleted. Pass `onWritten` to hear of each file as it is completed, so that you
+know what to clean up after a failure.
+
+`extract`, `extractTo` and `archive` do their work on the IO dispatcher where the platform has
+one, so you can call them from the main thread. The `dispatcher` parameter changes that.
 
 ## kotlinx-io adapters
 

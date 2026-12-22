@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
@@ -85,7 +86,7 @@ class MultiVolumeTest {
         reader.close()
         assertEquals(0, volumes.open, "closing the reader closes every volume it opened")
         // Detection reads the first volume's signature, and the reader joins the rest.
-        val detected = ArchiveKodec.open(ByteArrayRandomAccessSource(sevenZip1), null, options(Volumes(sevenZipSet())))
+        val detected = ArchiveKodec.open(ByteArrayRandomAccessSource(sevenZip1), options(Volumes(sevenZipSet())))
         assertEquals(ArchiveFormat.SEVEN_ZIP, detected.format)
         checkSevenZip(detected)
         detected.close()
@@ -142,7 +143,7 @@ class MultiVolumeTest {
         reader.close()
         assertEquals(0, volumes.open)
         // The last part does not start like a ZIP; detection finds its end record.
-        val detected = ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]), null, options(Volumes(parts)))
+        val detected = ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]), options(Volumes(parts)))
         assertEquals(ArchiveFormat.ZIP, detected.format)
         checkSplitZip(detected)
         detected.close()
@@ -157,11 +158,11 @@ class MultiVolumeTest {
         val padded = listOf(ByteArray(1024) + parts[0], parts[1])
         assertEquals(ArchiveFormat.TAR, ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0])).use { it.format })
         val error = assertFailsWith<ArchiveFormatException> {
-            ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0]), null, options(Volumes(padded))).use { it.entries() }
+            ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0]), options(Volumes(padded))).use { it.entries() }
         }
         assertTrue(error.message!!.contains("ZIP"), error.toString())
         // A TAR of zeros alone stays a TAR, volumes or not.
-        ArchiveKodec.open(ByteArrayRandomAccessSource(ByteArray(10240)), null, options(Volumes(listOf(ByteArray(10240))))).use {
+        ArchiveKodec.open(ByteArrayRandomAccessSource(ByteArray(10240)), options(Volumes(listOf(ByteArray(10240))))).use {
             assertEquals(ArchiveFormat.TAR, it.format)
         }
     }
@@ -197,12 +198,12 @@ class MultiVolumeTest {
     @Feature("zip", "split")
     @Test
     fun byteSplitZipJoinsItsParts() {
-        val whole = ZipWriter.write(listOf(ZipWriter.FileSpec("notes.txt", notes), ZipWriter.FileSpec("random.bin", random)))
+        val whole = ZipWriter.write(listOf(zipFile("notes.txt", notes), zipFile("random.bin", random)))
         // Uneven pieces, one of a single byte and one empty, as `split` or a download might leave.
         val cuts = listOf(0, 700, 701, 701, 2000, whole.size)
         val parts = cuts.zipWithNext { a, b -> whole.copyOfRange(a, b) }
         val volumes = Volumes(parts)
-        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]), null, options(volumes))
+        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]), options(volumes))
         assertEquals(listOf("notes.txt", "random.bin"), reader.entries().map { it.name })
         assertContentEquals(notes, reader.read(reader.entries()[0]))
         assertContentEquals(random, reader.read(reader.entries()[1]))

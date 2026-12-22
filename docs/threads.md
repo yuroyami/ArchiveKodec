@@ -12,9 +12,9 @@ These hold no mutable state. Any number of threads may use one at once.
 - **Facades and writer objects**: `ArchiveKodec`, `Gzip`, `Zlib`, `ZipWriter`, `TarWriter`,
   `SevenZipWriter` and the other writers' whole-archive functions.
 - **Immutable values**: `CodecRegistry`, `FormatRegistry`, `ArchiveLimits`,
-  `ArchiveOpenOptions`, `ArchiveWriteOptions`, `ExtractOptions`, `ArchiveEntry` once a reader
+  `ArchiveOpenOptions`, the write options, `ExtractOptions`, `ArchiveEntry` once a reader
   has listed it, `EntrySpec`, `CodecId`, `ArchiveFormat`.
-- **The built-in crypto provider**, `BuiltInCryptoProvider`. A custom `CryptoProvider` shared
+- **The built-in crypto providers**, `BuiltInCryptoProvider` and `KotlinCryptoProvider`. A custom `CryptoProvider` shared
   between readers on different threads must be thread-safe too.
 
 ## One thread at a time
@@ -55,6 +55,9 @@ These are mutable. Keep each on one thread, or serialize every call on it, `clos
 
 ## Coroutines
 
-`extract`, `extractTo`, `ParallelCodecs` and `ParallelArchives` are suspending and check for
-cancellation. The rest of the library is blocking and does not switch dispatchers: call it on
-`Dispatchers.IO` or `Dispatchers.Default` from a coroutine, as for any blocking work.
+`extract`, `extractTo`, `archive`, `ParallelCodecs` and `ParallelArchives` are suspending and
+check for cancellation. They move to a dispatcher of their own, so you may call them from the
+main thread: the file functions to the IO dispatcher, the parallel ones to
+`Dispatchers.Default`. Each takes a `dispatcher` parameter. The rest of the library is
+blocking: call it on `Dispatchers.IO` or `Dispatchers.Default` from a coroutine, as for any
+blocking work.

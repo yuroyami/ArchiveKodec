@@ -64,7 +64,7 @@ class PackBitsTest {
             for (data in samples) {
                 val encoded = PackBits.encode(data, options)
                 assertContentEquals(data, PackBits.decode(encoded, options).output, "$variant ${data.size}")
-                assertContentEquals(data, PackBits.decode(encoded, options.copy { expectedSize = data.size.toLong() }).output)
+                assertContentEquals(data, PackBits.decode(encoded, options, expectedSize = data.size.toLong()).output)
             }
         }
         assertTrue(PackBits.encode(ByteArray(10_000)).size < 200)
@@ -72,7 +72,7 @@ class PackBitsTest {
 
     @Test
     fun anExpectedSizeStopsTheDecode() {
-        val result = PackBits.decode(packed, PackBitsOptions { expectedSize = 5 })
+        val result = PackBits.decode(packed, PackBitsOptions.DEFAULT, expectedSize = 5)
         assertContentEquals(unpacked.copyOf(5), result.output)
         // The literal run is read whole, though only two of its bytes are kept.
         assertEquals(6, result.inputConsumed)
@@ -82,34 +82,34 @@ class PackBitsTest {
     fun cutDataIsDamageAndKeepsTheBytesBefore() {
         val cutLiteral = hex("0341")
         assertFailsWith<ArchiveFormatException> { PackBits.decode(cutLiteral) }
-        val partial = PackBits.decode(cutLiteral, PackBitsOptions { keepPartialOutput = true })
+        val partial = PackBits.decode(cutLiteral, PackBitsOptions.DEFAULT, keepPartialOutput = true)
         assertEquals(0, partial.output.size)
         assertIs<ArchiveFormatException>(partial.error)
 
         val cutRepeat = hex("0041fe")
-        val repeat = PackBits.decode(cutRepeat, PackBitsOptions { keepPartialOutput = true })
+        val repeat = PackBits.decode(cutRepeat, PackBitsOptions.DEFAULT, keepPartialOutput = true)
         assertEquals("A", repeat.output.decodeToString())
         assertIs<ArchiveFormatException>(repeat.error)
 
-        assertFailsWith<ArchiveFormatException> { PackBits.decode(packed, PackBitsOptions { expectedSize = 30 }) }
+        assertFailsWith<ArchiveFormatException> { PackBits.decode(packed, PackBitsOptions.DEFAULT, expectedSize = 30) }
     }
 
     @Test
     fun limitsThrow() {
         val bomb = PackBits.encode(ByteArray(1_000_000))
         val small = ArchiveLimits { maxUncompressedBytes = 1000 }
-        assertFailsWith<DecompressionBombException> { PackBits.decode(bomb, PackBitsOptions { limits = small }) }
+        assertFailsWith<DecompressionBombException> { PackBits.decode(bomb, PackBitsOptions.DEFAULT, limits = small) }
         assertFailsWith<DecompressionBombException> {
-            PackBits.decode(bomb, PackBitsOptions { limits = small; keepPartialOutput = true })
+            PackBits.decode(bomb, PackBitsOptions.DEFAULT, limits = small, keepPartialOutput = true)
         }
         assertFailsWith<DecompressionBombException> {
-            PackBits.decode(bomb, PackBitsOptions { limits = ArchiveLimits { maxCompressionRatio = 10 } })
+            PackBits.decode(bomb, PackBitsOptions.DEFAULT, limits = ArchiveLimits { maxCompressionRatio = 10 })
         }
     }
 
     @Test
     fun optionsValidateAndCompare() {
-        assertFailsWith<IllegalArgumentException> { PackBitsOptions { expectedSize = -2 } }
+        assertFailsWith<IllegalArgumentException> { PackBits.decode(byteArrayOf(), PackBitsOptions.DEFAULT, expectedSize = -2) }
         assertEquals(PackBitsOptions.PDF_RUN_LENGTH, PackBitsOptions { variant = PackBitsVariant.PDF_RUN_LENGTH })
         assertEquals(PackBitsOptions.DEFAULT.hashCode(), PackBitsOptions().hashCode())
     }

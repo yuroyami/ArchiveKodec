@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -440,7 +441,7 @@ class CabReaderTest {
         }
         // With a resolver that finds neither part1.cab nor part3.cab, the reads name them.
         val options = ArchiveOpenOptions { volumes = VolumeResolver { null } }
-        (ArchiveKodec.open(ByteArrayRandomAccessSource(cab(spanGz)), null, options) as CabReader).use {
+        (ArchiveKodec.open(ByteArrayRandomAccessSource(cab(spanGz)), options) as CabReader).use {
             val entries = it.entries()
             assertContentEquals("inside text!".encodeToByteArray(), it.read(entries[1]))
             assertTrue("part1.cab" in assertFailsWith<ArchiveFormatException> { it.read(entries[0]) }.message.orEmpty())

@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.security
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
@@ -15,7 +18,7 @@ class ExtractionBudgetTest {
     private val mib = 1024 * 1024
 
     private fun threeEntries(method: ZipMethod): ByteArray = ZipWriter.write(
-        (0 until 3).map { i -> ZipWriter.FileSpec("e$i.bin", ByteArray(mib) { (it * 31 + i).toByte() }, method) },
+        (0 until 3).map { i -> zipFile("e$i.bin", ByteArray(mib) { (it * 31 + i).toByte() }, method) },
     )
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -10,7 +11,6 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -71,8 +71,7 @@ class FormatRegistryTest {
     @Test fun identifiersAreOpenValuesAndUnknownIsReserved() {
         val same = ArchiveFormat("MYFS")
         assertEquals(squash, same); assertEquals(squash.hashCode(), same.hashCode())
-        assertEquals("myfs", same.id); assertEquals("MYFS", same.name)
-        assertEquals("MYFS", same.toString())
+        assertEquals("myfs", same.name); assertEquals("myfs", same.toString())
         assertNotEquals(squash, ArchiveFormat("myfs-v2"))
         assertEquals(ArchiveFormat.TAR, ArchiveFormat("tar"))
         for (bad in listOf("", " tar", "tar ", "/tar", "t:r", "K", "-x")) {
@@ -163,19 +162,19 @@ class FormatRegistryTest {
         ArchiveKodec.open(source, formats, format = "CHOSEN").use { assertEquals(spec.id, it.format) }
         assertEquals(0, probes); assertEquals(0, source.reads); assertEquals(1, source.closes)
         val tarSource = Source(ForeignFacadeFixtures.v7).also { it.rejectReads = true }
-        ArchiveKodec.open(tarSource, format = "tar").use {
+        ArchiveKodec.open(tarSource, ArchiveOpenOptions { format = ArchiveFormat("tar") }).use {
             assertIs<TarReader>(it); assertEquals(0, tarSource.reads)
             tarSource.rejectReads = false
             assertEquals(2, it.entries().size)
         }
-        ArchiveKodec.open(ForeignFacadeFixtures.v7, format = "TAR").use { assertEquals(2, it.entries().size) }
-        ArchiveKodec.open(ForeignFacadeFixtures.v7, format = null).use { assertEquals(2, it.entries().size) }
+        ArchiveKodec.open(ForeignFacadeFixtures.v7, ArchiveOpenOptions { format = ArchiveFormat("TAR") }).use { assertEquals(2, it.entries().size) }
+        ArchiveKodec.open(ForeignFacadeFixtures.v7).use { assertEquals(2, it.entries().size) }
     }
 
     @Test fun unknownOrUnavailableExplicitIdsFailWithoutSourceReadsOrOwnershipTransfer() {
-        for (id in listOf("missing", "", "lzma", "brotli", "zlib")) {
+        for (id in listOf("missing", "lzma", "brotli", "zlib")) {
             val source = Source(bytes).also { it.rejectReads = true }
-            assertFailsWith<ArchiveUnsupportedException> { ArchiveKodec.open(source, format = id) }
+            assertFailsWith<ArchiveUnsupportedException> { ArchiveKodec.open(source, ArchiveOpenOptions { format = ArchiveFormat(id) }) }
             assertEquals(0, source.reads); assertEquals(0, source.closes)
         }
         val lzma = FormatSpec(ArchiveFormat.LZMA, { false }, { s, o -> TestReader(s, ArchiveFormat.LZMA, o) })
@@ -251,11 +250,11 @@ class FormatRegistryTest {
                 calls++; return Codecs.STORE.decompress(data, limits)
             }
         }
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.STORED)))
+        val zip = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.STORED)))
         val options = ArchiveOpenOptions { codecs = Codecs.REGISTRY.with(codec) }
         for (content in listOf(zip, Gzip.compress(zip))) {
-            ArchiveKodec.open(content, Formats.REGISTRY, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
-            ArchiveKodec.open(Source(content), Formats.REGISTRY, options = options).use { assertContentEquals(data, it.read(it.entries().single())) }
+            ArchiveKodec.open(content, options).use { assertContentEquals(data, it.read(it.entries().single())) }
+            ArchiveKodec.open(Source(content), options).use { assertContentEquals(data, it.read(it.entries().single())) }
         }
         assertEquals(4, calls)
         assertNull(ArchiveOpenOptions.DEFAULT.codecs)

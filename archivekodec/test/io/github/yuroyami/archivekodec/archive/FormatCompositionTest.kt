@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
@@ -26,7 +27,7 @@ import io.github.yuroyami.archivekodec.Formats
 /** Registries built from each format's own descriptor run only that format's probes. */
 class FormatCompositionTest {
     private val data = "payload".encodeToByteArray()
-    private val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.STORED)))
+    private val zip = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.STORED)))
 
     /** Records the furthest byte any read reached. */
     private class Watched(bytes: ByteArray) : RandomAccessSource {
@@ -57,7 +58,7 @@ class FormatCompositionTest {
     }
 
     @Test fun aTarOnlyRegistryOpensTar() {
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("a", data)))
+        val tar = TarWriter.write(listOf(plainFile("a", data)))
         ArchiveKodec.open(Watched(tar), FormatRegistry.of(TarReader.FORMAT)).use {
             assertEquals(ArchiveFormat.TAR, it.format)
             assertContentEquals(data, it.read(it.entries().single()))
@@ -87,7 +88,7 @@ class FormatCompositionTest {
             }
         }
         val options = ArchiveOpenOptions { codecs = Codecs.REGISTRY.withDecoder(gzip) }
-        ArchiveKodec.open(Gzip.compress(zip), Formats.REGISTRY, options = options).use {
+        ArchiveKodec.open(Gzip.compress(zip), options).use {
             assertContentEquals(data, it.read(it.entries().single()))
         }
         assertEquals(1, calls)
@@ -95,7 +96,7 @@ class FormatCompositionTest {
         val bare = ArchiveOpenOptions { codecs = CodecRegistry.EMPTY }
         assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException> {
             // The ZIP inside has no decoder for STORE in an empty registry, but the layer opens.
-            ArchiveKodec.open(Gzip.compress(zip), Formats.REGISTRY, options = bare).use { it.read(it.entries().single()) }
+            ArchiveKodec.open(Gzip.compress(zip), bare).use { it.read(it.entries().single()) }
         }
     }
 

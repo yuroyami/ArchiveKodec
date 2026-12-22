@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.rpm.RpmReader
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
@@ -60,15 +61,19 @@ class RpmWriterTest {
         EntrySpec("run/tool.fifo") { type = EntryType.FIFO },
     )
 
+    private fun described(read: List<Pair<ArchiveEntry, ByteArray>>): List<String> = read.map { (entry, data) ->
+        "${entry.name} ${entry.size} ${entry.type} ${entry.unixMode} ${entry.linkTarget} ${entry.lastModified} ${data.contentHashCode()}"
+    }
+
     private fun read(rpm: ByteArray): List<Pair<ArchiveEntry, ByteArray>> =
         RpmReader(ByteArrayRandomAccessSource(rpm)).use { r -> r.entries().map { it to r.read(it, ArchiveLimits.DEFAULT) } }
 
     private val variants = mapOf(
-        "gzip" to RpmWriter.Options.DEFAULT,
-        "bzip2" to RpmWriter.Options { compression = CodecId.BZIP2 },
-        "xz" to RpmWriter.Options { compression = CodecId.XZ },
-        "zstd" to RpmWriter.Options { compression = CodecId.ZSTD; level = 3 },
-        "store" to RpmWriter.Options { compression = CodecId.STORE },
+        "gzip" to RpmWriteOptions.DEFAULT,
+        "bzip2" to RpmWriteOptions { compression = CodecId.BZIP2 },
+        "xz" to RpmWriteOptions { compression = CodecId.XZ },
+        "zstd" to RpmWriteOptions { compression = CodecId.ZSTD; level = 3 },
+        "store" to RpmWriteOptions { compression = CodecId.STORE },
     )
 
     @Feature("rpm", "write")
@@ -80,7 +85,11 @@ class RpmWriterTest {
         )
         for ((label, options) in variants) {
             for (streamed in listOf(false, true)) {
-                val read = read(RpmWriter.writeEntries(pkg, entries(streamed), options))
+                val read = read(RpmWriter.write(pkg, entries(streamed), options))
+                val placed = ByteArrayRandomAccessSink()
+                val length = RpmWriter.write(pkg, entries(streamed), placed, options)
+                assertEquals(placed.size, length, label)
+                assertEquals(described(read), described(read(placed.toByteArray())), "$label written with random access")
                 assertEquals(sorted, read.map { it.first.name }, "$label: sorted by path")
                 val byName = read.associate { it.first.name to it }
                 files.forEachIndexed { i, (name, data) ->
@@ -113,8 +122,8 @@ class RpmWriterTest {
     @Test
     fun outputIsDeterministic() {
         val got = variants.mapValues { (_, options) ->
-            val rpm = RpmWriter.writeEntries(pkg, entries(), options)
-            assertContentEquals(rpm, RpmWriter.writeEntries(pkg, entries(streamed = true), options), "streamed")
+            val rpm = RpmWriter.write(pkg, entries(), options)
+            assertContentEquals(rpm, RpmWriter.write(pkg, entries(streamed = true), options), "streamed")
             "${rpm.size}:${Crc32.of(rpm).toString(16)}"
         }
         assertEquals(GOLDEN, got, "golden")
@@ -123,32 +132,31 @@ class RpmWriterTest {
     @Feature("rpm", "write")
     @Test
     fun anEmptyPackageReadsBack() {
-        val rpm = RpmWriter.writeEntries(RpmWriter.Package("meta", "1", "1"), emptyList())
+        val rpm = RpmWriter.write(RpmWriter.Package("meta", "1", "1"), emptyList())
         assertEquals(emptyList(), read(rpm))
     }
 
     @Test
     fun whatRpmCannotHoldIsRefused() {
-        val strictly = ArchiveWriteOptions { strict = true }
-        fun refused(spec: EntrySpec, write: ArchiveWriteOptions = strictly) {
-            assertFailsWith<ArchiveFormatException>(spec.toString()) { RpmWriter.writeEntries(pkg, listOf(spec), options = write) }
+        val strictly = RpmWriteOptions { strict = true }
+        fun refused(spec: EntrySpec, write: RpmWriteOptions = strictly) {
+            assertFailsWith<ArchiveFormatException>(spec.toString()) { RpmWriter.write(pkg, listOf(spec), options = write) }
         }
         refused(EntrySpec("a") { uid = 5 })
         refused(EntrySpec("a") { lastAccessed = ArchiveTime(1) })
         refused(EntrySpec("a") { xattrs = mapOf("user.x" to ByteArray(1)) })
         refused(EntrySpec("a") { lastModified = ArchiveTime(-5) })
-        assertFailsWith<ArchiveFormatException> { RpmWriter.writeEntries(pkg, emptyList(), options = ArchiveWriteOptions { strict = true; comment = "c" }) }
         // Dropped quietly when not strict.
-        assertEquals(ArchiveTime(0), read(RpmWriter.writeEntries(pkg, listOf(EntrySpec("a") { uid = 5; lastModified = ArchiveTime(-5) }))).single().first.lastModified)
+        assertEquals(ArchiveTime(0), read(RpmWriter.write(pkg, listOf(EntrySpec("a") { uid = 5; lastModified = ArchiveTime(-5) }))).single().first.lastModified)
 
-        val any = ArchiveWriteOptions.DEFAULT
+        val any = RpmWriteOptions.DEFAULT
         refused(EntrySpec("d") { type = EntryType.CHARACTER_DEVICE; deviceMajor = 300 }, any)
         refused(EntrySpec("../a") {}, any)
         refused(EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "missing" }, any)
-        assertFailsWith<ArchiveFormatException> { RpmWriter.writeEntries(pkg, listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
-        assertFailsWith<ArchiveFormatException> { RpmWriter.writeEntries(pkg, listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
-        assertFailsWith<ArchiveUnsupportedException> { RpmWriter.writeEntries(pkg, listOf(EntrySpec("a") { method = CodecId.XZ })) }
-        assertFailsWith<IllegalArgumentException> { RpmWriter.Options { compression = CodecId.LZMA } }
+        assertFailsWith<ArchiveFormatException> { RpmWriter.write(pkg, listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
+        assertFailsWith<ArchiveFormatException> { RpmWriter.write(pkg, listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
+        assertFailsWith<ArchiveUnsupportedException> { RpmWriter.write(pkg, listOf(EntrySpec("a") { method = CodecId.XZ })) }
+        assertFailsWith<IllegalArgumentException> { RpmWriteOptions { compression = CodecId.LZMA } }
         assertFailsWith<IllegalArgumentException> { RpmWriter.Package("a b", "1", "1") }
         assertFailsWith<IllegalArgumentException> { RpmWriter.Package("a", "1-2", "1") }
         assertFailsWith<IllegalArgumentException> { Dependency("x", Relation.EQUAL) }

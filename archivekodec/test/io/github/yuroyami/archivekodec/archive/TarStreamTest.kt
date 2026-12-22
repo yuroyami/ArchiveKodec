@@ -1,8 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
@@ -129,16 +130,18 @@ class TarStreamTest {
     fun theStreamWriterWritesWhatTarWriterWrites() {
         val long = "d/" + "x".repeat(120) + "/" + "y".repeat(90) + ".txt"
         val files = listOf(
-            TarWriter.FileSpec("top/", ByteArray(0)) { isDirectory = true; mode = 0x1ED },
-            TarWriter.FileSpec("top/a.txt", "alpha".encodeToByteArray()) { modificationTime = 1714979289; mode = 0x1A0 },
-            TarWriter.FileSpec("top/" + "p".repeat(120) + "/short.txt", ByteArray(700) { it.toByte() }),
-            TarWriter.FileSpec(long, ByteArray(512) { 7 }),
+            plainFile("top/", ByteArray(0)) { isDirectory = true; mode = 0x1ED },
+            plainFile("top/a.txt", "alpha".encodeToByteArray()) { modificationTime = 1714979289; mode = 0x1A0 },
+            plainFile("top/" + "p".repeat(120) + "/short.txt", ByteArray(700) { it.toByte() }),
+            plainFile(long, ByteArray(512) { 7 }),
         )
         val sink = Collector()
         TarStreamWriter(sink).apply {
             for (f in files) {
-                if (f.isDirectory) putDirectory(f.name, f.mode, f.modificationTime)
-                else putFile(f.name, f.data.size.toLong(), ByteSource.of(f.data), f.mode, f.modificationTime)
+                val data = f.data ?: ByteArray(0)
+                if (f.type == EntryType.DIRECTORY) put(f) else put(EntrySpec(f.name) {
+                    data(ByteSource.of(data), data.size.toLong()); mode = f.mode; lastModified = f.lastModified
+                })
             }
             finish()
             finish()
@@ -152,9 +155,9 @@ class TarStreamTest {
     @Test
     fun partialReadsSkipToTheNextEntry() {
         val tar = TarWriter.write(listOf(
-            TarWriter.FileSpec("a.bin", ByteArray(5000) { 1 }),
-            TarWriter.FileSpec("b.bin", ByteArray(3000) { 2 }),
-            TarWriter.FileSpec("c.txt", "see".encodeToByteArray()),
+            plainFile("a.bin", ByteArray(5000) { 1 }),
+            plainFile("b.bin", ByteArray(3000) { 2 }),
+            plainFile("c.txt", "see".encodeToByteArray()),
         ))
         val reader = TarStreamReader(ByteSource.of(tar))
         assertEquals("a.bin", reader.next()!!.name)
@@ -173,8 +176,12 @@ class TarStreamTest {
     @Test
     fun aSizePastUstarGetsAPaxRecordThatBothReadersUnderstand() {
         val size = (9L shl 30) + 3
-        val records = TarWriter.headerRecords("huge.bin", false, size, 0x1A4, 0, 0, 0)
-        val entry = TarStreamReader(ByteSource.of(records)).next()!!
+        val records = ByteArrayBuilder(2048)
+        // The source fails at once: only the header records are written.
+        val stop = ArchiveIOException("stop", Exception("stop"))
+        val writer = TarStreamWriter { b, o, n -> records.append(b, o, n) }
+        assertFailsWith<ArchiveIOException> { writer.putFile("huge.bin", size, ByteSource { _, _, _ -> throw stop }) }
+        val entry = TarStreamReader(ByteSource.of(records.takeByteArray())).next()!!
         assertEquals("huge.bin", entry.name)
         assertEquals(size, entry.size)
     }
@@ -185,7 +192,7 @@ class TarStreamTest {
         val files = (0 until 4).map { i -> "f$i.bin" to ByteArray(400_000 + i) { x = x * 1103515245 + 12345; (x ushr 24 and if (it % 1000 < 600) 0x0F else 0xFF).toByte() } }
         val gz = Collector()
         val session = Codecs.GZIP.encoder(gz)
-        val tar = TarStreamWriter(ByteSink { b, o, n -> session.write(b, o, n) })
+        val tar = TarStreamWriter(session)
         for ((name, data) in files) tar.putFile(name, data.size.toLong(), ByteSource.of(data))
         tar.finish()
         session.finish()
@@ -201,21 +208,6 @@ class TarStreamTest {
         assertNull(reader.next())
         // And the seekable reader agrees.
         ArchiveKodec.open(compressed).use { assertEquals(files.map { it.first }, it.entries().map { e -> e.name }) }
-    }
-
-    @Test
-    fun sparseMembersAreRefusedForward() {
-        val header = ByteArray(512)
-        "s".encodeToByteArray().copyInto(header)
-        "0000644\u0000".encodeToByteArray().copyInto(header, 100)
-        "00000000000\u0000".encodeToByteArray().copyInto(header, 124)
-        header[156] = 'S'.code.toByte()
-        "ustar  \u0000".encodeToByteArray().copyInto(header, 257)
-        header.fill(32, 148, 156)
-        val sum = header.sumOf { it.toInt() and 0xFF }
-        sum.toString(8).padStart(6, '0').encodeToByteArray().copyInto(header, 148)
-        header[154] = 0
-        assertFailsWith<ArchiveUnsupportedException> { TarStreamReader(ByteSource.of(header + ByteArray(1024))).next() }
     }
 
     /** What a push read gives, with the archive written in pieces of [step] bytes. */
@@ -240,7 +232,7 @@ class TarStreamTest {
         for (tar in listOf(gnuPax, gnu, bsdPax)) for (step in listOf(1, 100, 511, 513, 1 shl 16)) {
             assertEquals(forward(tar, 4096), pushed(tar, step), "step $step")
         }
-        val cut = TarWriter.write(listOf(TarWriter.FileSpec("a.bin", ByteArray(5000))))
+        val cut = TarWriter.write(listOf(plainFile("a.bin", ByteArray(5000))))
         assertFailsWith<ArchiveFormatException> { pushed(cut.copyOf(2000), 300) }
         assertFailsWith<ArchiveFormatException> { pushed(cut.copyOf(300), 300) }
     }
@@ -248,7 +240,7 @@ class TarStreamTest {
     @Test
     fun aGunzipFeedsTheTarSinkDirectly() {
         val files = (0 until 3).map { i -> "f$i.bin" to ByteArray(300_000) { ((it * 31 + i) % 251).toByte() } }
-        val tar = TarWriter.write(files.map { TarWriter.FileSpec(it.first, it.second) })
+        val tar = TarWriter.write(files.map { plainFile(it.first, it.second) })
         val seen = LinkedHashMap<String, ByteArrayBuilder>()
         val sink = io.github.yuroyami.archivekodec.archive.tar.TarStreamSink(object : io.github.yuroyami.archivekodec.archive.tar.TarStreamVisitor {
             override fun onEntry(entry: ArchiveEntry) { seen[entry.name] = ByteArrayBuilder(1024) }

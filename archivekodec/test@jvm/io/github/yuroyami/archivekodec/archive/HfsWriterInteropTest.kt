@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.HfsWriter
@@ -54,11 +55,11 @@ class HfsWriterInteropTest {
     )
 
     private val variants = mapOf(
-        "hfs+" to HfsWriter.Options.DEFAULT,
-        "hfsx" to HfsWriter.Options { caseSensitive = true },
-        "512" to HfsWriter.Options { blockSize = 512; volumeName = "Small Blocks" },
-        "64k" to HfsWriter.Options { blockSize = 65536 },
-        "sized" to HfsWriter.Options { size = 20L shl 20 },
+        "hfs+" to HfsWriteOptions.DEFAULT,
+        "hfsx" to HfsWriteOptions { caseSensitive = true },
+        "512" to HfsWriteOptions { blockSize = 512; volumeName = "Small Blocks" },
+        "64k" to HfsWriteOptions { blockSize = 65536 },
+        "sized" to HfsWriteOptions { size = 20L shl 20 },
     )
 
     private fun run(dir: File, vararg command: String): String {
@@ -82,11 +83,11 @@ class HfsWriterInteropTest {
         if (!onPath("fsck.hfsplus")) return
         val dir = Files.createTempDirectory("hfs-fsck").toFile()
         try {
-            for ((label, options) in variants) fsck(dir, HfsWriter.writeEntries(entries(), options), label)
-            fsck(dir, HfsWriter.writeEntries(emptyList()), "empty")
+            for ((label, options) in variants) fsck(dir, HfsWriter.write(entries(), options), label)
+            fsck(dir, HfsWriter.write(emptyList()), "empty")
             // Catalogs of several levels.
             val many = (0 until 20_000).map { EntrySpec.file("d${it % 4}/File ${it.toString().padStart(5, '0')}", ByteArray(it % 5) { 1 }) }
-            fsck(dir, HfsWriter.writeEntries(many), "many")
+            fsck(dir, HfsWriter.write(many), "many")
         } finally {
             dir.deleteTreeNoFollow()
         }
@@ -107,8 +108,8 @@ class HfsWriterInteropTest {
                     (java.text.Normalizer.normalize("$c", java.text.Normalizer.Form.NFD) == "$c" || c in "\u2126\u212A\u212B")
             }.map { c -> "x$c%04X".format(c.code) } + listOf("x\uD83D\uDE00", "x\uD800\uDC00", "x\uDBFF\uDFFF", "x\uD83D\uDE01b")
             val specs = names.map { EntrySpec.file("all/$it", ByteArray(0)) }
-            fsck(dir, HfsWriter.writeEntries(specs), "hfs+")
-            fsck(dir, HfsWriter.writeEntries(specs, HfsWriter.Options { caseSensitive = true }), "hfsx")
+            fsck(dir, HfsWriter.write(specs), "hfs+")
+            fsck(dir, HfsWriter.write(specs, HfsWriteOptions { caseSensitive = true }), "hfsx")
         } finally {
             dir.deleteTreeNoFollow()
         }
@@ -122,7 +123,7 @@ class HfsWriterInteropTest {
             val dir = Files.createTempDirectory("hfs-7z").toFile()
             try {
                 val image = File(dir, "volume.hfs")
-                image.writeBytes(HfsWriter.writeEntries(entries(), options))
+                image.writeBytes(HfsWriter.write(entries(), options))
                 run(dir, "7z", "x", "-y", "-oout", image.path)
                 val root = File(dir, "out").listFiles()!!.singleOrNull { it.isDirectory && File(it, "a.txt").exists() } ?: File(dir, "out")
                 // 7-Zip leaves hard links empty, and every name of a linked file is a link.

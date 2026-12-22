@@ -17,7 +17,7 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
- * brotli's large-window extension (`brotli --large_window=N`): BrotliCodecs.LARGE_WINDOW_DECODER
+ * brotli's large-window extension (`brotli --large_window=N`): BrotliCodecs.decoder(largeWindow = true)
  * reads it and the default decoder refuses it, and BrotliOptions.largeWindow writes it byte for
  * byte as brotli 1.1.0 does. Streams that reach further than 16 MiB are in
  * BrotliLargeWindowInteropTest.
@@ -57,7 +57,7 @@ class BrotliLargeWindowTest {
     @Test
     @Feature("brotli", "large-window")
     fun readsLargeWindowStreamsOnlyWhenAskedTo() {
-        val decoder = BrotliCodecs.LARGE_WINDOW_DECODER
+        val decoder = BrotliCodecs.decoder(largeWindow = true)
         for (stream in listOf(q3w25, q4w26, q5w25, q11w25)) {
             assertContentEquals(text, decoder.decompress(stream))
             val out = Sink()
@@ -98,7 +98,7 @@ class BrotliLargeWindowTest {
             val packed = Codecs.BROTLI.compress(text, options(quality, window))
             assertEquals(0x11, packed[0].toInt())
             assertEquals(window, packed[1].toInt() and 0x3F, "quality $quality, window $window")
-            assertContentEquals(text, BrotliCodecs.LARGE_WINDOW_DECODER.decompress(packed))
+            assertContentEquals(text, BrotliCodecs.decoder(largeWindow = true).decompress(packed))
         }
         assertEquals(10, Codecs.BROTLI.compress(text, options(5, null))[1].toInt() and 0x3F)
 
@@ -130,9 +130,9 @@ class BrotliLargeWindowTest {
         // refuses all three, and once 74 to 76 passed a signed limit, hung or overran the window.
         for (stream in listOf("114afc000080c00b63820906000000", "114afc000080c00b63620900000000", "114afc000080c00b63420906000000")) {
             val bytes = hex(stream)
-            assertFailsWith<ArchiveFormatException>(stream) { BrotliCodecs.LARGE_WINDOW_DECODER.decompress(bytes) }
+            assertFailsWith<ArchiveFormatException>(stream) { BrotliCodecs.decoder(largeWindow = true).decompress(bytes) }
             assertFailsWith<ArchiveFormatException>(stream) {
-                BrotliCodecs.LARGE_WINDOW_DECODER.decompress(ByteSource.of(bytes), Sink(), ArchiveLimits.DEFAULT)
+                BrotliCodecs.decoder(largeWindow = true).decompress(ByteSource.of(bytes), Sink(), ArchiveLimits.DEFAULT)
             }
         }
     }

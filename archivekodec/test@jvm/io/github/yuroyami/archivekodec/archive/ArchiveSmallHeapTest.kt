@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter
@@ -70,10 +72,10 @@ class ArchiveSmallHeapTest {
         // The ZIP sequential profile (stage 2 step 11): a DEFLATE entry sized by its descriptor, read forward.
         writer("zip-stream") { sink, data -> io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter(sink).apply { putFile(ENTRY, data); finish() } },
         // Through a compression layer: ArchiveKodec.open reads these forward (stage 2 step 9).
-        layered("open-tar-gz", ArchiveKodec.gzip) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
-        layered("open-tar-xz", ArchiveKodec.xz) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
-        layered("open-tar-zst", ArchiveKodec.zstd) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
-        layered("open-cpio-bz2", ArchiveKodec.bzip2) { sink, data -> CpioStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-tar-gz", Codecs.GZIP) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-tar-xz", Codecs.XZ) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-tar-zst", Codecs.ZSTD) { sink, data -> TarStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
+        layered("open-cpio-bz2", Codecs.BZIP2) { sink, data -> CpioStreamWriter(sink).apply { putFile(ENTRY, SIZE, data); finish() } },
         writer("zip-deflate") { sink, data -> ZipStreamWriter(sink).apply { putFile(ENTRY, data); finish() } },
         writer("zip-store") { sink, data -> ZipStreamWriter(sink).apply { putFile(ENTRY, data, ZipMethod.STORED); finish() } },
         tool("zip-bzip2", "a.zip", "7z", "a", "-tzip", "-mm=BZip2", "a.zip", "d/$ENTRY"),
@@ -286,7 +288,7 @@ object ArchiveSmallHeapMain {
             this.limits = limits
             password = ArchivePasswordProvider { ArchiveSmallHeapTest.PASSWORD.toCharArray() }
         }
-        val reader = ArchiveKodec.open(source, null, options)
+        val reader = ArchiveKodec.open(source, options)
         val name = args.getOrNull(1) ?: ArchiveSmallHeapTest.ENTRY
         val size = args.getOrNull(2)?.toLong() ?: ArchiveSmallHeapTest.SIZE
         val entry = reader.entries().first { !it.isDirectory && it.name.endsWith(name) }

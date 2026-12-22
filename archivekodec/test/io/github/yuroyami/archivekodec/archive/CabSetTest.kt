@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
@@ -50,7 +51,7 @@ class CabSetTest {
     }
 
     private fun open(set: Map<String, ByteArray>, name: String, limits: ArchiveLimits = ArchiveLimits.DEFAULT): CabReader =
-        ArchiveKodec.open(ByteArrayRandomAccessSource(set.getValue(name)), null, ArchiveOpenOptions {
+        ArchiveKodec.open(ByteArrayRandomAccessSource(set.getValue(name)), ArchiveOpenOptions {
             volumes = MapVolumes(set)
             this.limits = limits
         }) as CabReader
@@ -102,7 +103,7 @@ class CabSetTest {
     fun cabinetsAreAskedForOnceEach() {
         val set = CabinetSet.build(folders(CabinetSet.MSZIP), 25_000).toMap()
         val volumes = MapVolumes(set)
-        (ArchiveKodec.open(ByteArrayRandomAccessSource(set.getValue("set2.cab")), null, ArchiveOpenOptions { this.volumes = volumes }) as CabReader).use {
+        (ArchiveKodec.open(ByteArrayRandomAccessSource(set.getValue("set2.cab")), ArchiveOpenOptions { this.volumes = volumes }) as CabReader).use {
             assertEquals(files.size, it.entries().size)
             assertEquals((set.keys - "set2.cab").sorted(), volumes.asked.sorted())
         }

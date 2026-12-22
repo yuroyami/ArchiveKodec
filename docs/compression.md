@@ -4,10 +4,10 @@ Every codec takes a whole `ByteArray` and returns one, with the same calls on ev
 The codecs hang off the `ArchiveKodec` object, and the same instances are fields of `Codecs`.
 
 ```kotlin
-val gz = ArchiveKodec.gzip.compress(bytes)       // a gzip member
-val z = ArchiveKodec.zlib.compress(bytes)        // a zlib stream, as in PNG IDAT and PDF FlateDecode
-val raw = ArchiveKodec.deflate.compress(bytes)   // bare RFC 1951
-val back = ArchiveKodec.gzip.decompress(gz)
+val gz = Codecs.GZIP.compress(bytes)       // a gzip member
+val z = Codecs.ZLIB.compress(bytes)        // a zlib stream, as in PNG IDAT and PDF FlateDecode
+val raw = Codecs.DEFLATE.compress(bytes)   // bare RFC 1951
+val back = Codecs.GZIP.decompress(gz)
 ```
 
 All 18 accessors are non-null: `store`, `deflate`, `deflate64`, `bzip2`, `lzma`, `lzma2`,
@@ -18,8 +18,8 @@ All 18 accessors are non-null: `store`, `deflate`, `deflate64`, `bzip2`, `lzma`,
 ## Find a codec by name
 
 ```kotlin
-ArchiveKodec.codec("lz4")                  // the same instance as ArchiveKodec.lz4
-ArchiveKodec.codec(ArchiveFormat.GZIP)     // the same instance as ArchiveKodec.gzip
+Codecs.byName("lz4")                  // the same instance as Codecs.LZ4
+Codecs.byFormat(ArchiveFormat.GZIP)     // the same instance as Codecs.GZIP
 ```
 
 A lookup by id, format or name ignores case and returns `null` when no codec matches.
@@ -53,7 +53,7 @@ above 0 runs Zopfli with that many iterations, the same bytes as `zopfli --iN` (
 default, and far slower than level 12). Levels above 9 and Zopfli take the
 default strategy only and never use the platform deflater; their sessions encode chunks of
 300,000 bytes (1,000,000 for Zopfli) with the previous 32 KiB as history. `Deflate.encode`,
-`Zlib.compress`, `Gzip.compress` and the `deflateOptions` of `ZipWriter.FileSpec` take it. `Lz4Options` sets the block size, the
+`Zlib.compress`, `Gzip.compress` and the `options` of an `EntrySpec` in a ZIP take it. `Lz4Options` sets the block size, the
 checksums, the content size, linked blocks and the level for `Lz4.frameCompress`: 1 (the
 default) and 2 are the fast parser of `lz4 -1`, 3 to 9 LZ4HC's hash chain and 10 to 12 its
 optimal parser, each within 1% of `lz4 -N` on the Canterbury Corpus. `dictionary` is
@@ -116,7 +116,7 @@ at 10 and 11; quality 11 encodes about 2.3 times slower than the C tool on the J
 `largeWindow = true` is `brotli --large_window=N`: `window` may be 10 to 30, and from quality 3
 the output is the tool's, byte for byte; qualities 0 to 2 ignore it, as brotli does. Such
 streams are not RFC 7932: browsers and `Codecs.BROTLI` refuse them, while
-`BrotliCodecs.LARGE_WINDOW_DECODER` and `brotli -d` read them. Streamed, the window counts as
+`BrotliCodecs.decoder(largeWindow = true)` and `brotli -d` read them. Streamed, the window counts as
 decoder memory. Window 30 takes a little under 2 GiB of input, and under 1 GiB at qualities 10
 and 11.
 Qualities 2 to 11 live in `archivekodec-brotli-encoder`, which the core depends on, so
@@ -164,6 +164,30 @@ An encoder gives the same bytes for the same input and options on every platform
 holds a CRC-64 of each encoder's output at each level and runs on each one. A change to an
 encoder can still change its output from one release to the next.
 
+## Decoder settings
+
+Most data decodes without settings: `Codecs.XZ.decompress(data)`. Some codecs leave a setting out
+of their data, so the decoder must get it. The object of that codec's module then has a function
+named `decoder`. It returns a `Decoder`, which works everywhere a codec does: on arrays, streams
+and, through `CodecRegistry.withDecoder`, in archives.
+
+| Data | Decoder | Setting |
+|---|---|---|
+| zstd with a dictionary | `ZstdCodecs.decoder(dictionary, ...)` | The dictionaries. Each frame names the one it needs |
+| LZ4 with a dictionary | `FastCodecs.decoder(dictionary, ...)` | The dictionaries. Each frame names the one it needs |
+| zlib with a preset dictionary | `FlateCodecs.decoder(dictionary)` | The dictionary's bytes |
+| DEFLATE with a preset dictionary | `FlateCodecs.decoder(dictionary, CodecId.DEFLATE)` | The dictionary's bytes |
+| brotli with a large window | `BrotliCodecs.decoder(largeWindow = true)` | Whether to accept large windows |
+| LZX with a window below 2 MiB | `CabWimCodecs.decoder(LzxOptions { windowBits = 16 })` | The options that encoded the data |
+| LZW of GIF or old TIFF files | `DocumentCodecs.decoder(LzwOptions.gif(8))` | The options that encoded the data |
+| PDF's `RunLengthDecode` | `DocumentCodecs.decoder(PackBitsOptions.PDF_RUN_LENGTH)` | The options that encoded the data |
+
+```kotlin
+val dictionary = ZstdDictionary.of(dictionaryFile)
+val packed = Codecs.ZSTD.compress(message, ZstdOptions { this.dictionary = dictionary })
+val message = ZstdCodecs.decoder(dictionary).decompress(packed)
+```
+
 ## Stream the output
 
 A decode into a `ByteSink` writes the output in chunks instead of returning one array.
@@ -171,13 +195,13 @@ DEFLATE, Deflate64, zlib and gzip hold about 1 MiB of output at a time, so their
 be larger than memory. The other codecs decode in memory and then write.
 
 ```kotlin
-val written: Long = ArchiveKodec.gzip.decompress(gzBytes, ByteSink { chunk, offset, length ->
+val written: Long = Codecs.GZIP.decompress(gzBytes, ByteSink { chunk, offset, length ->
     out.write(chunk, offset, length)
-}, ArchiveLimits { maxUncompressedBytes = 16L shl 30 })
+}, ArchiveLimits { maxUncompressedBytes = 64L shl 30 })
 ```
 
 The limits apply before every write, so raise `maxUncompressedBytes` for an output above its
-2 GiB default. `archivekodec-io` adds the same call for kotlinx-io sources and sinks, as
+16 GiB default. `archivekodec-io` adds the same call for kotlinx-io sources and sinks, as
 [Files and extraction](files.md#kotlinx-io-adapters) shows.
 
 ## Stream both sides
@@ -189,7 +213,7 @@ bytes read so far.
 
 ```kotlin
 val input = FileInputStream(path)
-ArchiveKodec.gzip.decompress(ByteSource { b, offset, length -> input.read(b, offset, length) },
+Codecs.GZIP.decompress(ByteSource { b, offset, length -> input.read(b, offset, length) },
     ByteSink { b, offset, length -> out.write(b, offset, length) }, limits)
 ```
 
@@ -198,20 +222,34 @@ in pieces of any size and `finish` it. DEFLATE, zlib and gzip encode 1 MiB at a 
 piece primed with the 32 KiB before it, so matches still reach back across pieces and the
 output is a little larger than a whole-array encode. `flush` makes everything written so far
 decodable from what the sink has, as zlib's sync flush does. bzip2 writes each full block as
-its own stream, which every bzip2 decoder joins, and xz writes blocks of 2 MiB, as `xz -T`
-does. zstd, LZ4 and lzip write each 1 to 4 MiB
-of input as a complete frame or member, which their decoders join. The xz, zstd, lzip and `.lzma`
+its own stream, which every bzip2 decoder joins. zstd, LZMA2, xz and lzip write one frame, block or
+member for all input, with matches over the whole window, so the output is within 1% of a
+whole-array encode; `fullFlush` ends the frame, block or member early. LZ4 writes each 4 MiB of
+input as a complete frame, which its decoders join. The xz, zstd, lzip and `.lzma`
 decoders keep a window of the dictionary or the frame's window, which `maxDecoderMemory` bounds, and
-the LZ4 decoder keeps one block, at most 4 MiB in a standard frame and 8 MiB in a legacy
-frame, and 64 KiB of history; Unix compress needs only
-its code table and lzop one block; an xz
-block with a branch filter is held whole until its end. The other codecs keep the input and compress
+the LZ4 decoder keeps two blocks, each at most 4 MiB in a standard frame and 8 MiB in a legacy
+frame, and 128 KiB of history; Unix compress needs only
+its code table and lzop one block. The other codecs keep the input and compress
 it at `finish`, until they stream too.
 
 ```kotlin
-val gzip = ArchiveKodec.gzip.encoder(ByteSink { b, offset, length -> out.write(b, offset, length) })
+val gzip = Codecs.GZIP.encoder(ByteSink { b, offset, length -> out.write(b, offset, length) })
 for (chunk in chunks) gzip.write(chunk)
 gzip.finish()
+```
+
+`codec.source(input, limits)` turns the decode around: it returns a `ByteSource` of the decoded
+bytes, for a parser that asks for them. DEFLATE, Deflate64, zlib, gzip, bzip2, zstd, LZ4, LZMA, LZMA2,
+xz, lzip, lzop and Unix compress decode one step at a time as the parser reads. The other codecs
+decode the whole stream on the first read. Closing the result closes the input.
+
+```kotlin
+TarStreamReader(Codecs.GZIP.source(fileSource, limits)).let { tar ->
+    while (true) {
+        val entry = tar.next() ?: break
+        if (entry.name == "manifest.json") return tar.read()
+    }
+}
 ```
 
 `TarStreamWriter` writes a TAR entry by entry from sources, `TarStreamReader` reads one
@@ -225,14 +263,14 @@ val tar = TarStreamSink(object : TarStreamVisitor {
     override fun onEntry(entry: ArchiveEntry) { /* open the output for entry */ }
     override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) { /* write */ }
 })
-ArchiveKodec.gzip.decompress(fileSource, tar, limits)
+Codecs.GZIP.decompress(fileSource, tar, limits)
 tar.finish() // a TAR cut short inside a valid gzip fails here
 ```
 
 `ArStreamWriter` and `ArStreamReader` do the same for Unix `ar`. The writer stores names longer
 than 16 bytes inline, as BSD and macOS `ar` do and GNU `ar` reads, since a GNU name table would
-have to come before every member. There is no push-side `ar` reader yet, so a compressed `ar`
-is decoded to a file before `ArStreamReader` reads it.
+have to come before every member. For a compressed `ar`, give `ArStreamReader` the source that
+`codec.source` returns.
 
 `CpioStreamWriter` and `CpioStreamReader` do the same for cpio. The writer writes newc or odc;
 the crc dialect puts each body's sum in the header before the body, which a stream cannot know
@@ -259,6 +297,16 @@ val tighter = limits.copy { maxUncompressedBytes = 1024 }
 
 A violation throws `DecompressionBombException`. [Limits](limits.md) describes each setting
 and what it does not cover.
+
+## Bytes after the end
+
+| Codec | After the last stream |
+|---|---|
+| gzip, bzip2, xz, lzip | Another stream, or zero bytes to the end of the input |
+| zstd, LZ4 | Another frame, or a skippable frame, which their formats define for padding |
+| zlib, raw DEFLATE and the others | Nothing |
+
+Any other byte is an error.
 
 ## gzip and zlib checks
 
@@ -394,8 +442,8 @@ the kept `error`.
 
 ```kotlin
 val pdf = Lzw.decode(stream)                                         // PDF LZWDecode, TIFF LZW
-val gif = Lzw.decode(data, LzwOptions.gif(minimumCodeSize).copy { expectedSize = pixels }).output
-val tiff = PackBits.decode(strip, PackBitsOptions { expectedSize = rowBytes * rows }).output
+val gif = Lzw.decode(data, LzwOptions.gif(minimumCodeSize), expectedSize = pixels).output
+val tiff = PackBits.decode(strip, PackBitsOptions.DEFAULT, expectedSize = rowBytes * rows).output
 val runLength = PackBits.decode(stream, PackBitsOptions.PDF_RUN_LENGTH).output
 val text = PalmDoc.decode(record)                                    // a PalmDOC or MOBI text record
 val mobi = HuffCdic(huffRecord, cdicRecords).decode(record, 0, record.size - trailingEntries)
@@ -603,9 +651,9 @@ The ZIP rows count the member data only, and the 7z rows (`ppmd7z`) the packed s
   library's frames never declare a window above 8 MiB (below), and those levels take 32 to
   128 MiB; at 8 MiB they write what level 19 does. Deflate64 is 4.3% larger than 7-Zip's.
   lzop is 0.1% larger than `lzop -3`, the level it writes, and has no other levels.
-- **Sessions:** the zstd session writes a frame per 1 MiB, which costs 1.6% against one frame.
-  The xz and lzip sessions without options use preset 3 in 2 MiB blocks or members to bound
-  memory, 14.5% to 15.8% larger than `-6`; with options they take the level given. The brotli
+- **Sessions:** the zstd, LZMA2, xz and lzip sessions stay within 1% of `compress` at the same
+  level. The LZMA2, xz and lzip sessions without options use preset 3 to bound memory, so their
+  output is larger than that of `-6`; with options they take the level given. The brotli
   session without options uses quality 1, the same bytes as `brotli -q 1`. The gzip, bzip2
   and LZ4 sessions cost 0.1% or less.
 - **No reference tool:** Snappy, LZW, PackBits and PalmDOC. Unix compress is 5.5% smaller than
@@ -664,17 +712,17 @@ From the code:
 | DEFLATE, zlib, gzip | 128 KiB hash heads, up to 128 KiB of chains, two 16,384-entry token buffers; a session adds a 1 MiB piece and 32 KiB of history | The 32 KiB window and about 1 MiB of output |
 | Deflate64 | As DEFLATE, with a 64 KiB window | The 64 KiB window and the output it has not yet passed on |
 | bzip2 | One block of level × 100,000 bytes and about 26 bytes per block byte to sort and code it, 23 MB at level 9 | One block and its table, which `maxDecoderMemory` caps |
-| LZMA, LZMA2, xz, lzip | Match chains of 4 bytes per dictionary byte (32 MiB at most) and 512 KiB of heads; the dictionary is the input size rounded up, at most 8 MiB; a session encodes 2 MiB blocks (xz) or members (lzip) | The dictionary, or the declared size of a `.lzma` stream if smaller: at most 8 MiB for this library's streams |
-| zstd | Match chains of 4 bytes per window byte (32 MiB at most); the window is the input up to 8 MiB, then 8 MiB | The frame's window: at most 8 MiB for this library's frames |
+| LZMA, LZMA2, xz, lzip | Match chains of 4 bytes per dictionary byte (32 MiB at most) and 512 KiB of heads; the dictionary is the input size rounded up, at most 8 MiB; a session keeps two dictionaries of input, and 2 MiB more for LZMA2 and xz | The dictionary, or the declared size of a `.lzma` stream if smaller: at most 8 MiB for this library's streams |
+| zstd | Match chains of 4 bytes per window byte (32 MiB at most); the window is the input up to 8 MiB, then 8 MiB; a session keeps two windows of input | The frame's window: at most 8 MiB for this library's frames |
 | brotli | At quality 0 and 1 (a session without options), a hash table of up to 512 KiB and 640 KiB of command buffers per 512 KiB piece; from quality 2 a ring buffer of twice the window (8 MiB at a session's window 22) and a match finder of 256 KiB (quality 2) to 32 MiB (9), or 8 bytes per window byte at 10 and 11 | The stream's window, up to 16 MiB, or a large window, declared against `maxDecoderMemory` |
 | PPMd | Without options (level 5), a model of up to 16 MiB, smaller for inputs under 1 MiB as 7-Zip does | The model the stream asks for, declared against `maxDecoderMemory` |
-| LZ4 | 256 KiB of hash table; blocks up to 4 MiB; a session encodes 4 MiB frames | One block, at most 4 MiB (8 MiB in a legacy frame), and 64 KiB of history |
+| LZ4 | 256 KiB of hash table; blocks up to 4 MiB; a session encodes 4 MiB frames | Two blocks, each at most 4 MiB (8 MiB in a legacy frame), and 128 KiB of history |
 | lzop | 64 KiB of hash heads; 256 KiB blocks | One block, at most 64 MiB |
-| Unix compress | A hash map of up to 65,536 codes | The 65,536-entry code table and 64 KiB of output |
+| Unix compress | A hash table for up to 65,536 codes | The 65,536-entry code table and 64 KiB of output |
 | Snappy | A hash table of at most 64 KiB | Framed: one chunk, at most 64 KiB. Raw: (whole input) |
-| LZW | A hash table of at most 64 KiB | The 4,096-entry code table |
-| PackBits | None | One run, at most 128 bytes |
-| PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | The last 2 KiB of output, which matches reach back into |
+| LZW | A hash table of at most 64 KiB | The 4,096-entry code table and up to 1 MiB of output |
+| PackBits | None | Up to 1 MiB of output |
+| PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | Up to 1 MiB of output, which matches reach back into |
 | LZFSE | 512 KiB of match history and one block's literals and matches | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
 
 `(whole input)` means the codec has no streaming decoder, which of the built-in codecs is true of raw Snappy alone, so `decompress(source, sink)` reads

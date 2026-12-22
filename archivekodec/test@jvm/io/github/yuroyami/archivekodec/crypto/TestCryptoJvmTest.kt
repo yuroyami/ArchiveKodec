@@ -10,10 +10,11 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
+import io.github.yuroyami.archivekodec.crypto.builtin.KotlinCryptoProvider
 
 /** The test provider and the built-in provider agree with javax.crypto, so the common tests rest on correct primitives. */
 class TestCryptoJvmTest {
-    private val providers = listOf(TestCrypto(), BuiltInCryptoProvider)
+    private val providers = listOf(TestCrypto(), BuiltInCryptoProvider, KotlinCryptoProvider)
     private val random = Random(42)
 
     @Test
@@ -39,7 +40,7 @@ class TestCryptoJvmTest {
                 val mac = Mac.getInstance("HmacSHA1").apply { init(SecretKeySpec(key, "HmacSHA1")) }
                 assertContentEquals(mac.doFinal(data), crypto.hmacSha1(key, data), "$crypto HMAC")
             }
-            // The JDK hashes the password's UTF-8 bytes, the contract of CryptoProvider.pbkdf2HmacSha1.
+            // The JDK hashes the password's UTF-8 bytes, the contract of CryptoProvider.pbkdf2.
             val password = "pässword"
             val salt = random.nextBytes(16)
             val spec = PBEKeySpec(password.toCharArray(), salt, 1000, 66 * 8)

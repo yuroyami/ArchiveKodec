@@ -9,7 +9,7 @@ every platform, with no extra artifact. Give the reader a password. AES comes fr
 val options = ArchiveOpenOptions {
     password = ArchivePasswordProvider.of(secret)   // or a callback for each entry name
 }
-ArchiveKodec.open(bytes, null, options).use { reader ->
+ArchiveKodec.open(bytes, options).use { reader ->
     for (entry in reader.entries()) println("${entry.name} ${entry.encryption}")
     val data = reader.read(reader.entries().first())
 }
@@ -34,7 +34,7 @@ last eight passwords and salts, and `close()` wipes them.
 
 ```kotlin
 val password = "correct horse".toCharArray()
-val zip = ZipWriter.write(files, ZipEncryption(password))
+val zip = ZipWriter.write(entries, ZipWriteOptions { encryption = ZipEncryption(password) })
 ```
 
 `ZipEncryption` keeps its own copy of the password, so you can clear yours afterwards. Its
@@ -46,7 +46,7 @@ every ZIP tool reads. It is broken: a few known bytes of one file give away the 
 it by name:
 
 ```kotlin
-val zip = ZipWriter.write(files, ZipEncryption.insecureZipCrypto(password))
+val zip = ZipWriter.write(entries, ZipWriteOptions { encryption = ZipEncryption.insecureZipCrypto(password) })
 ```
 
 Python's `zipfile`, Info-ZIP `unzip` and 7-Zip read the result.
@@ -55,7 +55,7 @@ Python's `zipfile`, Info-ZIP `unzip` and 7-Zip read the result.
 `encryptHeaders`, for the header and so the names (`-mhe=on`):
 
 ```kotlin
-val archive = SevenZipWriter.writeEntries(entries, sevenZip = SevenZipWriteOptions {
+val archive = SevenZipWriter.write(entries, SevenZipWriteOptions {
     password = "correct horse".toCharArray()
     encryptHeaders = true
 })
@@ -81,18 +81,22 @@ data that fails to decode or to match its CRC.
 
 ## The built-in provider
 
-`BuiltInCryptoProvider` holds AES, HMAC-SHA1, PBKDF2 and a secure random source, all in
-common Kotlin:
+`BuiltInCryptoProvider` supplies AES, SHA-1, SHA-256, HMAC, PBKDF2 and secure random bytes:
 
-- The AES is a port of the constant-time AES of [BearSSL](https://bearssl.org). It uses no
-  lookup tables and no branch on the key or the data, so its timing does not depend on secret
-  values. This holds in practice on the JVM, Android, Kotlin/Native and Wasm. On Kotlin/JS it
-  is best effort, because a JavaScript engine can change how it stores numbers while the code
-  runs.
-- Every platform runs the same code and gives the same bytes.
+- On the JVM and Android it runs `javax.crypto`, which uses the AES and SHA instructions of the
+  processor. This adds no dependency.
+- On every other platform it is `KotlinCryptoProvider`, the same operations in common Kotlin.
+- Both give the same bytes.
 - Salts come from the operating system's secure random generator, as the
   [platform table](#platforms) shows.
 - The provider holds no state, so threads can share it.
+
+The AES of `KotlinCryptoProvider` is a port of the constant-time AES of
+[BearSSL](https://bearssl.org). It uses no lookup tables and no branch on the key or the data,
+so its timing does not depend on secret values. This holds in practice on the JVM, Android,
+Kotlin/Native and Wasm. On Kotlin/JS it is best effort, because a JavaScript engine can change
+how it stores numbers while the code runs. The JDK's AES is constant-time only where it uses the
+processor's instructions. Pass `KotlinCryptoProvider` if that matters more than speed.
 
 ### Speed
 
@@ -120,13 +124,14 @@ rough guide. [Benchmarks](benchmarks.md#encryption) describes the suite.
 Every call blocks the calling thread until it ends. In a browser, read large encrypted
 archives in a web worker, so that the page stays responsive.
 
-## Faster AES with archivekodec-crypto
+## Faster AES on native targets
 
 The optional `archivekodec-crypto` artifact supplies `CryptographyKotlinProvider`, in the
 package `io.github.yuroyami.archivekodec.crypto.platform`. It runs the platform's own AES,
 HMAC and PBKDF2 through [cryptography-kotlin](https://github.com/whyoleg/cryptography-kotlin),
-which is faster where the processor has AES instructions. Both providers give the same bytes,
-so an archive that one writes, the other reads.
+which is faster on native targets, where the built-in provider is Kotlin code. On the JVM and
+Android both use the platform. Both providers give the same bytes, so an archive that one
+writes, the other reads.
 
 ```kotlin
 dependencies {
@@ -139,11 +144,15 @@ val options = ArchiveOpenOptions {
     password = ArchivePasswordProvider.of(secret)
     crypto = CryptographyKotlinProvider()
 }
-val zip = ZipWriter.write(files, ZipEncryption(password, crypto = CryptographyKotlinProvider()))
+val zip = ZipWriter.write(entries, ZipWriteOptions {
+    encryption = ZipEncryption(password, crypto = CryptographyKotlinProvider())
+})
 ```
 
 `CryptoProvider` is a plain interface, so you can also pass your own implementation on any
-target.
+target. `aes(key)` returns a key that works in place on ranges of an array, and `hasher` and
+`hmac` take data in pieces. The library asks for one AES key per ZIP member, 7z folder or RAR
+member. `pbkdf2` has a default that runs your `hmac`.
 
 ## Platforms
 
@@ -157,7 +166,7 @@ target.
 | JS, wasmJs | `crypto.getRandomValues` | Not available: browsers offer only the asynchronous WebCrypto |
 | wasmWasi | WASI `random_get` | Not available |
 
-From Swift, pass `CryptoProviderCompanion.shared.DEFAULT` as the `crypto` argument of
+From Swift, pass `BuiltInCryptoProvider.shared` as the `crypto` argument of
 `ZipEncryption`, because Objective-C has no default arguments. From JavaScript, `open` takes a
 password and `zip` takes a password and a key size, as [JavaScript](javascript.md) lists.
 

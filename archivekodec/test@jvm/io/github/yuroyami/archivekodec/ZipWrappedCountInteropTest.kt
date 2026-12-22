@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
@@ -17,7 +19,7 @@ class ZipWrappedCountInteropTest {
     @Test
     fun exactClassicMaximumAndWrappedCountsAgreeWithJdk() {
         for (count in listOf(65535, 65536, 70000)) {
-            val generated = ZipWriter.write((0 until count).map { ZipWriter.FileSpec("f$it", byteArrayOf((it and 255).toByte()), ZipMethod.STORED) })
+            val generated = ZipWriter.write((0 until count).map { zipFile("f$it", byteArrayOf((it and 255).toByte()), ZipMethod.STORED) })
             val end = generated.copyOfRange(generated.size - 22, generated.size)
             val cdEnd = (readU32Le(end, 12) + readU32Le(end, 16)).toInt()
             for (offset in listOf(8, 10)) {

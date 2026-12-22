@@ -84,8 +84,8 @@ import Foundation
 import ArchiveKodecKit
 
 let kodec = ArchiveKodec.shared
-let packed = try kodec.compress(codec: kodec.gzip, data: Data("hello".utf8))
-let unpacked = try kodec.decompress(codec: kodec.gzip, data: packed)  // or decompress(data:) to detect the format
+let packed = try kodec.compress(codec: Codecs.shared.GZIP, data: Data("hello".utf8))
+let unpacked = try kodec.decompress(codec: Codecs.shared.GZIP, data: packed)  // or decompress(data:) to detect the format
 
 let reader = try kodec.open(data: zipData)                           // the reader keeps its own copy
 defer { try? reader.close() }
@@ -100,9 +100,8 @@ For other calls, `kodec.bytes(data:)` turns `Data` into a `KotlinByteArray` and
 Swift, so the library has explicit overloads without them, such as `reader.read(entry:)` and
 `codec.decompress(data:)`. Those use `ArchiveLimits.DEFAULT` or the reader's limits.
 
-A builder's `build()`, the `FileSpec` constructors and `update(data:offset:length:)` on a
-checksum throw, so call them with `try`. Swift names the ZIP builder
-`ZipWriter.FileSpecBuilder(name:data:)`.
+A builder's `build()`, the `EntrySpec` factories and `update(data:offset:length:)` on a
+checksum throw, so call them with `try`.
 
 ## Errors
 

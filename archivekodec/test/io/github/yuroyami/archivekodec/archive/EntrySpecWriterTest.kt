@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.ar.ArWriteOptions
+import io.github.yuroyami.archivekodec.archive.tar.TarWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
@@ -60,7 +62,7 @@ class EntrySpecWriterTest {
     @Feature("tar", "write-devices")
     @Feature("tar", "write-sparse")
     fun paxRoundTripsThroughTheReader() {
-        for (tar in listOf(TarWriter.writeEntries(entries()), streamed(entries()))) {
+        for (tar in listOf(TarWriter.write(entries()), streamed(entries()))) {
             TarReader(ByteArrayRandomAccessSource(tar)).use { reader ->
                 val listed = reader.entries().associateBy { it.name }
                 assertEquals(listOf("t/", "t/a.txt", "t/$longName", "t/link", "t/longlink", "t/hard", "t/fifo", "t/chr", "t/blk", "t/sparse.bin", "t/streamed.bin"),
@@ -95,18 +97,18 @@ class EntrySpecWriterTest {
             }
         }
         // The buffered and the streaming writer write the same bytes, pinned (D4).
-        assertContentEquals(TarWriter.writeEntries(entries()), streamed(entries()))
-        assertEquals(TAR_GOLDEN, sha256(TarWriter.writeEntries(entries())))
+        assertContentEquals(TarWriter.write(entries()), streamed(entries()))
+        assertEquals(TAR_GOLDEN, sha256(TarWriter.write(entries())))
     }
 
     @Test
     @Feature("tar", "write-sparse")
     fun aSparseFileStoresOnlyItsData() {
-        val tar = TarWriter.writeEntries(listOf(EntrySpec("s") { data(sparse); holes = listOf(EntrySpec.Hole(1000, 199_000), EntrySpec.Hole(200_100, sparse.size - 200_100L)) }))
+        val tar = TarWriter.write(listOf(EntrySpec("s") { data(sparse); holes = listOf(EntrySpec.Hole(1000, 199_000), EntrySpec.Hole(200_100, sparse.size - 200_100L)) }))
         assertTrue(tar.size < 8 * 1024, "${tar.size} bytes")
         // A hole must hold zeros.
         assertFailsWith<ArchiveFormatException> {
-            TarWriter.writeEntries(listOf(EntrySpec("s") { data(ByteArray(300_000) { 1 }); holes = listOf(EntrySpec.Hole(1024, 2048)) }))
+            TarWriter.write(listOf(EntrySpec("s") { data(ByteArray(300_000) { 1 }); holes = listOf(EntrySpec.Hole(1024, 2048)) }))
         }
     }
 
@@ -114,14 +116,14 @@ class EntrySpecWriterTest {
     @Feature("tar", "write-pax")
     fun strictRefusesWhatTarDrops() {
         val entry = EntrySpec.file("a", text) { windowsAttributes = 0x20 }
-        TarWriter.writeEntries(listOf(entry))
-        assertFailsWith<ArchiveFormatException> { TarWriter.writeEntries(listOf(entry), ArchiveWriteOptions { strict = true }) }
-        assertFailsWith<ArchiveFormatException> { TarWriter.writeEntries(listOf(EntrySpec("s") { type = EntryType.SOCKET })) }
-        assertFailsWith<ArchiveFormatException> { TarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(text), text.size + 1L) })) }
-        assertFailsWith<ArchiveFormatException> { TarWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(text), text.size - 1L) })) }
+        TarWriter.write(listOf(entry))
+        assertFailsWith<ArchiveFormatException> { TarWriter.write(listOf(entry), TarWriteOptions { strict = true }) }
+        assertFailsWith<ArchiveFormatException> { TarWriter.write(listOf(EntrySpec("s") { type = EntryType.SOCKET })) }
+        assertFailsWith<ArchiveFormatException> { TarWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(text), text.size + 1L) })) }
+        assertFailsWith<ArchiveFormatException> { TarWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(text), text.size - 1L) })) }
         // A refused put leaves the stream writer usable, and the archive as it was.
         val out = ByteArrayBuilder(4096)
-        val writer = TarStreamWriter(ByteSink { b, o, l -> out.append(b, o, l) }, ArchiveWriteOptions { strict = true })
+        val writer = TarStreamWriter(ByteSink { b, o, l -> out.append(b, o, l) }, TarWriteOptions { strict = true })
         assertFailsWith<ArchiveFormatException> { writer.put(entry) }
         writer.put(EntrySpec.file("b", text))
         writer.finish()
@@ -152,10 +154,11 @@ class EntrySpecWriterTest {
     @Feature("ar", "write-symbols")
     fun gnuAndBsdSymbolIndexes() {
         val members = listOf(
-            ArWriter.FileSpec("one.o", ByteArray(11) { 1 }) { symbols = listOf("zeta", "alpha") },
-            ArWriter.FileSpec("a_member_name_past_sixteen_bytes.o", ByteArray(20) { 2 }) { symbols = listOf("beta") },
+            plainFile("one.o", ByteArray(11) { 1 }),
+            plainFile("a_member_name_past_sixteen_bytes.o", ByteArray(20) { 2 }),
         )
-        val gnu = ArWriter.write(members)
+        val indexed = ArWriteOptions { symbols = mapOf("one.o" to listOf("zeta", "alpha"), "a_member_name_past_sixteen_bytes.o" to listOf("beta")) }
+        val gnu = ArWriter.write(members, indexed)
         // "/" first: 3 symbols, each its member header's offset (big-endian), then the names.
         assertEquals("!<arch>\n/ ", gnu.copyOfRange(0, 10).decodeToString())
         val count = (gnu[68].toInt() and 0xFF shl 24) or (gnu[69].toInt() and 0xFF shl 16) or (gnu[70].toInt() and 0xFF shl 8) or (gnu[71].toInt() and 0xFF)
@@ -164,18 +167,17 @@ class EntrySpecWriterTest {
         assertEquals("one.o/", gnu.copyOfRange(offsets[0], offsets[0] + 6).decodeToString())
         assertEquals(offsets[0], offsets[1])
         assertEquals("/0 ", gnu.copyOfRange(offsets[2], offsets[2] + 3).decodeToString())
-        val bsd = ArWriter.write(members, ArWriter.NameStyle.BSD)
+        val bsd = ArWriter.write(members, indexed.copy { nameStyle = ArWriter.NameStyle.BSD })
         assertEquals("#1/20 ", bsd.copyOfRange(8, 14).decodeToString())
         assertEquals("__.SYMDEF SORTED", bsd.copyOfRange(68, 84).decodeToString())
         for (archive in listOf(gnu, bsd)) {
             ArReader(ByteArrayRandomAccessSource(archive)).use { reader ->
                 assertEquals(members.map { it.name }, reader.entries().map { it.name })
-                assertContentEquals(members[1].data, reader.read(reader.entries()[1]))
+                assertContentEquals(members[1].data!!, reader.read(reader.entries()[1]))
             }
         }
         assertEquals(AR_GOLDEN, sha256(gnu) + " " + sha256(bsd))
-        // Without symbols, the bytes are those of before.
-        assertTrue(ArWriter.write(members.map { it.copy { symbols = emptyList() } }).size < gnu.size)
+        assertTrue(ArWriter.write(members).size < gnu.size)
     }
 
     @Test
@@ -183,10 +185,10 @@ class EntrySpecWriterTest {
     fun thinArchivesNameTheirMembers() {
         val objectFile = ByteArray(1232) { it.toByte() }
         val data = "second member data\n".encodeToByteArray()
-        val thin = ArWriter.writeThin(listOf(
-            ArWriter.FileSpec("member.o", objectFile) { mode = 0x1A4; symbols = listOf("archive_probe") },
-            ArWriter.FileSpec("sub/data.txt", data) { mode = 0x1A4 },
-        ))
+        val thin = ArWriter.write(
+            listOf(plainFile("member.o", objectFile), plainFile("sub/data.txt", data)),
+            ArWriteOptions { thin = true; symbols = mapOf("member.o" to listOf("archive_probe")) },
+        )
         assertEquals("!<thin>\n", thin.copyOf(8).decodeToString())
         val files = mapOf("member.o" to objectFile, "sub/data.txt" to data)
         ArReader(ByteArrayRandomAccessSource(thin), ArchiveNameDecoder.UTF8, io.github.yuroyami.archivekodec.security.ArchiveLimits.DEFAULT,
@@ -195,30 +197,30 @@ class EntrySpecWriterTest {
             assertEquals(listOf(1232L, 19L), reader.entries().map { it.size })
             assertContentEquals(data, reader.read(reader.entries()[1]))
         }
-        assertFailsWith<ArchiveFormatException> { ArWriter.writeThin(listOf(ArWriter.FileSpec("../x", data))) }
-        assertFailsWith<ArchiveFormatException> { ArWriter.writeThin(listOf(ArWriter.FileSpec("/x", data))) }
+        assertFailsWith<ArchiveFormatException> { ArWriter.write(listOf(plainFile("../x", data)), ArWriteOptions { this.thin = true }) }
+        assertFailsWith<ArchiveFormatException> { ArWriter.write(listOf(plainFile("/x", data)), ArWriteOptions { this.thin = true }) }
     }
 
     @Test
     @Feature("ar", "write")
     fun arTakesEntrySpecs() {
-        val ar = ArWriter.writeEntries(listOf(EntrySpec.file("x.o", text) { lastModified = ArchiveTime(1_700_000_000, 9); uid = 1000; mode = 0x1ED }))
+        val ar = ArWriter.write(listOf(EntrySpec.file("x.o", text) { lastModified = ArchiveTime(1_700_000_000, 9); uid = 1000; mode = 0x1ED }))
         ArReader(ByteArrayRandomAccessSource(ar)).use { reader ->
             val entry = reader.entries().single()
             assertEquals(1_700_000_000L, entry.lastModifiedEpochSeconds)
             assertEquals(0x81ED, entry.unixMode)
             assertContentEquals(text, reader.read(entry))
         }
-        assertFailsWith<ArchiveFormatException> { ArWriter.writeEntries(listOf(EntrySpec.directory("d"))) }
+        assertFailsWith<ArchiveFormatException> { ArWriter.write(listOf(EntrySpec.directory("d"))) }
         assertFailsWith<ArchiveFormatException> {
-            ArWriter.writeEntries(listOf(EntrySpec.file("x.o", text) { ownerName = "me" }), options = ArchiveWriteOptions { strict = true })
+            ArWriter.write(listOf(EntrySpec.file("x.o", text) { ownerName = "me" }), ArWriteOptions { strict = true })
         }
     }
 
     @Test
     @Feature("cpio", "write-entries")
     fun cpioTakesEntrySpecs() {
-        val cpio = CpioWriter.writeEntries(listOf(
+        val cpio = CpioWriter.write(listOf(
             EntrySpec.directory("d/"),
             EntrySpec.file("d/a.txt", text) { mode = 0x1ED; lastModified = ArchiveTime(1_700_000_000) },
             EntrySpec.symbolicLink("d/l", "a.txt"),
@@ -236,7 +238,7 @@ class EntrySpecWriterTest {
             assertEquals(EntryType.FIFO, listed[4].type)
             assertEquals(4L to 64L, listed[5].deviceMajor to listed[5].deviceMinor)
         }
-        assertFailsWith<ArchiveFormatException> { CpioWriter.writeEntries(listOf(EntrySpec.hardLink("h", "missing"))) }
+        assertFailsWith<ArchiveFormatException> { CpioWriter.write(listOf(EntrySpec.hardLink("h", "missing"))) }
     }
 
     private companion object {

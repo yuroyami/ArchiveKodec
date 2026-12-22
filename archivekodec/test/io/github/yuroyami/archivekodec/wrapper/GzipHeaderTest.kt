@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.wrapper
 
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.hex
 import io.github.yuroyami.archivekodec.Feature
@@ -42,7 +42,7 @@ class GzipHeaderTest {
         assertContentEquals(hex("1f8b08000000000000ff2b48acccc94f4c0100156a2c4207000000"), result)
         assertContentEquals(hex("1f8b08000000000000ff"), result.copyOf(10))
         assertContentEquals(result, Gzip.compress(payload, GzipHeader()))
-        assertContentEquals(result, ArchiveKodec.gzip.compress(payload))
+        assertContentEquals(result, Codecs.GZIP.compress(payload))
         assertEquals(defaults, Gzip.readHeader(result))
     }
 

@@ -11,9 +11,9 @@ final class DataTests: XCTestCase {
     private let zip = Data(base64Encoded: "UEsDBBQAAAAIAIMYIliGphA2BwAAAAUAAAAFAAAAYS50eHTLSM3JyQcAUEsDBBQAAAAAAIMYIlgAAAAAAAAAAAAAAAAEAAAAZGlyL1BLAQIUAxQAAAAIAIMYIliGphA2BwAAAAUAAAAFAAAAAAAAAAAAAACAAQAAAABhLnR4dFBLAQIUAxQAAAAAAIMYIlgAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAACAASoAAABkaXIvUEsFBgAAAAACAAIAZQAAAEwAAAAAAA==")!
 
     func testGzipRoundTrip() throws {
-        let packed = try kodec.compress(codec: kodec.gzip, data: hello)
-        XCTAssertEqual(ArchiveKodec.shared.sniff(header: try kodec.bytes(data: packed)), ArchiveFormat.companion.GZIP)
-        XCTAssertEqual(try kodec.decompress(codec: kodec.gzip, data: packed), hello)
+        let packed = try kodec.compress(codec: Codecs.shared.GZIP, data: hello)
+        XCTAssertEqual(ArchiveKodec.shared.sniff(bytes: try kodec.bytes(data: packed)), ArchiveFormat.companion.GZIP)
+        XCTAssertEqual(try kodec.decompress(codec: Codecs.shared.GZIP, data: packed), hello)
         XCTAssertEqual(try kodec.decompress(data: packed), hello)
     }
 
@@ -33,8 +33,8 @@ final class DataTests: XCTestCase {
             XCTAssertTrue((error as NSError).kotlinException is ArchiveException)
         }
         let small = try ArchiveLimits.companion.DEFAULT.doCopy { $0.maxUncompressedBytes = 100 }
-        let zeros = try kodec.compress(codec: kodec.zlib, data: Data(count: 5000))
-        XCTAssertThrowsError(try kodec.decompress(codec: kodec.zlib, data: zeros, limits: small))
+        let zeros = try kodec.compress(codec: Codecs.shared.ZLIB, data: Data(count: 5000))
+        XCTAssertThrowsError(try kodec.decompress(codec: Codecs.shared.ZLIB, data: zeros, limits: small))
     }
 
     /// The failures of facades.toml's fixtures, with the same kinds as the JVM and JavaScript checks.
@@ -49,9 +49,9 @@ final class DataTests: XCTestCase {
             return nil
         }
         let small = try ArchiveLimits.companion.DEFAULT.doCopy { $0.maxUncompressedBytes = 100 }
-        let zeros = try kodec.compress(codec: kodec.gzip, data: Data(count: 5000))
-        XCTAssertEqual(kind { _ = try kodec.decompress(codec: kodec.gzip, data: zeros, limits: small) }, ArchiveErrorKind.limit)
-        XCTAssertEqual(kind { _ = try kodec.decompress(codec: kodec.gzip, data: Data([0x1f, 0x8b, 8, 0, 0])) }, ArchiveErrorKind.format)
+        let zeros = try kodec.compress(codec: Codecs.shared.GZIP, data: Data(count: 5000))
+        XCTAssertEqual(kind { _ = try kodec.decompress(codec: Codecs.shared.GZIP, data: zeros, limits: small) }, ArchiveErrorKind.limit)
+        XCTAssertEqual(kind { _ = try kodec.decompress(codec: Codecs.shared.GZIP, data: Data([0x1f, 0x8b, 8, 0, 0])) }, ArchiveErrorKind.format)
         XCTAssertEqual(kind { _ = try kodec.open(data: Data(count: 64)) }, ArchiveErrorKind.format)
     }
 

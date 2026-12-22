@@ -236,9 +236,10 @@ def maven(release, scratch):
 
 CORE_CONSUMER = """
 import io.github.yuroyami.archivekodec.ArchiveKodec
+import io.github.yuroyami.archivekodec.Codecs
 
 fun main() {
-    val packed = ArchiveKodec.gzip.compress(ByteArray(1000) { (it % 7).toByte() })
+    val packed = Codecs.GZIP.compress(ByteArray(1000) { (it % 7).toByte() })
     check(ArchiveKodec.decompress(packed).size == 1000)
     println("versions: Kotlin $OLDEST compiles and runs a consumer of the umbrella")
 }

@@ -45,16 +45,6 @@ class WrapperLimitsTest {
             assertContentEquals(byteArrayOf(), codec.decompress(codec.compress(byteArrayOf()), limits))
             assertFailsWith<DecompressionBombException> { codec.decompress(codec.compress(byteArrayOf(1)), limits) }
         }
-        assertContentEquals(byteArrayOf(), Gzip.decompress(Gzip.compress(byteArrayOf()), maximumSize = 0L))
-        assertContentEquals(byteArrayOf(), Zlib.decompress(Zlib.compress(byteArrayOf()), maximumSize = 0L))
-    }
-
-    @Test
-    fun compatibilityOverloadsRejectNegativeConfiguration() {
-        for (invalid in listOf(-1L, Long.MIN_VALUE)) {
-            assertFailsWith<IllegalArgumentException> { Gzip.decompress(byteArrayOf(), maximumSize = invalid) }
-            assertFailsWith<IllegalArgumentException> { Zlib.decompress(byteArrayOf(), maximumSize = invalid) }
-        }
     }
 
     @Test
@@ -66,8 +56,8 @@ class WrapperLimitsTest {
         val zl = Zlib.compress(data)
         assertEquals(data.size, Zlib.decompress(zl).size)
         assertEquals(data.size, Codecs.ZLIB.decompress(zl).size)
-        assertFailsWith<DecompressionBombException> { Gzip.decompress(gz, maximumSize = Gzip.DEFAULT_MAXIMUM_SIZE) }
-        assertFailsWith<DecompressionBombException> { Zlib.decompress(zl, maximumSize = 4L * 1024 * 1024) }
+        assertFailsWith<DecompressionBombException> { Gzip.decompress(gz, ArchiveLimits { maxUncompressedBytes = 4L * 1024 * 1024 }) }
+        assertFailsWith<DecompressionBombException> { Zlib.decompress(zl, ArchiveLimits { maxUncompressedBytes = 4L * 1024 * 1024 }) }
     }
 
     @Test

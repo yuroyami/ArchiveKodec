@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions
+import io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriteOptions
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriteOptions
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.cab.CabWriter
@@ -98,11 +102,11 @@ class StructureLoopTest {
 
     // ---- ISO 9660 ----
 
-    private val plainIso = IsoWriter.Options { rockRidge = false; joliet = false }
+    private val plainIso = IsoWriteOptions { rockRidge = false; joliet = false }
 
     @Test
     fun isoDirectoryThatPointsAtTheRootIsRejected() {
-        val image = IsoWriter.writeEntries(listOf(EntrySpec.directory("D/"), EntrySpec.file("D/F", byteArrayOf(1))), plainIso)
+        val image = IsoWriter.write(listOf(EntrySpec.directory("D/"), EntrySpec.file("D/F", byteArrayOf(1))), plainIso)
         val rootLba = u32le(image, 16 * 2048 + 156 + 2)
         val root = (rootLba * 2048).toInt()
         // Records after "." and "..": find the one named D and point its extent at the root.
@@ -115,7 +119,7 @@ class StructureLoopTest {
 
     @Test
     fun isoDirectoriesNestAtMost255Deep() {
-        fun image(depth: Int) = IsoWriter.writeEntries(
+        fun image(depth: Int) = IsoWriter.write(
             (1..depth).map { EntrySpec.directory("A/".repeat(it)) } + EntrySpec.file("A/".repeat(depth) + "F", byteArrayOf(1)),
             plainIso,
         )
@@ -168,9 +172,9 @@ class StructureLoopTest {
 
     @Test
     fun squashfsDirectoryThatPointsAtTheRootIsRejected() {
-        val image = SquashfsWriter.writeEntries(
+        val image = SquashfsWriter.write(
             listOf(EntrySpec.directory("d/"), EntrySpec.file("d/f", byteArrayOf(1))),
-            SquashfsWriter.Settings { compressMetadata = false },
+            SquashfsWriteOptions { compressMetadata = false },
         )
         val root = u64le(image, 32)
         val directoryTable = u64le(image, 72).toInt()
@@ -187,7 +191,7 @@ class StructureLoopTest {
     @Test
     fun squashfsDirectoriesNestAtMost1024Deep() {
         // The walk keeps its own stack, so the limit fails as an ArchiveFormatException, never a stack overflow.
-        fun image(depth: Int) = SquashfsWriter.writeEntries(
+        fun image(depth: Int) = SquashfsWriter.write(
             (1..depth).map { EntrySpec.directory("a/".repeat(it)) } + EntrySpec.file("a/".repeat(depth) + "f", byteArrayOf(1)),
         )
         SquashfsReader(ByteArrayRandomAccessSource(image(1024))).use { assertEquals(1025, it.entries().size) }
@@ -200,7 +204,7 @@ class StructureLoopTest {
 
     @Test
     fun cabFileNamingAMissingFolderIsRejected() {
-        val cab = CabWriter.writeEntries(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())), CabWriter.Options { method = CodecId.STORE })
+        val cab = CabWriter.write(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())), CabWriteOptions { method = CodecId.STORE })
         val files = u32le(cab, 16).toInt()
         assertEquals(1, u16le(cab, 26), "one folder")
         assertEquals(0, u16le(cab, files + 8))
@@ -210,7 +214,7 @@ class StructureLoopTest {
 
     @Test
     fun cabFoldersDeclaringMoreDataBlocksThanTheFileHoldsAreRejected() {
-        val cab = CabWriter.writeEntries(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())), CabWriter.Options { method = CodecId.STORE })
+        val cab = CabWriter.write(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())), CabWriteOptions { method = CodecId.STORE })
         assertEquals(1, u16le(cab, 26), "one folder")
         putLe(cab, 36 + 4, 0xFFFF, 2) // the folder's cCFData
         rejects("data blocks") { CabReader(ByteArrayRandomAccessSource(cab)).use { it.entries() } }
@@ -236,7 +240,7 @@ class StructureLoopTest {
 
     @Test
     fun wimDirectoryThatPointsAtTheRootIsRejected() {
-        val wim = WimWriter.writeEntries(listOf(EntrySpec.directory("d/"), EntrySpec.file("d/f", byteArrayOf(1))), WimWriter.Options { compression = CodecId.STORE })
+        val wim = WimWriter.write(listOf(EntrySpec.directory("d/"), EntrySpec.file("d/f", byteArrayOf(1))), WimWriteOptions { compression = CodecId.STORE })
         patchWimMetadata(wim) { metadata, _ ->
             val root = ((u32le(metadata, 0) + 7) and 7L.inv()).toInt()
             val children = u64le(metadata, root + 16)
@@ -250,9 +254,9 @@ class StructureLoopTest {
 
     @Test
     fun wimDirectoriesNestAtMost1024Deep() {
-        fun image(depth: Int) = WimWriter.writeEntries(
+        fun image(depth: Int) = WimWriter.write(
             (1..depth).map { EntrySpec.directory("a/".repeat(it)) } + EntrySpec.file("a/".repeat(depth) + "f", byteArrayOf(1)),
-            WimWriter.Options { compression = CodecId.STORE },
+            WimWriteOptions { compression = CodecId.STORE },
         )
         WimReader(ByteArrayRandomAccessSource(image(1024))).use { assertEquals(1025, it.entries().size) }
         // The image is built outside the timed refusal, which bounds the reader alone.
@@ -270,7 +274,7 @@ class StructureLoopTest {
 
     @Test
     fun hfsLeafChainThatLoopsIsRejected() {
-        val volume = HfsWriter.writeEntries(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())))
+        val volume = HfsWriter.write(listOf(EntrySpec.file("a.txt", "hello".encodeToByteArray())))
         val catalog = catalog(volume)
         val nodeSize = u16be(volume, catalog + 14 + 18)
         val firstLeaf = u32be(volume, catalog + 14 + 10)
@@ -282,7 +286,7 @@ class StructureLoopTest {
 
     @Test
     fun hfsFolderThatIsItsOwnAncestorIsRejected() {
-        val volume = HfsWriter.writeEntries(listOf(EntrySpec.directory("d/"), EntrySpec.file("d/f", byteArrayOf(1))))
+        val volume = HfsWriter.write(listOf(EntrySpec.directory("d/"), EntrySpec.file("d/f", byteArrayOf(1))))
         // The folder record keyed (parent 2, "d"): key length 8, parent id, name length 1, 'd', then record type 1.
         val key = indexOf(volume, bytes(0x00, 0x08, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01, 0x00, 'd'.code, 0x00, 0x01), catalog(volume))
         putBe(volume, key + 10 + 8, 2, 4) // its folder id becomes the root's

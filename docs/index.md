@@ -142,10 +142,10 @@ The requirements:
 ## A first example
 
 ```kotlin
-val gz = ArchiveKodec.gzip.compress("hello".encodeToByteArray())
+val gz = Codecs.GZIP.compress("hello".encodeToByteArray())
 val back = ArchiveKodec.decompress(gz) // detects gzip
 
-val zipBytes = ZipWriter.write(listOf(ZipWriter.FileSpec("hello.txt", back)))
+val zipBytes = ZipWriter.write(listOf(EntrySpec.file("hello.txt", back)))
 
 ArchiveKodec.open(zipBytes).use { reader ->
     for (entry in reader.entries()) {

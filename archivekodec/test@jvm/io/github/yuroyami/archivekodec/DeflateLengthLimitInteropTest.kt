@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate
@@ -54,7 +56,7 @@ class DeflateLengthLimitInteropTest {
 
     @Test
     fun jdkAcceptsDeflatedZip() {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("regression.bin", deflateLengthLimitInput, ZipMethod.DEFLATED)))
+        val bytes = ZipWriter.write(listOf(zipFile("regression.bin", deflateLengthLimitInput, ZipMethod.DEFLATED)))
         ZipInputStream(ByteArrayInputStream(bytes)).use {
             assertEquals("regression.bin", it.nextEntry.name)
             assertContentEquals(deflateLengthLimitInput, it.readBytes())

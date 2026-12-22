@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
@@ -31,7 +32,10 @@ import kotlin.test.fail
  */
 class SevenZipWriterInteropTest {
     private val sevenZip = listOf("/usr/bin/7z", "/usr/bin/7zz", "/usr/bin/7za").map(::File).firstOrNull { it.canExecute() }
-    private val write = ArchiveWriteOptions { codecs = Codecs.REGISTRY }
+    private val write = SevenZipWriteOptions { codecs = Codecs.REGISTRY }
+
+    /** These settings with every codec module bound. */
+    private fun SevenZipWriteOptions.registered() = copy { codecs = Codecs.REGISTRY }
 
     private fun text(size: Int, seed: Int = 0): ByteArray {
         val words = listOf("alpha", "beta", "gamma", "delta", "lorem", "ipsum", "seven", "zip", "kotlin", "archive\n")
@@ -184,7 +188,7 @@ class SevenZipWriterInteropTest {
         try {
             for (case in cases()) {
                 val entries = case.entries ?: corpus(case.big)
-                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(entries, write, case.options)) }
+                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.write(entries, case.options.registered())) }
                 val out = File(scratch, "out").apply { deleteTreeNoFollow(); mkdirs() }
                 val password = "-p" + (case.options.password?.concatToString() ?: "")
                 try {
@@ -217,12 +221,12 @@ class SevenZipWriterInteropTest {
                 SevenZipWriteOptions { solidBlockFiles = 2 } to Regex("""Solid = \+\nBlocks = 4\n"""),
             )
             for ((options, pattern) in expected) {
-                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(corpus(), write, options)) }
+                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.write(corpus(), options.registered())) }
                 val listing = run(tool.path, "l", "-slt", "-p$PASSWORD", archive.path)
                 assertTrue(pattern.containsMatchIn(listing), "$pattern not in:\n$listing")
             }
             // A plain header names the folders' methods for each file.
-            val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(corpus(), write, SevenZipWriteOptions { compressHeaders = false; solid = false })) }
+            val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.write(corpus(), SevenZipWriteOptions { compressHeaders = false; solid = false }.registered())) }
             val files = run(tool.path, "l", "-slt", archive.path).substringAfter("----------\n")
             assertEquals(8, Regex("""Method = LZMA2:""").findAll(files).count())
         } finally {
@@ -244,7 +248,7 @@ class SevenZipWriterInteropTest {
                 "x86, big" to SevenZipWriteOptions { methods = listOf(SevenZipCoder.branch(BranchArchitecture.X86), SevenZipCoder.zstd()) },
             )) {
                 val entries = corpus(withBig = name.endsWith("big"))
-                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.writeEntries(entries, write, options)) }
+                val archive = File(scratch, "a.7z").apply { writeBytes(SevenZipWriter.write(entries, options.registered())) }
                 val out = File(scratch, "out").apply { deleteTreeNoFollow(); mkdirs() }
                 run(bsdtar.path, "-xf", archive.path, "-C", out.path)
                 assertEquals(emptyList(), differences(out, entries), name)

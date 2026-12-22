@@ -52,8 +52,8 @@ class ImageIoOracleTest {
                 writer.write(null, IIOImage(image, null, null), param)
             }
             val (minimumCodeSize, data) = gifImageData(out.toByteArray())
-            val options = LzwOptions.gif(minimumCodeSize).copy { expectedSize = indices.size.toLong() }
-            assertContentEquals(indices.map { it.toInt() and 0xFF }, Lzw.decode(data, options).output.map { it.toInt() and 0xFF }, "$bits bits")
+            val options = LzwOptions.gif(minimumCodeSize)
+            assertContentEquals(indices.map { it.toInt() and 0xFF }, Lzw.decode(data, options, expectedSize = indices.size.toLong()).output.map { it.toInt() and 0xFF }, "$bits bits")
         }
     }
 
@@ -111,9 +111,9 @@ class ImageIoOracleTest {
                 val rows = minOf(rowsPerStrip, height - s * rowsPerStrip)
                 val expected = (rows * width).toLong()
                 val strip = if (compression == "LZW") {
-                    Lzw.decode(tiff.bytes, offsets[s], counts[s], LzwOptions { expectedSize = expected }).output
+                    Lzw.decode(tiff.bytes, offsets[s], counts[s], LzwOptions.DEFAULT, expectedSize = expected).output
                 } else {
-                    PackBits.decode(tiff.bytes, offsets[s], counts[s], PackBitsOptions { expectedSize = expected }).output
+                    PackBits.decode(tiff.bytes, offsets[s], counts[s], PackBitsOptions.DEFAULT, expectedSize = expected).output
                 }
                 decoded.write(strip)
             }

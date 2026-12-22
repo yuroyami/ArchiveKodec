@@ -4,9 +4,12 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamSink
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamVisitor
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.wrapper.Gzip
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -116,6 +119,50 @@ class TarPaxSparseTest {
                 }
             }
         }
+    }
+
+    @Feature("tar", "sparse")
+    @Test
+    fun forwardAndPushReadersExpandSparseMembersToo() {
+        for ((dialect, bytes) in sparse) {
+            val expected = reader(bytes).use { it.read(it.entries().single()) }
+            val forward = TarStreamReader(ByteSource.of(bytes))
+            val entry = forward.next()!!
+            assertEquals("t/sparse", entry.name, dialect)
+            assertEquals(1L shl 20, entry.size, dialect)
+            val data = ByteArrayBuilder()
+            forward.read({ b, o, n -> data.append(b, o, n) })
+            assertContentEquals(expected, data.takeByteArray(), dialect)
+            assertEquals(null, forward.next(), dialect)
+
+            for (step in listOf(1, 511, 4096)) {
+                val names = ArrayList<String>()
+                val sink = TarStreamSink(object : TarStreamVisitor {
+                    override fun onEntry(entry: ArchiveEntry) { names += "${entry.name} ${entry.size}" }
+                    override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) = data.append(bytes, offset, length)
+                })
+                for (at in bytes.indices step step) sink.write(bytes, at, minOf(step, bytes.size - at))
+                sink.finish()
+                assertEquals(listOf("t/sparse ${1 shl 20}"), names, "$dialect in steps of $step")
+                assertContentEquals(expected, data.takeByteArray(), "$dialect in steps of $step")
+            }
+        }
+    }
+
+    @Test
+    fun everyReaderTakesAPaxRecordOfTwoMebibytes() {
+        val comment = "c".repeat(2 shl 20)
+        val tar = withPax(record("comment", comment) + record("path", "renamed.txt"), sizeField = 4, data = "data".encodeToByteArray())
+        reader(tar).use { assertEquals("renamed.txt", it.entries().single().name) }
+        assertEquals(listOf("renamed.txt"), streamNames(tar))
+        val pushed = ArrayList<String>()
+        val sink = TarStreamSink(object : TarStreamVisitor {
+            override fun onEntry(entry: ArchiveEntry) { pushed += entry.name }
+            override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) = Unit
+        })
+        sink.write(tar, 0, tar.size)
+        sink.finish()
+        assertEquals(listOf("renamed.txt"), pushed)
     }
 
     @Test

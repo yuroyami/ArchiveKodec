@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.codec.MethodModules
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
@@ -447,7 +448,7 @@ class SevenZipTest {
         // key is the UTF-16LE password, zero-padded; no salt and a zero IV.
         val plain = "sixteen bytes!!\n".encodeToByteArray()
         val key = ByteArray(32).also { k -> "secret".forEachIndexed { i, c -> k[2 * i] = c.code.toByte() } }
-        val packed = io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes(key).encryptEcb(plain)
+        val packed = plain.copyOf().also { out -> io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider.aes(key).use { it.encryptBlocks(out, 0, out.size) } }
         val crc = Crc32.of(plain)
         val header = byteArrayOf(
             0x01, 0x04,

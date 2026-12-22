@@ -1,12 +1,12 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
-import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
 import io.github.yuroyami.archivekodec.archive.cpio.InitramfsReader
@@ -138,7 +138,7 @@ class InitramfsReaderTest {
 
     @Test fun rejectsCompressedSegmentsAtTheirActualPositionIncludingAfterOddPadding() {
         val examples = listOf(
-            "gzip" to ArchiveKodec.gzip.compress(trailer),
+            "gzip" to Codecs.GZIP.compress(trailer),
             "gzip" to byteArrayOf(0x1f, 0x9e.toByte()),
             "bzip2" to "BZh9".encodeToByteArray(),
             "xz" to byteArrayOf(0xfd.toByte(), 0x37, 0x7a, 0x58, 0x5a, 0),
@@ -160,8 +160,8 @@ class InitramfsReaderTest {
 
     @Test fun readsSegmentsEveryBuiltInMemberDecoderCompressed() {
         val inner = CpioWriter.write(listOf(
-            CpioWriter.FileSpec("init", "#!/bin/sh\n".encodeToByteArray()),
-            CpioWriter.FileSpec("lib/big", ByteArray(300_000) { (it / 7 + it % 13).toByte() }),
+            plainFile("init", "#!/bin/sh\n".encodeToByteArray()),
+            plainFile("lib/big", ByteArray(300_000) { (it / 7 + it % 13).toByte() }),
         ))
         val early = record("early", byteArrayOf(1, 2, 3)) + trailer
         val codecs = listOf(Codecs.GZIP, Codecs.BZIP2, Codecs.LZMA, Codecs.XZ, Codecs.LZOP, Codecs.LZ4, Codecs.ZSTD)

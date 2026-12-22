@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
@@ -16,7 +17,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class ArLongNameTest {
     private val magic = "!<arch>\n".encodeToByteArray()

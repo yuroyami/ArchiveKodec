@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.base.ArchiveErrorKind
@@ -47,12 +49,12 @@ class FacadeParityTest {
     fun theSameFixturesFailWithTheSameKinds() {
         fun kindOf(block: () -> Unit): ArchiveErrorKind = assertFailsWith<ArchiveException> { block() }.kind
         val small = ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = 100 }
-        assertEquals(ArchiveErrorKind.LIMIT, kindOf { ArchiveKodec.gzip.decompress(ArchiveKodec.gzip.compress(ByteArray(5000)), small) })
-        assertEquals(ArchiveErrorKind.FORMAT, kindOf { ArchiveKodec.open(ByteArray(64) { 0x50 }, "zip", io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions.DEFAULT).entries() })
-        assertEquals(ArchiveErrorKind.FORMAT, kindOf { ArchiveKodec.gzip.decompress(byteArrayOf(0x1f, 0x8b.toByte(), 8, 0, 0)) })
-        val locked = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", hello)), ZipEncryption("secret".toCharArray(), 256))
+        assertEquals(ArchiveErrorKind.LIMIT, kindOf { Codecs.GZIP.decompress(Codecs.GZIP.compress(ByteArray(5000)), small) })
+        assertEquals(ArchiveErrorKind.FORMAT, kindOf { ArchiveKodec.open(ByteArray(64) { 0x50 }) { format = io.github.yuroyami.archivekodec.archive.ArchiveFormat.ZIP }.entries() })
+        assertEquals(ArchiveErrorKind.FORMAT, kindOf { Codecs.GZIP.decompress(byteArrayOf(0x1f, 0x8b.toByte(), 8, 0, 0)) })
+        val locked = ZipWriter.write(listOf(zipFile("a.txt", hello)), ZipEncryption("secret".toCharArray(), 256))
         assertEquals(ArchiveErrorKind.PASSWORD, kindOf { ArchiveKodec.open(locked).let { it.read(it.entries().single()) } })
-        val reader = ArchiveKodec.open(ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", hello))))
+        val reader = ArchiveKodec.open(ZipWriter.write(listOf(zipFile("a.txt", hello))))
         val entry = reader.entries().single()
         reader.close()
         assertEquals(ArchiveErrorKind.CLOSED, kindOf { reader.read(entry) })

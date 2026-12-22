@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
@@ -40,7 +42,7 @@ class DeflateLengthLimitRoundTripTest {
 
     @Test
     fun zipRoundTripsTheOversubscribedTreeRegression() {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("regression.bin", deflateLengthLimitInput, ZipMethod.DEFLATED)))
+        val bytes = ZipWriter.write(listOf(zipFile("regression.bin", deflateLengthLimitInput, ZipMethod.DEFLATED)))
         ZipReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
             assertContentEquals(deflateLengthLimitInput, reader.read(reader.entries().single()))
         }

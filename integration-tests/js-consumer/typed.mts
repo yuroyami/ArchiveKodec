@@ -3,9 +3,9 @@ import { Archive, Entry, ZipMember, gunzip, gzip, open, zip } from "./ArchiveKod
 import * as zstd from "./zstd.mjs";
 import * as tar from "./tar.mjs";
 
-const hello: Int8Array = new Int8Array([104, 101, 108, 108, 111]);
-const packed: Int8Array = gzip(hello, 9);
-const unpacked: Int8Array = gunzip(packed, 1024);
+const hello: Uint8Array = new Uint8Array([104, 101, 108, 108, 111]);
+const packed: Uint8Array = gzip(hello, 9);
+const unpacked: Uint8Array = gunzip(packed, 1024);
 if (unpacked.join() !== hello.join()) throw new Error("gzip round trip failed");
 
 const archive: Archive = open(zip([new ZipMember("a.txt", hello)]), "zip");
@@ -19,12 +19,12 @@ if (size !== 5 || link != null || (modified != null && !(new Date(modified).getT
 if (archive.read("a.txt").join() !== hello.join()) throw new Error("zip read failed");
 archive.close();
 
-const locked: Int8Array = zip([new ZipMember("a.txt", hello)], "secret", 192);
+const locked: Uint8Array = zip([new ZipMember("a.txt", hello)], "secret", 192);
 if (open(locked, null, "secret").read("a.txt").join() !== hello.join()) throw new Error("WinZip AES read failed");
 
 // Compiled only, never called: each line must be a type error.
 export function rejected(): void {
-    // @ts-expect-error: bytes are an Int8Array, not a string.
+    // @ts-expect-error: bytes are a Uint8Array, not a string.
     gzip("hello");
     // @ts-expect-error: entries are created by the library only.
     new Entry();
@@ -35,10 +35,10 @@ export function rejected(): void {
 }
 
 // The subpaths, typed: archivekodec/zstd and archivekodec/tar.
-const sample: Int8Array = new Int8Array(400).fill(3);
-const zstdRound: Int8Array = zstd.decompress(zstd.compress(sample), 400);
+const sample: Uint8Array = new Uint8Array(400).fill(3);
+const zstdRound: Uint8Array = zstd.decompress(zstd.compress(sample, 19), 400);
 if (zstdRound.length !== 400) throw new Error("zstd round trip failed");
-const tarred: Int8Array = tar.write([new tar.ZipMember("t.bin", sample)]);
+const tarred: Uint8Array = tar.write([new tar.ZipMember("t.bin", sample)]);
 const untarred: tar.Archive = tar.open(tarred);
 if (untarred.entries.map((e: tar.Entry) => e.name).join() !== "t.bin") throw new Error("tar listing failed");
 untarred.close();

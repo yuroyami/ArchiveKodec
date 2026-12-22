@@ -16,7 +16,7 @@ import kotlin.test.fail
  * (`Rar20AudioInteropTest` repeats that check where either is installed).
  */
 class Rar20AudioTest {
-    private val limits = ArchiveLimits { rejectUnsafeNames = false }
+    private val limits = ArchiveLimits.DEFAULT
     private val text = "RAR 2.0 multimedia compression test line\n".repeat(80).encodeToByteArray()
 
     /** Two stereo samples, an LZ block of text, then three channels. */

@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -65,7 +67,7 @@ class Deflate64Test {
         assertEquals(116_542, output.size)
         assertEquals(0xDC84A295L, Crc32.of(output))
         assertContentEquals(expected, output)
-        assertSame(Codecs.DEFLATE64, Codecs.REGISTRY.byZipMethod(9))
+        assertSame(Codecs.DEFLATE64, Codecs.REGISTRY.zipCodec(9))
         assertSame(Codecs.DEFLATE64, Codecs.byId(CodecId.DEFLATE64))
     }
 
@@ -117,7 +119,7 @@ class Deflate64Test {
     @Test
     fun zipMethodNineEntriesRead() {
         // Store the stream, then relabel it as method 9 with the decoded size and CRC.
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("data.bin", stream, ZipMethod.STORED)))
+        val zip = ZipWriter.write(listOf(zipFile("data.bin", stream, ZipMethod.STORED)))
         val central = readU32Le(zip, zip.size - 6).toInt()
         fun put(at: Int, value: Long, width: Int) { for (i in 0 until width) zip[at + i] = (value shr (8 * i)).toByte() }
         for ((header, method, crc, size) in listOf(listOf(0, 8, 14, 22), listOf(central, 10, 16, 24))) {

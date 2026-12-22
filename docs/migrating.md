@@ -1,7 +1,7 @@
 # Coming from another library
 
 The calls you know, and ours. Every decoding call here applies the default
-[limits](limits.md): a 2 GiB output cap, a ratio cap and the decoder memory cap. Pass an
+[limits](limits.md): an output cap of 16 GiB and the decoder memory cap. Pass an
 `ArchiveLimits` to change them. The other libraries have no such caps, so a call that worked
 on a decompression bomb there fails here with `DecompressionBombException`, which is the point.
 
@@ -11,12 +11,12 @@ on a decompression bomb there fails here with `DecompressionBombException`, whic
 |---|---|
 | `new GZIPOutputStream(out)` and write | `Gzip.compress(bytes)` |
 | `new GZIPInputStream(in)` and read | `Gzip.decompress(bytes)` |
-| `Deflater(level, true)` (raw) | `ArchiveKodec.deflate.compress(bytes, DeflateOptions { this.level = level })` |
-| `Inflater(true)` (raw) | `ArchiveKodec.deflate.decompress(bytes)` |
+| `Deflater(level, true)` (raw) | `Codecs.DEFLATE.compress(bytes, DeflateOptions { this.level = level })` |
+| `Inflater(true)` (raw) | `Codecs.DEFLATE.decompress(bytes)` |
 | `Deflater(level)` and `Inflater()` (zlib) | `Zlib.compress(bytes)`, `Zlib.decompress(bytes)` |
 | `new ZipFile(file)`, `entries()`, `getInputStream(entry)` | `ArchiveKodec.open(FileRandomAccessSource(path))`, `entries()`, `read(entry)` |
 | `new ZipInputStream(in)`, `getNextEntry()` | `ZipStreamReader(source)`, `next()` |
-| `new ZipOutputStream(out)`, `putNextEntry`, write | `ZipWriter.write(listOf(ZipWriter.FileSpec(name, data)))`, or `ZipStreamWriter(sink)` to stream |
+| `new ZipOutputStream(out)`, `putNextEntry`, write | `ZipWriter.write(listOf(EntrySpec.file(name, data)))`, or `ZipStreamWriter(sink)` to stream |
 | `CRC32`, `Adler32` | `Crc32.of(bytes)`, `Adler32` |
 | `ZipException` | `ArchiveFormatException`, a subclass of `ArchiveException` |
 
@@ -32,11 +32,11 @@ bzip2, LZMA, zstd, xz, PPMd.
 | `ArchiveStreamFactory().createArchiveInputStream(in)` | `ArchiveKodec.open(bytes)` or `ArchiveKodec.open(source)`, which also removes a compression layer |
 | `CompressorStreamFactory().createCompressorInputStream(in)` | `ArchiveKodec.decompress(bytes)`, which detects gzip, zlib, bzip2, xz, zstd, LZ4 and framed Snappy |
 | `TarArchiveInputStream`, `getNextEntry()` | `TarStreamReader(source)`, `next()`, or `TarReader` for random access |
-| `TarArchiveOutputStream` | `TarWriter.writeEntries(entries)`, or `TarStreamWriter(sink)` |
+| `TarArchiveOutputStream` | `TarWriter.write(entries)`, or `TarStreamWriter(sink)` |
 | `SevenZFile`, `getNextEntry()` | `SevenZipReader`, through `ArchiveKodec.open` |
-| `SevenZOutputFile` | `SevenZipWriter.writeEntries(entries)` |
+| `SevenZOutputFile` | `SevenZipWriter.write(entries)` |
 | `ZipFile` (Commons) | `ZipReader`, through `ArchiveKodec.open` |
-| `XZCompressorInputStream`, `BZip2CompressorInputStream`, `ZstdCompressorInputStream` | `ArchiveKodec.xz`, `.bzip2`, `.zstd`, then `decompress(bytes)` |
+| `XZCompressorInputStream`, `BZip2CompressorInputStream`, `ZstdCompressorInputStream` | `Codecs.XZ`, `.bzip2`, `.zstd`, then `decompress(bytes)` |
 | `ArchiveEntry.getName()`, `getSize()`, `isDirectory()` | `entry.name`, `entry.size`, `entry.isDirectory` |
 
 Commons Compress needs `xz-java` and `zstd-jni` for some codecs; every codec here is Kotlin,
@@ -55,8 +55,7 @@ too. RAR is read here; Commons Compress does not read it.
 | `pako.inflateRaw(data)` | `inflate(data)` |
 | `{ level: 9 }` | `gzip(data, 9)` |
 
-Our functions take and return an `Int8Array`; view a `Uint8Array` as one without a copy
-([JavaScript](javascript.md)). pako's `deflate` means zlib; ours means raw DEFLATE, as in
+Our functions take and return a `Uint8Array`, as pako's do ([JavaScript](javascript.md)). pako's `deflate` means zlib; ours means raw DEFLATE, as in
 the RFC.
 
 ## fflate
@@ -93,7 +92,7 @@ Our calls are synchronous. Run large archives in a web worker so the page stays 
 | `for entry in archive` | `for entry in try reader.entries()` |
 | `try archive.extract(entry, consumer: { data in ... })` | `try kodec.read(reader: reader, entry: entry)` |
 | `try fileManager.unzipItem(at: source, to: destination)` | `extractTo` from Kotlin; in Swift, read each entry and write it under a checked path |
-| `try Archive(url: url, accessMode: .create)`, `addEntry` | `ZipWriter.shared.write(files:)` with `ZipWriter.FileSpec(name:data:)` |
+| `try Archive(url: url, accessMode: .create)`, `addEntry` | `ZipWriter.shared.write(entries:)` with `EntrySpec.companion.file(name:data:)` |
 
 `kodec` is `ArchiveKodec.shared`; see [Swift](swift.md). ZIPFoundation reads and writes ZIP
 only; the same reader opens 7z, TAR, RAR and the rest.

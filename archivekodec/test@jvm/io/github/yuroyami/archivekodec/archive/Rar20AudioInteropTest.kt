@@ -40,7 +40,7 @@ class Rar20AudioInteropTest {
     }
 
     private fun check(archive: ByteArray, command: (File, File) -> List<String>) {
-        val limits = ArchiveLimits { rejectUnsafeNames = false }
+        val limits = ArchiveLimits.DEFAULT
         val ours = RarReader(ByteArrayRandomAccessSource(archive), limits).use { r -> r.entries().associate { it.name to r.read(it, limits) } }
         val theirs = extract(archive, command)
         assertEquals(ours.keys, theirs.keys)

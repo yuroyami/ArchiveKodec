@@ -51,8 +51,7 @@ class LzwTest {
         val rows = listOf("1111122222", "1111122222", "1111122222", "1110000222", "1110000222",
             "2220000111", "2220000111", "2222211111", "2222211111", "2222211111")
         val pixels = rows.joinToString("").map { (it - '0').toByte() }.toByteArray()
-        val options = LzwOptions.gif(2).copy { expectedSize = 100 }
-        assertContentEquals(pixels, Lzw.decode(data, options).output)
+        assertContentEquals(pixels, Lzw.decode(data, LzwOptions.gif(2), expectedSize = 100).output)
         assertContentEquals(data, Lzw.encode(pixels, LzwOptions.gif(2)))
     }
 
@@ -80,7 +79,7 @@ class LzwTest {
                 val result = Lzw.decode(encoded, options)
                 assertContentEquals(data, result.output, "$options, ${data.size} bytes")
                 assertEquals(encoded.size, result.inputConsumed, "$options, ${data.size} bytes")
-                assertContentEquals(data, Lzw.decode(encoded, options.copy { expectedSize = data.size.toLong() }).output)
+                assertContentEquals(data, Lzw.decode(encoded, options, expectedSize = data.size.toLong()).output)
             }
         }
     }
@@ -94,7 +93,7 @@ class LzwTest {
     @Test
     fun anExpectedSizeStopsTheDecodeAndIgnoresTheRest() {
         val stream = hex("800b6050220c0c8501") + byteArrayOf(0x55, 0x66)
-        val result = Lzw.decode(stream, LzwOptions { expectedSize = 6 })
+        val result = Lzw.decode(stream, LzwOptions.DEFAULT, expectedSize = 6)
         assertEquals("-----A", result.output.decodeToString())
         assertTrue(result.isComplete)
     }
@@ -102,8 +101,8 @@ class LzwTest {
     @Test
     fun dataShorterThanTheExpectedSizeIsDamage() {
         val stream = hex("800b6050220c0c8501")
-        assertFailsWith<ArchiveFormatException> { Lzw.decode(stream, LzwOptions { expectedSize = 20 }) }
-        val partial = Lzw.decode(stream, LzwOptions { expectedSize = 20; keepPartialOutput = true })
+        assertFailsWith<ArchiveFormatException> { Lzw.decode(stream, LzwOptions.DEFAULT, expectedSize = 20) }
+        val partial = Lzw.decode(stream, LzwOptions.DEFAULT, expectedSize = 20, keepPartialOutput = true)
         assertContentEquals(dashes, partial.output)
         assertIs<ArchiveFormatException>(partial.error)
     }
@@ -112,7 +111,7 @@ class LzwTest {
     fun aFirstCodeThatIsNotALiteralIsDamage() {
         val stream = msb(9, 256, 300)
         assertFailsWith<ArchiveFormatException> { Lzw.decode(stream) }
-        val partial = Lzw.decode(stream, LzwOptions { keepPartialOutput = true })
+        val partial = Lzw.decode(stream, LzwOptions.DEFAULT, keepPartialOutput = true)
         assertEquals(0, partial.output.size)
         assertIs<ArchiveFormatException>(partial.error)
     }
@@ -121,7 +120,7 @@ class LzwTest {
     fun aCodePastTheTableIsDamageAndKeepsTheBytesBefore() {
         val stream = msb(9, 256, 65, 66, 300)
         assertFailsWith<ArchiveFormatException> { Lzw.decode(stream) }
-        val partial = Lzw.decode(stream, LzwOptions { keepPartialOutput = true })
+        val partial = Lzw.decode(stream, LzwOptions.DEFAULT, keepPartialOutput = true)
         assertEquals("AB", partial.output.decodeToString())
         assertIs<ArchiveFormatException>(partial.error)
     }
@@ -136,12 +135,12 @@ class LzwTest {
     fun limitsThrowEvenWithPartialOutput() {
         val bomb = Lzw.encode(ByteArray(1_000_000))
         val small = ArchiveLimits { maxUncompressedBytes = 1000 }
-        assertFailsWith<DecompressionBombException> { Lzw.decode(bomb, LzwOptions { limits = small }) }
+        assertFailsWith<DecompressionBombException> { Lzw.decode(bomb, LzwOptions.DEFAULT, limits = small) }
         assertFailsWith<DecompressionBombException> {
-            Lzw.decode(bomb, LzwOptions { limits = small; keepPartialOutput = true })
+            Lzw.decode(bomb, LzwOptions.DEFAULT, limits = small, keepPartialOutput = true)
         }
         assertFailsWith<DecompressionBombException> {
-            Lzw.decode(bomb, LzwOptions { limits = small; expectedSize = 1_000_000 })
+            Lzw.decode(bomb, LzwOptions.DEFAULT, limits = small, expectedSize = 1_000_000)
         }
     }
 
@@ -158,7 +157,7 @@ class LzwTest {
     fun optionsValidateAndCompare() {
         assertFailsWith<IllegalArgumentException> { LzwOptions { literalBits = 1 } }
         assertFailsWith<IllegalArgumentException> { LzwOptions { literalBits = 9 } }
-        assertFailsWith<IllegalArgumentException> { LzwOptions { expectedSize = -2 } }
+        assertFailsWith<IllegalArgumentException> { Lzw.decode(byteArrayOf(), LzwOptions.DEFAULT, expectedSize = -2) }
         assertFailsWith<IllegalArgumentException> { Lzw.encode(byteArrayOf(4), LzwOptions.gif(2)) }
         assertEquals(LzwOptions.gif(4), LzwOptions.gif(4).copy())
         assertEquals(LzwOptions.gif(4).hashCode(), LzwOptions.gif(4).copy().hashCode())

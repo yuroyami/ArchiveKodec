@@ -1,7 +1,9 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.plainFile
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
-import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -11,7 +13,6 @@ import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
-import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.knownCodecIds
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -32,25 +33,23 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
 class ArchiveFacadeConvenienceTest {
     private val data = "hello".encodeToByteArray()
-    private fun zip(payload: ByteArray = data): ByteArray = ZipWriter.write(listOf(ZipWriter.FileSpec("hello.txt", payload)))
+    private fun zip(payload: ByteArray = data): ByteArray = ZipWriter.write(listOf(zipFile("hello.txt", payload)))
 
     @Test
     fun namesAndFormatsUseTheSameRegisteredInstances() {
         for (id in knownCodecIds) {
-            assertSame(ArchiveKodec.codec(id), ArchiveKodec.codec(id.displayName), id.toString())
-            assertSame(Codecs.byId(id), Codecs.byName(id.displayName.uppercase()), id.toString())
+            assertSame(Codecs.byId(id), Codecs.byName(id.name.uppercase()), id.toString())
         }
         val supported = mapOf(ArchiveFormat.GZIP to Codecs.GZIP, ArchiveFormat.ZLIB to Codecs.ZLIB, ArchiveFormat.BZIP2 to Codecs.BZIP2,
             ArchiveFormat.XZ to Codecs.XZ, ArchiveFormat.LZIP to Codecs.LZIP, ArchiveFormat.COMPRESS to Codecs.COMPRESS, ArchiveFormat.LZOP to Codecs.LZOP, ArchiveFormat.LZMA to Codecs.LZMA, ArchiveFormat.ZSTD to Codecs.ZSTD, ArchiveFormat.BROTLI to Codecs.BROTLI,
             ArchiveFormat.LZ4 to Codecs.LZ4, ArchiveFormat.SNAPPY to Codecs.SNAPPY_FRAMED)
         for (format in Formats.REGISTRY.formats.map { it.id } + ArchiveFormat.UNKNOWN) {
-            assertSame(supported[format], ArchiveKodec.codec(format), format.toString())
             assertSame(supported[format], Codecs.byFormat(format), format.toString())
         }
-        for (name in listOf("", "missing", " gzip ", "x-gzip", "gzip, deflate")) assertNull(ArchiveKodec.codec(name))
-        assertSame(Codecs.DEFLATE, ArchiveKodec.codec("DEFLATE"))
-        assertSame(Codecs.SNAPPY, ArchiveKodec.codec("snappy"))
-        assertSame(Codecs.SNAPPY_FRAMED, ArchiveKodec.codec("snappy-framed"))
+        for (name in listOf("", "missing", " gzip ", "x-gzip", "gzip, deflate")) assertNull(Codecs.byName(name))
+        assertSame(Codecs.DEFLATE, Codecs.byName("DEFLATE"))
+        assertSame(Codecs.SNAPPY, Codecs.byName("snappy"))
+        assertSame(Codecs.SNAPPY_FRAMED, Codecs.byName("snappy-framed"))
     }
 
     @Test
@@ -103,9 +102,9 @@ class ArchiveFacadeConvenienceTest {
     @Test
     fun opensAllContainersFromBytesAndThroughGzip() {
         val fixtures = listOf(ArchiveFormat.ZIP to zip(),
-            ArchiveFormat.TAR to TarWriter.write(listOf(TarWriter.FileSpec("hello.txt", data))),
-            ArchiveFormat.AR to ArWriter.write(listOf(ArWriter.FileSpec("hello.txt", data))),
-            ArchiveFormat.CPIO to CpioWriter.write(listOf(CpioWriter.FileSpec("hello.txt", data))))
+            ArchiveFormat.TAR to TarWriter.write(listOf(plainFile("hello.txt", data))),
+            ArchiveFormat.AR to ArWriter.write(listOf(plainFile("hello.txt", data))),
+            ArchiveFormat.CPIO to CpioWriter.write(listOf(plainFile("hello.txt", data))))
         for ((format, plain) in fixtures) for (bytes in listOf(plain, Gzip.compress(plain))) {
             val policy = ArchiveLimits { maxUncompressedBytes = 4096 }
             val readers = listOf(ArchiveKodec.open(bytes), ArchiveKodec.open(bytes, policy),
@@ -137,7 +136,7 @@ class ArchiveFacadeConvenienceTest {
 
     @Test
     fun enforcesGzipOutputRatioAndListingLimitsAtTheirOwnStages() {
-        val plain = TarWriter.write(listOf(TarWriter.FileSpec("hello.txt", data)))
+        val plain = TarWriter.write(listOf(plainFile("hello.txt", data)))
         val bytes = Gzip.compress(plain)
         for (sourceCall in listOf(false, true)) {
             fun open(policy: ArchiveLimits): ArchiveReader = if (sourceCall) ArchiveKodec.open(TrackingSource(bytes), policy)
@@ -170,7 +169,7 @@ class ArchiveFacadeConvenienceTest {
 
     @Test
     fun explicitNameDecoderReachesTheUnwrappedReader() {
-        val bytes = Gzip.compress(TarWriter.write(listOf(TarWriter.FileSpec("hello.txt", data))))
+        val bytes = Gzip.compress(TarWriter.write(listOf(plainFile("hello.txt", data))))
         val decoder = ArchiveNameDecoder { "custom.txt" }
         val policy = ArchiveLimits { maxEntries = 1 }
         for (reader in listOf(ArchiveKodec.open(bytes, decoder, policy),

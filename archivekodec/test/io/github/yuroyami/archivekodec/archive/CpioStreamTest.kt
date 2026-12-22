@@ -7,6 +7,7 @@ import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamReader
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamSink
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamVisitor
 import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
+import io.github.yuroyami.archivekodec.archive.cpio.CpioWriteOptions
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.StreamParity
@@ -93,11 +94,11 @@ class CpioStreamTest {
     }
 
     private val specs = listOf(
-        CpioWriter.FileSpec("dir", ByteArray(0)) { mode = 0x41ED; modificationTime = 1_700_000_000 },
-        CpioWriter.FileSpec("dir/odd.txt", "odd".encodeToByteArray()),
-        CpioWriter.FileSpec("dir/link", "odd.txt".encodeToByteArray()) { mode = 0xA1FF },
-        CpioWriter.FileSpec("dir/big.bin", StreamParity.text(5001, 4)) { uid = 1000; gid = 1000 },
-        CpioWriter.FileSpec("empty", ByteArray(0)),
+        plainFile("dir", ByteArray(0)) { mode = 0x41ED; modificationTime = 1_700_000_000 },
+        plainFile("dir/odd.txt", "odd".encodeToByteArray()),
+        plainFile("dir/link", "odd.txt".encodeToByteArray()) { mode = 0xA1FF },
+        plainFile("dir/big.bin", StreamParity.text(5001, 4)) { uid = 1000; gid = 1000 },
+        plainFile("empty", ByteArray(0)),
     )
 
     @Test
@@ -105,7 +106,7 @@ class CpioStreamTest {
         assertEquals(". a.txt link sub sub/b.bin", CpioReader(ByteArrayRandomAccessSource(gnuBinary)).use { r -> r.entries().joinToString(" ") { it.name } })
         assertSame(gnuBinary, "GNU binary")
         for (dialect in CpioWriter.Dialect.entries) {
-            val archive = CpioWriter.write(specs, dialect)
+            val archive = CpioWriter.write(specs, CpioWriteOptions { this.dialect = dialect })
             assertSame(archive, "$dialect")
             // Records skipped unread still pass their crc sums.
             assertEquals(specs.joinToString("|") { "${it.name} " }, listStreamed(archive, 4096, readEvery = false)
@@ -117,7 +118,7 @@ class CpioStreamTest {
     fun theStreamWriterWritesWhatCpioWriterWrites() {
         for (dialect in listOf(CpioWriter.Dialect.NEWC, CpioWriter.Dialect.ODC)) {
             val out = ByteArrayBuilder(1024)
-            val writer = CpioStreamWriter({ b, o, n -> out.append(b, o, n) }, dialect)
+            val writer = CpioStreamWriter({ b, o, n -> out.append(b, o, n) }, CpioWriteOptions { this.dialect = dialect })
             writer.putDirectory("dir", modificationTime = 1_700_000_000)
             writer.putFile("dir/odd.txt", 3, ByteSource.of("odd".encodeToByteArray()))
             writer.putSymbolicLink("dir/link", "odd.txt")
@@ -126,12 +127,12 @@ class CpioStreamTest {
             writer.putFile("empty", 0, ByteSource.of(ByteArray(0)))
             writer.finish()
             writer.finish()
-            assertContentEquals(CpioWriter.write(specs, dialect), out.takeByteArray(), "$dialect")
+            assertContentEquals(CpioWriter.write(specs, CpioWriteOptions { this.dialect = dialect }), out.takeByteArray(), "$dialect")
         }
         val empty = ByteArrayBuilder(128)
         CpioStreamWriter({ b, o, n -> empty.append(b, o, n) }).finish()
         assertContentEquals(CpioWriter.write(emptyList()), empty.takeByteArray())
-        assertFailsWith<IllegalArgumentException> { CpioStreamWriter({ _, _, _ -> }, CpioWriter.Dialect.CRC) }
+        assertFailsWith<IllegalArgumentException> { CpioStreamWriter({ _, _, _ -> }, CpioWriteOptions { dialect = CpioWriter.Dialect.CRC }) }
         assertFailsWith<ArchiveFormatException> { CpioStreamWriter({ _, _, _ -> }).putFile("x", 3, ByteSource.of(ByteArray(2))) }
         assertFailsWith<ArchiveFormatException> { CpioStreamWriter({ _, _, _ -> }).putFile("TRAILER!!!", 0, ByteSource.of(ByteArray(0))) }
     }
@@ -139,18 +140,18 @@ class CpioStreamTest {
     @Test
     fun truncationsCorruptionsAndUnsafeNamesFail() {
         for (dialect in CpioWriter.Dialect.entries) {
-            val archive = CpioWriter.write(specs.take(3), dialect)
+            val archive = CpioWriter.write(specs.take(3), CpioWriteOptions { this.dialect = dialect })
             for (cut in archive.indices) assertBothFailOrSame(archive.copyOf(cut), "$dialect cut at $cut")
             for (at in archive.indices) assertBothFailOrSame(archive.copyOf().also { it[at] = (it[at].toInt() xor 0x01).toByte() }, "$dialect byte $at")
         }
         // A crc body's sum is checked even when the body is skipped unread.
-        val crc = CpioWriter.write(specs, CpioWriter.Dialect.CRC)
+        val crc = CpioWriter.write(specs, CpioWriteOptions { dialect = CpioWriter.Dialect.CRC })
         // The first "odd" is in the name dir/odd.txt; the second is that file's body.
         val text = crc.decodeToString()
         val at = text.indexOf("odd", text.indexOf("odd") + 1)
         val bad = crc.copyOf().also { it[at] = 'O'.code.toByte() }
         assertEquals("ArchiveFormatException", listStreamed(bad, 4096, readEvery = false))
-        val unsafe = CpioWriter.write(listOf(CpioWriter.FileSpec("../x", ByteArray(0))))
+        val unsafe = CpioWriter.write(listOf(plainFile("../x", ByteArray(0))))
         assertFailsWith<ArchivePathException> { CpioStreamReader(ByteSource.of(unsafe)).next() }
         assertFailsWith<ArchiveFormatException> { CpioStreamReader(ByteSource.of(ByteArray(0))).next() }
     }
@@ -162,10 +163,10 @@ class CpioStreamTest {
         val big = StreamParity.text(300_000, 7)
         val longName = "d/" + "n".repeat(60_000)
         val archive = CpioWriter.write(listOf(
-            CpioWriter.FileSpec("a.bin", big),
-            CpioWriter.FileSpec(longName, "x".encodeToByteArray()),
-            CpioWriter.FileSpec("b.bin", big.copyOf(1000)),
-        ), CpioWriter.Dialect.CRC)
+            plainFile("a.bin", big),
+            plainFile(longName, "x".encodeToByteArray()),
+            plainFile("b.bin", big.copyOf(1000)),
+        ), CpioWriteOptions { dialect = CpioWriter.Dialect.CRC })
         val expected = listRandom(archive)
         for (step in listOf(1000, 65_536, 1 shl 20)) assertEquals(expected, listPushed(archive, step), "pushed $step")
 

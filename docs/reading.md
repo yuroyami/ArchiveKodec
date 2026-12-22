@@ -37,14 +37,16 @@ One compression layer is removed first, so a `.tar.gz`, `.tar.xz`, `.tar.zst` or
 opens in one call:
 
 ```kotlin
-ArchiveKodec.open(tarGzipBytes, limits).use { reader ->
+ArchiveKodec.open(tarGzipBytes) { this.limits = limits }.use { reader ->
     val entries = reader.entries()
 }
 ```
 
-`open` decodes one layer of gzip, bzip2, xz, lzip, Unix compress, lzop, zstd, LZ4 frames or framed Snappy into its own
-buffer and then opens the archive inside it. The policy applies separately to that decode, to
-the listing and to each read. A second layer, zlib, raw DEFLATE, LZMA and brotli need an
+`open` removes one layer of gzip, bzip2, xz, lzip, Unix compress, lzop, zstd, LZ4 frames or framed Snappy.
+A layer that decodes to 8 MiB or less is held in memory. A larger TAR or cpio archive is read forward
+through the decoder: a read of a later entry goes on from the last one, and a read of an earlier
+entry starts the layer again. Read many entries with `readEach`, which takes one pass. Any other
+format above 8 MiB is decoded whole into memory. A second layer, zlib, raw DEFLATE, LZMA and brotli need an
 explicit `decompress` before `open`.
 
 When the first bytes match no format, `open` searches the last 65,557 bytes for a ZIP end
@@ -101,7 +103,7 @@ map built once. Tools disagree on which copy of a repeated name they read or ver
 that matters, refuse such archives:
 
 ```kotlin
-val strict = ArchiveLimits { rejectDuplicateNames = true }
+val strict = ArchiveOpenOptions { rejectDuplicateNames = true }
 ```
 
 Every reader then refuses a listing in which a name repeats, unless every entry with that name

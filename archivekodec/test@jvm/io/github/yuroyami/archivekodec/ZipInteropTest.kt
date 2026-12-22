@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -33,10 +37,10 @@ class ZipInteropTest {
     @Test
     fun ourZipReadByJdk() {
         val files = listOf(
-            ZipWriter.FileSpec("a.txt", dataA, ZipMethod.STORED),
-            ZipWriter.FileSpec("b.txt", dataB, ZipMethod.DEFLATED),
-            ZipWriter.FileSpec("dir/", byteArrayOf(), ZipMethod.STORED),
-            ZipWriter.FileSpec("dir/é雪.txt", ByteArray(256) { it.toByte() }, ZipMethod.DEFLATED),
+            zipFile("a.txt", dataA, ZipMethod.STORED),
+            zipFile("b.txt", dataB, ZipMethod.DEFLATED),
+            zipFile("dir/", byteArrayOf(), ZipMethod.STORED),
+            zipFile("dir/é雪.txt", ByteArray(256) { it.toByte() }, ZipMethod.DEFLATED),
         )
         val bytes = ZipWriter.write(files)
         withJdkZip(bytes) { assertJdkEntries(it, files) }
@@ -53,7 +57,7 @@ class ZipInteropTest {
 
     @Test
     fun damagedCentralDirectoryIsRejectedEvenWhenLocalEntriesRemainReadable() {
-        val file = ZipWriter.FileSpec("a.txt", dataA, ZipMethod.STORED)
+        val file = zipFile("a.txt", dataA, ZipMethod.STORED)
         val bytes = ZipWriter.write(listOf(file))
         val centralStart = readU32Le(bytes, bytes.size - 6).toInt()
         bytes.fill(0x7F.toByte(), centralStart, bytes.size - 22)
@@ -103,7 +107,7 @@ class ZipInteropTest {
     fun zip64EntryCountRoundTrip() {
         // > 65535 entries forces the ZIP64 end-of-central-directory on write + read.
         val files = (0 until 70_000).map {
-            ZipWriter.FileSpec("f$it", byteArrayOf((it and 0xFF).toByte()), ZipMethod.STORED)
+            zipFile("f$it", byteArrayOf((it and 0xFF).toByte()), ZipMethod.STORED)
         }
         val bytes = ZipWriter.write(files)
         withJdkZip(bytes) { assertJdkEntries(it, files) }
@@ -115,18 +119,19 @@ class ZipInteropTest {
         }
     }
 
-    private fun assertJdkEntries(zip: ZipFile, files: List<ZipWriter.FileSpec>) {
+    private fun assertJdkEntries(zip: ZipFile, files: List<EntrySpec>) {
         assertEquals(files.size, zip.size())
         val entries = zip.entries()
         for (file in files) {
+            val data = file.data ?: ByteArray(0)
             assertTrue(entries.hasMoreElements(), "Missing ${file.name}")
             val entry = entries.nextElement()
             assertEquals(file.name, entry.name)
             assertEquals(file.name.endsWith('/'), entry.isDirectory)
-            val method = if (file.method == ZipMethod.STORED) ZipEntry.STORED else ZipEntry.DEFLATED
+            val method = if (file.method == CodecId.STORE) ZipEntry.STORED else ZipEntry.DEFLATED
             assertEquals(method, entry.method, file.name)
-            assertEquals(file.data.size.toLong(), entry.size, file.name)
-            assertEquals(CRC32().also { it.update(file.data) }.value, entry.crc, file.name)
+            assertEquals(data.size.toLong(), entry.size, file.name)
+            assertEquals(CRC32().also { it.update(data) }.value, entry.crc, file.name)
             if (method == ZipEntry.STORED) {
                 assertEquals(entry.size, entry.compressedSize, file.name)
             } else {
@@ -134,7 +139,7 @@ class ZipInteropTest {
             }
             zip.getInputStream(entry).use { stream ->
                 // One extra byte detects excess data without an 8 KiB buffer for each tiny ZIP64 member.
-                assertContentEquals(file.data, stream.readNBytes(file.data.size + 1), file.name)
+                assertContentEquals(data, stream.readNBytes(data.size + 1), file.name)
             }
         }
         assertTrue(!entries.hasMoreElements(), "Unexpected central-directory entry")

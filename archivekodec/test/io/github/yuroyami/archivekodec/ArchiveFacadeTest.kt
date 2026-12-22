@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.plainFile
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
@@ -161,11 +162,12 @@ class ArchiveFacadeTest {
             CodecId.SNAPPY_FRAMED to Codecs.SNAPPY_FRAMED, CodecId.LZW to Codecs.LZW, CodecId.PACKBITS to Codecs.PACKBITS,
             CodecId.PALMDOC to Codecs.PALMDOC, CodecId.COMPRESS to Codecs.COMPRESS, CodecId.LZOP to Codecs.LZOP,
             CodecId.LZO1X to Codecs.LZO1X, CodecId.LZX to Codecs.LZX, CodecId.XPRESS_HUFFMAN to Codecs.XPRESS_HUFFMAN, CodecId.LZNT1 to Codecs.LZNT1,
+            CodecId("lzfse") to Codecs.LZFSE, CodecId("lzvn") to Codecs.LZVN,
         )
-        assertEquals(expected.size, ArchiveKodec.codecs.size)
-        assertEquals(expected.keys, ArchiveKodec.codecs.toSet())
+        assertEquals(expected.size, Codecs.implemented.size)
+        assertEquals(expected.keys, Codecs.implemented.toSet())
         for (id in knownCodecIds) {
-            val codec = ArchiveKodec.codec(id)
+            val codec = Codecs.byId(id)
             if (id in expected) {
                 assertSame(expected.getValue(id), codec, id.toString())
                 assertEquals(id, codec!!.id)
@@ -173,31 +175,13 @@ class ArchiveFacadeTest {
                 assertNull(codec, id.toString())
             }
         }
-        assertSame(Codecs.STORE, ArchiveKodec.store)
-        assertSame(Codecs.DEFLATE, ArchiveKodec.deflate)
-        assertSame(Codecs.DEFLATE64, ArchiveKodec.deflate64)
-        assertSame(Codecs.BZIP2, ArchiveKodec.bzip2)
-        assertSame(Codecs.LZMA, ArchiveKodec.lzma)
-        assertSame(Codecs.LZMA2, ArchiveKodec.lzma2)
-        assertSame(Codecs.XZ, ArchiveKodec.xz)
-        assertSame(Codecs.ZSTD, ArchiveKodec.zstd)
-        assertSame(Codecs.BROTLI, ArchiveKodec.brotli)
-        assertSame(Codecs.PPMD, ArchiveKodec.ppmd)
-        assertSame(Codecs.LZW, ArchiveKodec.lzw)
-        assertSame(Codecs.PACKBITS, ArchiveKodec.packBits)
-        assertSame(Codecs.PALMDOC, ArchiveKodec.palmDoc)
-        assertSame(Codecs.GZIP, ArchiveKodec.gzip)
-        assertSame(Codecs.ZLIB, ArchiveKodec.zlib)
-        assertSame(Codecs.LZ4, ArchiveKodec.lz4)
-        assertSame(Codecs.SNAPPY, ArchiveKodec.snappy)
-        assertSame(Codecs.SNAPPY_FRAMED, ArchiveKodec.snappyFramed)
     }
 
 
     @Test
     fun openRemovesOneCompressionLayerOfAnyDetectedKind() {
         val tar = io.github.yuroyami.archivekodec.archive.tar.TarWriter.write(listOf(
-            io.github.yuroyami.archivekodec.archive.tar.TarWriter.FileSpec("inside.txt", "wrapped".encodeToByteArray()),
+            io.github.yuroyami.archivekodec.archive.plainFile("inside.txt", "wrapped".encodeToByteArray()),
         ))
         for (codec in listOf(Codecs.GZIP, Codecs.BZIP2, Codecs.XZ, Codecs.ZSTD, Codecs.LZ4, Codecs.SNAPPY_FRAMED)) {
             val wrapped = codec.compress(tar)

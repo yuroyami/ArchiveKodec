@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.util
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.write
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import kotlin.test.Test
@@ -47,9 +49,9 @@ class ByteArrayCapacityTest {
 
     @Test
     fun zipWriterRejectsUnrepresentableHeadersBeforeIteratingOrAllocating() {
-        val files = object : AbstractList<ZipWriter.FileSpec>() {
+        val files = object : AbstractList<EntrySpec>() {
             override val size = 50_000_000
-            override fun get(index: Int): ZipWriter.FileSpec = error("oversized list must not be iterated")
+            override fun get(index: Int): EntrySpec = error("oversized list must not be iterated")
         }
         assertFailsWith<ArchiveSizeException> { ZipWriter.write(files) }
     }

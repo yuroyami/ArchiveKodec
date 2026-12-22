@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -209,7 +210,7 @@ class SinkReadParityTest {
 
     private fun compare(bytes: ByteArray, secret: String = PASSWORD, least: Int = 3) {
         val options = ArchiveOpenOptions { password = ArchivePasswordProvider { secret.toCharArray() } }
-        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), null, options)
+        val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), options)
         var compared = 0
         for (entry in reader.entries()) {
             val whole = runCatching { reader.read(entry) }

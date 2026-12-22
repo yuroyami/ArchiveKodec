@@ -12,7 +12,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class ZipUnicodePathTest {
     private val stored = "fallback.txt".encodeToByteArray()
@@ -28,7 +28,7 @@ class ZipUnicodePathTest {
         }
 
     private fun zip(localExtra: ByteArray = byteArrayOf(), centralExtra: ByteArray = byteArrayOf(), flags: Int = 0): ByteArray {
-        val original = ZipWriter.write(listOf(ZipWriter.FileSpec("fallback.txt", payload, ZipMethod.STORED)))
+        val original = ZipWriter.write(listOf(zipFile("fallback.txt", payload, ZipMethod.STORED)))
         val central = readU32Le(original, original.size - 6).toInt()
         val local = original.copyOf(42) + localExtra + original.copyOfRange(42, central)
         le(local, 6, flags.toLong(), 2); le(local, 28, localExtra.size.toLong(), 2)
@@ -55,9 +55,9 @@ class ZipUnicodePathTest {
     }
 
     @Test
-    fun localOnlyCentralOnlyAndMatchingBothAreSupported() {
+    fun theCentralFieldNamesTheEntry() {
         val field = extra("é-雪-🚀".encodeToByteArray())
-        check(zip(localExtra = field), "é-雪-🚀")
+        check(zip(localExtra = field), "fallback.txt")
         check(zip(centralExtra = field), "é-雪-🚀")
         check(zip(field, field), "é-雪-🚀")
     }
@@ -73,7 +73,7 @@ class ZipUnicodePathTest {
         for (field in invalid) {
             check(zip(field, field), "fallback.txt")
             check(zip(field, extra("雪".encodeToByteArray())), "雪")
-            check(zip(extra("雪".encodeToByteArray()), field), "雪")
+            check(zip(extra("雪".encodeToByteArray()), field), "fallback.txt")
         }
     }
 
@@ -96,8 +96,8 @@ class ZipUnicodePathTest {
         val first = extra("first".encodeToByteArray())
         val second = extra("second".encodeToByteArray())
         check(zip(first + first, first + first), "first")
-        for (data in listOf(zip(first + second), zip(centralExtra = first + second), zip(first, second))) {
-            val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(data)).entries() }
+        for (data in listOf(zip(centralExtra = first + second), zip(first, second))) {
+            val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(data)).let { it.read(it.entries().single()) } }
             assertTrue(error.message!!.contains("conflicting"))
             assertNotNull(error.offset)
         }
@@ -121,7 +121,7 @@ class ZipUnicodePathTest {
         val field = extra("safe".encodeToByteArray())
         val data = zip(field, field)
         data[30] = 'x'.code.toByte()
-        val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(data)).entries() }
+        val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(data)).let { it.read(it.entries().single()) } }
         assertTrue(error.message!!.contains("local filename"))
         assertEquals(30L, error.offset)
     }

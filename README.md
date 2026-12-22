@@ -44,8 +44,8 @@ Central under the older name `io.github.yuroyami:kitearchive`.
 ### Compress and decompress
 
 ```kotlin
-val gz = ArchiveKodec.gzip.compress(bytes)
-val raw = ArchiveKodec.deflate.compress(bytes)
+val gz = Codecs.GZIP.compress(bytes)
+val raw = Codecs.DEFLATE.compress(bytes)
 val back = ArchiveKodec.decompress(gz) // detects gzip, zlib, bzip2, xz, lzip, zstd, LZ4, lzop, Unix compress and framed Snappy
 ```
 
@@ -65,8 +65,8 @@ ArchiveKodec.open(bytes).use { reader ->
 ```
 
 `open` detects the format and removes one compression layer, so a `.tar.gz` or `.tar.xz` opens
-in one call. A listing refuses names such as `../../etc/passwd` by default, but always build
-the output path with `PathGuard.sanitize`. See [Reading archives](docs/reading.md) and
+in one call. A listing keeps every name as stored, so always build the output path with
+`PathGuard.sanitize`; `extract` does that for you and refuses a name such as `../../etc/passwd`. See [Reading archives](docs/reading.md) and
 [Entry names and Zip-Slip](docs/entry-names.md).
 
 ### Write a ZIP
@@ -74,8 +74,8 @@ the output path with `PathGuard.sanitize`. See [Reading archives](docs/reading.m
 ```kotlin
 val zip = ZipWriter.write(
     listOf(
-        ZipWriter.FileSpec("readme.txt", text, ZipMethod.STORED),
-        ZipWriter.FileSpec("data.bin", payload),  // deflated
+        EntrySpec.file("readme.txt", text) { method = CodecId.STORE },
+        EntrySpec.file("data.bin", payload),  // deflated
     ),
 )
 ```
@@ -98,9 +98,8 @@ reader.use {
 ```
 
 `archivekodec-io` reads the file on demand, so a large ZIP, TAR, 7z or other seekable
-archive is listed and read without loading it. A compressed layer such as `.tar.gz` is read
-and decoded whole in memory by `open`; `TarStreamSink` streams one instead
-([Compression](docs/compression.md#stream-both-sides)).
+archive is listed and read without loading it. A `.tar.gz` is read forward
+through its decoder, so read many of its entries with `readEach`, which takes one pass.
 `extract` reports progress, stops when its coroutine is cancelled and skips symbolic links by
 default. See [Files and extraction](docs/files.md).
 
@@ -123,7 +122,7 @@ pages: [Java](docs/java.md), [Swift](docs/swift.md) and
 - **Apple codecs, both directions:** LZFSE and LZVN.
 - **Checksums:** CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32.
 - **Encryption:** WinZip AES and 7z AES read and write, ZipCrypto read, on every target
-  with the built-in constant-time AES.
+  with the built-in AES.
 
 [Format support](docs/formats.md) lists what each codec and reader handles, and what it
 refuses.
@@ -156,8 +155,6 @@ source cannot open a file, so read the file into a `ByteArray` there.
 - The encoders are not tuned to match the reference tools: [Compression ratios](docs/compression.md#compression-ratios)
   gives the measured sizes, and [Memory](docs/compression.md#memory) what each codec holds. No
   stream they write declares a window or dictionary above 8 MiB.
-- The default compression ratio limit of 10,000:1 rejects valid bzip2, zstd and brotli files
-  with long runs of one byte. [Limits](docs/limits.md) shows how to raise it.
 - The Swift frameworks and the JavaScript module are built from this repository. They are not
   on Swift Package Manager or npm yet.
 - The public API is not frozen. `Codec` and `ArchiveReader` can gain members, so implementing

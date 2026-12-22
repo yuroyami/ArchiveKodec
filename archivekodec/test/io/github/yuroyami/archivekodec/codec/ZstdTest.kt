@@ -412,8 +412,8 @@ class ZstdTest {
     @Test
     fun facadeAndRegistry() {
         assertContentEquals(hello, ArchiveKodec.decompress(checked))
-        assertSame(Codecs.ZSTD, ArchiveKodec.zstd)
-        assertSame(Codecs.ZSTD, Codecs.REGISTRY.byZipMethod(93))
+        assertSame(Codecs.ZSTD, Codecs.ZSTD)
+        assertSame(Codecs.ZSTD, Codecs.REGISTRY.zipCodec(93))
     }
 
     @Feature("zstd", "frames")

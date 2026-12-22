@@ -3,11 +3,12 @@ package io.github.yuroyami.archivekodec;
 import io.github.yuroyami.archivekodec.base.*;
 import io.github.yuroyami.archivekodec.archive.*;
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter;
+import io.github.yuroyami.archivekodec.archive.cpio.CpioWriteOptions;
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter;
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter;
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter;
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader;
-import io.github.yuroyami.archivekodec.archive.zip.ZipMethod;
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions;
 import io.github.yuroyami.archivekodec.checksum.*;
 import io.github.yuroyami.archivekodec.codec.*;
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate;
@@ -61,8 +62,8 @@ public final class JavaInteropSmoke {
         bytes(DATA, Gzip.decompress(gzip));
         bytes(DATA, ArchiveKodec.decompress(gzip));
         bytes(DATA, ArchiveKodec.decompress(gzip, ArchiveLimits.DEFAULT));
-        check(ArchiveKodec.codec("lz4") == ArchiveKodec.getLz4(), "codec name lookup");
-        check(ArchiveKodec.codec(ArchiveFormat.SNAPPY) == ArchiveKodec.getSnappyFramed(), "framed format lookup");
+        check(Codecs.byName("lz4") == Codecs.getLZ4(), "codec name lookup");
+        check(Codecs.byFormat(ArchiveFormat.SNAPPY) == Codecs.getSNAPPY_FRAMED(), "framed format lookup");
         try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(gzip))) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
             byte[] buffer = new byte[16];
@@ -76,7 +77,7 @@ public final class JavaInteropSmoke {
             check(Codecs.byId(codec.getId()) == codec, "static registry lookup");
             bytes(DATA, codec.decompress(codec.compress(DATA)));
         }
-        check(ArchiveKodec.getGzip() == Codecs.getGZIP(), "facade codec getter");
+        check(Codecs.getGZIP() == Codecs.getGZIP(), "facade codec getter");
         check(ArchiveKodec.getCodecs().equals(Codecs.getImplemented()), "facade codec list");
         final ArchiveLimits[] supplied = new ArchiveLimits[1];
         Codec custom = new Codec() {
@@ -92,10 +93,14 @@ public final class JavaInteropSmoke {
         check(new CodecId("STORE").equals(CodecId.STORE), "open codec value identity");
         CodecRegistry registry = Codecs.REGISTRY.with(custom);
         check(registry.byName("STORE") == custom, "Java registry name lookup");
-        check(registry.byZipMethod(0) == custom, "Java registry default method binding");
-        check(Codecs.REGISTRY.byZipMethod(0) == Codecs.getSTORE(), "immutable default registry");
-        check(registry.with(custom, 65535).byZipMethod(65535) == custom, "Java explicit method registration");
-        byte[] stored = ZipWriter.write(Collections.singletonList(new ZipWriter.FileSpec("a.txt", DATA, ZipMethod.STORED)));
+        check(registry.methodCodec("zip", "0").equals(CodecId.STORE), "Java registry default method binding");
+        check(Codecs.REGISTRY.byId(CodecId.STORE) == Codecs.getSTORE(), "immutable default registry");
+        check(registry.withMethod("zip", "65535", custom.getId()).methodCodec("zip", "65535").equals(custom.getId()), "Java explicit method registration");
+        EntrySpec.Builder storedFile = new EntrySpec.Builder("a.txt");
+        storedFile.data(DATA);
+        storedFile.setMethod(CodecId.STORE);
+        EntrySpec storedEntry = storedFile.build();
+        byte[] stored = ZipWriter.write(Collections.singletonList(storedEntry));
         ZipReader customReader = new ZipReader(new ByteArrayRandomAccessSource(stored), registry);
         try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(customReader)) {
             check(customReader.getCodecs() == registry, "Java custom reader constructor");
@@ -149,21 +154,23 @@ public final class JavaInteropSmoke {
         check(ArchiveKodec.sniff(data, formats).equals(format), "Java custom detection");
         ArchiveOpenOptions.Builder settings = new ArchiveOpenOptions.Builder();
         settings.setLimits(ArchiveLimits.UNBOUNDED);
+        settings.setFormats(formats);
         ArchiveOpenOptions options = settings.build().copy();
         TrackingSource source = new TrackingSource(data);
-        ArchiveReader reader = ArchiveKodec.open(source, formats, null, options);
+        ArchiveReader reader = ArchiveKodec.open(source, options);
         try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(reader)) {
             check(reader.getFormat().equals(format), "Java custom reader");
             check(reader.getLimits() == ArchiveLimits.UNBOUNDED, "Java factory policy");
             check(reader.entries().isEmpty(), "Java factory return type");
         }
         check(source.closed, "Java custom reader owns source");
-        ArchiveReader explicit = ArchiveKodec.open(new byte[0], formats, "CUSTOM");
+        settings.setFormat(format);
+        ArchiveReader explicit = ArchiveKodec.open(new byte[0], settings.build());
         explicit.close();
     }
 
     public static void readers() throws Exception {
-        byte[] zip = ZipWriter.write(Collections.singletonList(new ZipWriter.FileSpec("file.txt", DATA)));
+        byte[] zip = ZipWriter.write(Collections.singletonList(EntrySpec.file("file.txt", DATA)));
         ArchiveLimits.Builder builder = new ArchiveLimits.Builder();
         builder.setMaxUncompressedBytes(3);
         TrackingSource source = new TrackingSource(zip);
@@ -173,7 +180,10 @@ public final class JavaInteropSmoke {
         bytes(prefix, RandomAccessSources.readFully(source, 0, 4));
         check(Magic.sniff(source) == ArchiveFormat.ZIP, "static source detection");
         check(ArchiveKodec.sniff(zip) == ArchiveFormat.ZIP, "static buffer detection");
-        ArchiveReader reader = ArchiveKodec.open(source, ArchiveNameDecoder.CP437, builder.build());
+        ArchiveOpenOptions.Builder settings = new ArchiveOpenOptions.Builder();
+        settings.setNameDecoder(ArchiveNameDecoder.CP437);
+        settings.setLimits(builder.build());
+        ArchiveReader reader = ArchiveKodec.open(source, settings.build());
         try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(reader)) {
             ArchiveEntry entry = reader.entries().get(0);
             check(Integer.valueOf(8).equals(entry.getZipMethod()), "Java raw ZIP compression method");
@@ -206,16 +216,15 @@ public final class JavaInteropSmoke {
         header.setHasHeaderCrc(true);
         check("file.txt".equals(Gzip.readHeader(Gzip.compress(DATA, header.build().copy())).getName()),
             "Java header builder round trip");
-        ZipWriter.FileSpec zip = ZipWriter.FileSpec.invoke("file.txt", DATA).copy();
-        TarWriter.FileSpec tar = new TarWriter.FileSpec("file.txt", DATA).copy();
-        ArWriter.FileSpec ar = new ArWriter.FileSpec("file.txt", DATA).copy();
-        CpioWriter.FileSpec cpio = new CpioWriter.FileSpec("file.txt", DATA).copy();
-        byte[][] archives = {ZipWriter.write(Collections.singletonList(zip)),
-            TarWriter.write(Collections.singletonList(tar)), ArWriter.write(Collections.singletonList(ar)),
-            CpioWriter.write(Collections.singletonList(cpio)),
-            CpioWriter.write(Collections.singletonList(cpio), CpioWriter.Dialect.CRC)};
+        java.util.List<EntrySpec> files = Collections.singletonList(EntrySpec.file("file.txt", DATA));
+        CpioWriteOptions.Builder crc = new CpioWriteOptions.Builder();
+        crc.setDialect(CpioWriter.Dialect.CRC);
+        ZipWriteOptions.Builder commented = new ZipWriteOptions.Builder();
+        commented.setComment("from Java");
+        byte[][] archives = {ZipWriter.write(files), ZipWriter.write(files, commented.build()),
+            TarWriter.write(files), ArWriter.write(files), CpioWriter.write(files), CpioWriter.write(files, crc.build())};
         for (byte[] archive : archives) {
-            ArchiveReader reader = ArchiveKodec.open(Gzip.compress(archive), ArchiveLimits.DEFAULT);
+            ArchiveReader reader = ArchiveKodec.open(Gzip.compress(archive));
             try (AutoCloseable resource = ArchiveReaders.asAutoCloseable(reader)) {
                 bytes(DATA, reader.read(reader.entries().get(0)));
             }

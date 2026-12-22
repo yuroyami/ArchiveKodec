@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.codec.withZip
+import io.github.yuroyami.archivekodec.codec.zipCodec
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -7,7 +9,6 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -22,7 +23,7 @@ import kotlin.test.assertTrue
 
 class ZipCodecRegistryTest {
     private val data = "custom decoder payload".encodeToByteArray()
-    private fun zip(method: ZipMethod = ZipMethod.STORED) = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, method)))
+    private fun zip(method: ZipMethod = ZipMethod.STORED) = ZipWriter.write(listOf(zipFile("a.txt", data, method)))
     private fun central(bytes: ByteArray) = readU32Le(bytes, bytes.size - 6).toInt()
     private fun patchMethod(bytes: ByteArray, method: Int): ByteArray = bytes.also {
         putLe(it, 8, method.toLong(), 2)
@@ -42,7 +43,7 @@ class ZipCodecRegistryTest {
         for ((method, id) in listOf(97 to CodecId("wavpack"), 65535 to CodecId("private-wire"))) {
             val bytes = patchMethod(zip(), method)
             val engine = Decoder(id) { input, limits -> Codecs.STORE.decompress(input, limits) }
-            val registry = Codecs.REGISTRY.with(engine, method)
+            val registry = Codecs.REGISTRY.withZip(engine, method)
             ZipReader(ByteArrayRandomAccessSource(bytes), registry).use { reader ->
                 assertSame(registry, reader.codecs)
                 val entry = reader.entries().single()
@@ -68,7 +69,7 @@ class ZipCodecRegistryTest {
         val engine = Decoder(id) { input, limits -> Codecs.STORE.decompress(input, limits) }
         val unbound = Codecs.REGISTRY.with(engine)
         assertSame(engine, unbound.byId(id))
-        assertNull(unbound.byZipMethod(11))
+        assertNull(unbound.zipCodec(11))
         ZipReader(ByteArrayRandomAccessSource(bytes), unbound).use { reader ->
             val entry = reader.entries().single()
             assertEquals(id, entry.codec)
@@ -76,7 +77,7 @@ class ZipCodecRegistryTest {
             assertFailsWith<ArchiveUnsupportedException> { reader.read(entry.copy()) }
         }
         assertEquals(0, engine.calls)
-        ZipReader(ByteArrayRandomAccessSource(bytes), unbound.with(engine, 11)).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(bytes), unbound.withZip(engine, 11)).use { reader ->
             val entry = reader.entries().single()
             assertEquals(id, entry.codec)
             assertEquals(11, entry.zipMethod)
@@ -186,7 +187,7 @@ class ZipCodecRegistryTest {
             putLe(bytes, 6, (flags or 0x800).toLong(), 2)
             putLe(bytes, central(bytes) + 8, (flags or 0x800).toLong(), 2)
             val engine = Decoder(CodecId("custom")) { input, _ -> input }
-            ZipReader(ByteArrayRandomAccessSource(bytes), Codecs.REGISTRY.with(engine, method)).use { reader ->
+            ZipReader(ByteArrayRandomAccessSource(bytes), Codecs.REGISTRY.withZip(engine, method)).use { reader ->
                 val entry = reader.entries().single()
                 assertTrue(entry.isEncrypted)
                 assertEquals(method, entry.zipMethod)
@@ -214,7 +215,7 @@ class ZipCodecRegistryTest {
         putLe(bytes, 22, data.size - 1L, 4)
         putLe(bytes, central(bytes) + 24, data.size - 1L, 4)
         val engine = Decoder(CodecId("other")) { _, _ -> data.copyOf(data.size - 1) }
-        ZipReader(ByteArrayRandomAccessSource(bytes), Codecs.REGISTRY.with(engine, 0)).use { reader ->
+        ZipReader(ByteArrayRandomAccessSource(bytes), Codecs.REGISTRY.withZip(engine, 0)).use { reader ->
             val error = assertFailsWith<ArchiveFormatException> { reader.read(reader.entries().single()) }
             assertTrue(error.message.orEmpty().contains("stored compressed size"))
         }

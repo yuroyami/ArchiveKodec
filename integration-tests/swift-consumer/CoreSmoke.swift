@@ -131,33 +131,27 @@ for gzip in [true, false] {
     }
 }
 
-let fileInput = bytes([1, 2, 3])
-let fileSnapshot = try ZipWriter.FileSpec(name: "a", data: fileInput, method: ZipMethod.stored)
-let defaultFile = try ZipWriter.FileSpec(name: "a", data: bytes([1, 2, 3]))
-precondition(defaultFile.method == ZipMethod.deflated)
-let fileBuilder = ZipWriter.FileSpecBuilder(name: "a", data: bytes([1, 2, 3]))
-fileBuilder.method = ZipMethod.stored
-let builtFile = try fileBuilder.build()
-precondition(builtFile.isEqual(fileSnapshot) && builtFile.hash() == fileSnapshot.hash())
-fileInput.set(index: 0, value: 9)
-fileSnapshot.data.set(index: 0, value: 8)
-fileBuilder.data.set(index: 0, value: 7)
-precondition(fileSnapshot.data.get(index: 0) == 1 && builtFile.data.get(index: 0) == 1)
-var retainedFileBuilder: ZipWriter.FileSpecBuilder?
-let copiedFile = try fileSnapshot.doCopy {
-    retainedFileBuilder = $0
-    $0.name = "b"
-    $0.method = ZipMethod.deflated
-    $0.data.set(index: 1, value: 4)
+func file(_ name: String, _ data: KotlinByteArray, _ method: CodecId? = nil) throws -> EntrySpec {
+    try EntrySpec.companion.file(name: name, data: data) { $0.method = method }
 }
-retainedFileBuilder!.data.set(index: 0, value: 6)
-precondition(copiedFile.data.get(index: 0) == 1 && copiedFile.data.get(index: 1) == 4)
-precondition(fileSnapshot.data.get(index: 1) == 2)
-let equalFile = try fileSnapshot.doCopy { _ in }
-let invokedFile = try ZipWriter.FileSpec.companion.invoke(name: "a", data: bytes([1, 2, 3]), method: ZipMethod.stored) { _ in }
-precondition(equalFile.isEqual(fileSnapshot) && invokedFile.isEqual(fileSnapshot))
-precondition(ZipMethod.stored.code == 0 && ZipMethod.deflated.code == 8)
-let fileSpecArchive = try ZipWriter.shared.write(files: [fileSnapshot, copiedFile])
+let stored = CodecId.companion.STORE
+let deflated = CodecId.companion.DEFLATE
+let fileInput = bytes([1, 2, 3])
+let fileSnapshot = try file("a", fileInput, stored)
+let fileBuilder = EntrySpec.Builder(name: "a")
+_ = fileBuilder.data(bytes: fileInput)
+let builtFile = try fileBuilder.build()
+precondition(builtFile.method == nil)
+fileInput.set(index: 0, value: 9)
+fileSnapshot.data!.set(index: 0, value: 8)
+precondition(fileSnapshot.data!.get(index: 0) == 1 && builtFile.data!.get(index: 0) == 1)
+let copiedFile = try fileSnapshot.doCopy {
+    $0.name = "b"
+    $0.method = deflated
+    _ = $0.data(bytes: bytes([1, 4, 3]))
+}
+precondition(copiedFile.data!.get(index: 1) == 4 && fileSnapshot.data!.get(index: 1) == 2 && fileSnapshot.name == "a")
+let fileSpecArchive = try ZipWriter.shared.write(entries: [fileSnapshot, copiedFile])
 let fileSpecReader = ZipReader(source: ByteArrayRandomAccessSource(data: fileSpecArchive))
 let fileSpecEntries = try fileSpecReader.entries()
 let firstFileSpecPayload = try fileSpecReader.read(entry: fileSpecEntries[0], limits: limits)
@@ -172,8 +166,7 @@ do {
 } catch {}
 precondition(extractionBudget.usedBytes == 3)
 try fileSpecReader.close()
-let hugeFileSpec = try ZipWriter.FileSpec(name: String(repeating: "😀", count: 1000),
-    data: KotlinByteArray(size: 1_000_000), method: ZipMethod.stored)
+let hugeFileSpec = try file(String(repeating: "😀", count: 1000), KotlinByteArray(size: 1_000_000), stored)
 precondition(hugeFileSpec.description().count < 200)
 
 // Filename callbacks receive copies; public snapshots cannot change ZIP integrity bytes.
@@ -212,18 +205,23 @@ precondition(copiedNameEntry.nameBytes!.get(index: 3) == Int8(bitPattern: 0x82))
 let copiedNamePayload = try cp437NameReader.read(entry: copiedNameEntry, limits: limits)
 precondition(copiedNamePayload.size == 3 && copiedNamePayload.get(index: 1) == 7)
 try cp437NameReader.close()
+func nameOptions(_ decoder: ArchiveNameDecoder) -> ArchiveOpenOptions {
+    let builder = ArchiveOpenOptions.Builder()
+    builder.nameDecoder = decoder
+    return builder.build()
+}
 let latinNameDecoder = LatinNameDecoder()
-let latinNameReader = try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: cp437NameZip), nameDecoder: latinNameDecoder)
+let latinNameReader = try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: cp437NameZip), options: nameOptions(latinNameDecoder))
 let latinNameEntries = try latinNameReader.entries()
 precondition(latinNameEntries[1].name == "\u{81}ber.txt" && latinNameDecoder.calls == 4)
 let latinNamePayload = try latinNameReader.read(entry: latinNameEntries[0], limits: limits)
 precondition(latinNamePayload.size == 3 && latinNameEntries[0].nameBytes!.get(index: 3) == Int8(bitPattern: 0x82))
 try latinNameReader.close()
-let unicodeNameReader = ZipReader(source: ByteArrayRandomAccessSource(data: unicodeNameZip), nameDecoder: FailingNameDecoder())
+let unicodeNameReader = ZipReader(source: ByteArrayRandomAccessSource(data: unicodeNameZip), options: nameOptions(FailingNameDecoder()))
 let unicodeNameEntries = try unicodeNameReader.entries()
 precondition(unicodeNameEntries[0].name == "雪/🚀.txt")
 try unicodeNameReader.close()
-let invalidUtf8NameZip = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "ab", data: bytes([42]), method: ZipMethod.stored)])
+let invalidUtf8NameZip = try ZipWriter.shared.write(entries: [try file("ab", bytes([42]), stored)])
 invalidUtf8NameZip.set(index: 30, value: Int8(bitPattern: 0xc0))
 invalidUtf8NameZip.set(index: 31, value: Int8(bitPattern: 0xaf))
 invalidUtf8NameZip.set(index: invalidUtf8NameZip.size - 24, value: Int8(bitPattern: 0xc0))
@@ -233,7 +231,7 @@ expectFailure("strict UTF-8 filename decoder", check: { $0 is ArchiveFormatExcep
     _ = try invalidUtf8NameReader.entries()
 }
 try invalidUtf8NameReader.close()
-let failedNameReader = ZipReader(source: ByteArrayRandomAccessSource(data: cp437NameZip), nameDecoder: FailingNameDecoder())
+let failedNameReader = ZipReader(source: ByteArrayRandomAccessSource(data: cp437NameZip), options: nameOptions(FailingNameDecoder()))
 expectFailure("Swift filename callback", check: { $0 is ArchiveFormatException && $0.offset != nil && $0.cause != nil }) {
     _ = try failedNameReader.entries()
 }
@@ -287,7 +285,7 @@ for (label, encoded) in invalidLz4Descriptors {
 }
 let declaredLz4Dictionary = bytes(Array(Data(base64Encoded: "BCJNGG1AVAAAAAAAAACYutz+4hQAAAAPNgAjQSBhbmRSAAxxAFBhZ2FpbgAAAADSu40A")!))
 let undeclaredLz4Dictionary = bytes(Array(Data(base64Encoded: "BCJNGGxAVAAAAAAAAACfFAAAAA82ACNBIGFuZFIADHEAUGFnYWluAAAAANK7jQA=")!))
-let lz4Protocol: Codec = ArchiveKodec.shared.codec(id: CodecId.companion.LZ4)!
+let lz4Protocol: Codec = Codecs.shared.byId(id: CodecId.companion.LZ4)!
 expectFailure("LZ4 declared dictionary through Codec", check: {
     $0 is ArchiveUnsupportedException && $0.offset?.int64Value == 24 && $0.message?.contains("dictionary ID 4275878552") == true
 }) { _ = try lz4Protocol.decompress(data: declaredLz4Dictionary, limits: limits) }
@@ -392,22 +390,22 @@ expectFailure("LZ4 linked ratio limit", check: { $0 is DecompressionBombExceptio
 expectFailure("zlib dictionary", check: { $0 is ArchiveUnsupportedException }) {
     _ = try Zlib.shared.decompress(input: bytes([0x78, 0xbb, 0x35, 0x29, 0x06, 0x6b, 0xcb, 0x00, 0xf1, 0x01, 0x06, 0x2c, 0x02, 0x15]))
 }
-expectFailure("Codec protocol", check: { $0 is ArchiveFormatException }) { _ = try ArchiveKodec.shared.gzip.decompress(data: empty, limits: limits) }
+expectFailure("Codec protocol", check: { $0 is ArchiveFormatException }) { _ = try Codecs.shared.GZIP.decompress(data: empty, limits: limits) }
 // open removes a bzip2 layer; this stream ends before its combined CRC, so the unwrap fails.
 expectFailure("truncated bzip2 wrapper", check: { $0 is ArchiveFormatException && $0.message?.contains("bzip2") == true }) {
     _ = try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: bytes([66, 90, 104, 57, 0x17, 0x72, 0x45, 0x38, 0x50, 0x90])))
 }
 for octets in [Array("x = 1\n".utf8), Array("BZh is a name".utf8), [0x50, 0x4b, 0x05, 0xff]] {
     let source = ByteArrayRandomAccessSource(data: bytes(octets))
-    precondition(ArchiveKodec.shared.sniff(header: bytes(octets)) == ArchiveFormat.companion.UNKNOWN)
+    precondition(ArchiveKodec.shared.sniff(bytes: bytes(octets)) == ArchiveFormat.companion.UNKNOWN)
     expectFailure("unrecognized format", check: { $0 is ArchiveFormatException && $0.offset?.int64Value == 0 }) {
         _ = try ArchiveKodec.shared.open(source: source)
     }
     try source.close()
 }
 let dictionaryPrefix = bytes([0x78, 0x20, 0x2e, 0x59, 0x05, 0xce, 0x03, 0, 0, 0, 0, 1])
-precondition(ArchiveKodec.shared.sniff(header: dictionaryPrefix) == ArchiveFormat.companion.ZLIB)
-precondition(ArchiveKodec.shared.sniff(header: bytes([0x78, 0x9c])) == ArchiveFormat.companion.ZLIB)
+precondition(ArchiveKodec.shared.sniff(bytes: dictionaryPrefix) == ArchiveFormat.companion.ZLIB)
+precondition(ArchiveKodec.shared.sniff(bytes: bytes([0x78, 0x9c])) == ArchiveFormat.companion.ZLIB)
 // Frozen first v7 record from an independently verified TAR archive.
 let v7Header = Array(Data(base64Encoded: "Zi50eHQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADAwMDA2NDQAMDAwMDAwMAAwMDAwMDAwADAwMDAwMDAwMDAxADAwMDAwMDAwMDAwADAwNTUwMwAgMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")!)
 let v7Reader = try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: bytes(v7Header + [97] + Array(repeating: 0, count: 1535))))
@@ -651,15 +649,14 @@ precondition(outsideCoffSource.closes == 1)
 // A COFF NUL delimiter preserves an embedded LF for strict path validation.
 let coffControlArchive = Array(Data(base64Encoded: "ITxhcmNoPgovICAgICAgICAgICAgICAgMCAgICAgICAgICAgMCAgICAgMCAgICAgMTAwNjQ0ICA0ICAgICAgICAgYAoAAAAALyAgICAgICAgICAgICAgIDAgICAgICAgICAgIDAgICAgIDAgICAgIDEwMDY0NCAgOCAgICAgICAgIGAKAAAAAAAAAAAvLyAgICAgICAgICAgICAgMCAgICAgICAgICAgMCAgICAgMCAgICAgMTAwNjQ0ICA1MSAgICAgICAgYApmaXJzdApsb25nLW1lbWJlci1uYW1lLm8Ac2Vjb25kLWxvbmctbWVtYmVyLW5hbWUubwAKLzAgICAgICAgICAgICAgIDAgICAgICAgICAgIDAgICAgIDAgICAgIDEwMDY0NCAgMSAgICAgICAgIGAKeAo=")!)
 let coffControlSource = ShortReadSource(data: bytes(coffControlArchive), chunk: 3)
-// Default listings refuse unsafe names; opt out to inspect the stored spelling.
-let rawNamesBuilder = ArchiveLimits.Builder()
-rawNamesBuilder.rejectUnsafeNames = false
-let rawNames = try rawNamesBuilder.build()
-precondition(ArchiveLimits.companion.DEFAULT.rejectUnsafeNames && !rawNames.rejectUnsafeNames)
-expectFailure("default COFF control listing", check: { $0 is ArchivePathException && $0.entryName == "first\nlong-member-name.o" }) {
-    _ = try ArchiveKodec.shared.open(source: ShortReadSource(data: bytes(coffControlArchive), chunk: 3)).entries()
+// A listing keeps unsafe names unless the options refuse them.
+let strictNamesBuilder = ArchiveOpenOptions.Builder()
+strictNamesBuilder.rejectUnsafeNames = true
+let strictNames = strictNamesBuilder.build()
+expectFailure("strict COFF control listing", check: { $0 is ArchivePathException && $0.entryName == "first\nlong-member-name.o" }) {
+    _ = try ArchiveKodec.shared.open(source: ShortReadSource(data: bytes(coffControlArchive), chunk: 3), options: strictNames).entries()
 }
-let coffControlReader = try ArchiveKodec.shared.open(source: coffControlSource, limits: rawNames)
+let coffControlReader = try ArchiveKodec.shared.open(source: coffControlSource)
 let coffControlEntries = try coffControlReader.entries()
 precondition(coffControlEntries.count == 1 && coffControlEntries[0].name == "first\nlong-member-name.o")
 let coffControlPayload = try coffControlReader.read(entry: coffControlEntries[0], limits: limits)
@@ -733,7 +730,7 @@ bsdControlArchive[71] = 10
 bsdControlArchive[72] = 0
 let bsdControlName = String(decoding: bsdControlNameBytes, as: UTF8.self)
 let bsdControlSource = ShortReadSource(data: bytes(bsdControlArchive), chunk: 3)
-let bsdControlReader = try ArchiveKodec.shared.open(source: bsdControlSource, limits: rawNames)
+let bsdControlReader = try ArchiveKodec.shared.open(source: bsdControlSource)
 let bsdControlEntries = try bsdControlReader.entries()
 precondition(bsdControlEntries[0].name == bsdControlName)
 let bsdControlPayload = try bsdControlReader.read(entry: bsdControlEntries[0], limits: limits)
@@ -815,29 +812,29 @@ expectFailure("TAR partial header", check: {
 }) { _ = try TarReader(source: ByteArrayRandomAccessSource(data: bytes([65, 66]))).entries() }
 let oversizedName = String(repeating: "x", count: 65536)
 expectFailure("ZIP filename", check: { $0 is ArchiveFormatException && $0.entryName == oversizedName }) {
-    _ = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: oversizedName, data: empty, method: ZipMethod.stored)])
+    _ = try ZipWriter.shared.write(entries: [try file(oversizedName, empty, stored)])
 }
 let invalidWriterNames = ["a\\b.txt", "/abs.txt", "C:relative.txt", "./C:/file.txt", "RAM:file.txt", "dir/../up.txt", "a\u{0}b", "a\u{7f}b"]
-for method in [ZipMethod.stored, ZipMethod.deflated] {
+for method in [stored, deflated] {
     for name in invalidWriterNames {
         expectFailure("ZIP writer path \(name)", check: { $0 is ArchiveFormatException && $0.entryName == name }) {
-            _ = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: name, data: empty, method: method)])
+            _ = try ZipWriter.shared.write(entries: [try file(name, empty, method)])
         }
     }
-    // The writer accepts these names. A reader with the default limits rejects unsafe names, so it opts out.
-    for name in ["", "./", "a//./b", "é/文件😀", "dir/report:today.txt"] {
-        let archive = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: name, data: bytes([65, 66, 67]), method: method)])
-        let reader = ZipReader(source: ByteArrayRandomAccessSource(data: archive), limits: rawNames)
+    // The writer accepts these names, and a listing keeps them.
+    for name in ["./", "a//./b", "é/文件😀", "dir/report:today.txt"] {
+        let archive = try ZipWriter.shared.write(entries: [try file(name, bytes([65, 66, 67]), method)])
+        let reader = ZipReader(source: ByteArrayRandomAccessSource(data: archive))
         let entries = try reader.entries()
         precondition(entries.count == 1 && entries[0].name == name)
-        let restored = try reader.read(entry: entries[0], limits: rawNames)
+        let restored = try reader.read(entry: entries[0])
         precondition(restored.size == 3 && restored.get(index: 1) == 66)
         try reader.close()
     }
 }
-let countedZip = try ZipWriter.shared.write(files: [
-    try ZipWriter.FileSpec(name: "first", data: empty, method: ZipMethod.stored),
-    try ZipWriter.FileSpec(name: "second", data: empty, method: ZipMethod.stored)
+let countedZip = try ZipWriter.shared.write(entries: [
+    try file("first", empty, stored),
+    try file("second", empty, stored)
 ])
 for offset in [countedZip.size - 14, countedZip.size - 12] {
     countedZip.set(index: offset, value: 1)
@@ -846,14 +843,14 @@ for offset in [countedZip.size - 14, countedZip.size - 12] {
 expectFailure("ZIP directory count", check: { $0 is ArchiveFormatException && $0.message?.contains("count") == true }) {
     _ = try ZipReader(source: ByteArrayRandomAccessSource(data: countedZip)).entries()
 }
-let splitZip = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "a.txt", data: bytes([65, 66, 67]), method: ZipMethod.stored)])
+let splitZip = try ZipWriter.shared.write(entries: [try file("a.txt", bytes([65, 66, 67]), stored)])
 splitZip.set(index: splitZip.size - 18, value: 1)
 expectFailure("ZIP multi-disk metadata", check: {
     $0 is ArchiveUnsupportedException && $0.offset?.int64Value == Int64(splitZip.size - 18) && $0.message?.contains("multi-disk") == true
 }) {
     _ = try ZipReader(source: ByteArrayRandomAccessSource(data: splitZip)).entries()
 }
-let missingZip64 = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "a.txt", data: bytes([65, 66, 67]), method: ZipMethod.stored)])
+let missingZip64 = try ZipWriter.shared.write(entries: [try file("a.txt", bytes([65, 66, 67]), stored)])
 let zip64Central = missingZip64.size - 73
 for index in (zip64Central + 24)..<(zip64Central + 28) { missingZip64.set(index: index, value: -1) }
 expectFailure("ZIP64 entry metadata", check: {
@@ -862,7 +859,7 @@ expectFailure("ZIP64 entry metadata", check: {
     _ = try ZipReader(source: ByteArrayRandomAccessSource(data: missingZip64)).entries()
 }
 for (offset, value) in [(Int32(8), Int8(8)), (Int32(30), Int8(98)), (Int32(6), Int8(1))] {
-    let inconsistent = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "a.txt", data: bytes([65, 66, 67]), method: ZipMethod.stored)])
+    let inconsistent = try ZipWriter.shared.write(entries: [try file("a.txt", bytes([65, 66, 67]), stored)])
     inconsistent.set(index: offset, value: value)
     expectFailure("ZIP local field \(offset)", check: {
         $0 is ArchiveFormatException && $0.entryName == "a.txt" && $0.offset?.int64Value == Int64(offset)
@@ -871,7 +868,7 @@ for (offset, value) in [(Int32(8), Int8(8)), (Int32(30), Int8(98)), (Int32(6), I
         _ = try reader.entries()
     }
 }
-let encrypted = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "a.txt", data: bytes([65, 66, 67]), method: ZipMethod.stored)])
+let encrypted = try ZipWriter.shared.write(entries: [try file("a.txt", bytes([65, 66, 67]), stored)])
 encrypted.set(index: 6, value: 1)
 encrypted.set(index: 46, value: 1)
 let encryptedReader: ArchiveReader = ZipReader(source: ByteArrayRandomAccessSource(data: encrypted))
@@ -901,9 +898,11 @@ func passwordOptions(_ password: String) throws -> ArchiveOpenOptions {
     return try builder.build()
 }
 let aesPlain = bytes(Array(String(repeating: "an encrypted archive, ", count: 300).utf8))
+let aesOptions = ZipWriteOptions.Builder()
+aesOptions.encryption = try ZipEncryption(password: chars("pässword"), keyBits: 128, crypto: BuiltInCryptoProvider.shared)
 let aesZip = try ZipWriter.shared.write(
-    files: [try ZipWriter.FileSpec(name: "secret.txt", data: aesPlain)],
-    encryption: try ZipEncryption(password: chars("pässword"), keyBits: 128, crypto: BuiltInCryptoProvider.shared)
+    entries: [try file("secret.txt", aesPlain)],
+    options: try aesOptions.build()
 )
 let aesReader: ArchiveReader = ZipReader(source: ByteArrayRandomAccessSource(data: aesZip), options: try passwordOptions("pässword"))
 let aesEntry = try aesReader.entries()[0]
@@ -939,7 +938,7 @@ do {
     precondition(failure.message?.contains("invalid destination slice") == true)
     caught += 1
 }
-let zip = try ZipWriter.shared.write(files: [try ZipWriter.FileSpec(name: "bad", data: bytes([65]), method: ZipMethod.deflated)])
+let zip = try ZipWriter.shared.write(entries: [try file("bad", bytes([65]), deflated)])
 zip.set(index: 33, value: 7)
 let zipReader: ArchiveReader = ZipReader(source: ByteArrayRandomAccessSource(data: zip))
 let entry = try zipReader.entries()[0]
@@ -1046,7 +1045,7 @@ func verifyPrefixedZip(_ data: KotlinByteArray) throws {
     let readers: [ArchiveReader] = [
         ZipReader(source: ByteArrayRandomAccessSource(data: data)),
         try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: data)),
-        try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: data), nameDecoder: ArchiveNameDecoderCompanion.shared.UTF8)
+        try ArchiveKodec.shared.open(source: ByteArrayRandomAccessSource(data: data), options: nameOptions(ArchiveNameDecoderCompanion.shared.UTF8))
     ]
     for reader in readers {
         let entry = try reader.entries()[0]
@@ -1094,8 +1093,8 @@ try boundedPrefixReader.close()
 
 // Foundation Data bridges: Data in and out, with no KotlinByteArray built by hand.
 let helloData = Data("hello".utf8)
-let gzipData = try ArchiveKodec.shared.compress(codec: ArchiveKodec.shared.gzip, data: helloData)
-let gunzipData = try ArchiveKodec.shared.decompress(codec: ArchiveKodec.shared.gzip, data: gzipData)
+let gzipData = try ArchiveKodec.shared.compress(codec: Codecs.shared.GZIP, data: helloData)
+let gunzipData = try ArchiveKodec.shared.decompress(codec: Codecs.shared.GZIP, data: gzipData)
 let detectedData = try ArchiveKodec.shared.decompress(data: gzipData)
 precondition(gunzipData == helloData && detectedData == helloData)
 let dataZipReader = try ArchiveKodec.shared.open(data: Data(base64Encoded: "UEsDBBQAAAAIAIMYIliGphA2BwAAAAUAAAAFAAAAYS50eHTLSM3JyQcAUEsDBBQAAAAAAIMYIlgAAAAAAAAAAAAAAAAEAAAAZGlyL1BLAQIUAxQAAAAIAIMYIliGphA2BwAAAAUAAAAFAAAAAAAAAAAAAACAAQAAAABhLnR4dFBLAQIUAxQAAAAAAIMYIlgAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAACAASoAAABkaXIvUEsFBgAAAAACAAIAZQAAAEwAAAAAAA==")!)

@@ -67,7 +67,7 @@ zstd	dictionary-train	Train a dictionary, as zstd --train does
 brotli	decode	Decode with context modeling and block switching
 brotli	static-dictionary	The static dictionary with all 121 transforms
 brotli	encode	Encode
-brotli	large-window	Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER
+brotli	large-window	Decode large-window streams (brotli --large_window) with BrotliCodecs.decoder(largeWindow = true)
 brotli	large-window-encode	Encode large-window streams, byte for byte as brotli --large_window
 ppmd	decode	Decode PPMd var.I rev. 1 with restart and cut-off restore
 ppmd	freeze-restore	The freeze restore method

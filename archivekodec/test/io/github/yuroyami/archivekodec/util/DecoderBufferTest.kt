@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.util
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -129,7 +131,7 @@ class DecoderBufferTest {
     @Test
     fun storedZipReturnsItsReadBufferAndNeverAliasesTheSource() {
         val data = ByteArray(8193) { it.toByte() }
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("data", data, ZipMethod.STORED)))
+        val zip = ZipWriter.write(listOf(zipFile("data", data, ZipMethod.STORED)))
         val backing = ByteArrayRandomAccessSource(zip)
         var payloadBuffer: ByteArray? = null
         val source = object : RandomAccessSource {

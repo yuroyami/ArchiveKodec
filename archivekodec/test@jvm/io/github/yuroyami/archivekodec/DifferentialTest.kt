@@ -1,5 +1,20 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.ar.ArWriteOptions
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions
+import io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions
+import io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions
+import io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions
+import io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions
+import io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions
+import io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriteOptions
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriteOptions
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.putFile
+import io.github.yuroyami.archivekodec.archive.plainFile
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
@@ -21,7 +36,6 @@ import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipCoder
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipStreamWriter
@@ -245,63 +259,64 @@ class DifferentialTest {
     @Test
     fun archiversReadWhatEachWriterWrites() = report { failures ->
         val writers = mapOf(
-            "tar" to { TarWriter.write(tree.map { (name, data) -> TarWriter.FileSpec(name, data) }) },
-            "cpio" to { CpioWriter.write(tree.map { (name, data) -> CpioWriter.FileSpec(name, data) }) },
-            "zip deflated" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data) }) },
-            "zip stored" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data, ZipMethod.STORED) }) },
-            "ar" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) }) },
-            "ar bsd" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) }, ArWriter.NameStyle.BSD) },
-            "ar with index" to { ArWriter.write(tree.map { (name, data) -> ArWriter.FileSpec(name.substringAfterLast('/'), data) { symbols = listOf("s_$name") } }) },
-            "tar pax" to { TarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "cpio entries" to { CpioWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "iso" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "iso joliet level 1" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { level = 1; rockRidge = false }) },
-            "iso zisofs" to { IsoWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriter.Options { zisofs = true }) },
-            "cab mszip" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "cab stored" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriter.Options { method = CodecId.STORE }) },
-            "cab lzx" to { CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriter.Options { method = CodecId.LZX }) },
+            "tar" to { TarWriter.write(tree.map { (name, data) -> plainFile(name, data) }) },
+            "cpio" to { CpioWriter.write(tree.map { (name, data) -> plainFile(name, data) }) },
+            "zip deflated" to { ZipWriter.write(tree.map { (name, data) -> zipFile(name, data) }) },
+            "zip stored" to { ZipWriter.write(tree.map { (name, data) -> zipFile(name, data, ZipMethod.STORED) }) },
+            "ar" to { ArWriter.write(tree.map { (name, data) -> plainFile(name.substringAfterLast('/'), data) }) },
+            "ar bsd" to { ArWriter.write(tree.map { (name, data) -> plainFile(name.substringAfterLast('/'), data) }, ArWriteOptions { nameStyle = ArWriter.NameStyle.BSD }) },
+            "ar with index" to { ArWriter.write(tree.map { (name, data) -> plainFile(name.substringAfterLast('/'), data) },
+                ArWriteOptions { symbols = tree.entries.associate { (name, _) -> name.substringAfterLast('/') to listOf("s_$name") } }) },
+            "tar pax" to { TarWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "cpio entries" to { CpioWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "iso" to { IsoWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "iso joliet level 1" to { IsoWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriteOptions { level = 1; rockRidge = false }) },
+            "iso zisofs" to { IsoWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, IsoWriteOptions { zisofs = true }) },
+            "cab mszip" to { CabWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "cab stored" to { CabWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriteOptions { method = CodecId.STORE }) },
+            "cab lzx" to { CabWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, CabWriteOptions { method = CodecId.LZX }) },
             "cab folders" to {
-                CabWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) { method = if ('/' in name) CodecId.LZX else CodecId.DEFLATE } },
-                    CabWriter.Options { folderSize = 40_000 })
+                CabWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) { method = if ('/' in name) CodecId.LZX else CodecId.DEFLATE } },
+                    CabWriteOptions { folderSize = 40_000 })
             },
-            "wim lzx" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "wim xpress" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN }) },
-            "wim stored" to { WimWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriter.Options { compression = CodecId.STORE }) },
-            "xar zlib" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "xar bzip2" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriter.Options { compression = CodecId.BZIP2 }) },
-            "xar xz" to { XarWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriter.Options { compression = CodecId.XZ }) },
-            "lha lh5" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "lha lh7 level 1" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriter.Options { method = LhaWriter.LH7; headerLevel = 1 }) },
-            "lha lh6 level 0" to { LhaWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriter.Options { method = LhaWriter.LH6; headerLevel = 0 }) },
-            "rpm gzip" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "rpm xz" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.XZ }) },
-            "rpm zstd" to { RpmWriter.writeEntries(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriter.Options { compression = CodecId.ZSTD; level = 3 }) },
-            "hfs+" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "hfsx" to { HfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, HfsWriter.Options { caseSensitive = true; blockSize = 512 }) },
+            "wim lzx" to { WimWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "wim xpress" to { WimWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN }) },
+            "wim stored" to { WimWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, WimWriteOptions { compression = CodecId.STORE }) },
+            "xar zlib" to { XarWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "xar bzip2" to { XarWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriteOptions { compression = CodecId.BZIP2 }) },
+            "xar xz" to { XarWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, XarWriteOptions { compression = CodecId.XZ }) },
+            "lha lh5" to { LhaWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "lha lh7 level 1" to { LhaWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriteOptions { method = LhaWriter.LH7; headerLevel = 1 }) },
+            "lha lh6 level 0" to { LhaWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, LhaWriteOptions { method = LhaWriter.LH6; headerLevel = 0 }) },
+            "rpm gzip" to { RpmWriter.write(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "rpm xz" to { RpmWriter.write(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriteOptions { compression = CodecId.XZ }) },
+            "rpm zstd" to { RpmWriter.write(RpmWriter.Package("tree", "1", "1"), tree.map { (name, data) -> EntrySpec.file(name, data) }, RpmWriteOptions { compression = CodecId.ZSTD; level = 3 }) },
+            "hfs+" to { HfsWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
+            "hfsx" to { HfsWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, HfsWriteOptions { caseSensitive = true; blockSize = 512 }) },
             "dmg zlib" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }) },
-            "dmg bzip2" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, dmgOptions = DmgWriter.Options { compression = CodecId.BZIP2 }) },
-            "dmg lzfse" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, dmgOptions = DmgWriter.Options { compression = Lzfse.ID; layout = DmgWriter.Layout.NONE }) },
+            "dmg bzip2" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, options = DmgWriteOptions { compression = CodecId.BZIP2 }) },
+            "dmg lzfse" to { DmgWriter.writeVolume(tree.map { (name, data) -> EntrySpec.file(name, data) }, options = DmgWriteOptions { compression = Lzfse.ID; layout = DmgWriter.Layout.NONE }) },
         ) + SquashfsWriter.Compression.entries.associate { compression ->
             "squashfs ${compression.name.lowercase()}" to {
-                SquashfsWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriter.Settings { this.compression = compression })
+                SquashfsWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, SquashfsWriteOptions { this.compression = compression })
             }
         } + zipMethods.associate { method ->
-            "zip ${method.name.lowercase()}" to { ZipWriter.write(tree.map { (name, data) -> ZipWriter.FileSpec(name, data, method) }, Codecs.REGISTRY) }
+            "zip ${method.name.lowercase()}" to { ZipWriter.write(tree.map { (name, data) -> zipFile(name, data, method) }, Codecs.REGISTRY) }
         } + zipMethods.associate { method ->
             "zip stream ${method.name.lowercase()}" to {
                 val out = java.io.ByteArrayOutputStream()
-                ZipStreamWriter(ByteSink { b, o, l -> out.write(b, o, l) }, ArchiveWriteOptions { codecs = Codecs.REGISTRY }).apply {
+                ZipStreamWriter(ByteSink { b, o, l -> out.write(b, o, l) }, ZipWriteOptions { codecs = Codecs.REGISTRY }).apply {
                     for ((name, data) in tree) putFile(name, ByteSource.of(data), method)
                     finish()
                 }
                 out.toByteArray()
             }
         } + sevenZipWriters.mapValues { (_, writer) ->
-            { SevenZipWriter.writeEntries(tree.map { (name, data) -> EntrySpec.file(name, data) }, ArchiveWriteOptions { codecs = Codecs.REGISTRY }, writer.options()) }
+            { SevenZipWriter.write(tree.map { (name, data) -> EntrySpec.file(name, data) }, writer.options().copy { codecs = Codecs.REGISTRY }) }
         } + mapOf(
             "7z stream" to {
                 val sink = ByteArrayRandomAccessSink()
-                SevenZipStreamWriter(sink, ArchiveWriteOptions { codecs = Codecs.REGISTRY }, SevenZipWriteOptions { solidBlockFiles = 2 }).apply {
+                SevenZipStreamWriter(sink, SevenZipWriteOptions { codecs = Codecs.REGISTRY; solidBlockFiles = 2 }).apply {
                     for ((name, data) in tree) put(EntrySpec(name) { data(ByteSource.of(data), data.size.toLong()) })
                     finish()
                 }
@@ -404,7 +419,7 @@ class DifferentialTest {
             EntrySpec.file("t/owned", text) { uid = 3_000_000; gid = 4_000_000; ownerName = "o".repeat(40); groupName = "staff" },
         )
         val writers = mapOf<String, (List<EntrySpec>) -> ByteArray>(
-            "TarWriter" to { TarWriter.writeEntries(it) },
+            "TarWriter" to { TarWriter.write(it) },
             "TarStreamWriter" to { entries ->
                 val out = java.io.ByteArrayOutputStream()
                 TarStreamWriter(ByteSink { b, o, l -> out.write(b, o, l) }).apply { entries.forEach { put(it) }; finish() }
@@ -457,13 +472,17 @@ class DifferentialTest {
     @Test
     fun arToolsReadTheSymbolIndex() = report { failures ->
         val members = listOf(
-            ArWriter.FileSpec("one.o", ByteArray(11) { 1 }) { symbols = listOf("alpha", "beta") },
-            ArWriter.FileSpec("a_member_name_past_sixteen_bytes.o", ByteArray(20) { 2 }) { symbols = listOf("gamma") },
+            plainFile("one.o", ByteArray(11) { 1 }),
+            plainFile("a_member_name_past_sixteen_bytes.o", ByteArray(20) { 2 }),
         )
+        val index = mapOf("one.o" to listOf("alpha", "beta"), "a_member_name_past_sixteen_bytes.o" to listOf("gamma"))
         val cases = mapOf(
-            "GNU" to ArWriter.write(members),
-            "BSD" to ArWriter.write(members, ArWriter.NameStyle.BSD),
-            "thin" to ArWriter.writeThin(members.map { it.copy { name = "sub/" + name } }),
+            "GNU" to ArWriter.write(members, ArWriteOptions { symbols = index }),
+            "BSD" to ArWriter.write(members, ArWriteOptions { symbols = index; nameStyle = ArWriter.NameStyle.BSD }),
+            "thin" to ArWriter.write(
+                members.map { it.copy { name = "sub/" + name } },
+                ArWriteOptions { thin = true; symbols = index.mapKeys { "sub/" + it.key } },
+            ),
         )
         for ((style, archive) in cases) {
             val scratch = createTempDirectory("differential").toFile()
@@ -471,16 +490,16 @@ class DifferentialTest {
                 val file = File(scratch, "lib.a").apply { writeBytes(archive) }
                 val prefix = if (style == "thin") "sub/" else ""
                 // A thin archive's members are the files it names, next to it.
-                if (style == "thin") for (m in members) File(scratch, "sub/${m.name}").apply { parentFile.mkdirs(); writeBytes(m.data) }
+                if (style == "thin") for (m in members) File(scratch, "sub/${m.name}").apply { parentFile.mkdirs(); writeBytes(m.data!!) }
                 check(failures, "ar $style by ar t", null) {
                     // From the archive's directory, since ar names a thin member by its path joined to the archive's.
                     run("ar", listOf("sh", "-c", "cd '${scratch.path}' && ar t lib.a"), ByteArray(0)).decodeToString().lines().filter { it.isNotEmpty() } ==
                         members.map { prefix + it.name }
                 }
                 check(failures, "ar $style by nm --print-armap", null) {
-                    val index = run("nm", listOf("sh", "-c", "cd '${scratch.path}' && nm --print-armap lib.a"), ByteArray(0)).decodeToString().lines()
+                    val listed = run("nm", listOf("sh", "-c", "cd '${scratch.path}' && nm --print-armap lib.a"), ByteArray(0)).decodeToString().lines()
                         .filter { " in " in it }.toSet()
-                    index == members.flatMap { m -> m.symbols.map { "$it in $prefix${m.name}" } }.toSet()
+                    listed == members.flatMap { m -> index.getValue(m.name).map { "$it in $prefix${m.name}" } }.toSet()
                 }
             } finally {
                 scratch.deleteTreeNoFollow()

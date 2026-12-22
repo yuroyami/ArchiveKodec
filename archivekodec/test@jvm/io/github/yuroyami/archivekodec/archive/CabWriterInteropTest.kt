@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
@@ -47,13 +48,13 @@ class CabWriterInteropTest {
     }
 
     private val variants = mapOf(
-        "stored" to CabWriter.Options { method = CodecId.STORE },
-        "mszip" to CabWriter.Options.DEFAULT,
-        "mszip level 1" to CabWriter.Options { methodOptions = LevelOptions(1) },
-        "lzx 2^15 level 1" to CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15; level = 1 } },
-        "lzx 2^16 e8" to CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 16; e8Translation = true } },
-        "lzx 2^21 level 100" to CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { level = 100; e8Translation = true } },
-        "small folders" to CabWriter.Options { folderSize = 70_000 },
+        "stored" to CabWriteOptions { method = CodecId.STORE },
+        "mszip" to CabWriteOptions.DEFAULT,
+        "mszip level 1" to CabWriteOptions { methodOptions = LevelOptions(1) },
+        "lzx 2^15 level 1" to CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15; level = 1 } },
+        "lzx 2^16 e8" to CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 16; e8Translation = true } },
+        "lzx 2^21 level 100" to CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { level = 100; e8Translation = true } },
+        "small folders" to CabWriteOptions { folderSize = 70_000 },
     )
 
     @Feature("cab", "write")
@@ -61,8 +62,8 @@ class CabWriterInteropTest {
     fun cabextractAndGcabExtractEachMethod() {
         val tools = listOf("cabextract", "gcab").filter(::onPath)
         if (tools.isEmpty()) return println("Skipped the CAB writer check: neither cabextract nor gcab is installed")
-        val cabinets = variants.mapValues { CabWriter.writeEntries(entries(), it.value) } +
-            ("mixed methods" to CabWriter.writeEntries(entries { listOf(CodecId.LZX, CodecId.STORE, CodecId.DEFLATE, CodecId.LZX, CodecId.STORE)[it] }))
+        val cabinets = variants.mapValues { CabWriter.write(entries(), it.value) } +
+            ("mixed methods" to CabWriter.write(entries { listOf(CodecId.LZX, CodecId.STORE, CodecId.DEFLATE, CodecId.LZX, CodecId.STORE)[it] }))
         for ((label, cab) in cabinets) {
             val dir = Files.createTempDirectory("archivekodec-cabwrite").toFile()
             try {
@@ -88,11 +89,11 @@ class CabWriterInteropTest {
     fun cabextractFollowsEachSet() {
         if (!onPath("cabextract")) return println("Skipped the CAB set check: cabextract is not installed")
         for ((label, options) in listOf(
-            "stored" to CabWriter.Options { method = CodecId.STORE; cabinetSize = 40_000 },
-            "mszip" to CabWriter.Options { cabinetSize = 25_000 },
-            "lzx" to CabWriter.Options { method = CodecId.LZX; cabinetSize = 30_000 },
-            "lzx tiny" to CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { e8Translation = true }; cabinetSize = 1500 },
-            "small folders" to CabWriter.Options { folderSize = 50_000; cabinetSize = 20_000 },
+            "stored" to CabWriteOptions { method = CodecId.STORE; cabinetSize = 40_000 },
+            "mszip" to CabWriteOptions { cabinetSize = 25_000 },
+            "lzx" to CabWriteOptions { method = CodecId.LZX; cabinetSize = 30_000 },
+            "lzx tiny" to CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { e8Translation = true }; cabinetSize = 1500 },
+            "small folders" to CabWriteOptions { folderSize = 50_000; cabinetSize = 20_000 },
         )) {
             val dir = Files.createTempDirectory("archivekodec-cabset").toFile()
             try {

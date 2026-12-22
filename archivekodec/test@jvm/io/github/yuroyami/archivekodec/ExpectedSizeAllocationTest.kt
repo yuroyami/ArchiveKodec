@@ -28,17 +28,15 @@ class ExpectedSizeAllocationTest {
         // As a GIF of 46341 x 46341 pixels would declare, with five bytes of data.
         val huge = 1_000_000_000L
         val lzw = Lzw.encode(text)
-        val lzwOptions = LzwOptions { expectedSize = huge; keepPartialOutput = true }
         val packBits = PackBits.encode(text)
-        val packBitsOptions = PackBitsOptions { expectedSize = huge; keepPartialOutput = true }
         repeat(2) { // the first round warms up
             val lzwBytes = allocated {
-                val result = Lzw.decode(lzw, lzwOptions)
+                val result = Lzw.decode(lzw, LzwOptions.DEFAULT, expectedSize = huge, keepPartialOutput = true)
                 assertContentEquals(text, result.output)
                 assertTrue(result.error != null)
             }
             val packBitsBytes = allocated {
-                val result = PackBits.decode(packBits, packBitsOptions)
+                val result = PackBits.decode(packBits, PackBitsOptions.DEFAULT, expectedSize = huge, keepPartialOutput = true)
                 assertContentEquals(text, result.output)
                 assertTrue(result.error != null)
             }
@@ -47,7 +45,7 @@ class ExpectedSizeAllocationTest {
         }
         // A stream that fills its expected size still decodes to exactly that size.
         val full = ByteArray(300_000) { (it % 7).toByte() }
-        assertEquals(full.size, Lzw.decode(Lzw.encode(full), LzwOptions { expectedSize = full.size.toLong() }).output.size)
-        assertContentEquals(full, PackBits.decode(PackBits.encode(full), PackBitsOptions { expectedSize = full.size.toLong() }).output)
+        assertEquals(full.size, Lzw.decode(Lzw.encode(full), LzwOptions.DEFAULT, expectedSize = full.size.toLong()).output.size)
+        assertContentEquals(full, PackBits.decode(PackBits.encode(full), PackBitsOptions.DEFAULT, expectedSize = full.size.toLong()).output)
     }
 }

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
@@ -74,7 +75,7 @@ class MultiVolumeInteropTest {
 
     /** Open [first] with its siblings and check that every file equals the one the tool extracted under [expected]. */
     private fun check(first: File, expected: File) {
-        val reader = ArchiveKodec.open(FileSource(first), null, ArchiveOpenOptions { volumes = FileVolumes(first) })
+        val reader = ArchiveKodec.open(FileSource(first), ArchiveOpenOptions { volumes = FileVolumes(first) })
         try {
             val files = reader.entries().filter { !it.isDirectory }
             val want = expected.walk().filter { it.isFile }.map { it.relativeTo(expected).invariantSeparatorsPath }.sorted().toList()

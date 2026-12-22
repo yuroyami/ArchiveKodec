@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.XxHash32
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
@@ -44,7 +44,7 @@ class Lz4SequenceTest {
     @Test
     fun referenceConcatenationRestoresEveryFrameThroughBothEntryPoints() {
         assertContentEquals(expected, Lz4.frameDecompress(first + second))
-        assertContentEquals(expected, ArchiveKodec.codec(CodecId.LZ4)!!.decompress(first + second))
+        assertContentEquals(expected, Codecs.byId(CodecId.LZ4)!!.decompress(first + second))
     }
 
     @Feature("lz4", "skippable")

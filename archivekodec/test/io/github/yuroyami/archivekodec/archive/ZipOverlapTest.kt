@@ -16,11 +16,14 @@ import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Feature
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class ZipOverlapTest {
     private fun overlap(bytes: ByteArray, boundary: Long) {
-        val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(bytes)).entries() }
+        val error = assertFailsWith<ArchiveFormatException> {
+            // An overlap through the local extra field, which a listing does not read, fails the read.
+            ZipReader(ByteArrayRandomAccessSource(bytes)).use { reader -> reader.entries().forEach { reader.read(it) } }
+        }
         assertEquals("a", error.entryName)
         assertEquals(boundary, error.offset)
         assertTrue(error.message!!.contains("overlap"), error.toString())
@@ -117,7 +120,7 @@ class ZipOverlapTest {
     @Test
     fun exactAdjacencyAndZeroSizeMembersRemainReadable() {
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
-            val files = listOf("", "a", "é/文件😀", "dir/").map { ZipWriter.FileSpec(it, byteArrayOf(), method) }
+            val files = listOf("", "a", "é/文件😀", "dir/").map { zipFile(it, byteArrayOf(), method) }
             val reader = ZipReader(ByteArrayRandomAccessSource(ZipWriter.write(files)), RAW_NAMES)
             assertEquals(files.map { it.name }, reader.entries().map { it.name })
             for (entry in reader.entries()) assertContentEquals(byteArrayOf(), reader.read(entry))

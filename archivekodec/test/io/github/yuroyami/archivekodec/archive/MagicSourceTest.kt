@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -73,7 +74,7 @@ class MagicSourceTest {
         }
     }
 
-    private fun zip(): ByteArray = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", payload, ZipMethod.STORED)))
+    private fun zip(): ByteArray = ZipWriter.write(listOf(zipFile("a.txt", payload, ZipMethod.STORED)))
 
     private fun tarHeader(): ByteArray = ByteArray(512).also {
         "a.txt".encodeToByteArray().copyInto(it)

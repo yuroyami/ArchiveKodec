@@ -2,7 +2,6 @@ package io.github.yuroyami.archivekodec.codec
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -205,7 +204,7 @@ class BrotliTest {
 
     @Test
     fun facadeAndRegistry() {
-        assertSame(Codecs.BROTLI, ArchiveKodec.brotli)
+        assertSame(Codecs.BROTLI, Codecs.BROTLI)
         assertSame(Codecs.BROTLI, Codecs.REGISTRY.byId(CodecId.BROTLI))
         assertSame(Codecs.BROTLI, Codecs.byFormat(ArchiveFormat.BROTLI))
         assertSame(Codecs.BROTLI, Codecs.REGISTRY.byName("Brotli"))

@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.crypto
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
@@ -209,7 +212,7 @@ class EncryptionTest {
         this.codecs = codecs
     }
 
-    private fun open(bytes: ByteArray, options: ArchiveOpenOptions): ArchiveReader = ArchiveKodec.open(bytes, null, options)
+    private fun open(bytes: ByteArray, options: ArchiveOpenOptions): ArchiveReader = ArchiveKodec.open(bytes, options)
 
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 
@@ -338,9 +341,9 @@ class EncryptionTest {
     fun zipWriterWritesZipCryptoOnlyWhenAskedByName() {
         val body = text(5000)
         val files = listOf(
-            ZipWriter.FileSpec("dir/", ByteArray(0)),
-            ZipWriter.FileSpec("dir/a.txt", body),
-            ZipWriter.FileSpec("stored.bin", body, ZipMethod.STORED),
+            zipFile("dir/", ByteArray(0)),
+            zipFile("dir/a.txt", body),
+            zipFile("stored.bin", body, ZipMethod.STORED),
         )
         val encryption = ZipEncryption.insecureZipCrypto("SECRET".toCharArray())
         assertEquals(ArchiveEncryption.ZIP_CRYPTO_INSECURE, encryption.scheme)
@@ -364,10 +367,10 @@ class EncryptionTest {
     @Test
     fun zipWriterEncryptsWithWinZipAes() {
         val files = listOf(
-            ZipWriter.FileSpec("dir/", ByteArray(0), ZipMethod.STORED),
-            ZipWriter.FileSpec("dir/text.txt", plain),
-            ZipWriter.FileSpec("dir/stored.bin", byteArrayOf(1, 2, 3), ZipMethod.STORED),
-            ZipWriter.FileSpec("empty", ByteArray(0)),
+            zipFile("dir/", ByteArray(0), ZipMethod.STORED),
+            zipFile("dir/text.txt", plain),
+            zipFile("dir/stored.bin", byteArrayOf(1, 2, 3), ZipMethod.STORED),
+            zipFile("empty", ByteArray(0)),
         )
         for (bits in listOf(128, 192, 256)) {
             val zip = ZipWriter.write(files, "a comment", ZipEncryption("pässword".toCharArray(), bits, crypto))

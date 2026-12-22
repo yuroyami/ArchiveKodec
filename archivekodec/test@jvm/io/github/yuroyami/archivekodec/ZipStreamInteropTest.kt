@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.putDirectory
+import io.github.yuroyami.archivekodec.archive.putFile
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -35,10 +38,10 @@ class ZipStreamInteropTest {
 
     private fun streamed(method: ZipMethod): ByteArray {
         val out = ByteArrayOutputStream()
-        val writer = ZipStreamWriter(ByteSink { b, o, n -> out.write(b, o, n) })
+        val writer = ZipStreamWriter(ByteSink { b, o, n -> out.write(b, o, n) }, ZipWriteOptions { comment = "archive" })
         for ((name, data) in files) writer.putFile(name, StreamParity.trickle(data, 10_007), method, 1_700_000_000, 0x81A4, "c $name")
         writer.putDirectory("dir", 1_700_000_000)
-        writer.finish("archive")
+        writer.finish()
         return out.toByteArray()
     }
 

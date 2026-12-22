@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.security
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.plainFile
+import io.github.yuroyami.archivekodec.archive.zipFile
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamReader
 import io.github.yuroyami.archivekodec.archive.ar.ArWriter
@@ -19,10 +23,10 @@ import kotlin.test.assertFailsWith
 
 /** A repeated name: the last one wins a lookup, and rejectDuplicateNames refuses the listing. */
 class DuplicateNameTest {
-    private val strict = ArchiveLimits { rejectDuplicateNames = true }
+    private val strict = ArchiveOpenOptions { rejectDuplicateNames = true }
     private val one = "one".encodeToByteArray()
     private val two = "two".encodeToByteArray()
-    private val tar = TarWriter.write(listOf(TarWriter.FileSpec("notes", one), TarWriter.FileSpec("notes", two)))
+    private val tar = TarWriter.write(listOf(plainFile("notes", one), plainFile("notes", two)))
 
     @Test
     fun aLookupGivesTheLastEntryAndStrictListingsRefuseTheRepeat() {
@@ -32,7 +36,7 @@ class DuplicateNameTest {
         }
         val error = assertFailsWith<ArchivePathException> { TarReader(ByteArrayRandomAccessSource(tar), strict).use { it.entries() } }
         assertEquals("notes", error.entryName)
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("notes", one), ZipWriter.FileSpec("notes", two)))
+        val zip = ZipWriter.write(listOf(zipFile("notes", one), zipFile("notes", two)))
         ZipReader(ByteArrayRandomAccessSource(zip)).use { assertContentEquals(two, it.read(it.entry("notes")!!)) }
         assertFailsWith<ArchivePathException> { ZipReader(ByteArrayRandomAccessSource(zip), strict).use { it.entries() } }
     }
@@ -40,15 +44,15 @@ class DuplicateNameTest {
     @Test
     fun onlyRepeatedDirectoriesAreAllowed() {
         val dirs = TarWriter.write(listOf(
-            TarWriter.FileSpec("d/", ByteArray(0)) { isDirectory = true },
-            TarWriter.FileSpec("d/", ByteArray(0)) { isDirectory = true },
-            TarWriter.FileSpec("d/a", one),
+            plainFile("d/", ByteArray(0)) { isDirectory = true },
+            plainFile("d/", ByteArray(0)) { isDirectory = true },
+            plainFile("d/a", one),
         ))
         assertEquals(3, TarReader(ByteArrayRandomAccessSource(dirs), strict).use { it.entries().size })
         // In cpio a directory's name has no trailing slash, so a file can share it.
         val mixed = CpioWriter.write(listOf(
-            CpioWriter.FileSpec("x", ByteArray(0)) { mode = 0x41ED },
-            CpioWriter.FileSpec("x", one),
+            plainFile("x", ByteArray(0)) { mode = 0x41ED },
+            plainFile("x", one),
         ))
         assertFailsWith<ArchivePathException> { CpioStreamReader(ByteSource.of(mixed), strict).let { r -> while (r.next() != null) Unit } }
         assertEquals(0x41ED, CpioStreamReader(ByteSource.of(mixed)).next()!!.unixMode)
@@ -59,7 +63,7 @@ class DuplicateNameTest {
         val tarStream = TarStreamReader(ByteSource.of(tar), strict)
         assertEquals("notes", tarStream.next()!!.name)
         assertFailsWith<ArchivePathException> { tarStream.next() }
-        val ar = ArWriter.write(listOf(ArWriter.FileSpec("notes", one), ArWriter.FileSpec("notes", two)))
+        val ar = ArWriter.write(listOf(plainFile("notes", one), plainFile("notes", two)))
         val arStream = ArStreamReader(ByteSource.of(ar), strict)
         arStream.next()
         assertFailsWith<ArchivePathException> { arStream.next() }
@@ -68,12 +72,8 @@ class DuplicateNameTest {
     }
 
     @Test
-    fun thePolicyIsOffByDefaultAndPartOfEquality() {
-        assertEquals(false, ArchiveLimits.DEFAULT.rejectDuplicateNames)
-        assertEquals(false, ArchiveLimits.UNBOUNDED.rejectDuplicateNames)
-        assertEquals(strict, ArchiveLimits.DEFAULT.copy { rejectDuplicateNames = true })
-        assertEquals(true, strict != ArchiveLimits.DEFAULT && strict.hashCode() != ArchiveLimits.DEFAULT.hashCode())
+    fun theCheckIsOffByDefaultAndKeptByCopies() {
+        assertEquals(false, ArchiveOpenOptions.DEFAULT.rejectDuplicateNames)
         assertEquals(true, strict.copy().rejectDuplicateNames)
-        assertEquals(true, strict.toString().contains("rejectDuplicateNames=true"))
     }
 }

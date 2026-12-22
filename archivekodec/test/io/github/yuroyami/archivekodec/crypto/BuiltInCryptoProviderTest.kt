@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.crypto
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
@@ -17,13 +20,14 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipAes
-import io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes
+import io.github.yuroyami.archivekodec.crypto.builtin.KotlinCryptoProvider
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /** The built-in provider: published vectors, agreement with the table-driven [TestCrypto], and archives. */
-class BuiltInCryptoProviderTest {
-    private val crypto = BuiltInCryptoProvider
+open class BuiltInCryptoProviderTest {
+    protected open val crypto: CryptoProvider = BuiltInCryptoProvider
     private val reference = TestCrypto()
 
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
@@ -117,16 +121,74 @@ class BuiltInCryptoProviderTest {
         }
     }
 
-    /** A provider with only the required members: [aesCbcEncrypt] is the interface's default. */
+    /** A key with only the required members: CBC encryption is the interface's default. */
     @OptIn(ArchiveKodecImplementationApi::class)
-    private object EcbOnly : CryptoProvider {
-        override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int) =
-            BuiltInCryptoProvider.pbkdf2HmacSha1(password, salt, iterations, length)
-        override fun hmacSha1(key: ByteArray, data: ByteArray) = BuiltInCryptoProvider.hmacSha1(key, data)
-        override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray) = BuiltInCryptoProvider.aesEcbEncrypt(key, blocks)
-        override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray) = BuiltInCryptoProvider.aesCbcDecrypt(key, iv, data)
-        override fun randomBytes(count: Int) = BuiltInCryptoProvider.randomBytes(count)
-        override fun toString() = "default aesCbcEncrypt"
+    private object EcbOnly : CryptoProvider by BuiltInCryptoProvider {
+        override fun aes(key: ByteArray): AesKey {
+            val inner = KotlinCryptoProvider.aes(key)
+            return object : AesKey {
+                override fun encryptBlocks(data: ByteArray, offset: Int, length: Int) = inner.encryptBlocks(data, offset, length)
+                override fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) = inner.decryptCbc(iv, data, offset, length)
+                override fun close() = inner.close()
+            }
+        }
+        override fun toString() = "default encryptCbc"
+    }
+
+    @Test
+    fun cbcContinuesAcrossCallsAndStaysInItsRange() {
+        val random = Random(5)
+        val key = random.nextBytes(32)
+        val data = random.nextBytes(16 * 9)
+        val iv = random.nextBytes(16)
+        val whole = reference.aesCbcEncrypt(key, iv, data)
+        for (provider in listOf(crypto, EcbOnly)) provider.aes(key).use { aes ->
+            val buffer = ByteArray(5) { 7 } + data + ByteArray(5) { 7 }
+            val chain = iv.copyOf()
+            for ((from, blocks) in listOf(0 to 1, 1 to 2, 3 to 3, 6 to 0, 6 to 3)) aes.encryptCbc(chain, buffer, 5 + 16 * from, 16 * blocks)
+            assertContentEquals(ByteArray(5) { 7 } + whole + ByteArray(5) { 7 }, buffer, "$provider")
+            assertContentEquals(whole.copyOfRange(16 * 8, 16 * 9), chain)
+            iv.copyInto(chain)
+            for ((from, blocks) in listOf(0 to 3, 3 to 1, 4 to 0, 4 to 5)) aes.decryptCbc(chain, buffer, 5 + 16 * from, 16 * blocks)
+            assertContentEquals(ByteArray(5) { 7 } + data + ByteArray(5) { 7 }, buffer, "$provider")
+        }
+    }
+
+    @Test
+    fun aHasherStartsAgainAfterEachMessage() {
+        // RFC 4231 test case 2 for HMAC-SHA256.
+        val mac = crypto.hmac(CryptoHash.SHA256, "Jefe".encodeToByteArray())
+        repeat(3) {
+            mac.update("what do ya want ".encodeToByteArray())
+            mac.update("--for nothing?--".encodeToByteArray(), 2, 12)
+            assertContentEquals(hex("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"), mac.finish())
+        }
+        for ((hash, abc) in listOf(
+            CryptoHash.SHA1 to "a9993e364706816aba3e25717850c26c9cd0d89d",
+            CryptoHash.SHA256 to "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        )) {
+            val hasher = crypto.hasher(hash)
+            assertEquals(hash.size, hasher.size)
+            repeat(2) {
+                hasher.update("abc".encodeToByteArray())
+                assertContentEquals(hex(abc), hasher.finish())
+            }
+        }
+        // PBKDF2-HMAC-SHA256 of RFC 7914 section 11.
+        assertContentEquals(
+            hex("55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"),
+            crypto.pbkdf2(CryptoHash.SHA256, "passwd".encodeToByteArray(), "salt".encodeToByteArray(), 1, 32),
+        )
+    }
+
+    @Test
+    fun aZipMemberUsesOneAesKey() {
+        val zip = ZipWriter.write(listOf(zipFile("a", Random(1).nextBytes(200_000), ZipMethod.STORED)), ZipEncryption("pw".toCharArray(), 256, crypto))
+        val counting = TestCrypto()
+        ArchiveKodec.open(zip, ArchiveOpenOptions { password = ArchivePasswordProvider.of("pw"); this.crypto = counting }).use { reader ->
+            assertEquals(200_000L, reader.read(reader.entries().single(), ByteSink { _, _, _ -> }))
+        }
+        assertEquals(1, counting.aesKeys)
     }
 
     @Test
@@ -188,19 +250,19 @@ class BuiltInCryptoProviderTest {
     fun isTheDefaultEverywhere() {
         // Null options mean the built-in provider; the readers fill it in.
         assertNull(ArchiveOpenOptions.DEFAULT.crypto)
-        assertSame(crypto, ZipEncryption("x".toCharArray()).crypto)
-        assertEquals("BuiltInCryptoProvider", crypto.toString())
+        assertSame(BuiltInCryptoProvider, ZipEncryption("x".toCharArray()).crypto)
+        assertEquals("BuiltInCryptoProvider", BuiltInCryptoProvider.toString())
     }
 
     @Test
     fun winZipAesAgreesWithTheReferenceAcrossTheCounterChunk() {
         // 200,000 random bytes, stored: the counter runs past the 4096-block (64 KiB) keystream chunk.
         val data = Random(4).nextBytes(200_000)
-        val files = listOf(ZipWriter.FileSpec("random.bin", data, ZipMethod.STORED), ZipWriter.FileSpec("small.txt", "hello".encodeToByteArray()))
+        val files = listOf(zipFile("random.bin", data, ZipMethod.STORED), zipFile("small.txt", "hello".encodeToByteArray()))
         val password = ArchivePasswordProvider.of("pässword")
         for ((writer, readerCrypto) in listOf(crypto to reference, reference to crypto)) {
             val zip = ZipWriter.write(files, ZipEncryption("pässword".toCharArray(), 256, writer))
-            ArchiveKodec.open(zip, null, ArchiveOpenOptions { this.password = password; this.crypto = readerCrypto }).use { reader ->
+            ArchiveKodec.open(zip, ArchiveOpenOptions { this.password = password; this.crypto = readerCrypto }).use { reader ->
                 val entries = reader.entries()
                 assertEquals(ArchiveEncryption.WINZIP_AES_256, entries[0].encryption)
                 assertContentEquals(data, reader.read(entries[0]))
@@ -212,14 +274,14 @@ class BuiltInCryptoProviderTest {
     @Test
     fun winZipAesRejectsWrongPasswordsAndTamperedData() {
         val text = "an encrypted archive, ".repeat(500).encodeToByteArray()
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", text)), ZipEncryption("correct horse".toCharArray()))
+        val zip = ZipWriter.write(listOf(zipFile("a.txt", text)), ZipEncryption("correct horse".toCharArray()))
         val options = ArchiveOpenOptions { password = ArchivePasswordProvider.of("correct horse") }
-        ArchiveKodec.open(zip, null, options).use { reader -> assertContentEquals(text, reader.read(reader.entries().single())) }
-        ArchiveKodec.open(zip, null, options.copy { password = ArchivePasswordProvider.of("wrong") }).use { reader ->
+        ArchiveKodec.open(zip, options).use { reader -> assertContentEquals(text, reader.read(reader.entries().single())) }
+        ArchiveKodec.open(zip, options.copy { password = ArchivePasswordProvider.of("wrong") }).use { reader ->
             assertFailsWith<ArchivePasswordException> { reader.read(reader.entries().single()) }
         }
         val tampered = zip.copyOf().also { it[100] = (it[100].toInt() xor 1).toByte() }
-        ArchiveKodec.open(tampered, null, options).use { reader ->
+        ArchiveKodec.open(tampered, options).use { reader ->
             assertFailsWith<ArchiveAuthenticationException> { reader.read(reader.entries().single()) }
         }
     }
@@ -228,20 +290,20 @@ class BuiltInCryptoProviderTest {
     fun sevenZipKeyCacheDerivesOncePerPasswordAndSalt() {
         val password = "SECRET".toCharArray()
         val salt = byteArrayOf(1, 2, 3)
-        val expected = SevenZipAes.deriveKey(password, salt, 6)
+        val expected = SevenZipAes.deriveKey(crypto, password, salt, 6)
         val cache = SevenZipAes.KeyCache()
-        val first = cache.get(password, salt, 6)
+        val first = cache.get(crypto, password, salt, 6)
         assertContentEquals(expected, first)
         // The cache hands out copies, so wiping one does not damage the next.
         first.fill(0)
-        assertContentEquals(expected, cache.get(password, salt, 6))
-        assertNotEquals(expected.toList(), cache.get(password, byteArrayOf(1, 2, 4), 6).toList())
-        assertContentEquals(expected, cache.get(password, salt, 6))
+        assertContentEquals(expected, cache.get(crypto, password, salt, 6))
+        assertNotEquals(expected.toList(), cache.get(crypto, password, byteArrayOf(1, 2, 4), 6).toList())
+        assertContentEquals(expected, cache.get(crypto, password, salt, 6))
         cache.clear()
-        assertContentEquals(expected, cache.get(password, salt, 6))
+        assertContentEquals(expected, cache.get(crypto, password, salt, 6))
         // Power 0x3F: no hashing, the salt and UTF-16LE password padded to 32 bytes.
-        assertContentEquals(byteArrayOf(1, 2, 'a'.code.toByte(), 0, 'b'.code.toByte(), 0) + ByteArray(26), SevenZipAes.deriveKey("ab".toCharArray(), byteArrayOf(1, 2), 0x3F))
-        assertFailsWith<IllegalArgumentException> { SevenZipAes.deriveKey(password, salt, 25) }
+        assertContentEquals(byteArrayOf(1, 2, 'a'.code.toByte(), 0, 'b'.code.toByte(), 0) + ByteArray(26), SevenZipAes.deriveKey(crypto, "ab".toCharArray(), byteArrayOf(1, 2), 0x3F))
+        assertFailsWith<IllegalArgumentException> { SevenZipAes.deriveKey(crypto, password, salt, 25) }
     }
 
     @Test
@@ -251,10 +313,18 @@ class BuiltInCryptoProviderTest {
             val data = ByteArray(16 * 5 + 7) { (it * 29).toByte() }
             val counters = ByteArray(16 * 6)
             for (b in 0 until 6) for (i in 0 until 8) counters[16 * b + i] = ((first + b) ushr (8 * i)).toByte()
-            val stream = ConstantTimeAes(key).encryptEcb(counters)
+            val stream = reference.aesEcbEncrypt(key, counters)
             val want = ByteArray(data.size) { (data[it].toInt() xor stream[it].toInt()).toByte() }
-            ConstantTimeAes(key).xorCounterKeystream(data, first)
-            assertContentEquals(want, data, "counter $first")
+            for (provider in listOf(crypto, EcbOnly)) {
+                val out = ByteArray(3) + data
+                provider.aes(key).use { it.xorCounter(out, 3, data.size, first) }
+                assertContentEquals(ByteArray(3) + want, out, "$provider, counter $first")
+            }
         }
     }
+}
+
+/** The same checks on the Kotlin code, which the JVM and Android use only on request. */
+class KotlinCryptoProviderTest : BuiltInCryptoProviderTest() {
+    override val crypto: CryptoProvider = KotlinCryptoProvider
 }

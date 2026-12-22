@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.tar.TarReader
@@ -20,7 +21,6 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
-import io.github.yuroyami.archivekodec.Formats
 import io.github.yuroyami.archivekodec.Feature
 
 /** CRC-32 policy, prefix reads, lookup by name, descriptor-sized entries and the mixed name decoder. */
@@ -94,7 +94,7 @@ class ZipReadingOptionsTest {
 
     @Test
     fun otherReadersReturnTheStartOfAMember() {
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("a.txt", text), TarWriter.FileSpec("b.txt", hello)))
+        val tar = TarWriter.write(listOf(plainFile("a.txt", text), plainFile("b.txt", hello)))
         val reader = TarReader(ByteArrayRandomAccessSource(tar))
         val (a, b) = reader.entries()
         assertContentEquals(text.copyOf(33), reader.readPrefix(a, 33))
@@ -129,10 +129,10 @@ class ZipReadingOptionsTest {
         assertEquals("second", reader.read(reader.entry("a.txt")!!).decodeToString())
         assertNull(reader.entry("A.TXT"))
         assertNull(reader.entry("missing"))
-        val rejecting = ZipReader(ByteArrayRandomAccessSource(zip), ArchiveLimits { rejectDuplicateNames = true })
+        val rejecting = ZipReader(ByteArrayRandomAccessSource(zip), ArchiveOpenOptions { rejectDuplicateNames = true })
         assertFailsWith<ArchivePathException> { rejecting.entries() }
 
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("x", hello), TarWriter.FileSpec("x", text)))
+        val tar = TarWriter.write(listOf(plainFile("x", hello), plainFile("x", text)))
         val tarReader = TarReader(ByteArrayRandomAccessSource(tar))
         assertSame(tarReader.entries()[1], tarReader.entry("x"))
     }
@@ -253,7 +253,7 @@ class ZipReadingOptionsTest {
             .entries().map { it.name }
         assertEquals(listOf("café.xhtml", "é.t", "ü.txt"), names)
         assertEquals("caf├⌐.xhtml", ZipReader(ByteArrayRandomAccessSource(zip)).entries()[0].name, "CP437 stays the default")
-        val opened = ArchiveKodec.open(zip, Formats.REGISTRY, options = ArchiveOpenOptions { nameDecoder = ArchiveNameDecoder.UTF8_OR_CP437 })
+        val opened = ArchiveKodec.open(zip, ArchiveOpenOptions { nameDecoder = ArchiveNameDecoder.UTF8_OR_CP437 })
         assertEquals("café.xhtml", opened.entries()[0].name)
     }
 

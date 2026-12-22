@@ -1,6 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
@@ -171,7 +171,7 @@ class ZipStreamedMethodsTest {
             val zip = zip(method, codec.compress(data), data.size.toLong(), Crc32.of(data))
             ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
                 val entry = reader.entries().single()
-                assertEquals(Codecs.REGISTRY.idForZipMethod(method), entry.codec, "listing names method $method")
+                assertEquals(Codecs.REGISTRY.methodCodec("zip", "$method"), entry.codec, "listing names method $method")
                 val error = assertFailsWith<ArchiveUnsupportedException> { reader.read(entry) }
                 assertTrue("method $method (${entry.codec})" in error.message!!, error.message)
                 assertTrue("Codecs.REGISTRY" in error.message!!, error.message)

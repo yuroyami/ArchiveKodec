@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.*
 import io.github.yuroyami.archivekodec.archive.zip.ZipFormat
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -242,7 +243,7 @@ class ZipPrefixTest {
     }
 
     @Test fun shiftedOverlapsAndInconsistentOffsetConventionsRemainInvalid() {
-        val original = ZipWriter.write(listOf(ZipWriter.FileSpec("a", payload, ZipMethod.STORED), ZipWriter.FileSpec("b", payload, ZipMethod.STORED)))
+        val original = ZipWriter.write(listOf(zipFile("a", payload, ZipMethod.STORED), zipFile("b", payload, ZipMethod.STORED)))
         val directory = central(original)
         putLe(original, directory + 20, 40, 4)
         assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(prefix + original)).entries() }

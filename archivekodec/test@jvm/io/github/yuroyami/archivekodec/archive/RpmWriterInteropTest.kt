@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.rpm.RpmWriter
@@ -56,11 +57,11 @@ class RpmWriterInteropTest {
     )
 
     private val variants = mapOf(
-        "gzip" to RpmWriter.Options.DEFAULT,
-        "bzip2" to RpmWriter.Options { compression = CodecId.BZIP2 },
-        "xz" to RpmWriter.Options { compression = CodecId.XZ },
-        "zstd" to RpmWriter.Options { compression = CodecId.ZSTD; level = 3 },
-        "store" to RpmWriter.Options { compression = CodecId.STORE },
+        "gzip" to RpmWriteOptions.DEFAULT,
+        "bzip2" to RpmWriteOptions { compression = CodecId.BZIP2 },
+        "xz" to RpmWriteOptions { compression = CodecId.XZ },
+        "zstd" to RpmWriteOptions { compression = CodecId.ZSTD; level = 3 },
+        "store" to RpmWriteOptions { compression = CodecId.STORE },
     )
 
     private fun run(dir: File, vararg command: String): String {
@@ -79,7 +80,7 @@ class RpmWriterInteropTest {
             val dir = Files.createTempDirectory("rpm-writer").toFile()
             try {
                 val rpm = File(dir, "akw.rpm")
-                rpm.writeBytes(RpmWriter.writeEntries(pkg, entries(), options))
+                rpm.writeBytes(RpmWriter.write(pkg, entries(), options))
                 val digests = run(dir, "rpm", "-Kv", "--nosignature", rpm.path)
                 for (line in listOf("Header SHA256 digest: OK", "Header SHA1 digest: OK", "Payload SHA256 digest: OK", "MD5 digest: OK")) {
                     assertTrue(line in digests, "$label: $digests")

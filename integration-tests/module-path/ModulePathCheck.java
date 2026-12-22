@@ -37,7 +37,8 @@ public class ModulePathCheck {
         // FIPS 197 appendix C.1, through the built-in provider.
         byte[] key = new byte[16];
         for (int i = 0; i < key.length; i++) key[i] = (byte) i;
-        byte[] cipher = BuiltInCryptoProvider.INSTANCE.aesEcbEncrypt(key, hex("00112233445566778899aabbccddeeff"));
+        byte[] cipher = hex("00112233445566778899aabbccddeeff");
+        BuiltInCryptoProvider.INSTANCE.aes(key).encryptBlocks(cipher, 0, cipher.length);
         check(Arrays.equals(cipher, hex("69c4e0d86a7b0430d8cdb78070b4c55a")), "the built-in AES gave the wrong block");
         System.out.println("Module path: " + args.length + " named modules and " + crypto.getName() + " load together");
     }

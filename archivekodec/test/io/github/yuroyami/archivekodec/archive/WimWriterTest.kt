@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.wim.WimReader
@@ -52,18 +54,18 @@ class WimWriterTest {
     }
 
     private val variants = mapOf(
-        "store" to WimWriter.Options { compression = CodecId.STORE },
-        "lzx" to WimWriter.Options.DEFAULT,
-        "lzx-21" to WimWriter.Options { chunkSize = 1 shl 21; level = 20 },
-        "xpress" to WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN },
-        "xpress-12" to WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 12; level = 70 },
+        "store" to WimWriteOptions { compression = CodecId.STORE },
+        "lzx" to WimWriteOptions.DEFAULT,
+        "lzx-21" to WimWriteOptions { chunkSize = 1 shl 21; level = 20 },
+        "xpress" to WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN },
+        "xpress-12" to WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 12; level = 70 },
     )
 
     @Feature("wim", "write")
     @Test
     fun eachCompressionReadsBack() {
         for ((label, options) in variants) {
-            val wim = WimWriter.writeEntries(entries(), options)
+            val wim = WimWriter.write(entries(), options)
             val read = read(wim)
             assertFiles(read, label)
             assertEquals(listOf("readme.txt", "bin/", "bin/tool.dat", "docs/", "docs/ünïcode.txt", "docs/copy of readme.txt", "empty", "noise.bin"),
@@ -90,8 +92,8 @@ class WimWriterTest {
     @Test
     fun duplicatesAreStoredOnce() {
         for ((label, options) in variants) {
-            val given = WimWriter.writeEntries(entries(), options)
-            val streamed = WimWriter.writeEntries(entries(streamed = true), options)
+            val given = WimWriter.write(entries(), options)
+            val streamed = WimWriter.write(entries(streamed = true), options)
             assertContentEquals(given, streamed, label)
             val read = read(given).associate { it.first.name to it.first }
             assertEquals(read.getValue("readme.txt").dataOffset, read.getValue("docs/copy of readme.txt").dataOffset, label)
@@ -99,10 +101,10 @@ class WimWriterTest {
         // A streamed duplicate written last is cut off the end.
         val last = listOf(EntrySpec.file("a", noise(50_000)), EntrySpec("b") { data(ByteSource.of(noise(50_000)), 50_000) })
         val sink = ByteArrayRandomAccessSink()
-        val size = WimWriter.writeEntries(last, sink)
+        val size = WimWriter.write(last, sink)
         val bytes = sink.toByteArray()
         assertEquals(size, bytes.size.toLong())
-        assertContentEquals(WimWriter.writeEntries(last.map { EntrySpec.file(it.name, noise(50_000)) }), bytes)
+        assertContentEquals(WimWriter.write(last.map { EntrySpec.file(it.name, noise(50_000)) }), bytes)
         assertEquals(2, read(bytes).size)
     }
 
@@ -142,7 +144,7 @@ class WimWriterTest {
             EntrySpec.hardLink("dir/link", "a.txt"),
             EntrySpec.file("dir/plain", "main".encodeToByteArray()),
         )
-        val read = read(WimWriter.writeEntries(entries))
+        val read = read(WimWriter.write(entries))
         val byName = read.associate { it.first.name to it }
         assertEquals(listOf("a.txt", "a.txt:Zone.Identifier", "a.txt:empty", "dir/", "dir:meta", "dir/link", "dir/link:Zone.Identifier", "dir/link:empty", "dir/plain"),
             read.map { it.first.name })
@@ -161,22 +163,22 @@ class WimWriterTest {
     @Test
     fun outputIsDeterministic() {
         val results = variants.mapValues { (_, options) ->
-            val wim = WimWriter.writeEntries(entries(), options)
-            assertContentEquals(wim, WimWriter.writeEntries(entries(), options))
+            val wim = WimWriter.write(entries(), options)
+            assertContentEquals(wim, WimWriter.write(entries(), options))
             "${wim.size}:${Crc32.of(wim).toString(16)}"
         }
         println("WIM golden: $results")
         assertEquals(GOLDEN, results)
         val guid = ByteArray(16) { (it + 1).toByte() }
-        val wim = WimWriter.writeEntries(entries(), WimWriter.Options { this.guid = guid })
+        val wim = WimWriter.write(entries(), WimWriteOptions { this.guid = guid })
         assertContentEquals(guid, wim.copyOfRange(24, 40))
-        assertNotEquals(wim.copyOfRange(24, 40).toList(), WimWriter.writeEntries(entries()).copyOfRange(24, 40).toList())
+        assertNotEquals(wim.copyOfRange(24, 40).toList(), WimWriter.write(entries()).copyOfRange(24, 40).toList())
     }
 
     @Test
     fun whatAWimCannotHoldIsRefused() {
         fun write(vararg entries: EntrySpec, strict: Boolean = false) =
-            WimWriter.writeEntries(entries.toList(), options = ArchiveWriteOptions { this.strict = strict })
+            WimWriter.write(entries.toList(), options = WimWriteOptions { this.strict = strict })
         assertFailsWith<ArchiveUnsupportedException> { write(EntrySpec.symbolicLink("l", "t")) }
         assertFailsWith<ArchiveFormatException> { write(EntrySpec("f") { type = EntryType.FIFO }) }
         for (name in listOf("/abs", "a//b", "a/../b", "./a", "a\\b", "x\u0000y", "a:b/c", ":s", "f:", "f:a:b")) {
@@ -205,9 +207,6 @@ class WimWriterTest {
             assertEquals(0x80, read(write(entry)).single().first.windowsAttributes)
         }
         write(EntrySpec("f") { data(ByteArray(3)); lastAccessed = ArchiveTime(5); created = ArchiveTime(5); windowsAttributes = 0x27 }, strict = true)
-        assertFailsWith<ArchiveFormatException> {
-            WimWriter.writeEntries(emptyList(), options = ArchiveWriteOptions { strict = true; comment = "c" })
-        }
         // Methods: STORE or the WIM's own.
         assertFailsWith<ArchiveUnsupportedException> { write(EntrySpec.file("f", ByteArray(1)) { method = CodecId.BZIP2 }) }
         assertFailsWith<ArchiveUnsupportedException> { write(EntrySpec.file("f", ByteArray(1)) { method = CodecId.XPRESS_HUFFMAN }) }
@@ -221,11 +220,11 @@ class WimWriterTest {
         assertFailsWith<ArchiveFormatException> { write(EntrySpec("f") { data(ByteSource.of(ByteArray(10)), 11) }) }
         assertFailsWith<ArchiveFormatException> { write(EntrySpec("f") { data(ByteSource.of(ByteArray(10)), 9) }) }
         // Options out of range.
-        assertFailsWith<IllegalArgumentException> { WimWriter.Options { compression = CodecId.LZMA } }
-        assertFailsWith<IllegalArgumentException> { WimWriter.Options { chunkSize = 1 shl 14 } }
-        assertFailsWith<IllegalArgumentException> { WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 17 } }
-        assertFailsWith<IllegalArgumentException> { WimWriter.Options { level = 0 } }
-        assertFailsWith<IllegalArgumentException> { WimWriter.Options { guid = ByteArray(15) } }
+        assertFailsWith<IllegalArgumentException> { WimWriteOptions { compression = CodecId.LZMA } }
+        assertFailsWith<IllegalArgumentException> { WimWriteOptions { chunkSize = 1 shl 14 } }
+        assertFailsWith<IllegalArgumentException> { WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 17 } }
+        assertFailsWith<IllegalArgumentException> { WimWriteOptions { level = 0 } }
+        assertFailsWith<IllegalArgumentException> { WimWriteOptions { guid = ByteArray(15) } }
         // No entries: an image with only its root.
         assertEquals(0, read(write()).size)
     }

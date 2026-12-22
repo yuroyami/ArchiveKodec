@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import com.sun.management.ThreadMXBean
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -24,7 +26,7 @@ class ZipFilenameInteropTest {
         val names = listOf("ascii.txt", "é.txt", "目录/文件.txt", "😀.txt")
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             val data = ByteArray(256) { it.toByte() }
-            val bytes = ZipWriter.write(names.map { ZipWriter.FileSpec(it, data, method) })
+            val bytes = ZipWriter.write(names.map { zipFile(it, data, method) })
             ZipInputStream(bytes.inputStream(), legacy).use { input ->
                 for (name in names) {
                     assertEquals(name, input.nextEntry.name)
@@ -56,7 +58,7 @@ class ZipFilenameInteropTest {
         val names = listOf("x" to 1, "é" to 2, "中" to 3, "😀" to 4).map { (c, width) -> c.repeat(max / width) + "x".repeat(max % width) }
         val data = byteArrayOf(65)
         for (name in names) {
-            val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec(name, data, ZipMethod.STORED)))
+            val bytes = ZipWriter.write(listOf(zipFile(name, data, ZipMethod.STORED)))
             ZipInputStream(bytes.inputStream(), legacy).use { input ->
                 assertEquals(name, input.nextEntry.name)
                 assertContentEquals(data, input.readAllBytes())
@@ -78,8 +80,8 @@ class ZipFilenameInteropTest {
     @Test
     fun preflightRejectsBeforeEncodingHugeNamesOrCompressingEarlierData() {
         val files = listOf(
-            ZipWriter.FileSpec("first", ByteArray(4 * 1024 * 1024) { 65 }, ZipMethod.DEFLATED),
-            ZipWriter.FileSpec("x".repeat(1024 * 1024), byteArrayOf(), ZipMethod.STORED),
+            zipFile("first", ByteArray(4 * 1024 * 1024) { 65 }, ZipMethod.DEFLATED),
+            zipFile("x".repeat(1024 * 1024), byteArrayOf(), ZipMethod.STORED),
         )
         repeat(3) { assertFailsWith<ArchiveFormatException> { ZipWriter.write(files) } }
         val bean = ManagementFactory.getThreadMXBean() as ThreadMXBean
@@ -100,8 +102,8 @@ class ZipFilenameInteropTest {
         val thread = Thread.currentThread().threadId()
         for (name in listOf("a\\b", "/absolute", "./C:/drive", "RAM:device", "a/../b", "a\u0000b", "a\u007fb", "a\uD800b")) {
             val files = listOf(
-                ZipWriter.FileSpec("first", data, ZipMethod.DEFLATED),
-                ZipWriter.FileSpec(name, byteArrayOf(), ZipMethod.STORED),
+                zipFile("first", data, ZipMethod.DEFLATED),
+                zipFile(name, byteArrayOf(), ZipMethod.STORED),
             )
             repeat(3) { assertFailsWith<ArchiveFormatException> { ZipWriter.write(files) } }
             val before = bean.getThreadAllocatedBytes(thread)

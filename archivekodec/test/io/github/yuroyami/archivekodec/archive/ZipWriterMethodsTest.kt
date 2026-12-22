@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -37,11 +38,14 @@ class ZipWriterMethodsTest {
     @Test
     @Feature("zip", "write-methods")
     fun everyMethodRoundTripsInBothWriters() {
-        val files = methods.flatMap { listOf(ZipWriter.FileSpec("${it.name}.bin", data, it), ZipWriter.FileSpec("${it.name}.empty", ByteArray(0), it)) }
+        val files = methods.flatMap { listOf(zipFile("${it.name}.bin", data, it), zipFile("${it.name}.empty", ByteArray(0), it)) }
         val buffered = ZipWriter.write(files, Codecs.REGISTRY)
         val out = ByteArrayBuilder(1 shl 16)
-        ZipStreamWriter(ByteSink { b, o, l -> out.append(b, o, l) }, ArchiveWriteOptions { codecs = Codecs.REGISTRY }).apply {
-            for (file in files) putFile(file.name, ByteSource.of(file.data), file.method)
+        ZipStreamWriter(ByteSink { b, o, l -> out.append(b, o, l) }, ZipWriteOptions { codecs = Codecs.REGISTRY }).apply {
+            for (method in methods) {
+                putFile("${method.name}.bin", ByteSource.of(data), method)
+                putFile("${method.name}.empty", ByteSource.of(ByteArray(0)), method)
+            }
             finish()
         }
         for (zip in listOf(buffered, out.takeByteArray())) {
@@ -64,7 +68,7 @@ class ZipWriterMethodsTest {
     @Test
     @Feature("zip", "write-methods")
     fun lzmaHasZipsHeaderAndTheEndMarkerFlag() {
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.LZMA)), Codecs.REGISTRY)
+        val zip = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.LZMA)), Codecs.REGISTRY)
         assertEquals(63, u16(zip, 4), "version needed 6.3")
         assertEquals(0x0802, u16(zip, 6), "UTF-8 name and bit 1, end marker written")
         assertEquals(14, u16(zip, 8))
@@ -76,37 +80,37 @@ class ZipWriterMethodsTest {
     @Test
     @Feature("zip", "write-methods")
     fun optionsReachTheEncoder() {
-        val default = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.XZ)), Codecs.REGISTRY)
-        val fast = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.XZ) { options = LevelOptions(0) }), Codecs.REGISTRY)
+        val default = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.XZ)), Codecs.REGISTRY)
+        val fast = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.XZ) { options = LevelOptions(0) }), Codecs.REGISTRY)
         assertTrue(!default.contentEquals(fast))
         assertContentEquals(data, readAll(fast).getValue("a"))
         val entry = EntrySpec.file("b", data) { method = CodecId.LZMA; options = LzmaOptions { level = 9 } }
-        assertContentEquals(data, readAll(ZipWriter.writeEntries(listOf(entry), ArchiveWriteOptions { codecs = Codecs.REGISTRY })).getValue("b"))
+        assertContentEquals(data, readAll(ZipWriter.write(listOf(entry), ZipWriteOptions { codecs = Codecs.REGISTRY })).getValue("b"))
         assertFailsWith<IllegalArgumentException> {
-            ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.DEFLATE64) { options = LevelOptions(9) }), Codecs.REGISTRY)
+            ZipWriter.write(listOf(zipFile("a", data, ZipMethod.DEFLATE64) { options = LevelOptions(9) }), Codecs.REGISTRY)
         }
-        assertFailsWith<IllegalArgumentException> { ZipWriter.FileSpec("a", data, ZipMethod.STORED) { options = LevelOptions(9) } }
+        assertFailsWith<IllegalArgumentException> { zipFile("a", data, ZipMethod.STORED) { options = LevelOptions(9) } }
     }
 
     @Test
     @Feature("zip", "write-methods")
     fun aMissingModuleIsNamed() {
         // ZipWriter.METHODS has Deflate64 only; LZMA needs archivekodec-lzma.
-        assertContentEquals(data, readAll(ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.DEFLATE64)))).getValue("a"))
-        val error = assertFailsWith<ArchiveUnsupportedException> { ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.LZMA))) }
+        assertContentEquals(data, readAll(ZipWriter.write(listOf(zipFile("a", data, ZipMethod.DEFLATE64)))).getValue("a"))
+        val error = assertFailsWith<ArchiveUnsupportedException> { ZipWriter.write(listOf(zipFile("a", data, ZipMethod.LZMA))) }
         assertTrue("archivekodec-lzma" in error.message!! && "LzmaCodecs" in error.message!!, error.message)
         assertFailsWith<ArchiveUnsupportedException> {
             ZipStreamWriter(ByteSink { _, _, _ -> }).putFile("a", ByteSource.of(data), ZipMethod.PPMD)
         }
         // A registry with the module registered writes it.
-        val lzma = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.LZMA)), LzmaCodecs.register(ZipWriter.METHODS))
+        val lzma = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.LZMA)), LzmaCodecs.register(ZipWriter.METHODS))
         assertContentEquals(data, readAll(lzma).getValue("a"))
     }
 
     @Test
     @Feature("zip", "zstd-method-20")
     fun theDeprecatedZstdNumberReads() {
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a", data, ZipMethod.ZSTD)), Codecs.REGISTRY)
+        val zip = ZipWriter.write(listOf(zipFile("a", data, ZipMethod.ZSTD)), Codecs.REGISTRY)
         val cen = (zip.size - 22 downTo 0).first { zip[it] == 0x50.toByte() && u16(zip, it + 2) == 0x0201 }
         zip[8] = 20; zip[cen + 10] = 20
         assertContentEquals(data, readAll(zip).getValue("a"))
@@ -118,7 +122,7 @@ class ZipWriterMethodsTest {
     @Feature("zip", "write-methods")
     fun outputIsPinned() {
         // D4: the same entries give the same bytes on every platform.
-        val files = methods.map { ZipWriter.FileSpec("${it.name}.bin", data, it) { lastModifiedEpochSeconds = 1_700_000_000 } }
+        val files = methods.map { zipFile("${it.name}.bin", data, it) { modificationTime = 1_700_000_000 } }
         assertEquals(GOLDEN, sha256(ZipWriter.write(files, Codecs.REGISTRY)))
     }
 
@@ -131,7 +135,7 @@ class ZipWriterMethodsTest {
             EntrySpec.symbolicLink("dir/link", "a.txt"),
             EntrySpec("dir/b.txt") { data(ByteSource.of(data), data.size.toLong()); method = CodecId.STORE },
         )
-        val zip = ZipWriter.writeEntries(entries)
+        val zip = ZipWriter.write(entries)
         ZipReader(ByteArrayRandomAccessSource(zip)).use { reader ->
             val listed = reader.entries()
             assertEquals(listOf("dir/", "dir/a.txt", "dir/link", "dir/b.txt"), listed.map { it.name })
@@ -142,10 +146,10 @@ class ZipWriterMethodsTest {
             assertEquals("note", listed[1].comment)
             assertContentEquals(data, reader.read(listed[3]))
         }
-        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveFormatException> { ZipWriter.writeEntries(listOf(EntrySpec.hardLink("h", "a"))) }
+        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveFormatException> { ZipWriter.write(listOf(EntrySpec.hardLink("h", "a"))) }
         val owned = EntrySpec.file("a", data) { uid = 1000; ownerName = "me" }
-        ZipWriter.writeEntries(listOf(owned))
-        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveFormatException> { ZipWriter.writeEntries(listOf(owned), ArchiveWriteOptions { strict = true }) }
+        ZipWriter.write(listOf(owned))
+        assertFailsWith<io.github.yuroyami.archivekodec.base.ArchiveFormatException> { ZipWriter.write(listOf(owned), ZipWriteOptions { strict = true }) }
     }
 
     private companion object {

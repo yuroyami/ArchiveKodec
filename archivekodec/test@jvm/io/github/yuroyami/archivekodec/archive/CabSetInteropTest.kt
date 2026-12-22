@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
@@ -53,7 +54,7 @@ class CabSetInteropTest {
             for ((name, data) in files) assertContentEquals(data, File(dir, "out/$name").readBytes(), "$label: cabextract $name")
             for ((name, _) in set) {
                 val options = ArchiveOpenOptions { volumes = FolderVolumes(dir) }
-                (ArchiveKodec.open(FileSource(File(dir, name)), null, options) as CabReader).use { cab ->
+                (ArchiveKodec.open(FileSource(File(dir, name)), options) as CabReader).use { cab ->
                     val entries = cab.entries()
                     assertEquals(files.map { it.first }, entries.map { it.name }, "$label from $name")
                     for (entry in entries) {

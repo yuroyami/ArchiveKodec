@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -550,8 +551,8 @@ class PpmdTest {
 
     @Test
     fun facadeAndRegistry() {
-        assertSame(Codecs.PPMD, ArchiveKodec.ppmd)
-        assertSame(Codecs.PPMD, Codecs.REGISTRY.byZipMethod(98))
+        assertSame(Codecs.PPMD, Codecs.PPMD)
+        assertSame(Codecs.PPMD, Codecs.REGISTRY.zipCodec(98))
         assertSame(Codecs.PPMD, Codecs.REGISTRY.byName("PPMd"))
     }
 

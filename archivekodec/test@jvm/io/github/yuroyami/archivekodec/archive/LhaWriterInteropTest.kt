@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
@@ -54,13 +55,13 @@ class LhaWriterInteropTest {
     )
 
     private val variants = mapOf(
-        "lh5" to LhaWriter.Options.DEFAULT,
-        "lh6" to LhaWriter.Options { method = LhaWriter.LH6 },
-        "lh7" to LhaWriter.Options { method = LhaWriter.LH7 },
-        "lh0" to LhaWriter.Options { method = CodecId.STORE },
-        "lh5 level 1" to LhaWriter.Options { headerLevel = 1 },
-        "lh7 level 1" to LhaWriter.Options { method = LhaWriter.LH7; headerLevel = 1 },
-        "lh6 level 0" to LhaWriter.Options { method = LhaWriter.LH6; headerLevel = 0 },
+        "lh5" to LhaWriteOptions.DEFAULT,
+        "lh6" to LhaWriteOptions { method = LhaWriter.LH6 },
+        "lh7" to LhaWriteOptions { method = LhaWriter.LH7 },
+        "lh0" to LhaWriteOptions { method = CodecId.STORE },
+        "lh5 level 1" to LhaWriteOptions { headerLevel = 1 },
+        "lh7 level 1" to LhaWriteOptions { method = LhaWriter.LH7; headerLevel = 1 },
+        "lh6 level 0" to LhaWriteOptions { method = LhaWriter.LH6; headerLevel = 0 },
     )
 
     private fun run(dir: File, vararg command: String): String {
@@ -94,7 +95,7 @@ class LhaWriterInteropTest {
             val dir = Files.createTempDirectory("lha-writer").toFile()
             try {
                 val archive = File(dir, "out.lzh")
-                archive.writeBytes(LhaWriter.writeEntries(entries(), options))
+                archive.writeBytes(LhaWriter.write(entries(), options))
                 // lha t prints each name with its bytes past ASCII as '?'.
                 val test = run(dir, "lha", "t", archive.path)
                 assertEquals(files.size + 1, Regex("- Tested").findAll(test).count(), "$label: $test")
@@ -115,7 +116,7 @@ class LhaWriterInteropTest {
             val dir = Files.createTempDirectory("lha-writer").toFile()
             try {
                 val archive = File(dir, "out.lzh")
-                archive.writeBytes(LhaWriter.writeEntries(entries(), options))
+                archive.writeBytes(LhaWriter.write(entries(), options))
                 val listing = run(dir, "bsdtar", "-tvf", archive.path)
                 assertTrue("lrwxrwxrwx" in listing && "link -> sub/deeper/c.txt" in listing, "$label: $listing")
                 assertTrue("ünïcödé.txt" in listing, "$label: $listing")

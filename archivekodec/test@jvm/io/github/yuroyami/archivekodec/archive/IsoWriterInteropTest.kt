@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
@@ -47,13 +48,15 @@ class IsoWriterInteropTest {
         EntrySpec.file("z/zipped.txt", text) { method = CodecId.ZLIB },
         EntrySpec.file("z/zeros.bin", ByteArray(100_000)) { method = CodecId.ZLIB },
         EntrySpec.file("isolinux/isolinux.bin", boot),
+        EntrySpec.file("isolinux/efi.img", ByteArray(5000) { 3 }),
         EntrySpec.file("a/b/c/d/e/f/g/h/i/deep.txt", "deep".encodeToByteArray()),
     )
 
-    private val options = IsoWriter.Options {
+    private val options = IsoWriteOptions {
         volumeId = "ARCHIVEKODEC"
         time = this@IsoWriterInteropTest.time
-        boot = IsoWriter.Boot("isolinux/isolinux.bin", "isolinux/boot.cat", bootInfoTable = true)
+        boots = listOf(IsoWriter.Boot("isolinux/isolinux.bin", bootInfoTable = true), IsoWriter.Boot("isolinux/efi.img", IsoWriter.PLATFORM_EFI))
+        bootCatalogPath = "isolinux/boot.cat"
     }
 
     private fun run(dir: File, vararg command: String): String {
@@ -104,7 +107,7 @@ class IsoWriterInteropTest {
     @Feature("iso9660", "write-el-torito")
     @Feature("iso9660", "write-zisofs")
     fun xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads() {
-        val image = IsoWriter.writeEntries(entries(), options)
+        val image = IsoWriter.write(entries(), options)
         val expected = ours(image)
         val scratch = Files.createTempDirectory("archivekodec-iso-writer").toFile()
         try {
@@ -118,6 +121,8 @@ class IsoWriterInteropTest {
                 val report = run(scratch, "xorriso", "-indev", "x.iso", "-report_el_torito", "plain")
                 assertTrue("El Torito cat path : /isolinux/boot.cat" in report, report)
                 assertTrue("El Torito img path :   1  /isolinux/isolinux.bin" in report, report)
+                assertTrue("El Torito img path :   2  /isolinux/efi.img" in report, report)
+                assertTrue(report.lines().any { it.startsWith("El Torito boot img :   2  UEFI") }, report)
                 // xorriso recognizes the table only when it checks out.
                 assertTrue("El Torito img opts :   1  boot-info-table" in report, report)
                 val listing = run(scratch, "xorriso", "-indev", "x.iso", "-find", "/", "-exec", "lsdl")
@@ -235,7 +240,7 @@ class IsoWriterInteropTest {
             EntrySpec.hardLink("big/again.bin", "big/big.bin"),
             EntrySpec.file("z.txt", "after".encodeToByteArray()),
         )
-        val total = IsoWriter.writeEntries(entries, image, IsoWriter.Options { time = ArchiveTime(1_700_000_000) })
+        val total = IsoWriter.write(entries, image, IsoWriteOptions { time = ArchiveTime(1_700_000_000) })
         assertEquals(image.size, total)
         val limits = ArchiveLimits { maxUncompressedBytes = Long.MAX_VALUE; maxCompressionRatio = Int.MAX_VALUE }
         IsoReader(image, limits).use { reader ->

@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
@@ -53,7 +55,7 @@ class ArchiveErrorContractTest {
 
     @Test
     fun corruptDeflatePreservesItsCauseAndRebasesTheOffsetToTheArchive() {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("bad", byteArrayOf(65), ZipMethod.DEFLATED)))
+        val bytes = ZipWriter.write(listOf(zipFile("bad", byteArrayOf(65), ZipMethod.DEFLATED)))
         val payload = 33
         bytes[payload] = 7 // final block with reserved BTYPE=3
         val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
@@ -66,7 +68,7 @@ class ArchiveErrorContractTest {
 
     @Test
     fun unsupportedZipMethodsAndBudgetFailuresRetainEntryContext() {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("a", byteArrayOf(65), ZipMethod.STORED)))
+        val bytes = ZipWriter.write(listOf(zipFile("a", byteArrayOf(65), ZipMethod.STORED)))
         bytes[8] = 11 // A reserved method, consistently unsupported in both headers.
         bytes[readU32Le(bytes, bytes.size - 6).toInt() + 10] = 11
         val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
@@ -74,7 +76,7 @@ class ArchiveErrorContractTest {
         assertEquals("a", error.entryName)
         assertEquals(8L, error.offset)
         assertTrue(error.message!!.contains("method 11"))
-        val valid = ZipReader(ByteArrayRandomAccessSource(ZipWriter.write(listOf(ZipWriter.FileSpec("b", byteArrayOf(65), ZipMethod.STORED)))))
+        val valid = ZipReader(ByteArrayRandomAccessSource(ZipWriter.write(listOf(zipFile("b", byteArrayOf(65), ZipMethod.STORED)))))
         val bomb = assertFailsWith<DecompressionBombException> {
             valid.read(valid.entries().single(), ArchiveLimits { maxUncompressedBytes = 0 })
         }

@@ -54,7 +54,7 @@ public class Smoke {
 # What only the umbrella adds: format detection and the archive readers.
 UMBRELLA_SMOKE = """\
         byte[] zip = io.github.yuroyami.archivekodec.archive.zip.ZipWriter.write(
-            java.util.Collections.singletonList(new io.github.yuroyami.archivekodec.archive.zip.ZipWriter.FileSpec("a.txt", data)));
+            java.util.Collections.singletonList(io.github.yuroyami.archivekodec.archive.EntrySpec.file("a.txt", data)));
         io.github.yuroyami.archivekodec.archive.ArchiveReader reader = io.github.yuroyami.archivekodec.ArchiveKodec.open(zip);
         if (!Arrays.equals(data, reader.read(reader.entries().get(0)))) throw new AssertionError("zip");
         reader.close();
@@ -191,7 +191,7 @@ import { gzip, gunzip, open, zip, ZipMember } from "archivekodec";
 import { compress, decompress } from "archivekodec/zstd";
 import * as tar from "archivekodec/tar";
 
-const data = new Int8Array(5000).fill(5);
+const data = new Uint8Array(5000).fill(5);
 if (gunzip(gzip(data)).length !== 5000) throw new Error("gzip");
 if (decompress(compress(data)).length !== 5000) throw new Error("zstd");
 const archive = open(zip([new ZipMember("a.bin", data)]));
@@ -229,7 +229,7 @@ def npm(args):
             print(run(node, "smoke.mjs", cwd=project).strip(), flush=True)
             (project / "bundled.mjs").write_text(
                 'import { compress, decompress } from "archivekodec/zlib";\n'
-                'if (decompress(compress(new Int8Array(100), 9)).length !== 100) throw new Error("zlib");\n'
+                'if (decompress(compress(new Uint8Array(100), 9)).length !== 100) throw new Error("zlib");\n'
                 'console.log("install check: bundle ok");\n')
             run(project / "node_modules/.bin/esbuild", "bundled.mjs", "--bundle", "--format=esm", "--platform=node",
                 "--outfile=out.mjs", "--log-level=warning", cwd=project)

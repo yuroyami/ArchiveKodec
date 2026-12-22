@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions
+import io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.DmgReader
 import io.github.yuroyami.archivekodec.archive.dmg.DmgWriter
@@ -39,11 +41,11 @@ class DmgWriterTest {
     } + EntrySpec("link") { type = EntryType.SYMBOLIC_LINK; linkTarget = "readme.txt" }
 
     private val variants = mapOf(
-        "zlib" to DmgWriter.Options.DEFAULT,
-        "bzip2" to DmgWriter.Options { compression = CodecId.BZIP2 },
-        "lzfse" to DmgWriter.Options { compression = Lzfse.ID },
-        "raw" to DmgWriter.Options { compression = CodecId.STORE },
-        "bare" to DmgWriter.Options { layout = DmgWriter.Layout.NONE; chunkSize = 64 * 1024; level = 1 },
+        "zlib" to DmgWriteOptions.DEFAULT,
+        "bzip2" to DmgWriteOptions { compression = CodecId.BZIP2 },
+        "lzfse" to DmgWriteOptions { compression = Lzfse.ID },
+        "raw" to DmgWriteOptions { compression = CodecId.STORE },
+        "bare" to DmgWriteOptions { layout = DmgWriter.Layout.NONE; chunkSize = 64 * 1024; level = 1 },
     )
 
     private fun read(image: ByteArray): Map<String, Pair<ArchiveEntry, ByteArray>> =
@@ -55,7 +57,7 @@ class DmgWriterTest {
     @Test
     fun eachCompressionAndLayoutReadsBack() {
         for ((label, options) in variants) {
-            val image = DmgWriter.writeVolume(entries(), dmgOptions = options)
+            val image = DmgWriter.writeVolume(entries(), options = options)
             val read = read(image)
             for ((i, pair) in files.withIndex()) {
                 val (entry, bytes) = read[pair.first] ?: error("$label: no ${pair.first} in ${read.keys}")
@@ -71,11 +73,11 @@ class DmgWriterTest {
     @Feature("dmg", "write")
     @Test
     fun theDiskHasAGuidPartitionTable() {
-        val image = DmgWriter.writeVolume(entries(), HfsWriter.Options { caseSensitive = true })
+        val image = DmgWriter.writeVolume(entries(), HfsWriteOptions { caseSensitive = true })
         // Read the partitions as raw images: the plain reader of the partition list.
         val names = DmgReader(ByteArrayRandomAccessSource(DmgWriter.writeImage(ByteArray(1000) { 1 }))).use { r -> r.entries().map { it.name } }
         assertEquals(listOf("0.disk image.img"), names)
-        val volume = HfsWriter.writeEntries(entries(), HfsWriter.Options { caseSensitive = true })
+        val volume = HfsWriter.write(entries(), HfsWriteOptions { caseSensitive = true })
         // The volume partition decodes to the volume HfsWriter writes alone.
         val wrapped = DmgWriter.writeImage(volume, partitionName = "disk image (Apple_HFSX : 0)")
         HfsReader(ByteArrayRandomAccessSource(volume)).use { plain ->
@@ -112,9 +114,9 @@ class DmgWriterTest {
     @Test
     fun outputIsDeterministic() {
         val got = variants.mapValues { (_, options) ->
-            val image = DmgWriter.writeVolume(entries(), dmgOptions = options)
+            val image = DmgWriter.writeVolume(entries(), options = options)
             val out = ByteArrayBuilder(image.size)
-            val size = DmgWriter.writeVolume(entries(), ByteSink { b, o, n -> out.append(b, o, n) }, dmgOptions = options)
+            val size = DmgWriter.writeVolume(entries(), ByteSink { b, o, n -> out.append(b, o, n) }, options = options)
             assertEquals(image.size.toLong(), size)
             assertContentEquals(image, out.takeByteArray(), "sink")
             "${image.size}:${Crc32.of(image).toString(16)}"
@@ -124,13 +126,13 @@ class DmgWriterTest {
 
     @Test
     fun optionsAreChecked() {
-        assertFailsWith<IllegalArgumentException> { DmgWriter.Options { compression = CodecId.ZSTD } }
-        assertFailsWith<IllegalArgumentException> { DmgWriter.Options { compression = CodecId.XZ } }
-        assertFailsWith<IllegalArgumentException> { DmgWriter.Options { chunkSize = 1000 } }
-        assertFailsWith<IllegalArgumentException> { DmgWriter.Options { chunkSize = 32 shl 20 } }
-        assertFailsWith<IllegalArgumentException> { DmgWriter.Options { compression = Lzfse.ID; level = 3 } }
+        assertFailsWith<IllegalArgumentException> { DmgWriteOptions { compression = CodecId.ZSTD } }
+        assertFailsWith<IllegalArgumentException> { DmgWriteOptions { compression = CodecId.XZ } }
+        assertFailsWith<IllegalArgumentException> { DmgWriteOptions { chunkSize = 1000 } }
+        assertFailsWith<IllegalArgumentException> { DmgWriteOptions { chunkSize = 32 shl 20 } }
+        assertFailsWith<IllegalArgumentException> { DmgWriteOptions { compression = Lzfse.ID; level = 3 } }
         assertFailsWith<ArchiveFormatException> { DmgWriter.writeVolume(listOf(EntrySpec("../x") {})) }
-        assertEquals(DmgWriter.Options { chunkSize = 4096 }.chunkSize, DmgWriter.Options.DEFAULT.copy { chunkSize = 4096 }.chunkSize)
+        assertEquals(DmgWriteOptions { chunkSize = 4096 }.chunkSize, DmgWriteOptions.DEFAULT.copy { chunkSize = 4096 }.chunkSize)
     }
 
     private companion object {

@@ -14,7 +14,7 @@ internal fun zipExtentPiece(
     compressed: ByteArray? = null,
     localExtra: ByteArray = byteArrayOf(),
 ): ZipExtentPiece {
-    val original = ZipWriter.write(listOf(ZipWriter.FileSpec(name, data, method)))
+    val original = ZipWriter.write(listOf(zipFile(name, data, method)))
     val central = readU32Le(original, original.size - 6).toInt()
     val headerLength = 30 + name.encodeToByteArray().size
     val header = original.copyOf(headerLength)

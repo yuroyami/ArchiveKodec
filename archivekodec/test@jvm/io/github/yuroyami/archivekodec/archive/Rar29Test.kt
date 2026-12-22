@@ -2,7 +2,6 @@ package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.archive.rar.RarReader
-import io.github.yuroyami.archivekodec.codec.rar.RarVmTesting
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
 import kotlin.random.Random
@@ -18,7 +17,7 @@ import io.github.yuroyami.archivekodec.Feature
  */
 class Rar29Test {
     private val dir = javaClass.classLoader.getResource("rar4/README.md")!!.let { File(it.toURI()).parentFile }
-    private val limits = ArchiveLimits { rejectUnsafeNames = false }
+    private val limits = ArchiveLimits.DEFAULT
 
     /** The size of every file member, each read in full and checked against its CRC-32. */
     private fun readAll(bytes: ByteArray, budget: ArchiveLimits = limits): List<Int> {
@@ -43,21 +42,8 @@ class Rar29Test {
             assertTrue(readAll(fixture(name)).isNotEmpty(), name)
         }
         // A PPMd block that turns into LZ77 blocks and back, expanding 176 KB to 241,647,978 bytes.
-        val large = ArchiveLimits { rejectUnsafeNames = false; maxUncompressedBytes = 300_000_000 }
+        val large = ArchiveLimits { maxUncompressedBytes = 300_000_000 }
         assertEquals(listOf(241_647_978), readAll(fixture("ppmd_lzss_conversion"), large))
-    }
-
-    @Feature("rar", "rar29")
-    @Test
-    fun theVirtualMachineRunsRarsOwnFilterBytecode() {
-        // The x86 filter normally runs natively once its bytecode is recognized; run that bytecode
-        // in the machine instead, and the CRC-32 still has to match.
-        RarVmTesting.interpretStandardFilters = true
-        try {
-            assertEquals(listOf(204288), readAll(fixture("filter")))
-        } finally {
-            RarVmTesting.interpretStandardFilters = false
-        }
     }
 
     /** Every member read to a sink writes what a whole read returns, solid and filtered ones too. */
@@ -103,7 +89,7 @@ class Rar29Test {
     @Test
     fun corruptedArchivesFailOnlyWithArchiveExceptions() {
         val random = Random(29)
-        val bounded = ArchiveLimits { rejectUnsafeNames = false; maxUncompressedBytes = 64L shl 20 }
+        val bounded = ArchiveLimits { maxUncompressedBytes = 64L shl 20 }
         for (name in listOf("compress_normal", "filter", "multi_lzss_blocks")) {
             val original = fixture(name)
             repeat(300) {

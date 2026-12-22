@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
@@ -50,15 +51,15 @@ class CabWriterTest {
     @Test
     fun eachMethodReadsBack() {
         val methods = listOf(
-            CabWriter.Options { method = CodecId.STORE },
-            CabWriter.Options.DEFAULT,
-            CabWriter.Options { methodOptions = LevelOptions(9) },
-            CabWriter.Options { method = CodecId.LZX },
-            CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15; level = 1 } },
-            CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 17; e8Translation = true } },
+            CabWriteOptions { method = CodecId.STORE },
+            CabWriteOptions.DEFAULT,
+            CabWriteOptions { methodOptions = LevelOptions(9) },
+            CabWriteOptions { method = CodecId.LZX },
+            CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15; level = 1 } },
+            CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 17; e8Translation = true } },
         )
         for (options in methods) {
-            val cab = CabWriter.writeEntries(entries(), options)
+            val cab = CabWriter.write(entries(), options)
             val read = read(cab)
             assertFiles(read, "$options")
             for ((i, pair) in read.withIndex()) {
@@ -69,27 +70,27 @@ class CabWriterTest {
         }
     }
 
-    /** Entries choose their folder's method; a method change or [CabWriter.Options.folderSize] starts a folder. */
+    /** Entries choose their folder's method; a method change or [CabWriteOptions.folderSize] starts a folder. */
     @Feature("cab", "write")
     @Test
     fun filesGoAcrossFolders() {
         val mixed = entries { i -> method = listOf(CodecId.STORE, CodecId.DEFLATE, CodecId.DEFLATE, CodecId.LZX, CodecId.LZX)[i] }
-        val cab = CabWriter.writeEntries(mixed)
+        val cab = CabWriter.write(mixed)
         assertEquals(3, u16(cab, 26), "folders")
         assertEquals(listOf(0, 1, 3), (0 until 3).map { u16(cab, 36 + 8 * it + 6) and 0xF })
         assertFiles(read(cab), "mixed")
         // 50,000 bytes per folder: readme.txt; tool.dat; ünïcode.txt, larger, alone; the empty file and noise.bin.
-        val split = CabWriter.writeEntries(entries(), CabWriter.Options { folderSize = 50_000 })
+        val split = CabWriter.write(entries(), CabWriteOptions { folderSize = 50_000 })
         assertEquals(4, u16(split, 26), "folders")
         assertFiles(read(split), "split")
         // A file larger than folderSize gets a folder of its own; an empty folder takes the next file.
-        assertEquals(4, u16(CabWriter.writeEntries(entries(), CabWriter.Options { folderSize = 1 }), 26))
+        assertEquals(4, u16(CabWriter.write(entries(), CabWriteOptions { folderSize = 1 }), 26))
     }
 
     @Feature("cab", "write")
     @Test
     fun namesTimesAndAttributesAreStored() {
-        val cab = CabWriter.writeEntries(listOf(
+        val cab = CabWriter.write(listOf(
             EntrySpec.file("dir/a.txt", byteArrayOf(1)) { windowsAttributes = 0x01 or 0x02 or 0x04 },
             EntrySpec.file("run.sh", byteArrayOf(2)) { mode = 0x1ED },
             EntrySpec.file("old", byteArrayOf(3)) { lastModified = ArchiveTime(0) },
@@ -111,26 +112,26 @@ class CabWriterTest {
     @Test
     fun outputIsDeterministic() {
         val golden = mapOf(
-            "store" to CabWriter.Options { method = CodecId.STORE },
-            "mszip" to CabWriter.Options.DEFAULT,
-            "lzx" to CabWriter.Options { method = CodecId.LZX },
-            "lzx-15" to CabWriter.Options { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15 } },
-            "folders" to CabWriter.Options { folderSize = 50_000 },
-        ).mapValues { (_, options) -> CabWriter.writeEntries(entries(), options).let { "${it.size}:${Crc32.of(it).toString(16)}" } }
-        val set = CabWriter.writeSet(entries(), CabWriter.Options { method = CodecId.LZX; cabinetSize = 20_000 })
+            "store" to CabWriteOptions { method = CodecId.STORE },
+            "mszip" to CabWriteOptions.DEFAULT,
+            "lzx" to CabWriteOptions { method = CodecId.LZX },
+            "lzx-15" to CabWriteOptions { method = CodecId.LZX; methodOptions = LzxOptions { windowBits = 15 } },
+            "folders" to CabWriteOptions { folderSize = 50_000 },
+        ).mapValues { (_, options) -> CabWriter.write(entries(), options).let { "${it.size}:${Crc32.of(it).toString(16)}" } }
+        val set = CabWriter.writeSet(entries(), CabWriteOptions { method = CodecId.LZX; cabinetSize = 20_000 })
             .joinToString(" ") { (name, bytes) -> "$name=${bytes.size}:${Crc32.of(bytes).toString(16)}" }
         assertEquals(GOLDEN, golden + ("set" to set))
         // The sink form writes the same bytes.
         val sink = ByteArrayRandomAccessSink()
-        assertEquals(golden.getValue("mszip").substringBefore(':').toLong(), CabWriter.writeEntries(entries(), sink))
-        assertContentEquals(CabWriter.writeEntries(entries()), sink.toByteArray())
+        assertEquals(golden.getValue("mszip").substringBefore(':').toLong(), CabWriter.write(entries(), sink))
+        assertContentEquals(CabWriter.write(entries()), sink.toByteArray())
     }
 
     @Feature("cab", "write-spanning")
     @Test
     fun setsSplitAtTheCabinetSize() {
         for ((method, size) in listOf(CodecId.STORE to 30_000L, CodecId.DEFLATE to 12_000L, CodecId.LZX to 5_000L, CodecId.LZX to 1024L)) {
-            val options = CabWriter.Options { this.method = method; cabinetSize = size; setId = 4242; cabinetNames = CabWriter.CabinetNames { "part${it + 1}.cab" } }
+            val options = CabWriteOptions { this.method = method; cabinetSize = size; setId = 4242; cabinetNames = CabWriter.CabinetNames { "part${it + 1}.cab" } }
             val set = CabWriter.writeSet(entries(), options)
             assertTrue(set.size > 1, "$method $size")
             assertEquals(set.indices.map { "part${it + 1}.cab" }, set.map { it.first })
@@ -155,25 +156,25 @@ class CabWriterTest {
             assertEquals(set.size, CabWriter.writeSet(entries(), { _, _ -> ByteArrayRandomAccessSink().also { sinks += it } }, options))
             for ((k, sink) in sinks.withIndex()) assertContentEquals(set[k].second, sink.toByteArray())
         }
-        // Without a size the set is one cabinet, the one writeEntries writes.
-        val one = CabWriter.writeSet(entries(), CabWriter.Options.DEFAULT)
+        // Without a size the set is one cabinet, the one write gives.
+        val one = CabWriter.writeSet(entries(), CabWriteOptions.DEFAULT)
         assertEquals(listOf("disk1.cab"), one.map { it.first })
-        assertContentEquals(CabWriter.writeEntries(entries()), one.single().second)
+        assertContentEquals(CabWriter.write(entries()), one.single().second)
     }
 
     @Feature("cab", "write-spanning")
     @Test
     fun aFolderWhoseFileListDoesNotFitIsRefused() {
         val many = (0 until 100).map { EntrySpec.file("a-rather-long-file-name-number-$it.txt", byteArrayOf(it.toByte())) }
-        assertFailsWith<ArchiveFormatException> { CabWriter.writeSet(many, CabWriter.Options { cabinetSize = 2048 }) }
-        assertFailsWith<IllegalArgumentException> { CabWriter.writeEntries(many, CabWriter.Options { cabinetSize = 2048 }) }
-        assertFailsWith<IllegalArgumentException> { CabWriter.Options { cabinetSize = 100 } }
+        assertFailsWith<ArchiveFormatException> { CabWriter.writeSet(many, CabWriteOptions { cabinetSize = 2048 }) }
+        assertFailsWith<IllegalArgumentException> { CabWriter.write(many, CabWriteOptions { cabinetSize = 2048 }) }
+        assertFailsWith<IllegalArgumentException> { CabWriteOptions { cabinetSize = 100 } }
     }
 
     @Test
     fun whatACabinetCannotHoldIsRefused() {
         fun write(vararg entries: EntrySpec, strict: Boolean = false) =
-            CabWriter.writeEntries(entries.toList(), options = ArchiveWriteOptions { this.strict = strict })
+            CabWriter.write(entries.toList(), options = CabWriteOptions { this.strict = strict })
         assertFailsWith<ArchiveFormatException> { write(EntrySpec.symbolicLink("l", "t")) }
         assertFailsWith<ArchiveFormatException> { write(EntrySpec("f") { type = EntryType.FIFO }) }
         for (name in listOf("/abs", "a//b", "a/../b", "./a", "a\\b", "a/", "x\u0000y", "n".repeat(256))) {

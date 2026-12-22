@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -57,7 +58,7 @@ class ArchiveNameDecoderTest {
     }
 
     private fun zip(name: ByteArray): ByteArray {
-        val data = ZipWriter.write(listOf(ZipWriter.FileSpec("n".repeat(name.size), payload, ZipMethod.STORED)))
+        val data = ZipWriter.write(listOf(zipFile("n".repeat(name.size), payload, ZipMethod.STORED)))
         val central = data.size - 22 - 46 - name.size
         data[6] = 0; data[7] = 0; data[central + 8] = 0; data[central + 9] = 0
         name.copyInto(data, 30); name.copyInto(data, central + 46)

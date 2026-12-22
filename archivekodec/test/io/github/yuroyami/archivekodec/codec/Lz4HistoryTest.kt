@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.XxHash32
 import io.github.yuroyami.archivekodec.codec.lz4.Lz4
@@ -77,7 +77,7 @@ class Lz4HistoryTest {
     fun genuineLinkedFrameRestoresThroughBothPublicEntryPoints() {
         val expected = ByteArray(70000) { 65 }
         assertContentEquals(expected, Lz4.frameDecompress(reference))
-        assertContentEquals(expected, ArchiveKodec.codec(CodecId.LZ4)!!.decompress(reference))
+        assertContentEquals(expected, Codecs.byId(CodecId.LZ4)!!.decompress(reference))
     }
 
     @Test

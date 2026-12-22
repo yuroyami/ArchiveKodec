@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions
+import io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.dmg.DmgWriter
@@ -50,11 +52,11 @@ class DmgWriterInteropTest {
         EntrySpec("link") { type = EntryType.SYMBOLIC_LINK; linkTarget = "a.txt" }
 
     private val variants = mapOf(
-        "zlib" to DmgWriter.Options.DEFAULT,
-        "bzip2" to DmgWriter.Options { compression = CodecId.BZIP2 },
-        "lzfse" to DmgWriter.Options { compression = Lzfse.ID },
-        "raw" to DmgWriter.Options { compression = CodecId.STORE },
-        "bare" to DmgWriter.Options { layout = DmgWriter.Layout.NONE; chunkSize = 128 * 1024 },
+        "zlib" to DmgWriteOptions.DEFAULT,
+        "bzip2" to DmgWriteOptions { compression = CodecId.BZIP2 },
+        "lzfse" to DmgWriteOptions { compression = Lzfse.ID },
+        "raw" to DmgWriteOptions { compression = CodecId.STORE },
+        "bare" to DmgWriteOptions { layout = DmgWriter.Layout.NONE; chunkSize = 128 * 1024 },
     )
 
     private fun <T> inTemp(block: (File) -> T): T {
@@ -72,11 +74,11 @@ class DmgWriterInteropTest {
         if (!tools("dmg2img", "7z", "fsck.hfsplus")) return
         // dmg2img 1.6.7 as Debian builds it skips LZFSE chunks without a word; 7-Zip reads them.
         for ((label, options) in variants.filterKeys { it != "lzfse" }) inTemp { dir ->
-            val hfs = HfsWriter.Options { volumeName = "Writer Test" }
+            val hfs = HfsWriteOptions { volumeName = "Writer Test" }
             File(dir, "image.dmg").writeBytes(DmgWriter.writeVolume(entries(), hfs, options))
             run(dir, "dmg2img", "-i", "image.dmg", "-o", "disk.img")
             val disk = File(dir, "disk.img").readBytes()
-            val volume = HfsWriter.writeEntries(entries(), hfs)
+            val volume = HfsWriter.write(entries(), hfs)
             if (options.layout == DmgWriter.Layout.GPT) {
                 val listing = run(dir, "7z", "l", "-slt", "-tGPT", File(dir, "disk.img").path)
                 assertTrue("Path = 0.disk image." in listing, "$label: $listing")
@@ -97,7 +99,7 @@ class DmgWriterInteropTest {
     fun sevenZipExtractsTheFiles() {
         if (!tools("7z")) return
         for ((label, options) in variants) inTemp { dir ->
-            File(dir, "image.dmg").writeBytes(DmgWriter.writeVolume(entries(), dmgOptions = options))
+            File(dir, "image.dmg").writeBytes(DmgWriter.writeVolume(entries(), options = options))
             run(dir, "7z", "x", "-y", "-o${File(dir, "out").path}", File(dir, "image.dmg").path)
             val root = File(dir, "out").walkTopDown().first { File(it, "a.txt").isFile }
             for ((name, data) in files) assertContentEquals(data, File(root, name).readBytes(), "$label: $name")

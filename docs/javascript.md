@@ -1,8 +1,8 @@
 # JavaScript and TypeScript
 
 The Kotlin/JS build is also an ES module for plain JavaScript and TypeScript, with a generated
-`.d.mts`. It exports a small surface of types that JavaScript has: bytes are `Int8Array`
-(Kotlin's `ByteArray`), sizes are numbers, and a failure throws an `Error` with a message and,
+`.d.mts`. It exports a small surface of types that JavaScript has: bytes are
+`Uint8Array`, sizes are numbers, and a failure throws an `Error` with a message and,
 for a failure of the data, a `kind` such as `"format"`, `"limit"` or `"password"`
 ([the list](facades.md#failures)). The
 Kotlin API is not exported as it is, because Kotlin collections, `Long` and interface default
@@ -24,9 +24,7 @@ you can install it from that folder.
 ```js
 import { gzip, gunzip, open, zip, ZipMember } from "./ArchiveKodec-KMP-archivekodec.mjs";
 
-// A Uint8Array goes in as an Int8Array view over the same memory, without a copy.
-const u8 = new TextEncoder().encode("hello");
-const bytes = new Int8Array(u8.buffer, u8.byteOffset, u8.length);
+const bytes = new TextEncoder().encode("hello"); // a Uint8Array, as a Node Buffer is too
 
 const packed = gzip(bytes);              // level 6; gzip(bytes, 9) for smaller output
 const unpacked = gunzip(packed);         // at most 2 GiB; gunzip(packed, maxBytes) for less
@@ -37,17 +35,14 @@ for (const entry of archive.entries) {
 }
 const data = archive.read("notes/a.txt"); // or archive.readAt(entry.index)
 archive.close();
-
-// And back to a Uint8Array:
-const out = new Uint8Array(data.buffer, data.byteOffset, data.length);
 ```
 
 ## Exports
 
 | Export | What it does |
 | --- | --- |
-| `gzip`/`gunzip`, `deflate`/`inflate`, `zlib`/`unzlib`, `lz4`/`unlz4` | One codec each. A compressor takes an optional `level` (0 to 9 for the DEFLATE family), and a decompressor takes an optional `maxBytes` |
-| `compress(codec, data, level?)`, `decompress(codec, data, maxBytes?)` | Any codec by id. `codecs()` lists the ids |
+| `gzip`/`gunzip`, `deflate`/`inflate`, `zlib`/`unzlib`, `lz4`/`unlz4` | One codec each. A compressor takes an optional `level`, and a decompressor takes an optional `maxBytes` |
+| `compress(codec, data, level?)`, `decompress(codec, data, maxBytes?)` | Any codec by id. `codecs()` lists the ids. Each codec has its own levels, such as 0 to 12 for gzip and -7 to 22 for zstd. A level throws for a codec without levels |
 | `decompressAny(data, maxBytes?)` | Detects the compressed format, like `ArchiveKodec.decompress` |
 | `sniff(data)` | The format id that the bytes start with, such as `"zip"`, or `"unknown"` |
 | `open(data, format?, password?, maxBytes?)` | An `Archive` over any readable format. `format` skips detection. `password` opens ZipCrypto, WinZip AES and 7z AES |
@@ -83,8 +78,8 @@ const archive = zip.open(bytes, null, 64 * 1024 * 1024);
 
 | Subpath | Exports |
 | --- | --- |
-| `archivekodec/gzip`, `/zlib`, `/deflate` | `compress(data, level?)`, `decompress(data, maxBytes?)` |
-| `archivekodec/zstd`, `/brotli`, `/bzip2`, `/xz`, `/lzma`, `/lz4`, `/snappy` | `compress(data)`, `decompress(data, maxBytes?)` (`/snappy` is the framed format) |
+| `archivekodec/gzip`, `/zlib`, `/deflate`, `/zstd`, `/brotli`, `/bzip2`, `/xz`, `/lzma`, `/lz4` | `compress(data, level?)`, `decompress(data, maxBytes?)`. `/brotli` has levels 0 and 1; the root module has 0 to 11 |
+| `archivekodec/snappy` | `compress(data)`, `decompress(data, maxBytes?)`, in the framed format |
 | `archivekodec/zip` | `open(data, password?, maxBytes?)`, `write(members, password?, keyBits?)`, `Archive`, `Entry`, `ZipMember` |
 | `archivekodec/7z` | `open(data, password?, maxBytes?)`, `write(members)` (solid LZMA2), `Archive`, `Entry`, `ZipMember` |
 | `archivekodec/tar` | `open(data, maxBytes?)`, `write(members)`, `Archive`, `Entry`, `ZipMember` |

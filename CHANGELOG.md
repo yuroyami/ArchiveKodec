@@ -2,6 +2,68 @@
 
 ## 1.0.0-beta01 - 2026-12-21
 
+### API changes
+
+- One way to describe an entry to write: `EntrySpec`. `FileSpec`, its format variants and `ArchiveWriteOptions` are gone. Every writer has `write(entries, options)` and `write(entries, sink, options)`, with one options class per format, such as `ZipWriteOptions` and `TarWriteOptions`. (#303)
+- `ArchiveWriter` takes one entry at a time with `put` and `finish`, and the stream writers of ZIP, TAR, ar and cpio implement it. `CompressedArchiveWriter` adds a compression layer. (#303)
+- Encrypted ZIP archives can be written to a stream, through `ZipWriteOptions.encryption`. (#304)
+- `ArchiveReader.open(entry)` and `Decoder.source(input)` return a `ByteSource`, for a parser that reads piece by piece. Most codecs decode on demand. ZIP members stream, encrypted ones too. (#302)
+- `ArchiveKodec.open` takes one options object, which holds the format, the limits, the password and the volumes. The overloads per setting and the codec shortcuts such as `ArchiveKodec.gzip` are gone; use `Codecs.GZIP`. (#305, #316)
+- `CryptoProvider` gives reusable ciphers and MACs from a key, instead of one-shot calls. The default provider runs `javax.crypto` on the JVM and Android. `KotlinCryptoProvider` is the constant-time Kotlin code on every platform. (#306, #339)
+- `archivekodec-io` and `archivekodec-crypto` no longer depend on every format and codec. `archive(folder, ...)` takes a function that makes the writer. (#307)
+- `maxUncompressedBytes` limits the output of one call, on every path, and its default is 16 GiB. `extractTo` has a budget of 16 GiB for all files together. (#308)
+- `maxCompressionRatio` is off by default, because runs of one byte pass any fixed ratio. (#273)
+- `EncoderSession` is a `ByteSink` and can be closed. (#309)
+- Damaged data throws `ArchiveFormatException` from every codec. (#310)
+- Codecs with decoder settings have a function named `decoder(...)`. (#311)
+- `CodecRegistry` has one table of container methods, with no special case for ZIP. (#312)
+- `extractTo` can replace existing files, and a failure carries the report of what was done. It keeps the permission bits and the file times by default. (#283, #313)
+- The npm package takes and returns `Uint8Array`, and its `level` works for each codec that has levels. (#314)
+- `IsoWriter` writes several boot entries, for example BIOS and UEFI. (#315)
+- `extractTo`, `extract` and `archive` run on an IO dispatcher and do not block the caller's thread. (#317)
+- `ArchiveFormat` names are lower case, and `open` accepts the name `7z`. (#286)
+
+### Fixes
+
+- A streamed LZMA decode works past 2 GiB of output. (#274)
+- `archive()` no longer deletes an existing target file that it cannot open. (#275)
+- XAR: the table of contents is checked against `maxDecoderMemory` while it is parsed. A 15.6 KB file used over 512 MB. (#276)
+- 7z and solid RAR: the output limit covers the wanted file, not the files before it. Skipped data has its own check. (#277, #278)
+- TAR: a link header with a nonzero size no longer hides the members after it. The forward readers read sparse members, and all TAR readers share the size limits of pax records and long names. (#279, #328, #343)
+- ar: a damaged header fails the listing instead of ending it early. (#280)
+- One unusual entry name no longer makes an archive unreadable. Extraction still checks every name, and `rejectUnsafeNames` checks them on open. (#281)
+- A backslash in a Unix file name stays part of the name on extraction. (#282)
+- zstd frames never start with a block that zstd 1.4.3 and older reject. (#284)
+- The gzip codec refuses zlib data from an array, as it does from a source. (#285)
+- The 7z writer accepts `EntrySpec.method = ZSTD`. (#287)
+- ISO: long Rock Ridge names keep all their characters, and files with an extended attribute record read the right bytes. (#288, #289)
+- File errors are `ArchiveIOException` on every platform. (#290, #299)
+- Cancelling `ParallelArchives.read` stops its workers at once. (#291)
+- `extractTo` with `PromptedPasswords` handles encrypted symbolic links, and asks once per solid block. (#292, #325)
+- ZIP: a harmless flag difference between the two headers is accepted, and an empty stored member with a descriptor is listed with size 0. (#293, #294)
+- A `ByteSource` that returns 0 fails instead of making a codec loop. (#295)
+- Zero padding after a stream is accepted by gzip, xz, bzip2 and lzip alike. (#296)
+- Small RPM and 7z headers no longer cost far more memory or time than their size. (#297)
+- Listing a split WIM again after a failure no longer leaks open files. (#298)
+- SquashFS links and RPM names use the name decoder. (#300)
+- Each read wipes its copy of the password. (#301)
+
+### Speed and memory
+
+- zstd, LZMA2, xz and lzip sessions write one frame, block or member for all input. Before, session output was up to 16.5% larger than the array call's. (#335)
+- The zstd and brotli codecs, bzip2, PPMd, LZMA, DEFLATE, LZX, Quantum, RAR and LHA have new inner loops, without 64-bit math on JavaScript or codes read bit by bit. (#329, #330, #332, #333, #334, #336, #337, #338)
+- A streaming decode with a large window no longer copies the window every 1 MiB. (#320)
+- Reading the entries of a `.tar.gz` in order goes on from the last entry. (#321)
+- Files that share compressed data cost one decode with `readEach` and `ParallelArchives`: an initramfs segment, RPM hard links, solid RAR, CAB folders and WIM resources. (#322, #323, #326)
+- Listing a ZIP reads only the central directory. The local header is checked on the first read of a member. (#324)
+- A read of a small file decodes a 7z or CAB folder up to the end of that file, and keeps only that file. xz blocks with a filter stream. (#327)
+- The kotlinx-io adapters stream. (#318)
+- DMG, ISO and UDF find extents with a binary search, and DMG keeps up to 16 MiB of decoded chunks. (#340)
+- ISO names take linear time. `XarWriter` and `RpmWriter` can write to a `RandomAccessSink` with memory that does not grow with the archive. (#341)
+- Extraction and listing of many small files allocate less. (#342)
+
+### Earlier changes in this version
+
 - `extractTo` on Windows opens the destination by its extended-length path (`\\?\C:\...`), so files whose full path passes Windows' 260-character limit are written instead of failing with error 3.
 - The `.Z` encoder's table starts at 1 Ki slots and doubles while half full, instead of allocating 1 MiB for every input, which made short inputs 30 to 45 times slower. ar listings check the entry ceiling before they decode a GNU long name again.
 - Fuzzing reaches the paths that parse untrusted input apart from the whole-array decoders and `read(entry)`: every codec is also decoded streamed from uneven pieces and, when it splits, part by part, each compared with the array result; archives are also read into sinks and through `readEach`; and new `stream zip`, `stream tar` and `stream ar` targets drive `ZipStreamReader`, `TarStreamReader`, `ArStreamReader` and `TarStreamSink`. `SplittableDecoder.decodePart` declares `@Throws` for Java. (#186)
@@ -457,9 +519,7 @@
   Streaming sessions without options keep bounded memory: LZMA codecs preset 3 and brotli
   quality 1. `archivekodec-brotli` alone encodes quality 1 without options, its highest.
 - Added: `ZstdOptions.longDistance`, zstd's long-distance matching (`zstd --long`) with a
-  128 MiB window, ported from zstd 1.5.5. Streaming sessions with it cut 128 MiB frames, and
-  `ChunkedEncoderSession` now grows its buffer as input arrives instead of allocating a chunk up
-  front.
+  128 MiB window, ported from zstd 1.5.5.
 - Added: the RISC-V branch filter (`BranchArchitecture.RISC_V`, xz 5.6's `--riscv`), read in xz,
   7z and SquashFS and written in xz, after xz's `riscv.c`; streams from xz 5.6.3 are checked in.
 - Added: 7z BCJ2 folders, the four-stream x86 filter 7-Zip uses for executables (`-mf=BCJ2`),

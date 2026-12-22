@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.crypto
 
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /**
  * A plain-Kotlin [CryptoProvider] for tests only: table-driven AES, SHA-1, HMAC and PBKDF2
@@ -10,7 +11,49 @@ import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
  */
 @OptIn(ArchiveKodecImplementationApi::class)
 internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
-    override fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
+    /** How many AES keys were asked for. */
+    var aesKeys = 0
+        private set
+
+    override fun aes(key: ByteArray): AesKey {
+        aesKeys++
+        val copy = key.copyOf()
+        return object : AesKey {
+            override fun encryptBlocks(data: ByteArray, offset: Int, length: Int) {
+                aesEcbEncrypt(copy, data.copyOfRange(offset, offset + length)).copyInto(data, offset)
+            }
+            override fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
+                if (length == 0) return
+                val cipher = data.copyOfRange(offset, offset + length)
+                aesCbcDecrypt(copy, iv, cipher).copyInto(data, offset)
+                cipher.copyInto(iv, 0, length - 16, length)
+            }
+            override fun close() = copy.fill(0)
+        }
+    }
+
+    override fun hasher(hash: CryptoHash): Hasher = when (hash) {
+        CryptoHash.SHA1 -> Whole(20, ::sha1)
+        CryptoHash.SHA256 -> BuiltInCryptoProvider.hasher(hash) // no reference of its own: ShaTest has the vectors
+    }
+
+    override fun hmac(hash: CryptoHash, key: ByteArray): Hasher = when (hash) {
+        CryptoHash.SHA1 -> key.copyOf().let { copy -> Whole(20) { hmacSha1(copy, it) } }
+        CryptoHash.SHA256 -> BuiltInCryptoProvider.hmac(hash, key)
+    }
+
+    /** Collects the message and hashes it at the end. */
+    private class Whole(override val size: Int, private val function: (ByteArray) -> ByteArray) : Hasher {
+        private var message = ByteArray(0)
+        override fun update(data: ByteArray, offset: Int, length: Int) { message += data.copyOfRange(offset, offset + length) }
+        override fun finishInto(out: ByteArray, offset: Int) {
+            function(message).copyInto(out, offset)
+            message = ByteArray(0)
+        }
+        override fun close() { message = ByteArray(0) }
+    }
+
+    fun pbkdf2HmacSha1(password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
         val out = ByteArray(length)
         var block = 1
         var position = 0
@@ -29,14 +72,14 @@ internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
         return out
     }
 
-    override fun hmacSha1(key: ByteArray, data: ByteArray): ByteArray {
+    fun hmacSha1(key: ByteArray, data: ByteArray): ByteArray {
         val k = (if (key.size > 64) sha1(key) else key).copyOf(64)
         val inner = ByteArray(64) { (k[it].toInt() xor 0x36).toByte() }
         val outer = ByteArray(64) { (k[it].toInt() xor 0x5C).toByte() }
         return sha1(outer + sha1(inner + data))
     }
 
-    override fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray): ByteArray {
+    fun aesEcbEncrypt(key: ByteArray, blocks: ByteArray): ByteArray {
         require(blocks.size % 16 == 0)
         val schedule = expand(key)
         val out = blocks.copyOf()
@@ -44,7 +87,7 @@ internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
         return out
     }
 
-    override fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+    fun aesCbcDecrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
         require(data.size % 16 == 0 && iv.size == 16)
         val schedule = expand(key)
         val out = data.copyOf()
@@ -64,7 +107,7 @@ internal class TestCrypto(private var seed: Long = 1) : CryptoProvider {
     }
 
     /** AES-CBC encryption with the table-driven cipher, the reference for the providers' own. */
-    override fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+    fun aesCbcEncrypt(key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
         val schedule = expand(key)
         val out = data.copyOf()
         var previous = iv.copyOf()

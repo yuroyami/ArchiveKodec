@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.lha.LhaReader
 import io.github.yuroyami.archivekodec.archive.lha.LhaWriter
@@ -54,12 +55,12 @@ class LhaWriterTest {
         LhaReader(ByteArrayRandomAccessSource(lzh)).use { r -> r.entries().map { it to if (it.isDirectory || it.isSymbolicLink) ByteArray(0) else r.read(it, ArchiveLimits.DEFAULT) } }
 
     private val variants = mapOf(
-        "lh5-2" to LhaWriter.Options.DEFAULT,
-        "lh6-2" to LhaWriter.Options { method = LhaWriter.LH6 },
-        "lh7-2" to LhaWriter.Options { method = LhaWriter.LH7 },
-        "lh0-2" to LhaWriter.Options { method = CodecId.STORE },
-        "lh5-1" to LhaWriter.Options { headerLevel = 1 },
-        "lh7-0" to LhaWriter.Options { method = LhaWriter.LH7; headerLevel = 0 },
+        "lh5-2" to LhaWriteOptions.DEFAULT,
+        "lh6-2" to LhaWriteOptions { method = LhaWriter.LH6 },
+        "lh7-2" to LhaWriteOptions { method = LhaWriter.LH7 },
+        "lh0-2" to LhaWriteOptions { method = CodecId.STORE },
+        "lh5-1" to LhaWriteOptions { headerLevel = 1 },
+        "lh7-0" to LhaWriteOptions { method = LhaWriter.LH7; headerLevel = 0 },
     )
 
     @Feature("lha", "write")
@@ -68,7 +69,7 @@ class LhaWriterTest {
         for ((label, options) in variants) {
             val level = options.headerLevel
             for (streamed in listOf(false, true)) {
-                val read = read(LhaWriter.writeEntries(entries(streamed), options))
+                val read = read(LhaWriter.write(entries(streamed), options))
                 assertEquals(listOf("docs/") + files.map { it.first } + listOf("link", "bin/up"), read.map { it.first.name }, label)
                 val byName = read.associate { it.first.name to it }
                 files.forEachIndexed { i, (name, data) ->
@@ -113,7 +114,7 @@ class LhaWriterTest {
             EntrySpec("b") { data(LzxCabinet.sample(10_000, 5)); method = LhaWriter.LH6 },
             EntrySpec("c") { data(LzxCabinet.sample(10_000, 6)); method = LhaWriter.LH7 },
         )
-        val read = read(LhaWriter.writeEntries(entries))
+        val read = read(LhaWriter.write(entries))
         assertEquals(listOf(CodecId.STORE, LhaWriter.LH6, LhaWriter.LH7), read.map { it.first.codec })
         for ((i, pair) in read.withIndex()) assertContentEquals(LzxCabinet.sample(10_000, 4 + i), pair.second)
     }
@@ -131,7 +132,7 @@ class LhaWriterTest {
         )
         for (method in listOf(LhaWriter.LH5, LhaWriter.LH6, LhaWriter.LH7)) {
             for ((i, data) in inputs.withIndex()) {
-                val lzh = LhaWriter.writeEntries(listOf(EntrySpec.file("f", data)), LhaWriter.Options { this.method = method })
+                val lzh = LhaWriter.write(listOf(EntrySpec.file("f", data)), LhaWriteOptions { this.method = method })
                 assertContentEquals(data, read(lzh).single().second, "${method.name} input $i")
             }
         }
@@ -141,8 +142,8 @@ class LhaWriterTest {
     @Test
     fun outputIsDeterministic() {
         val got = variants.mapValues { (_, options) ->
-            val lzh = LhaWriter.writeEntries(entries(), options)
-            assertContentEquals(lzh, LhaWriter.writeEntries(entries(streamed = true), options), "streamed")
+            val lzh = LhaWriter.write(entries(), options)
+            assertContentEquals(lzh, LhaWriter.write(entries(streamed = true), options), "streamed")
             "${lzh.size}:${Crc32.of(lzh).toString(16)}"
         }
         assertEquals(GOLDEN, got, "golden")
@@ -150,9 +151,8 @@ class LhaWriterTest {
 
     @Test
     fun whatLhaCannotHoldIsRefused() {
-        val strictly = ArchiveWriteOptions { strict = true }
-        fun refused(spec: EntrySpec, options: LhaWriter.Options = LhaWriter.Options.DEFAULT, write: ArchiveWriteOptions = strictly) {
-            assertFailsWith<ArchiveFormatException>(spec.toString()) { LhaWriter.writeEntries(listOf(spec), options, write) }
+        fun refused(spec: EntrySpec, options: LhaWriteOptions = LhaWriteOptions.DEFAULT, strict: Boolean = true) {
+            assertFailsWith<ArchiveFormatException>(spec.toString()) { LhaWriter.write(listOf(spec), options.copy { this.strict = strict }) }
         }
         refused(EntrySpec("a") { lastAccessed = ArchiveTime(1) })
         refused(EntrySpec("a") { created = ArchiveTime(1) })
@@ -160,35 +160,33 @@ class LhaWriterTest {
         refused(EntrySpec("a") { xattrs = mapOf("x" to ByteArray(1)) })
         refused(EntrySpec("a") { uid = 70_000 })
         refused(EntrySpec("a") { lastModified = ArchiveTime(-1) })
-        refused(EntrySpec("a") { ownerName = "me" }, LhaWriter.Options { headerLevel = 0 })
-        assertFailsWith<ArchiveFormatException> { LhaWriter.writeEntries(emptyList(), options = ArchiveWriteOptions { strict = true; comment = "c" }) }
+        refused(EntrySpec("a") { ownerName = "me" }, LhaWriteOptions { headerLevel = 0 })
         // Dropped quietly when not strict.
-        val loose = read(LhaWriter.writeEntries(listOf(EntrySpec("a") { uid = 70_000; gid = 5; lastModified = ArchiveTime(-1) })))
+        val loose = read(LhaWriter.write(listOf(EntrySpec("a") { uid = 70_000; gid = 5; lastModified = ArchiveTime(-1) })))
         assertNull(loose.single().first.uid?.takeIf { it != 0L })
         assertEquals(5L, loose.single().first.gid)
 
-        val any = ArchiveWriteOptions.DEFAULT
-        refused(EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "a" }, write = any)
-        refused(EntrySpec("d") { type = EntryType.CHARACTER_DEVICE }, write = any)
-        refused(EntrySpec("p") { type = EntryType.FIFO }, write = any)
-        refused(EntrySpec("../a") {}, write = any)
-        refused(EntrySpec("a|b") {}, write = any)
-        refused(EntrySpec("a\\b") {}, LhaWriter.Options { headerLevel = 1 }, any)
-        refused(EntrySpec("x".repeat(222)) {}, LhaWriter.Options { headerLevel = 0 }, any)
-        refused(EntrySpec("d/" + "x".repeat(231)) {}, LhaWriter.Options { headerLevel = 1 }, any)
-        LhaWriter.writeEntries(listOf(EntrySpec("d/" + "x".repeat(230)) {}), LhaWriter.Options { headerLevel = 1 })
-        LhaWriter.writeEntries(listOf(EntrySpec("a\\b") {}))
-        assertFailsWith<ArchiveFormatException> { LhaWriter.writeEntries(listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
-        assertFailsWith<ArchiveFormatException> { LhaWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
-        assertFailsWith<ArchiveFormatException> { LhaWriter.writeEntries(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
-        assertFailsWith<ArchiveUnsupportedException> { LhaWriter.writeEntries(listOf(EntrySpec("a") { method = CodecId.BZIP2 })) }
-        assertFailsWith<IllegalArgumentException> { LhaWriter.Options { method = CodecId("lh1") } }
-        assertFailsWith<IllegalArgumentException> { LhaWriter.Options { headerLevel = 3 } }
+        refused(EntrySpec("h") { type = EntryType.HARD_LINK; linkTarget = "a" }, strict = false)
+        refused(EntrySpec("d") { type = EntryType.CHARACTER_DEVICE }, strict = false)
+        refused(EntrySpec("p") { type = EntryType.FIFO }, strict = false)
+        refused(EntrySpec("../a") {}, strict = false)
+        refused(EntrySpec("a|b") {}, strict = false)
+        refused(EntrySpec("a\\b") {}, LhaWriteOptions { headerLevel = 1 }, strict = false)
+        refused(EntrySpec("x".repeat(222)) {}, LhaWriteOptions { headerLevel = 0 }, strict = false)
+        refused(EntrySpec("d/" + "x".repeat(231)) {}, LhaWriteOptions { headerLevel = 1 }, strict = false)
+        LhaWriter.write(listOf(EntrySpec("d/" + "x".repeat(230)) {}), LhaWriteOptions { headerLevel = 1 })
+        LhaWriter.write(listOf(EntrySpec("a\\b") {}))
+        assertFailsWith<ArchiveFormatException> { LhaWriter.write(listOf(EntrySpec("a") {}, EntrySpec("a") {})) }
+        assertFailsWith<ArchiveFormatException> { LhaWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 6) })) }
+        assertFailsWith<ArchiveFormatException> { LhaWriter.write(listOf(EntrySpec("a") { data(ByteSource.of(ByteArray(5)), 4) })) }
+        assertFailsWith<ArchiveUnsupportedException> { LhaWriter.write(listOf(EntrySpec("a") { method = CodecId.BZIP2 })) }
+        assertFailsWith<IllegalArgumentException> { LhaWriteOptions { method = CodecId("lh1") } }
+        assertFailsWith<IllegalArgumentException> { LhaWriteOptions { headerLevel = 3 } }
     }
 
     @Test
     fun anEmptyArchiveIsTheEndMark() {
-        assertContentEquals(byteArrayOf(0), LhaWriter.writeEntries(emptyList()))
+        assertContentEquals(byteArrayOf(0), LhaWriter.write(emptyList()))
     }
 
     private companion object {

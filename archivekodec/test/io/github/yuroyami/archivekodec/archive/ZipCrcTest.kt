@@ -11,7 +11,7 @@ import kotlin.test.assertFailsWith
 class ZipCrcTest {
     @Test
     fun zeroIsARealChecksumAndCannotDisableValidation() {
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("bad.txt", byteArrayOf(65), ZipMethod.STORED)))
+        val bytes = ZipWriter.write(listOf(zipFile("bad.txt", byteArrayOf(65), ZipMethod.STORED)))
         val central = 30 + "bad.txt".length + 1
         bytes.fill(0, central + 16, central + 20)
         val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
@@ -22,7 +22,7 @@ class ZipCrcTest {
     fun validZeroChecksumDataRemainsReadable() {
         // Independently verified with CPython zlib.crc32: CRC-32(9d 0a d9 6d) == 0.
         val data = byteArrayOf(0x9d.toByte(), 0x0a, 0xd9.toByte(), 0x6d)
-        val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec("zero.bin", data, ZipMethod.STORED)))
+        val bytes = ZipWriter.write(listOf(zipFile("zero.bin", data, ZipMethod.STORED)))
         val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
         assertContentEquals(data, reader.read(reader.entries().single()))
     }

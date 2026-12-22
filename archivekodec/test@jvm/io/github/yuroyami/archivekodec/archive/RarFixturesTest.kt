@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
  */
 class RarFixturesTest {
     private val dir = javaClass.classLoader.getResource("rar/README.md")!!.let { File(it.toURI()).parentFile }
-    private val limits = ArchiveLimits { rejectUnsafeNames = false }
+    private val limits = ArchiveLimits.DEFAULT
 
     /** The files next to [first] as RAR names volumes, as `SiblingVolumes` in archivekodec-io does; [hide] pretends some are missing. */
     private class RarVolumes(private val first: File, private val hide: Set<Int> = emptySet()) : VolumeResolver {

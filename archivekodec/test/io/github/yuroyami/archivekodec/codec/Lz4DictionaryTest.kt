@@ -35,14 +35,14 @@ class Lz4DictionaryTest {
     @Test
     fun readsFramesThatNameADictionaryAndFramesThatDoNot() {
         assertContentEquals(content, Lz4.frameDecompress(unnamedFrame, ArchiveLimits.DEFAULT, listOf(dictionary)))
-        assertContentEquals(content, FastCodecs.lz4Decoder(dictionary).decompress(namedFrame))
+        assertContentEquals(content, FastCodecs.decoder(dictionary).decompress(namedFrame))
         // A frame naming an ID takes the dictionary with that ID over one without.
         val other = Lz4Dictionary.of("unrelated words, nothing alike".encodeToByteArray())
         val named = Lz4Dictionary.of(dictionaryText.encodeToByteArray(), 0x12345678)
-        assertContentEquals(content, FastCodecs.lz4Decoder(other, named).decompress(namedFrame))
+        assertContentEquals(content, FastCodecs.decoder(other, named).decompress(namedFrame))
         // Streamed, as the core reads members.
         val out = ByteArrayBuilderSink()
-        assertEquals(content.size.toLong(), FastCodecs.lz4Decoder(named).decompress(ByteSource.of(namedFrame), out, ArchiveLimits.DEFAULT))
+        assertEquals(content.size.toLong(), FastCodecs.decoder(named).decompress(ByteSource.of(namedFrame), out, ArchiveLimits.DEFAULT))
         assertContentEquals(content, out.bytes())
     }
 
@@ -51,15 +51,15 @@ class Lz4DictionaryTest {
         val unsupported = assertFailsWith<ArchiveUnsupportedException> { Lz4.frameDecompress(namedFrame) }
         assertTrue(unsupported.message!!.contains("dictionary ID 305419896"), unsupported.toString())
         val wrong = Lz4Dictionary.of(dictionaryText.encodeToByteArray(), 7)
-        val format = assertFailsWith<ArchiveFormatException> { FastCodecs.lz4Decoder(wrong).decompress(namedFrame) }
+        val format = assertFailsWith<ArchiveFormatException> { FastCodecs.decoder(wrong).decompress(namedFrame) }
         assertTrue(format.message!!.contains("none of those given"), format.toString())
         assertFailsWith<ArchiveFormatException> { Lz4.frameDecompress(unnamedFrame) }
         // A dictionary too short for a match's offset is malformed data, not a missing dictionary.
         val short = Lz4Dictionary.of(dictionaryText.takeLast(20).encodeToByteArray())
-        assertFailsWith<ArchiveFormatException> { FastCodecs.lz4Decoder(short).decompress(unnamedFrame) }
+        assertFailsWith<ArchiveFormatException> { FastCodecs.decoder(short).decompress(unnamedFrame) }
         // The dictionary counts towards the decoder memory limit.
         assertFailsWith<DecompressionBombException> {
-            FastCodecs.lz4Decoder(dictionary).decompress(unnamedFrame, ArchiveLimits { maxDecoderMemory = 100 })
+            FastCodecs.decoder(dictionary).decompress(unnamedFrame, ArchiveLimits { maxDecoderMemory = 100 })
         }
     }
 
@@ -74,7 +74,7 @@ class Lz4DictionaryTest {
             for (data in listOf(ByteArray(0), content, text)) {
                 val frame = Lz4.frameCompress(data, options)
                 assertEquals(id != null, frame[4].toInt() and 1 != 0)
-                assertContentEquals(data, FastCodecs.lz4Decoder(used).decompress(frame), "level $level, linked $linked, id $id")
+                assertContentEquals(data, FastCodecs.decoder(used).decompress(frame), "level $level, linked $linked, id $id")
             }
             if (level == 9) assertTrue(Lz4.frameCompress(content, options).size < Lz4.frameCompress(content, options.copy { dictionary = null }).size - 60)
         }

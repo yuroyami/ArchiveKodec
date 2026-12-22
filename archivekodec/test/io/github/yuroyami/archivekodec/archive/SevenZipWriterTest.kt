@@ -37,7 +37,10 @@ import kotlin.test.assertTrue
  * DifferentialTest check the same archives against 7-Zip and bsdtar.
  */
 class SevenZipWriterTest {
-    private val write = ArchiveWriteOptions { codecs = Codecs.REGISTRY }
+    private val write = SevenZipWriteOptions { codecs = Codecs.REGISTRY }
+
+    /** These settings with every codec module bound. */
+    private fun SevenZipWriteOptions.registered() = copy { codecs = Codecs.REGISTRY }
 
     private fun sha256(bytes: ByteArray): String = Sha256().apply { update(bytes) }.digest().joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
 
@@ -157,7 +160,7 @@ class SevenZipWriterTest {
         for ((name, chain) in chains) for (solid in listOf(true, false)) {
             if (!solid && name !in nonSolid) continue
             val options = options { methods = chain; this.solid = solid; compressHeaders = solid }
-            val bytes = SevenZipWriter.writeEntries(corpus(), write, options)
+            val bytes = SevenZipWriter.write(corpus(), options.registered())
             assertReadsBack(bytes, corpus(), what = "$name solid=$solid")
         }
     }
@@ -165,7 +168,7 @@ class SevenZipWriterTest {
     @Test
     @Feature("7z", "write-entries")
     fun entriesKeepTheirMetadata() {
-        val bytes = SevenZipWriter.writeEntries(corpus(), write)
+        val bytes = SevenZipWriter.write(corpus(), write)
         reader(bytes).use { reader ->
             val byName = reader.entries().associateBy { it.name }
             // A directory and a link take their type from the mode; files get 0x20 when any entry has attributes.
@@ -209,7 +212,7 @@ class SevenZipWriterTest {
     fun goldenBytes() {
         for ((name, golden) in goldens) {
             val (options, hash) = golden
-            assertEquals(hash, sha256(SevenZipWriter.writeEntries(corpus(), write, options)), name)
+            assertEquals(hash, sha256(SevenZipWriter.write(corpus(), options.registered())), name)
         }
     }
 
@@ -218,17 +221,17 @@ class SevenZipWriterTest {
     fun arraySinkAndStreamWriterGiveTheSameBytes() {
         for ((name, chain) in listOf("lzma2" to chains.getValue("lzma2"), "bcj2" to chains.getValue("bcj2-lzma2"), "ppmd" to chains.getValue("ppmd"))) {
             val options = options { methods = chain; solidBlockFiles = 3 }
-            val array = SevenZipWriter.writeEntries(corpus(), write, options)
+            val array = SevenZipWriter.write(corpus(), options.registered())
             val sink = ByteArrayRandomAccessSink()
-            assertEquals(array.size.toLong(), SevenZipWriter.writeEntries(corpus(), sink, write, options), name)
+            assertEquals(array.size.toLong(), SevenZipWriter.write(corpus(), sink, options.registered()), name)
             assertContentEquals(array, sink.toByteArray(), name)
             val streamed = ByteArrayRandomAccessSink()
-            val writer = SevenZipStreamWriter(streamed, write, options)
+            val writer = SevenZipStreamWriter(streamed, options.registered())
             for (entry in corpus()) writer.put(entry)
-            assertEquals(array.size.toLong(), writer.finish(), name)
+            writer.finish()
             assertContentEquals(array, streamed.toByteArray(), name)
             // The same entries give the same bytes again: nothing reads a clock.
-            assertContentEquals(array, SevenZipWriter.writeEntries(corpus(), write, options), name)
+            assertContentEquals(array, SevenZipWriter.write(corpus(), options.registered()), name)
         }
     }
 
@@ -238,7 +241,7 @@ class SevenZipWriterTest {
         // Eight data streams: the link's target is one, the empty file is none.
         val dataFiles = corpus().count { expected(it).isNotEmpty() }
         assertEquals(8, dataFiles)
-        fun folders(options: SevenZipWriteOptions) = assertReadsBack(SevenZipWriter.writeEntries(corpus(), write, options), corpus())
+        fun folders(options: SevenZipWriteOptions) = assertReadsBack(SevenZipWriter.write(corpus(), options.registered()), corpus())
         assertEquals(1, folders(SevenZipWriteOptions.DEFAULT))
         assertEquals(dataFiles, folders(options { solid = false }))
         assertEquals(4, folders(options { solidBlockFiles = 2 }))
@@ -246,12 +249,12 @@ class SevenZipWriterTest {
         // 5000 + 20000 | 70000 | 300 + 10 (the link) + 40000 + 10 + 11.
         assertEquals(3, folders(options { solidBlockSize = 41_000 }))
         assertContentEquals(
-            SevenZipWriter.writeEntries(corpus(), write, options { solid = false }),
-            SevenZipWriter.writeEntries(corpus(), write, options { solidBlockFiles = 1 }),
+            SevenZipWriter.write(corpus(), options { solid = false }.registered()),
+            SevenZipWriter.write(corpus(), options { solidBlockFiles = 1 }.registered()),
         )
         assertContentEquals(
-            SevenZipWriter.writeEntries(corpus(), write, options { solid = false }),
-            SevenZipWriter.writeEntries(corpus(), write, options { solidBlockSize = 1 }),
+            SevenZipWriter.write(corpus(), options { solid = false }.registered()),
+            SevenZipWriter.write(corpus(), options { solidBlockSize = 1 }.registered()),
         )
         // Per-entry methods never share a folder with other methods.
         val mixed = listOf(
@@ -261,7 +264,7 @@ class SevenZipWriterTest {
             EntrySpec.file("g", text(100, 6)) { method = CodecId.DEFLATE64 }, EntrySpec.file("h", text(100, 7)) { method = CodecId.LZMA },
             EntrySpec.file("i", text(100, 8)),
         )
-        val bytes = SevenZipWriter.writeEntries(mixed, write)
+        val bytes = SevenZipWriter.write(mixed, write)
         assertEquals(8, assertReadsBack(bytes, mixed))
         reader(bytes).use { reader ->
             assertEquals(
@@ -278,10 +281,10 @@ class SevenZipWriterTest {
         for (encryptHeaders in listOf(false, true)) for (chain in listOf(chains.getValue("lzma2"), chains.getValue("copy"), chains.getValue("bcj2-lzma2"))) {
             val options = options { methods = chain; password = "pässwörd".toCharArray(); this.encryptHeaders = encryptHeaders; keyDerivationPower = 4 }
             val what = "$chain headers=$encryptHeaders"
-            val bytes = SevenZipWriter.writeEntries(corpus(), write, options)
+            val bytes = SevenZipWriter.write(corpus(), options.registered())
             assertReadsBack(bytes, corpus(), "pässwörd", what)
             // Real random salts and IVs: two archives differ.
-            assertFalse(bytes.contentEquals(SevenZipWriter.writeEntries(corpus(), write, options)), what)
+            assertFalse(bytes.contentEquals(SevenZipWriter.write(corpus(), options.registered())), what)
             if (encryptHeaders) {
                 assertFailsWith<ArchivePasswordException>(what) { reader(bytes).use { it.entries() } }
                 assertFailsWith<ArchivePasswordException>(what) { reader(bytes, "wrong").use { it.entries() } }
@@ -297,11 +300,11 @@ class SevenZipWriterTest {
         }
         // Without compression the encrypted header is still read back.
         val plainHeader = options { password = "x".toCharArray(); encryptHeaders = true; compressHeaders = false; keyDerivationPower = 0 }
-        assertReadsBack(SevenZipWriter.writeEntries(corpus(), write, plainHeader), corpus(), "x")
+        assertReadsBack(SevenZipWriter.write(corpus(), plainHeader.registered()), corpus(), "x")
         // The fixed random source makes encryption reproducible; the password never leaks into the bytes.
         val fixed = { options { password = "secret".toCharArray(); encryptHeaders = true; keyDerivationPower = 6; crypto = FixedRandom() } }
-        val first = SevenZipWriter.writeEntries(corpus(), write, fixed())
-        assertContentEquals(first, SevenZipWriter.writeEntries(corpus(), write, fixed()))
+        val first = SevenZipWriter.write(corpus(), fixed().registered())
+        assertContentEquals(first, SevenZipWriter.write(corpus(), fixed().registered()))
         assertFalse(first.decodeToString().contains("readme"))
     }
 
@@ -310,13 +313,13 @@ class SevenZipWriterTest {
     fun emptyArchivesAndEmptyEntries() {
         // 7-Zip's empty archive: the start header alone, with a next header of size 0.
         for (options in listOf(SevenZipWriteOptions.DEFAULT, options { compressHeaders = false }, options { password = "p".toCharArray(); encryptHeaders = true })) {
-            val empty = SevenZipWriter.writeEntries(emptyList(), write, options)
+            val empty = SevenZipWriter.write(emptyList(), options.registered())
             assertEquals(32, empty.size)
             assertContentEquals(hex("377abcaf271c0004"), empty.copyOf(8))
             reader(empty).use { assertEquals(emptyList(), it.entries()) }
         }
         val specs = listOf(EntrySpec.directory("d"), EntrySpec.directory("d/e/"), EntrySpec.file("d/z", ByteArray(0)))
-        val bytes = SevenZipWriter.writeEntries(specs, write)
+        val bytes = SevenZipWriter.write(specs, write)
         assertEquals(0, assertReadsBack(bytes, specs))
         // Only the empty file is not a directory; nothing has a data stream.
         reader(bytes).use { assertEquals(listOf(true, true, false), it.entries().map { e -> e.isDirectory }) }
@@ -326,8 +329,8 @@ class SevenZipWriterTest {
     @Feature("7z", "write-entries")
     fun refusesWhat7zCannotHold() {
         fun refuses(entry: EntrySpec, strict: Boolean = false) {
-            val options = ArchiveWriteOptions { codecs = Codecs.REGISTRY; this.strict = strict }
-            assertFailsWith<ArchiveFormatException>(entry.name) { SevenZipWriter.writeEntries(listOf(EntrySpec.file("ok", text(10)), entry), options) }
+            val options = SevenZipWriteOptions { codecs = Codecs.REGISTRY; this.strict = strict }
+            assertFailsWith<ArchiveFormatException>(entry.name) { SevenZipWriter.write(listOf(EntrySpec.file("ok", text(10)), entry), options) }
             // The stream writer refuses at put, before writing the entry.
             val writer = SevenZipStreamWriter(ByteArrayRandomAccessSink(), options)
             writer.put(EntrySpec.file("ok", text(10)))
@@ -352,12 +355,12 @@ class SevenZipWriterTest {
         )
         for (entry in dropped) {
             refuses(entry, strict = true)
-            reader(SevenZipWriter.writeEntries(listOf(entry), write)).use { assertEquals(listOf(entry.name), it.entries().map { e -> e.name }) }
+            reader(SevenZipWriter.write(listOf(entry), write)).use { assertEquals(listOf(entry.name), it.entries().map { e -> e.name }) }
         }
         // A sparse file is stored with its holes as zeros.
         val sparse = ByteArray(10_000).also { it.fill(5, 0, 100) }
         val holes = listOf(EntrySpec("s") { data(sparse); this.holes = listOf(EntrySpec.Hole(100, 9_900)) })
-        reader(SevenZipWriter.writeEntries(holes, write)).use { assertContentEquals(sparse, it.read(it.entries().single())) }
+        reader(SevenZipWriter.write(holes, write)).use { assertContentEquals(sparse, it.read(it.entries().single())) }
     }
 
     @Test
@@ -365,16 +368,16 @@ class SevenZipWriterTest {
     fun missingModulesAndBadOptionsAreNamed() {
         // Without a registry the writer has LZMA, LZMA2, Delta and the branch filters, not PPMd.
         val ppmd = assertFailsWith<ArchiveUnsupportedException> {
-            SevenZipWriter.writeEntries(corpus(), sevenZip = options { methods = listOf(SevenZipCoder.ppmd()) })
+            SevenZipWriter.write(corpus(), options { methods = listOf(SevenZipCoder.ppmd()) })
         }
         assertTrue("archivekodec-ppmd" in ppmd.message!!, ppmd.message)
         assertFailsWith<ArchiveUnsupportedException> {
-            SevenZipWriter.writeEntries(listOf(EntrySpec.file("z", text(10)) { method = CodecId.BZIP2 }))
+            SevenZipWriter.write(listOf(EntrySpec.file("z", text(10)) { method = CodecId.BZIP2 }))
         }
         assertFailsWith<ArchiveUnsupportedException> {
-            SevenZipWriter.writeEntries(listOf(EntrySpec.file("z", text(10)) { method = CodecId.ZSTD }), write)
+            SevenZipWriter.write(listOf(EntrySpec.file("z", text(10)) { method = CodecId.ZSTD }), write)
         }
-        assertReadsBack(SevenZipWriter.writeEntries(corpus(), sevenZip = options { methods = chains.getValue("x86-delta") }), corpus())
+        assertReadsBack(SevenZipWriter.write(corpus(), options { methods = chains.getValue("x86-delta") }), corpus())
         assertFailsWith<IllegalArgumentException> { options { methods = emptyList() } }
         assertFailsWith<IllegalArgumentException> { options { methods = listOf(SevenZipCoder.delta(1)) } }
         assertFailsWith<IllegalArgumentException> { options { methods = listOf(SevenZipCoder.lzma(), SevenZipCoder.delta(1)) } }
@@ -393,7 +396,7 @@ class SevenZipWriterTest {
         assertFailsWith<IllegalArgumentException> { SevenZipCoder.branch(BranchArchitecture.ARM64, 2) }
         // Options a coder does not take are refused before anything is written.
         assertFailsWith<IllegalArgumentException> {
-            SevenZipStreamWriter(ByteArrayRandomAccessSink(), write, options { methods = listOf(SevenZipCoder.lzma(PpmdOptions { level = 3 })) })
+            SevenZipStreamWriter(ByteArrayRandomAccessSink(), options { methods = listOf(SevenZipCoder.lzma(PpmdOptions { level = 3 })) }.registered())
         }
         // The options keep a copy of the password.
         val password = "abc".toCharArray()
@@ -406,17 +409,17 @@ class SevenZipWriterTest {
     @Feature("7z", "write")
     fun dataMustMatchItsSize() {
         val short = EntrySpec("short") { data(ByteSource.of(text(10)), 20) }
-        assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(short), write) }
+        assertFailsWith<ArchiveFormatException> { SevenZipWriter.write(listOf(short), write) }
         val long = EntrySpec("long") { data(ByteSource.of(text(30)), 20) }
-        assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(long), write) }
+        assertFailsWith<ArchiveFormatException> { SevenZipWriter.write(listOf(long), write) }
         // A file of size 0 has no stream, and its source must be empty too.
         val empty = EntrySpec("empty") { data(ByteSource.of(text(3)), 0) }
-        assertFailsWith<ArchiveFormatException> { SevenZipWriter.writeEntries(listOf(empty), write) }
+        assertFailsWith<ArchiveFormatException> { SevenZipWriter.write(listOf(empty), write) }
         assertFailsWith<ArchiveFormatException> { SevenZipStreamWriter(ByteArrayRandomAccessSink(), write).put(EntrySpec("empty") { data(ByteSource.of(text(3)), 0) }) }
-        SevenZipWriter.writeEntries(listOf(EntrySpec("empty") { data(ByteSource.of(ByteArray(0)), 0) }), write)
+        SevenZipWriter.write(listOf(EntrySpec("empty") { data(ByteSource.of(ByteArray(0)), 0) }), write)
         // A BCJ2 folder is buffered; it checks the same.
         assertFailsWith<ArchiveFormatException> {
-            SevenZipWriter.writeEntries(listOf(EntrySpec("long") { data(ByteSource.of(text(30)), 20) }), write, options { methods = chains.getValue("bcj2-lzma2") })
+            SevenZipWriter.write(listOf(EntrySpec("long") { data(ByteSource.of(text(30)), 20) }), options { methods = chains.getValue("bcj2-lzma2") }.registered())
         }
     }
 
@@ -432,8 +435,8 @@ class SevenZipWriterTest {
         // A finished writer takes nothing more, and finish is not repeated.
         val done = SevenZipStreamWriter(ByteArrayRandomAccessSink(), write)
         done.put(EntrySpec.file("a", text(100)))
-        val size = done.finish()
-        assertTrue(size > 32)
+        done.finish()
+        assertTrue(done.size > 32)
         assertFailsWith<IllegalStateException> { done.put(EntrySpec.file("c", text(1))) }
     }
 
@@ -446,7 +449,7 @@ class SevenZipWriterTest {
         fun specs() = listOf(EntrySpec.file("big", big), EntrySpec("big-streamed") { data(ByteSource.of(big), big.size.toLong()) }, EntrySpec.file("tail", text(100)))
         val small = LzmaOptions { level = 0 }
         for (chain in listOf(listOf(SevenZipCoder.lzma(small)), listOf(SevenZipCoder.lzma2(small)), listOf(SevenZipCoder.ppmd(PpmdOptions { level = 1 })), listOf(SevenZipCoder.bzip2()))) {
-            reader(SevenZipWriter.writeEntries(specs(), write, options { methods = chain })).use { reader ->
+            reader(SevenZipWriter.write(specs(), options { methods = chain }.registered())).use { reader ->
                 val entries = reader.entries()
                 assertContentEquals(big, reader.read(entries[0]), chain.toString())
                 assertContentEquals(big, reader.read(entries[1]), chain.toString())
@@ -488,10 +491,10 @@ class SevenZipWriterTest {
                 compressHeaders = random.nextBoolean()
                 if (random.nextInt(4) == 0) { password = "pw$round".toCharArray(); encryptHeaders = random.nextBoolean(); keyDerivationPower = 0 }
             }
-            val bytes = SevenZipWriter.writeEntries(specs, write, options)
+            val bytes = SevenZipWriter.write(specs, options.registered())
             val streamedSpecs = specs.map { if (it.isStreamed) EntrySpec(it.name) { data(ByteSource.of(streamed.getValue(it.name)), it.size) } else it }
             assertReadsBack(bytes, specs, options.password?.concatToString(), "round $round ${options.methods}")
-            if (options.password == null) assertContentEquals(bytes, SevenZipWriter.writeEntries(streamedSpecs, write, options), "round $round")
+            if (options.password == null) assertContentEquals(bytes, SevenZipWriter.write(streamedSpecs, options.registered()), "round $round")
         }
     }
 }

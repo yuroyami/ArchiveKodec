@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.security
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
@@ -79,7 +80,7 @@ class PathGuardRootTest {
 
     @Test
     fun ordinaryDirectoriesAndFilesRemainNormalPaths() {
-        val names = mapOf("./sub/" to "sub", "sub\\.\\file.txt" to "sub/file.txt", ".../" to "...",
+        val names = mapOf("./sub/" to "sub", "sub\\file.txt" to "sub\\file.txt", ".../" to "...",
             " leading /space //" to " leading /space ", "é/雪//" to "é/雪")
         for ((name, expected) in names) for (directory in listOf(false, true)) {
             val entry = ArchiveEntry(name, 0, isDirectory = directory)
@@ -96,7 +97,7 @@ class PathGuardRootTest {
             ArchiveKodec.open(ByteArrayRandomAccessSource(bytes)).use { reader ->
                 assertEquals(name, assertFailsWith<ArchivePathException>(name) { reader.entries() }.entryName)
             }
-            ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), ArchiveLimits { rejectUnsafeNames = false }).use { reader ->
+            ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), ArchiveLimits.DEFAULT).use { reader ->
                 for (entry in reader.entries()) {
                     assertTrue(entry.isDirectory)
                     assertFalse(PathGuard.isRootDirectory(entry), name)

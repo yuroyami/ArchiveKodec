@@ -1,5 +1,10 @@
 package io.github.yuroyami.archivekodec.security
 
+import io.github.yuroyami.archivekodec.archive.plainFile
+import io.github.yuroyami.archivekodec.archive.ArchiveEntry
+import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
@@ -15,12 +20,11 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
-import kotlin.test.assertFalse
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** Default listings refuse names that would escape an extraction directory (#2). */
+/** A listing refuses unsafe names only when asked to; otherwise [ArchiveEntry.safePath] tells them apart. */
 class UnsafeNameListingTest {
+    private val strict = ArchiveOpenOptions { rejectUnsafeNames = true }
     private val data = "x".encodeToByteArray()
 
     /** Minimal ustar member, so TAR names can be anything the writer would refuse. */
@@ -35,19 +39,15 @@ class UnsafeNameListingTest {
     }
 
     @Test
-    fun zipTraversalNameFailsTheDefaultListing() {
-        val zip = zipForeignStoredName("../../evil.txt", data)
-        ArchiveKodec.open(ByteArrayRandomAccessSource(zip)).use { reader ->
-            val error = assertFailsWith<ArchivePathException> { reader.entries() }
-            assertEquals("../../evil.txt", error.entryName)
+    fun oneUnsafeNameDoesNotHideTheRestOfTheArchive() {
+        val tar = tarMember("Icon\r", payload = data) + tarMember("../../evil.txt", payload = data) + tarMember("./a//b.txt", payload = data)
+        ArchiveKodec.open(tar).use { reader ->
+            assertEquals(listOf("Icon\r", "../../evil.txt", "./a//b.txt"), reader.entries().map { it.name })
+            assertEquals(listOf(null, null, "a/b.txt"), reader.entries().map { it.safePath })
+            assertContentEquals(data, reader.read(reader.entries()[1]))
         }
-        ZipReader(ByteArrayRandomAccessSource(zip), ArchiveLimits { rejectUnsafeNames = false }).use { reader ->
-            val entry = reader.entries().single()
-            assertEquals("../../evil.txt", entry.name)
-            assertContentEquals(data, reader.read(entry))
-        }
-        ArchiveKodec.open(ByteArrayRandomAccessSource(zip), ArchiveLimits.UNBOUNDED).use { reader ->
-            assertEquals("../../evil.txt", reader.entries().single().name)
+        for (open in listOf<() -> ArchiveReader>({ ArchiveKodec.open(tar, strict) }, { ArchiveKodec.open(Gzip.compress(tar), strict) })) {
+            open().use { reader -> assertEquals("Icon\r", assertFailsWith<ArchivePathException> { reader.entries() }.entryName) }
         }
     }
 
@@ -55,11 +55,11 @@ class UnsafeNameListingTest {
     fun everyReaderRejectsEachUnsafeKind() {
         for (name in listOf("../up.txt", "a/../../up.txt", "/etc/passwd", "C:/x", "..\\up.txt", "a\u0001b")) {
             val archives = listOfNotNull(
-                ZipReader(ByteArrayRandomAccessSource(zipForeignStoredName(name, data))),
-                TarReader(ByteArrayRandomAccessSource(tarMember(name, payload = data))),
+                ZipReader(ByteArrayRandomAccessSource(zipForeignStoredName(name, data)), strict),
+                TarReader(ByteArrayRandomAccessSource(tarMember(name, payload = data)), strict),
                 // The cpio writer refuses only names it cannot frame, so most unsafe names reach the reader.
-                runCatching { CpioWriter.write(listOf(CpioWriter.FileSpec(name, data))) }.getOrNull()
-                    ?.let { CpioReader(ByteArrayRandomAccessSource(it)) },
+                runCatching { CpioWriter.write(listOf(plainFile(name, data))) }.getOrNull()
+                    ?.let { CpioReader(ByteArrayRandomAccessSource(it), strict) },
             )
             for (reader in archives) reader.use {
                 assertEquals(name, assertFailsWith<ArchivePathException>("$name in ${it.format}") { it.entries() }.entryName)
@@ -72,10 +72,10 @@ class UnsafeNameListingTest {
         val ar = "!<arch>\n".encodeToByteArray() +
             ("/abs".padEnd(16) + "0".padEnd(12) + "0".padEnd(6) + "0".padEnd(6) + "644".padEnd(8) + "1".padEnd(10) + "`\n")
                 .encodeToByteArray() + data + byteArrayOf(10)
-        ArReader(ByteArrayRandomAccessSource(ar)).use { reader ->
+        ArReader(ByteArrayRandomAccessSource(ar), strict).use { reader ->
             assertEquals("/abs", assertFailsWith<ArchivePathException> { reader.entries() }.entryName)
         }
-        ArReader(ByteArrayRandomAccessSource(ArWriter.write(listOf(ArWriter.FileSpec("ok.o", data))))).use { reader ->
+        ArReader(ByteArrayRandomAccessSource(ArWriter.write(listOf(plainFile("ok.o", data))))).use { reader ->
             assertEquals("ok.o", reader.entries().single().name)
         }
     }
@@ -83,45 +83,22 @@ class UnsafeNameListingTest {
     @Test
     fun rootDirectoryEntriesStayListable() {
         val tar = tarMember("./", '5') + tarMember("./a.txt", payload = data) + ByteArray(1024)
-        TarReader(ByteArrayRandomAccessSource(tar)).use { reader ->
+        TarReader(ByteArrayRandomAccessSource(tar), strict).use { reader ->
             val entries = reader.entries()
             assertEquals(listOf("./", "./a.txt"), entries.map { it.name })
             assertTrue(entries[0].isDirectory)
             assertContentEquals(data, reader.read(entries[1]))
         }
         // A root-named regular file is not a directory, so it is refused.
-        TarReader(ByteArrayRandomAccessSource(tarMember(".", payload = data))).use { reader ->
+        TarReader(ByteArrayRandomAccessSource(tarMember(".", payload = data)), strict).use { reader ->
             assertFailsWith<ArchivePathException> { reader.entries() }
         }
         val cpio = CpioWriter.write(listOf(
-            CpioWriter.FileSpec(".", byteArrayOf()) { mode = 0x41ed },
-            CpioWriter.FileSpec("bin/sh", data),
+            plainFile(".", byteArrayOf()) { mode = 0x41ed },
+            plainFile("bin/sh", data),
         ))
-        CpioReader(ByteArrayRandomAccessSource(cpio)).use { reader ->
+        CpioReader(ByteArrayRandomAccessSource(cpio), strict).use { reader ->
             assertEquals(listOf(".", "bin/sh"), reader.entries().map { it.name })
         }
-    }
-
-    @Test
-    fun gzipWrappedArchivesUseTheSamePolicy() {
-        val wrapped = Gzip.compress(tarMember("../evil", payload = data) + ByteArray(1024))
-        ArchiveKodec.open(wrapped).use { reader ->
-            assertFailsWith<ArchivePathException> { reader.entries() }
-        }
-        ArchiveKodec.open(wrapped, ArchiveLimits { rejectUnsafeNames = false }).use { reader ->
-            assertEquals("../evil", reader.entries().single().name)
-        }
-    }
-
-    @Test
-    fun policyValueSemanticsIncludeTheNameSetting() {
-        assertTrue(ArchiveLimits.DEFAULT.rejectUnsafeNames)
-        assertFalse(ArchiveLimits.UNBOUNDED.rejectUnsafeNames)
-        val relaxed = ArchiveLimits { rejectUnsafeNames = false }
-        assertNotEquals(ArchiveLimits.DEFAULT, relaxed)
-        assertEquals(relaxed, ArchiveLimits.DEFAULT.copy { rejectUnsafeNames = false })
-        assertEquals(relaxed.hashCode(), ArchiveLimits.DEFAULT.copy { rejectUnsafeNames = false }.hashCode())
-        assertTrue(relaxed.toString().contains("rejectUnsafeNames=false"))
-        assertFalse(relaxed.copy().rejectUnsafeNames)
     }
 }

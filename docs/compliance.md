@@ -198,7 +198,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Decode with context modeling and block switching | Accepted | `BrotliTest.decodesReferenceStreams` |
 | The static dictionary with all 121 transforms | Accepted | `BrotliTest.decodesReferenceStreams` |
 | Encode | Accepted | `BrotliTest.encoderRoundTrips` |
-| Decode large-window streams (brotli --large_window) with BrotliCodecs.LARGE_WINDOW_DECODER | Accepted | `BrotliLargeWindowTest.distanceSymbolsPastTheLimitAreRefused`, `BrotliLargeWindowTest.readsLargeWindowStreamsOnlyWhenAskedTo` |
+| Decode large-window streams (brotli --large_window) with BrotliCodecs.decoder(largeWindow = true) | Accepted | `BrotliLargeWindowTest.distanceSymbolsPastTheLimitAreRefused`, `BrotliLargeWindowTest.readsLargeWindowStreamsOnlyWhenAskedTo` |
 | Encode large-window streams, byte for byte as brotli --large_window | Accepted | `BrotliLargeWindowTest.writesWhatTheBrotliToolWrites` |
 
 ## ppmd

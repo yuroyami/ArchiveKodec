@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.options
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.Feature
@@ -7,7 +9,6 @@ import io.github.yuroyami.archivekodec.Magic
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
@@ -51,8 +52,10 @@ import kotlin.test.fail
 class IsoUdfZisofsTest {
     private fun image(xz: String): ByteArray = Codecs.XZ.decompress(Base64.decode(xz), ArchiveLimits.UNBOUNDED)
 
-    private fun open(image: ByteArray, udf: Boolean = true, limits: ArchiveLimits = ArchiveLimits.DEFAULT) =
-        IsoReader(ByteArrayRandomAccessSource(image), ArchiveNameDecoder.UTF8, limits, udf)
+    private fun open(image: ByteArray, udf: Boolean = true, limits: ArchiveLimits = ArchiveLimits.DEFAULT): IsoReader {
+        val bytes = ByteArrayRandomAccessSource(image)
+        return if (udf) IsoReader(bytes, options(limits)) else IsoReader.iso9660(bytes, options(limits))
+    }
 
     /** List [xz] as `path|size|crc32|mode|link` rows, reading every file both as an array and as a stream. */
     private fun rows(xz: String, udf: Boolean = true): List<String> = rows(image(xz), udf)

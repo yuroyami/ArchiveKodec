@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.cpio.CpioWriteOptions
 import io.github.yuroyami.archivekodec.archive.ar.ArReader
 import io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter
 import io.github.yuroyami.archivekodec.archive.cpio.CpioReader
@@ -76,7 +77,7 @@ class LargeEntryTest {
     fun cpioOdcReadsAFiveGibibyteMemberAndNewcAThreeGibibyteOne() {
         for ((dialect, size) in listOf(CpioWriter.Dialect.ODC to (5L shl 30), CpioWriter.Dialect.NEWC to (3L shl 30))) {
             val archive = HoleSink().apply {
-                CpioStreamWriter(this, dialect = dialect).apply { putFile("big", size, Zeros(size)); putFile("after", 1, ByteSource.of(byteArrayOf(9))); finish() }
+                CpioStreamWriter(this, CpioWriteOptions { this.dialect = dialect }).apply { putFile("big", size, Zeros(size)); putFile("after", 1, ByteSource.of(byteArrayOf(9))); finish() }
             }
             CpioReader(archive.source(), limits).use { reader ->
                 val (big, after) = reader.entries()

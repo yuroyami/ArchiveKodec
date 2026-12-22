@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.security
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
 import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
@@ -16,9 +18,9 @@ class ArchiveLimitsTest {
     fun defaultZeroAndMaximumPoliciesPreserveTheirBoundaries() {
         val defaults = ArchiveLimits()
         assertEquals(ArchiveLimits.DEFAULT, defaults)
-        assertEquals(2L * 1024 * 1024 * 1024, defaults.maxUncompressedBytes)
-        assertEquals(10_000, defaults.maxCompressionRatio)
-        assertEquals(100_000, defaults.maxEntries)
+        assertEquals(16L * 1024 * 1024 * 1024, defaults.maxUncompressedBytes)
+        assertEquals(Int.MAX_VALUE, defaults.maxCompressionRatio)
+        assertEquals(1_000_000, defaults.maxEntries)
         assertEquals(100_000, defaults.maxSegments)
         assertEquals(256L * 1024 * 1024, defaults.maxDecoderMemory)
         val zero = ArchiveLimits {
@@ -172,14 +174,30 @@ class ArchiveLimitsTest {
         val limits = ArchiveLimits { maxCompressionRatio = 2 }
         limits.checkRatio(half, Long.MAX_VALUE - 1)
         assertFailsWith<DecompressionBombException> { limits.checkRatio(half, Long.MAX_VALUE) }
-        assertFailsWith<DecompressionBombException> {
-            ArchiveLimits.UNBOUNDED.checkRatio(4_294_967_296L, Long.MAX_VALUE)
-        }
+        // The largest setting turns the check off.
+        ArchiveLimits.UNBOUNDED.checkRatio(4_294_967_296L, Long.MAX_VALUE)
+        ArchiveLimits.DEFAULT.checkRatio(1, Long.MAX_VALUE)
+    }
+
+    @Test
+    fun skippedDataMayPassTheOutputLimitUpToItsInput() {
+        val limits = ArchiveLimits { maxUncompressedBytes = 100 }
+        limits.checkSkipped(0, 100)
+        limits.checkSkipped(10, 100_000)
+        assertFailsWith<DecompressionBombException> { limits.checkSkipped(10, 1_100_000) }
+        assertFailsWith<DecompressionBombException> { ArchiveLimits { maxCompressionRatio = 2 }.checkSkipped(10, 21) }
+    }
+
+    @Test
+    fun aStreamRatioStartsAfterTheFloor() {
+        val limits = ArchiveLimits { maxCompressionRatio = 10 }
+        limits.checkStreamRatio(1, 256L * 1024)
+        assertFailsWith<DecompressionBombException> { limits.checkStreamRatio(1, 256L * 1024 + 1) }
     }
 
     @Test
     fun truthfulZipMetadataEnforcesFractionalExcess() {
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", ByteArray(5) { 65 }, ZipMethod.DEFLATED)))
+        val zip = ZipWriter.write(listOf(zipFile("a.txt", ByteArray(5) { 65 }, ZipMethod.DEFLATED)))
         val reader = ZipReader(ByteArrayRandomAccessSource(zip))
         val entry = reader.entries().single()
         assertEquals(5L, entry.size)

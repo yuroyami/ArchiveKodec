@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.archive.write
+import io.github.yuroyami.archivekodec.archive.zipFile
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -28,26 +31,26 @@ class ArchiveKodecDataTest {
 
     @Test
     fun codecsTakeAndReturnNSData() {
-        val packed = ArchiveKodec.compress(ArchiveKodec.gzip, ArchiveKodec.data(hello))
-        assertContentEquals(hello, ArchiveKodec.bytes(ArchiveKodec.decompress(ArchiveKodec.gzip, packed)))
+        val packed = ArchiveKodec.compress(Codecs.GZIP, ArchiveKodec.data(hello))
+        assertContentEquals(hello, ArchiveKodec.bytes(ArchiveKodec.decompress(Codecs.GZIP, packed)))
         assertContentEquals(hello, ArchiveKodec.bytes(ArchiveKodec.decompress(packed)))
-        val zeros = ArchiveKodec.compress(ArchiveKodec.zlib, ArchiveKodec.data(ByteArray(5000)))
+        val zeros = ArchiveKodec.compress(Codecs.ZLIB, ArchiveKodec.data(ByteArray(5000)))
         val small = ArchiveLimits { maxUncompressedBytes = 100 }
-        assertFailsWith<DecompressionBombException> { ArchiveKodec.decompress(ArchiveKodec.zlib, zeros, small) }
+        assertFailsWith<DecompressionBombException> { ArchiveKodec.decompress(Codecs.ZLIB, zeros, small) }
         assertFailsWith<DecompressionBombException> { ArchiveKodec.decompress(zeros, small) }
     }
 
     @Test
     fun archivesOpenFromNSData() {
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", hello), ZipWriter.FileSpec("dir/", ByteArray(0))))
+        val zip = ZipWriter.write(listOf(zipFile("a.txt", hello), zipFile("dir/", ByteArray(0))))
         val reader = ArchiveKodec.open(ArchiveKodec.data(zip))
         val entries = reader.entries()
         assertEquals(listOf("a.txt", "dir/"), entries.map { it.name })
         assertContentEquals(hello, ArchiveKodec.bytes(ArchiveKodec.read(reader, entries[0])))
         reader.close()
-        val explicit = ArchiveKodec.open(ArchiveKodec.data(zip), "zip", ArchiveOpenOptions.DEFAULT)
+        val explicit = ArchiveKodec.open(ArchiveKodec.data(zip), ArchiveOpenOptions { format = ArchiveFormat.ZIP })
         assertTrue(explicit.entries().isNotEmpty())
         explicit.close()
-        assertFailsWith<ArchiveException> { ArchiveKodec.open(ArchiveKodec.data(ByteArray(64)), ArchiveLimits.DEFAULT) }
+        assertFailsWith<ArchiveException> { ArchiveKodec.open(ArchiveKodec.data(ByteArray(64)), ArchiveOpenOptions.DEFAULT) }
     }
 }

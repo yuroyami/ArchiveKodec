@@ -91,9 +91,8 @@ public fun ArchiveKodec.decompress(data: NSData): NSData = decompress(data, Arch
 public fun ArchiveKodec.decompress(data: NSData, limits: ArchiveLimits): NSData = data(decompress(bytes(data), limits))
 
 /**
- * Open the archive held in [data], detecting its format, under [ArchiveLimits.DEFAULT]. The
- * reader keeps its own copy of the bytes, so [data] may change afterwards. Close the reader
- * when done.
+ * Open the archive held in [data] with the default options. The reader keeps its own copy of
+ * the bytes, so [data] may change afterwards. Close the reader when done.
  *
  * @throws ArchiveException as [ArchiveKodec.open] does for bytes.
  */
@@ -101,23 +100,13 @@ public fun ArchiveKodec.decompress(data: NSData, limits: ArchiveLimits): NSData 
 public fun ArchiveKodec.open(data: NSData): ArchiveReader = open(bytes(data))
 
 /**
- * Open the archive held in [data] under [limits]. The reader keeps its own copy of the bytes.
+ * Open the archive held in [data] with [options], for the format, passwords, name decoding and
+ * limits. The reader keeps its own copy of the bytes.
  *
  * @throws ArchiveException as [ArchiveKodec.open] does for bytes.
  */
 @Throws(ArchiveException::class)
-public fun ArchiveKodec.open(data: NSData, limits: ArchiveLimits): ArchiveReader = open(bytes(data), limits)
-
-/**
- * Open the archive held in [data] as [format] (a format id such as `"zip"`, or null to
- * detect it) with [options], for passwords, name decoding and limits. The reader keeps its
- * own copy of the bytes.
- *
- * @throws ArchiveException as [ArchiveKodec.open] does for bytes.
- */
-@Throws(ArchiveException::class)
-public fun ArchiveKodec.open(data: NSData, format: String?, options: ArchiveOpenOptions): ArchiveReader =
-    open(bytes(data), format, options)
+public fun ArchiveKodec.open(data: NSData, options: ArchiveOpenOptions): ArchiveReader = open(bytes(data), options)
 
 /**
  * The contents of [entry], read by [reader] under the reader's limits.

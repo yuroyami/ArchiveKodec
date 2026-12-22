@@ -21,12 +21,12 @@ import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.Support
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class ZipHeaderConsistencyTest {
     private val payload = "ABC".encodeToByteArray()
     private fun zip(method: ZipMethod = ZipMethod.STORED, name: String = "a.txt") =
-        ZipWriter.write(listOf(ZipWriter.FileSpec(name, payload, method)))
+        ZipWriter.write(listOf(zipFile(name, payload, method)))
     private fun central(bytes: ByteArray) = readU32Le(bytes, bytes.size - 6).toInt()
     private fun flags(bytes: ByteArray, value: Int) {
         putLe(bytes, 6, value.toLong(), 2)
@@ -36,8 +36,11 @@ class ZipHeaderConsistencyTest {
         putLe(bytes, 8, value.toLong(), 2)
         putLe(bytes, central(bytes) + 10, value.toLong(), 2)
     }
-    private fun invalidListing(bytes: ByteArray, offset: Long, name: String = "a.txt") {
-        val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(bytes)).entries() }
+    private fun invalidRead(bytes: ByteArray, offset: Long, name: String = "a.txt") {
+        // The listing needs only the central directory; the contradiction fails the entry's read.
+        val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
+        val entry = reader.entries().single()
+        val error = assertFailsWith<ArchiveFormatException> { reader.read(entry) }
         assertEquals(name, error.entryName)
         assertEquals(offset, error.offset)
     }
@@ -62,28 +65,28 @@ class ZipHeaderConsistencyTest {
 
     @Feature("zip", "header-consistency")
     @Test
-    fun listingRejectsALocalMethodContradiction() {
+    fun readRejectsALocalMethodContradiction() {
         for ((local, directory) in listOf(8 to 0, 0 to 8, 9 to 0, 0 to 9)) {
             val bytes = zip()
             putLe(bytes, 8, local.toLong(), 2)
             putLe(bytes, central(bytes) + 10, directory.toLong(), 2)
-            invalidListing(bytes, 8)
+            invalidRead(bytes, 8)
         }
     }
 
     @Feature("zip", "header-consistency")
     @Test
-    fun listingRejectsALocalNameContradiction() {
+    fun readRejectsALocalNameContradiction() {
         val bytes = zip()
         bytes[30] = 'b'.code.toByte()
-        invalidListing(bytes, 30)
+        invalidRead(bytes, 30)
     }
 
     @Test
-    fun listingRejectsALocalFlagContradiction() {
+    fun readRejectsALocalFlagContradiction() {
         val bytes = zip()
-        putLe(bytes, 6, 0, 2)
-        invalidListing(bytes, 6)
+        putLe(bytes, 6, 0x801, 2)
+        invalidRead(bytes, 6)
     }
 
     @Test
@@ -94,7 +97,7 @@ class ZipHeaderConsistencyTest {
         val localName = bytes.copyOfRange(30, 35).decodeToString()
         val directoryName = bytes.copyOfRange(central(bytes) + 46, central(bytes) + 51).decodeToString()
         assertEquals(localName, directoryName)
-        invalidListing(bytes, 30, directoryName)
+        invalidRead(bytes, 30, directoryName)
     }
 
     @Test
@@ -102,25 +105,27 @@ class ZipHeaderConsistencyTest {
         for (length in listOf(0L, 4L, 6L, 65535L)) {
             val bytes = zip()
             putLe(bytes, 26, length, 2)
-            invalidListing(bytes, 26)
+            invalidRead(bytes, 26)
         }
     }
 
     @Test
-    fun contradictoryFlagBitsAreRejectedInEitherHeader() {
+    fun contradictoryDecodingFlagsAreRejectedInEitherHeader() {
         for (bit in 0..15) {
             if (bit == 13) continue // Masked-header encryption is tested as unsupported below.
             for (field in listOf(6, central(zip()) + 8)) {
                 val bytes = zip()
                 putLe(bytes, field, (0x800 xor (1 shl bit)).toLong(), 2)
-                invalidListing(bytes, 6)
+                // Only encryption and patched data change how the bytes are read.
+                if (bit == 0 || bit == 5 || bit == 6) invalidRead(bytes, 6)
+                else ZipReader(ByteArrayRandomAccessSource(bytes)).let { assertContentEquals(payload, it.read(it.entries().single()), "bit $bit") }
             }
         }
     }
 
     @Test
     fun extractionRechecksLocalFieldsBeforePayloadReadsAndCanRecover() {
-        val changes = listOf(0 to 0, 6 to 1, 8 to 8, 26 to 4, 28 to 1, 30 to 'b'.code)
+        val changes = listOf(0 to 0, 6 to 1, 8 to 8, 26 to 4, 30 to 'b'.code)
         for ((field, value) in changes) {
             val bytes = zip()
             val source = PayloadSource(bytes)
@@ -331,7 +336,9 @@ class ZipHeaderConsistencyTest {
             if (mask and 1 != 0) putLe(bytes, 6, 0x2800, 2)
             if (mask and 2 != 0) putLe(bytes, central(bytes) + 8, 0x2800, 2)
             bytes[30] = 'b'.code.toByte()
-            val error = assertFailsWith<ArchiveUnsupportedException> { ZipReader(ByteArrayRandomAccessSource(bytes)).entries() }
+            val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
+            val entry = reader.entries().single()
+            val error = assertFailsWith<ArchiveUnsupportedException> { reader.read(entry) }
             assertEquals("a.txt", error.entryName)
             assertEquals(6L, error.offset)
             assertTrue(error.message!!.contains("masked"))

@@ -48,7 +48,7 @@ class IsoUdfZisofsInteropTest {
 
     /** Every file of [image] read whole and streamed, by name. */
     private fun files(image: ByteArray, udf: Boolean = true): Map<String, ByteArray> =
-        IsoReader(ByteArrayRandomAccessSource(image), ArchiveNameDecoder.UTF8, ArchiveLimits.DEFAULT, udf).use { reader ->
+        ByteArrayRandomAccessSource(image).let { if (udf) IsoReader(it) else IsoReader.iso9660(it) }.use { reader ->
             reader.entries().filter { !it.isDirectory && !it.isSymbolicLink }.associate { entry ->
                 val whole = reader.read(entry)
                 val out = ByteArrayOutputStream()

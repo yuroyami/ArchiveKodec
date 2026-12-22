@@ -11,24 +11,24 @@ Derive a registry and pass it to the ZIP reader:
 
 ```kotlin
 fun readWithZstd(zipBytes: ByteArray, zstd: Codec): ByteArray {
-    val codecs = Codecs.REGISTRY.with(zstd, zipMethod = 93)
+    val codecs = Codecs.REGISTRY.with(zstd).withMethod("zip", "93", zstd.id)
     return ZipReader(ByteArrayRandomAccessSource(zipBytes), codecs).use { reader ->
         reader.read(reader.entries().first())
     }
 }
 ```
 
-A codec with the id of a built-in one takes over all of that id's ZIP methods, so
-`DEFAULT.with(myDeflate)` replaces method 8 when `myDeflate.id` equals `CodecId.DEFLATE`. An
-explicit `zipMethod` binds a new id to any method number from 0 to 65535. Lookups by id,
-name, format and ZIP method all use the registry you pass. The `ArchiveKodec` and `Codecs`
-lookups always use `DEFAULT`.
+A registry holds three tables: decoders by id, encoders by id, and methods. A method is the
+number or name an archive format gives to a compression, such as ZIP's 93. `withMethod` binds a
+method to a codec id. A codec with the id of a built-in one replaces it in every method bound to
+that id, so `Codecs.REGISTRY.with(myDeflate)` changes ZIP method 8 when `myDeflate.id` equals
+`CodecId.DEFLATE`. The `ArchiveKodec` and `Codecs` lookups always use `Codecs.REGISTRY`.
 
 `with` registers both halves of a `Codec`. A reader needs only the decoding half, so a decoder
 alone can be registered with `withDecoder`, and an encoder with `withEncoder`:
 
 ```kotlin
-val codecs = ZipReader.METHODS.withDecoder(myZstdDecoder, zipMethod = 93)
+val codecs = ZipReader.METHODS.withDecoder(myZstdDecoder).withMethod("zip", "93", myZstdDecoder.id)
 ```
 
 A `ZipReader` made without a registry decodes ZIP's own methods only: STORE, DEFLATE and
@@ -49,7 +49,7 @@ val reader = SevenZipReader(source, ArchiveOpenOptions { this.codecs = codecs })
 A `SevenZipReader` made without a registry decodes 7z's own coders only: Copy, LZMA, LZMA2, the
 branch filters, Delta and AES (`SevenZipReader.METHODS`). Writers bind encoders the same way,
 with `withMethodEncoder` and a `MethodEncoder`: `SevenZipWriter` looks a coder up in
-`ArchiveWriteOptions.codecs` and then in `SevenZipWriter.METHODS` (LZMA, LZMA2, Delta and the
+`SevenZipWriteOptions.codecs` and then in `SevenZipWriter.METHODS` (LZMA, LZMA2, Delta and the
 branch filters).
 
 A custom codec must follow the payload framing of its ZIP method, keep its id stable and

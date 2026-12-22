@@ -4,29 +4,37 @@ An entry name comes from the archive, so treat it as untrusted. Joining a name s
 `../../etc/passwd` to an output folder is the Zip-Slip vulnerability: the entry escapes the
 folder that you meant to extract into and overwrites a file somewhere else on disk.
 
-## The default check
+## What a reader does with an unsafe name
 
-Every built-in reader refuses a listing that contains a name `PathGuard.sanitize` would
-reject. `entries()` then throws `ArchivePathException` for the first such entry. That covers
-`../../etc/passwd`, `/etc/passwd`, `C:/x`, empty names and control characters. A directory
-entry that names the root, such as `./` or `.`, is allowed.
-
-Names that pass keep their stored spelling. A directory keeps every stored trailing slash, as
-in `e//` and `./`, and `./a` is not rewritten. Use `isDirectory` to find directories, because a
-TAR directory does not need a trailing slash.
-
-To list hostile names as stored, for inspection or for your own policy, turn the check off:
+A listing keeps every name as stored, so one odd name does not hide the other entries. Use
+`safePath` to tell the names apart. It is the path to write to, or null when `PathGuard` refuses
+the name:
 
 ```kotlin
-ArchiveKodec.open(source, ArchiveLimits { rejectUnsafeNames = false })
+ArchiveKodec.open(source).use { reader ->
+    for (entry in reader.entries()) {
+        val path = entry.safePath ?: continue   // ../../etc/passwd, /etc/passwd, C:/x, "", control characters
+    }
+}
 ```
 
-`ArchiveLimits.UNBOUNDED` also turns it off.
+`extract` and `extractTo` check names themselves. A directory keeps every stored trailing slash,
+as in `e//` and `./`. Use `isDirectory` to find directories, because a TAR directory does not need
+a trailing slash.
+
+To refuse the whole archive instead, turn the check of the listing on:
+
+```kotlin
+val strict = ArchiveOpenOptions { rejectUnsafeNames = true }
+ArchiveKodec.open(source, strict).entries()    // throws ArchivePathException for the first unsafe name
+```
+
+A directory entry that names the root, such as `./` or `.`, passes that check.
 
 ## Build the output path
 
-The default check stops traversal names, but it does not normalize the names that pass. Join
-the result of `sanitize` to the output folder, not the raw name, also when the check is off:
+`rejectUnsafeNames` does not normalize the names that pass. Join `safePath`, or the result of
+`sanitize`, to the output folder, never the raw name:
 
 ```kotlin
 val safe = PathGuard.sanitize(entry.name)     // throws ArchivePathException
@@ -34,8 +42,10 @@ if (PathGuard.isSafe(entry.name)) { /* ... */ }
 ```
 
 `sanitize` rejects empty names, control characters and NUL, absolute paths, Windows drive
-letters and any `..` segment. It turns backslashes into forward slashes, removes `.`
-segments and returns a relative path.
+letters and any `..` segment, also when they are written with backslashes. It removes `.`
+segments and returns a relative path. A backslash that is safe stays: outside Windows, `a\b` is
+the name of one file. `PortableNames` refuses or escapes it for Windows. ZIP entries made on
+Windows that separate folders with a backslash are listed with forward slashes.
 
 An archive made from the current folder can hold a directory entry named `.` or `./`. Skip it
 with `PathGuard.isRootDirectory(entry)` before you call `sanitize`, because `sanitize` rejects

@@ -15,7 +15,7 @@ import kotlin.text.CharacterCodingException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /** Lists names as stored, so tests can check raw-name preservation for PathGuard. */
-private val RAW_NAMES = ArchiveLimits { rejectUnsafeNames = false }
+private val RAW_NAMES = ArchiveLimits.DEFAULT
 
 class ZipWriterNameTest {
     private val methods = listOf(ZipMethod.STORED, ZipMethod.DEFLATED)
@@ -23,7 +23,7 @@ class ZipWriterNameTest {
     private fun reject(names: List<String>) {
         for (method in methods) for (name in names) {
             val error = assertFailsWith<ArchiveFormatException>("$method: $name") {
-                ZipWriter.write(listOf(ZipWriter.FileSpec(name, byteArrayOf(65), method)))
+                ZipWriter.write(listOf(zipFile(name, byteArrayOf(65), method)))
             }
             assertEquals(name, error.entryName)
         }
@@ -62,7 +62,7 @@ class ZipWriterNameTest {
         assertEquals(0xDFFF, lastLow.single().code)
         for (method in methods) for (name in listOf(high, low, "a$lastLow", "${high}b", low + high, high + high)) {
             val error = assertFailsWith<ArchiveFormatException> {
-                ZipWriter.write(listOf(ZipWriter.FileSpec(name, byteArrayOf(), method)))
+                ZipWriter.write(listOf(zipFile(name, byteArrayOf(), method)))
             }
             assertEquals(name, error.entryName)
             assertIs<CharacterCodingException>(error.cause)
@@ -75,7 +75,7 @@ class ZipWriterNameTest {
             " leading /space //", ".../leaf", "dir/report:today.txt", ":colon.txt", "dir/C:leaf.txt")
         val data = byteArrayOf(65, 66, 67)
         for (method in methods) for (name in names) {
-            val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec(name, data, method)))
+            val bytes = ZipWriter.write(listOf(zipFile(name, data, method)))
             val encoded = name.encodeToByteArray()
             val central = readU32Le(bytes, bytes.size - 6).toInt()
             assertContentEquals(encoded, bytes.copyOfRange(30, 30 + readU16Le(bytes, 26)), name)
@@ -92,12 +92,12 @@ class ZipWriterNameTest {
     @Test
     fun aSecondCallerListTraversalCannotSubstituteUncheckedNames() {
         var visits = 0
-        val files = object : AbstractList<ZipWriter.FileSpec>() {
+        val files = object : AbstractList<EntrySpec>() {
             override val size: Int get() = 1
-            override fun get(index: Int): ZipWriter.FileSpec {
+            override fun get(index: Int): EntrySpec {
                 check(index == 0)
                 visits++
-                return ZipWriter.FileSpec(if (visits == 1) "safe/file.txt" else "../unsafe.txt", byteArrayOf(65), ZipMethod.STORED)
+                return zipFile(if (visits == 1) "safe/file.txt" else "../unsafe.txt", byteArrayOf(65), ZipMethod.STORED)
             }
         }
         val bytes = ZipWriter.write(files)

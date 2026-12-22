@@ -31,20 +31,20 @@ RUNTIME = re.compile(r"function initMetadataForClass\w*\(")
 CASES = {
     "zlib-alone": (
         'import { compress, decompress } from "archivekodec/zlib";\n'
-        'const data = new Int8Array(1000).fill(7);\n'
+        'const data = new Uint8Array(1000).fill(7);\n'
         'if (decompress(compress(data, 9)).length !== 1000) throw new Error("zlib round trip");\n'
         'console.log("zlib-alone ok");\n'
     ),
     "zlib-and-zstd": (
         'import * as zlib from "archivekodec/zlib";\n'
         'import * as zstd from "archivekodec/zstd";\n'
-        'const data = new Int8Array(1000).fill(7);\n'
+        'const data = new Uint8Array(1000).fill(7);\n'
         'if (zstd.decompress(zstd.compress(zlib.decompress(zlib.compress(data)))).length !== 1000) throw new Error("round trip");\n'
         'console.log("zlib-and-zstd ok");\n'
     ),
     "root": (
         'import { gzip, gunzip } from "archivekodec";\n'
-        'if (gunzip(gzip(new Int8Array(10))).length !== 10) throw new Error("gzip round trip");\n'
+        'if (gunzip(gzip(new Uint8Array(10))).length !== 10) throw new Error("gzip round trip");\n'
         'console.log("root ok");\n'
     ),
 }

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
@@ -15,17 +16,17 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
 /**
- * Stage 2 step 7: encrypted ZIP members read to a sink decrypt as they stream. A WinZip AES
+ * Encrypted ZIP members read to a sink decrypt as they stream. A WinZip AES
  * member is authenticated over its whole ciphertext before the sink sees a byte, and a wrong
  * ZipCrypto password fails as a password problem, as a whole read does.
  */
 class ZipStreamingCipherTest {
     private val data = Random(7).let { random -> ByteArray(300_000) { if (it % 3 == 0) random.nextInt().toByte() else (it / 50).toByte() } }
 
-    private fun archive(encryption: ZipEncryption) = ZipWriter.write(listOf(ZipWriter.FileSpec("a.bin", data)), encryption)
+    private fun archive(encryption: ZipEncryption) = ZipWriter.write(listOf(zipFile("a.bin", data)), encryption)
 
     private fun open(bytes: ByteArray, password: String) = ArchiveKodec.open(
-        ByteArrayRandomAccessSource(bytes), null,
+        ByteArrayRandomAccessSource(bytes),
         ArchiveOpenOptions { this.password = ArchivePasswordProvider { password.toCharArray() } },
     )
 
@@ -98,7 +99,7 @@ class ZipStreamingCipherTest {
         val entry = open(zip, "secret").entries().single()
         val at = (entry.dataOffset + entry.compressedSize / 2).toInt()
         // The first read of the byte is the authentication pass; the second, the decryption, differs.
-        val reader = ArchiveKodec.open(Shifting(zip, at, 1), null, ArchiveOpenOptions { password = ArchivePasswordProvider { "secret".toCharArray() } })
+        val reader = ArchiveKodec.open(Shifting(zip, at, 1), ArchiveOpenOptions { password = ArchivePasswordProvider { "secret".toCharArray() } })
         assertFailsWith<ArchiveAuthenticationException> { reader.read(reader.entries().single(), ByteSink { _, _, _ -> }) }
     }
 
@@ -106,8 +107,8 @@ class ZipStreamingCipherTest {
     fun aProviderMayReturnTheSameArrayEveryTime() {
         val password = "secret".toCharArray()
         for (encryption in listOf(ZipEncryption(password.copyOf()), ZipEncryption.insecureZipCrypto(password.copyOf()))) {
-            val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("a.bin", data), ZipWriter.FileSpec("b.bin", data)), encryption)
-            val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(zip), null, ArchiveOpenOptions { this.password = ArchivePasswordProvider { password } })
+            val zip = ZipWriter.write(listOf(zipFile("a.bin", data), zipFile("b.bin", data)), encryption)
+            val reader = ArchiveKodec.open(ByteArrayRandomAccessSource(zip), ArchiveOpenOptions { this.password = ArchivePasswordProvider { password } })
             for (entry in reader.entries()) {
                 assertContentEquals(data, reader.read(entry))
                 assertContentEquals(data, reader.toSink(entry).second)

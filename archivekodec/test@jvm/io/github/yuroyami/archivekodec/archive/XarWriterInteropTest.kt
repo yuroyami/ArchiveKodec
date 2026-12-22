@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.xar.XarWriter
@@ -54,12 +55,12 @@ class XarWriterInteropTest {
     )
 
     private val variants = mapOf(
-        "zlib" to XarWriter.Options.DEFAULT,
-        "store" to XarWriter.Options { compression = CodecId.STORE },
-        "bzip2" to XarWriter.Options { compression = CodecId.BZIP2 },
-        "xz-sha256" to XarWriter.Options { compression = CodecId.XZ; checksum = "sha256" },
-        "md5" to XarWriter.Options { checksum = "md5" },
-        "lzfse" to XarWriter.Options { compression = Lzfse.ID },
+        "zlib" to XarWriteOptions.DEFAULT,
+        "store" to XarWriteOptions { compression = CodecId.STORE },
+        "bzip2" to XarWriteOptions { compression = CodecId.BZIP2 },
+        "xz-sha256" to XarWriteOptions { compression = CodecId.XZ; checksum = "sha256" },
+        "md5" to XarWriteOptions { checksum = "md5" },
+        "lzfse" to XarWriteOptions { compression = Lzfse.ID },
     )
 
     private fun run(dir: File, vararg command: String): String {
@@ -80,11 +81,11 @@ class XarWriterInteropTest {
         if (!onPath("bsdtar")) return println("Skipped the XAR writer check: bsdtar is not installed")
         // libarchive reads no LZFSE, and no table checksum but SHA-1 and MD5 (header algorithms 1
         // and 2, not SHA-256's 3).
-        val readable = variants - "lzfse" - "xz-sha256" + ("xz" to XarWriter.Options { compression = CodecId.XZ })
+        val readable = variants - "lzfse" - "xz-sha256" + ("xz" to XarWriteOptions { compression = CodecId.XZ })
         for ((label, options) in readable) {
             val dir = Files.createTempDirectory("archivekodec-xar").toFile()
             try {
-                File(dir, "out.xar").writeBytes(XarWriter.writeEntries(entries(), options))
+                File(dir, "out.xar").writeBytes(XarWriter.write(entries(), options))
                 val listing = run(dir, "bsdtar", "-tvf", "out.xar")
                 assertTrue(Regex("""-rwxr-xr-x\s+\d+\s+alice\s+users\s+25000 .* sub/b\.bin""").containsMatchIn(listing), "$label: $listing")
                 assertTrue(Regex("""drwx------ .* empty dir/?""").containsMatchIn(listing), "$label: $listing")
@@ -112,8 +113,8 @@ class XarWriterInteropTest {
     fun sevenZipTestsAndExtractsWhatTheWriterWrites() {
         if (!onPath("7z")) return println("Skipped the XAR writer check: 7z is not installed")
         // 7-Zip decodes stored, gzip and bzip2 data alone (not xz or LZFSE), but every checksum.
-        val readable = variants - "lzfse" - "xz-sha256" + ("sha256" to XarWriter.Options { checksum = "sha256" }) +
-            ("sha512" to XarWriter.Options { checksum = "sha512" })
+        val readable = variants - "lzfse" - "xz-sha256" + ("sha256" to XarWriteOptions { checksum = "sha256" }) +
+            ("sha512" to XarWriteOptions { checksum = "sha512" })
         for ((label, options) in readable) {
             val dir = Files.createTempDirectory("archivekodec-xar").toFile()
             try {
@@ -121,7 +122,7 @@ class XarWriterInteropTest {
                 // (it refuses libarchive's and xar's links and devices alike).
                 // Nor does it decode entities in names, so "odd <&> name.txt" is left out.
                 val plain = entries().filter { (it.type == EntryType.FILE || it.type == EntryType.DIRECTORY) && '<' !in it.name }
-                File(dir, "out.xar").writeBytes(XarWriter.writeEntries(plain, options))
+                File(dir, "out.xar").writeBytes(XarWriter.write(plain, options))
                 val test = run(dir, "7z", "t", "out.xar")
                 assertTrue("Everything is Ok" in test, "$label: $test")
                 val out = File(dir, "x").apply { mkdir() }

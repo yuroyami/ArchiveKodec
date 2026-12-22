@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
@@ -71,8 +72,8 @@ class LinkEntryTest {
     @Test
     fun zipSymlinkModesMarkLinksWithTargetsInTheirData() {
         val zip = ZipWriter.write(listOf(
-            ZipWriter.FileSpec("link", "dir/target".encodeToByteArray()) { unixMode = 0xA1FF },
-            ZipWriter.FileSpec("plain.txt", "x".encodeToByteArray()) { unixMode = 0x81A4 },
+            zipFile("link", "dir/target".encodeToByteArray()) { mode = 0xA1FF },
+            zipFile("plain.txt", "x".encodeToByteArray()) { mode = 0x81A4 },
         ))
         ArchiveKodec.open(zip).use { reader ->
             val byName = reader.entries().associateBy { it.name }

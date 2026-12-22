@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.zip.ZipEditor
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
@@ -15,7 +16,6 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
-import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -46,7 +46,7 @@ class ZipEditorTest {
     /** What ZipStreamWriter writes for [entries] in one go, with [comment] if any. */
     private fun streamed(entries: List<EntrySpec>, comment: String? = null): ByteArray {
         val out = ByteArrayBuilder(1 shl 16)
-        val options = ArchiveWriteOptions { this.comment = comment }
+        val options = ZipWriteOptions { this.comment = comment }
         ZipStreamWriter(ByteSink { b, o, l -> out.append(b, o, l) }, options).apply { entries.forEach { put(it) }; finish() }
         return out.takeByteArray()
     }
@@ -86,8 +86,8 @@ class ZipEditorTest {
     @Test
     @Feature("zip", "append")
     fun appendStreamsSourcesAndKeepsEncryptedMembersVerbatim() {
-        val aes = ZipWriter.write(listOf(ZipWriter.FileSpec("secret.txt", text), ZipWriter.FileSpec("noise.bin", noise, ZipMethod.STORED)), "old comment", ZipEncryption("pw".toCharArray()))
-        val crypto = ZipWriter.write(listOf(ZipWriter.FileSpec("zc.txt", text)), ZipEncryption.insecureZipCrypto("pw".toCharArray()))
+        val aes = ZipWriter.write(listOf(zipFile("secret.txt", text), zipFile("noise.bin", noise, ZipMethod.STORED)), "old comment", ZipEncryption("pw".toCharArray()))
+        val crypto = ZipWriter.write(listOf(zipFile("zc.txt", text)), ZipEncryption.insecureZipCrypto("pw".toCharArray()))
         for (archive in listOf(aes, crypto)) {
             val streamedData = EntrySpec("streamed.bin") { data(ByteSource.of(noise), noise.size.toLong()) }
             val appended = ZipEditor.append(archive, listOf(streamedData, spec("plain.txt", text)))
@@ -104,7 +104,7 @@ class ZipEditorTest {
     @Feature("zip", "append")
     fun anArchiveCommentInTheOptionsReplacesTheOldOne() {
         val first = streamed(entries().take(2), comment = "old")
-        val appended = ZipEditor.append(first, entries().drop(2).take(1), ArchiveWriteOptions { comment = "new" })
+        val appended = ZipEditor.append(first, entries().drop(2).take(1), ZipWriteOptions { comment = "new" })
         assertContentEquals(streamed(entries().take(3), comment = "new"), appended)
     }
 
@@ -165,7 +165,7 @@ class ZipEditorTest {
     @Test
     @Feature("zip", "delete")
     fun compactionKeepsDescriptorsAndEncryptedMembers() {
-        val aes = ZipWriter.write(listOf(ZipWriter.FileSpec("one", text), ZipWriter.FileSpec("two", noise), ZipWriter.FileSpec("three", text)), ZipEncryption("pw".toCharArray()))
+        val aes = ZipWriter.write(listOf(zipFile("one", text), zipFile("two", noise), zipFile("three", text)), ZipEncryption("pw".toCharArray()))
         val compacted = ZipEditor.delete(aes, listOf("two"), compact = true)
         assertSameContents(contents(aes, "pw").filter { it.first != "two" }, contents(compacted, "pw"))
         val two = ZipReader(ByteArrayRandomAccessSource(aes)).use { reader -> reader.entries().single { it.name == "two" } }

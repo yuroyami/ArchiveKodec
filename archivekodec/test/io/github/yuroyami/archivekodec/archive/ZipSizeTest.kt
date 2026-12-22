@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
 
 class ZipSizeTest {
     private fun zip(method: ZipMethod, data: ByteArray = "ABCDE".encodeToByteArray(), name: String = "size.txt") =
-        ZipWriter.write(listOf(ZipWriter.FileSpec(name, data, method)))
+        ZipWriter.write(listOf(zipFile(name, data, method)))
 
     private fun central(bytes: ByteArray) = readU32Le(bytes, bytes.size - 6).toInt()
 

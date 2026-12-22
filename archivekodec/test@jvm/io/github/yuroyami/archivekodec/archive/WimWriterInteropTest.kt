@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions
 import io.github.yuroyami.archivekodec.deleteTreeNoFollow
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.wim.WimWriter
@@ -70,14 +71,14 @@ class WimWriterInteropTest {
     }
 
     private val variants = mapOf(
-        "stored" to WimWriter.Options { compression = CodecId.STORE },
-        "lzx" to WimWriter.Options.DEFAULT,
-        "lzx 2^15 level 1" to WimWriter.Options { level = 1 },
-        "lzx 2^17 level 100" to WimWriter.Options { chunkSize = 1 shl 17; level = 100 },
-        "lzx 2^21" to WimWriter.Options { chunkSize = 1 shl 21 },
-        "xpress" to WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN },
-        "xpress 2^12 level 10" to WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 12; level = 10 },
-        "xpress 2^16 level 80" to WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 16; level = 80 },
+        "stored" to WimWriteOptions { compression = CodecId.STORE },
+        "lzx" to WimWriteOptions.DEFAULT,
+        "lzx 2^15 level 1" to WimWriteOptions { level = 1 },
+        "lzx 2^17 level 100" to WimWriteOptions { chunkSize = 1 shl 17; level = 100 },
+        "lzx 2^21" to WimWriteOptions { chunkSize = 1 shl 21 },
+        "xpress" to WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN },
+        "xpress 2^12 level 10" to WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 12; level = 10 },
+        "xpress 2^16 level 80" to WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN; chunkSize = 1 shl 16; level = 80 },
     )
 
     private inline fun inTemp(block: (File) -> Unit) {
@@ -95,7 +96,7 @@ class WimWriterInteropTest {
         if (!onPath("wimlib-imagex")) return println("Skipped the WIM writer check: wimlib-imagex is not installed")
         for ((label, options) in variants) for (streamed in listOf(false, true)) inTemp { dir ->
             val name = "$label${if (streamed) " streamed" else ""}"
-            File(dir, "in.wim").writeBytes(WimWriter.writeEntries(entries(streamed), options))
+            File(dir, "in.wim").writeBytes(WimWriter.write(entries(streamed), options))
             run(dir, "wimlib-imagex", "verify", "in.wim")
             run(dir, "wimlib-imagex", "apply", "in.wim", "1", "out")
             extracted(File(dir, "out"), name)
@@ -117,7 +118,7 @@ class WimWriterInteropTest {
             WimWriter.Image(entries(), "First", "the first image", ArchiveTime(1_700_000_000L)),
             WimWriter.Image(second.map { (n, d) -> EntrySpec.file(n, d) } + EntrySpec.directory("empty dir/"), "Second & <last>"),
         )
-        for (options in listOf(WimWriter.Options.DEFAULT, WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN })) inTemp { dir ->
+        for (options in listOf(WimWriteOptions.DEFAULT, WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN })) inTemp { dir ->
             File(dir, "in.wim").writeBytes(WimWriter.writeImages(images, options))
             run(dir, "wimlib-imagex", "verify", "in.wim")
             val info = run(dir, "wimlib-imagex", "info", "in.wim")
@@ -140,7 +141,7 @@ class WimWriterInteropTest {
             EntrySpec.hardLink("sub/link to a.txt", "a.txt"),
         )
         inTemp { dir ->
-            File(dir, "in.wim").writeBytes(WimWriter.writeEntries(entries))
+            File(dir, "in.wim").writeBytes(WimWriter.write(entries))
             run(dir, "wimlib-imagex", "verify", "in.wim")
             val listing = run(dir, "wimlib-imagex", "dir", "in.wim", "1", "--detailed")
             assertTrue("Zone.Identifier" in listing && "folder stream" in listing, listing)
@@ -161,9 +162,9 @@ class WimWriterInteropTest {
             val tree = File(dir, "tree")
             for ((name, data) in files) File(tree, name).apply { parentFile.mkdirs() }.writeBytes(data)
             for (label in listOf("LZX", "XPRESS")) {
-                val options = if (label == "LZX") WimWriter.Options.DEFAULT else WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN }
+                val options = if (label == "LZX") WimWriteOptions.DEFAULT else WimWriteOptions { compression = CodecId.XPRESS_HUFFMAN }
                 run(dir, "wimlib-imagex", "capture", "tree", "ref.wim", "--compress=$label", "--no-acls")
-                val ours = WimWriter.writeEntries(files.map { (n, d) -> EntrySpec.file(n, d) }, options).size
+                val ours = WimWriter.write(files.map { (n, d) -> EntrySpec.file(n, d) }, options).size
                 val theirs = File(dir, "ref.wim").length()
                 println("WIM $label: ours $ours bytes, wimlib's $theirs bytes, both at level 50")
                 assertTrue(ours < theirs * 1.10, "$label: ours $ours against wimlib's $theirs")

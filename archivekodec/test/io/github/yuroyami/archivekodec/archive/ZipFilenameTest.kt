@@ -19,7 +19,7 @@ class ZipFilenameTest {
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             for (name in names) {
                 val error = assertFailsWith<ArchiveFormatException> {
-                    ZipWriter.write(listOf(ZipWriter.FileSpec(name, byteArrayOf(65), method)))
+                    ZipWriter.write(listOf(zipFile(name, byteArrayOf(65), method)))
                 }
                 assertEquals(name, error.entryName)
                 assertTrue(error.message!!.contains("65535"))
@@ -31,7 +31,7 @@ class ZipFilenameTest {
     fun exactByteBoundaryIsSupportedForAsciiAndMultibyteNames() {
         for (name in listOf("x".repeat(65535), "é".repeat(32767) + "x", "中".repeat(21845), "😀".repeat(16383) + "abc")) {
             assertEquals(65535, name.encodeToByteArray().size)
-            val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec(name, byteArrayOf(65), ZipMethod.STORED)))
+            val bytes = ZipWriter.write(listOf(zipFile(name, byteArrayOf(65), ZipMethod.STORED)))
             val central = readU32Le(bytes, bytes.size - 6).toInt()
             assertEquals(65535, readU16Le(bytes, 26))
             assertEquals(65535, readU16Le(bytes, central + 28))
@@ -45,7 +45,7 @@ class ZipFilenameTest {
     @Test
     fun utf8IsDeclaredInBothHeadersForEveryName() {
         for (name in listOf("ascii.txt", "é.txt", "目录/文件.txt", "😀.txt")) {
-            val bytes = ZipWriter.write(listOf(ZipWriter.FileSpec(name, byteArrayOf(), ZipMethod.STORED)))
+            val bytes = ZipWriter.write(listOf(zipFile(name, byteArrayOf(), ZipMethod.STORED)))
             val central = readU32Le(bytes, bytes.size - 6).toInt()
             assertEquals(0x0800, readU16Le(bytes, 6))
             assertEquals(0x0800, readU16Le(bytes, central + 8))
@@ -57,8 +57,8 @@ class ZipFilenameTest {
     fun aLaterInvalidNameIsRejected() {
         val error = assertFailsWith<ArchiveFormatException> {
             ZipWriter.write(listOf(
-                ZipWriter.FileSpec("first", ByteArray(1024) { 65 }, ZipMethod.DEFLATED),
-                ZipWriter.FileSpec("x".repeat(65536), byteArrayOf(), ZipMethod.STORED),
+                zipFile("first", ByteArray(1024) { 65 }, ZipMethod.DEFLATED),
+                zipFile("x".repeat(65536), byteArrayOf(), ZipMethod.STORED),
             ))
         }
         assertEquals(65536, error.entryName!!.length)

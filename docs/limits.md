@@ -9,15 +9,14 @@ reader takes one.
 
 | Setting | Default | What it caps |
 | --- | --- | --- |
-| `maxUncompressedBytes` | 2 GiB | The output of one decode or one entry read |
-| `maxCompressionRatio` | 10,000 | Output bytes for each input byte |
-| `maxEntries` | 100,000 | The entries of one listing |
+| `maxUncompressedBytes` | 16 GiB | The output of one decode or one entry read. An array holds at most about 2 GiB |
+| `maxCompressionRatio` | off (`Int.MAX_VALUE`) | Output bytes for each input byte |
+| `maxEntries` | 1,000,000 | The entries of one listing |
 | `maxSegments` | 100,000 | The pieces a reader follows: initramfs and cpio segments, volumes of a 7z, ZIP, RAR or CAB set, parts of a split WIM or RAR member, chunks of a DMG partition, extents of an HFS+ fork or a UDF file |
 | `maxDecoderMemory` | 256 MiB | Memory that a header asks a decoder to allocate, and the phrases a HuffCdic decoder keeps |
-| `rejectUnsafeNames` | `true` | Whether a listing refuses unsafe entry names |
 
-A violation throws `DecompressionBombException`. `rejectUnsafeNames` is described in
-[Entry names and Zip-Slip](entry-names.md).
+A violation throws `DecompressionBombException`. Checks on entry names are options of the reader,
+not limits: see [Entry names and Zip-Slip](entry-names.md).
 
 ## Build a policy
 
@@ -30,7 +29,7 @@ val looser = limits.copy { maxEntries = 200_000 }
 ```
 
 `ArchiveLimits.DEFAULT` holds the defaults, and `ArchiveLimits.UNBOUNDED` raises every
-ceiling for trusted input and turns the name check off. Java and Swift use
+ceiling for trusted input. Java and Swift use
 `ArchiveLimits.Builder`, set its properties and call `build()`.
 
 A policy is an immutable snapshot, so a builder that changes later cannot change it. Every
@@ -57,21 +56,40 @@ for one extraction on one thread.
 A policy passed to `read(entry, limits)` replaces the reader's policy for that read only. It
 does not change the ceiling that the listing used.
 
+### Memory and disk
+
+A call that writes to a sink holds little of its output, so the default allows large files. A call
+that returns an array holds all of it. When input is not trusted, give such calls a lower limit:
+
+```kotlin
+val small = ArchiveLimits { maxUncompressedBytes = 32L * 1024 * 1024 }
+ArchiveKodec.open(source).use { reader ->
+    val manifest = reader.entries().first { it.name == "manifest.json" }
+    val json = reader.read(manifest, small)          // in memory: at most 32 MiB
+    reader.read(reader.entries().last(), fileSink)   // to disk: the default limit
+}
+```
+
+### Compression layers
+
+A `.tar.gz` is a compression layer around a TAR. The limits apply to each entry in it, as they do
+in a plain `.tar`. The layer as a whole has the check for [skipped data](#skipped-data). An archive
+that the library must hold decoded, such as an `.iso.gz` above 8 MiB, is one array, so
+`maxUncompressedBytes` covers it.
+
 ## The compression ratio
 
-Every codec checks the ratio before its output grows. ZIP checks the ratio of each entry, and
+`maxCompressionRatio` is the most output bytes that each input byte may give. When you set it,
+every codec checks it before its output grows. ZIP checks the ratio of each entry, and
 TAR, ar and cpio check their 1:1 ratio.
 
 Holes in sparse TAR members and SquashFS files cost no input, so such a member's full size is
 measured against the larger of its stored bytes and the size of the whole archive (the image's
-used bytes for SquashFS). A 10 KB archive cannot expand to gigabytes of zeros under the default
-ratio, while sparse files in ordinary archives still read.
+used bytes for SquashFS). With a ratio set, a 10 KB archive cannot expand to gigabytes of
+zeros, while sparse files in ordinary archives still read.
 
-The default ratio of 10,000:1 cannot reject a valid stream from DEFLATE (below 1,032:1), LZ4
-(below 255:1), Snappy (below 22:1) or STORE (1:1). It still rejects a declared size that no
-valid stream could reach. Deflate64, bzip2, zstd and brotli can pass it on input with long
-runs of one byte. A 6-byte Deflate64 stream can hold 65,539 bytes, which is about 10,900:1.
-Larger examples:
+The ratio check is off by default, because valid data can pass any useful ceiling. zstd, bzip2,
+brotli and Deflate64 store long runs of one byte in very few bytes:
 
 | 100 MiB of zeros | Compressed size | Ratio |
 | --- | --- | --- |
@@ -79,7 +97,18 @@ Larger examples:
 | zstd `-19` | 3,243 bytes | about 32,000:1 |
 | brotli | 93 bytes | about 1,128,000:1 |
 
-Raise `maxCompressionRatio` to read such a file.
+DEFLATE stays below 1,032:1, LZ4 below 255:1 and Snappy below 22:1. Set `maxCompressionRatio`
+when your input uses only such codecs, or when you want to refuse repetitive data.
+
+A streaming decode does not know the whole compressed size. It compares the output with the
+input read so far, and only after 256 KiB of output, so a repetitive start does not fail.
+
+### Skipped data
+
+A solid 7z folder or a solid RAR stream compresses several files as one stream. To read a late
+file, the reader decodes the files before it and drops their bytes. `maxUncompressedBytes`
+covers the file that you asked for. The dropped bytes have a check of their own: once they pass
+`maxUncompressedBytes` or 2 GiB, they may be at most 10,000 times their compressed size.
 
 ## Decoder memory
 
@@ -115,8 +144,8 @@ before loading it, and counts the actual records, so a wrong count cannot get pa
 ceiling. A failed listing is not cached.
 
 ```kotlin
-val limits = ArchiveLimits { maxEntries = 200_000 }
-ArchiveKodec.open(source, limits).use { reader ->
+val limits = ArchiveLimits { maxEntries = 5_000_000 }
+ArchiveKodec.open(source) { this.limits = limits }.use { reader ->
     for (entry in reader.entries()) {
         val data = reader.read(entry)
     }

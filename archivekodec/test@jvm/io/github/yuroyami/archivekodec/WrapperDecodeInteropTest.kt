@@ -44,7 +44,6 @@ class WrapperDecodeInteropTest {
                 assertContentEquals(data, Inflate.inflate(raw), "raw: $label")
                 val zlib = deflate(data, level, strategy, false)
                 assertContentEquals(data, Zlib.decompress(zlib), "zlib: $label")
-                assertContentEquals(data, Gzip.decompress(zlib), "zlib fallback: $label")
                 assertContentEquals(data, Gzip.decompress(gzip(data, level, strategy)), "gzip: $label")
             }
         }

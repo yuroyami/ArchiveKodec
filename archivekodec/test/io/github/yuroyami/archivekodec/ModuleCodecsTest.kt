@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec
 
+import io.github.yuroyami.archivekodec.codec.withZip
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.codec.Codec
@@ -67,16 +68,16 @@ class ModuleCodecsTest {
             val alone = register(CodecRegistry.EMPTY)
             assertEquals(codecs.map { it.id }.toSet(), alone.implemented.toSet())
             for (codec in codecs) assertSame(codec, alone.byId(codec.id))
-            for (method in 0..255) alone.idForZipMethod(method)?.let { assertEquals(it, Codecs.REGISTRY.idForZipMethod(method), "zip $method") }
+            for (method in 0..255) alone.methodCodec("zip", "$method")?.let { assertEquals(it, Codecs.REGISTRY.methodCodec("zip", "$method"), "zip $method") }
             for ((format, method) in wire) alone.method(format, method)?.let {
                 assertSame(Codecs.REGISTRY.method(format, method), it, "$format:$method")
                 assertTrue(bound.add(format to method), "$format:$method bound twice")
             }
         }
         assertEquals(wire.toSet(), bound, "every wire method comes from one module")
-        val folded = registrations.fold(CodecRegistry.EMPTY.with(Codecs.STORE, zipMethod = 0)) { r, (_, register) -> register(r) }
+        val folded = registrations.fold(CodecRegistry.EMPTY.withZip(Codecs.STORE, 0)) { r, (_, register) -> register(r) }
         assertEquals(Codecs.REGISTRY.toString(), folded.toString())
-        assertEquals(listOf(0, 8, 9, 12, 14, 20, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.idForZipMethod(it) != null })
+        assertEquals(listOf(0, 8, 9, 12, 14, 20, 93, 95, 98), (0..255).filter { Codecs.REGISTRY.methodCodec("zip", "$it") != null })
     }
 
     /**

@@ -131,7 +131,7 @@ packages = ["codec.lzfse"]
 dir = "archivekodec-crypto-builtin"
 pom = "ArchiveKodec built-in crypto"
 jvm = "io.github.yuroyami.archivekodec.crypto.builtin"
-description = "The built-in CryptoProvider of ArchiveKodec: constant-time AES, HMAC-SHA1, PBKDF2 and the operating system's secure random generator, on every target. kotlin-stdlib only."
+description = "The built-in CryptoProvider of ArchiveKodec: AES, HMAC, PBKDF2 and the operating system's secure random generator, on every target. kotlin-stdlib only."
 depends = ["base"]
 packages = ["crypto.builtin"]
 

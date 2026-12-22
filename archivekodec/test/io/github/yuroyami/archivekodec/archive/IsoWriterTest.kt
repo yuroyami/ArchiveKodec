@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriteOptions
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.iso.IsoReader
 import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
@@ -60,10 +61,11 @@ class IsoWriterTest {
         EntrySpec.file("dup/abcdefghij1.txt", "2".encodeToByteArray()),
     )
 
-    private val options = IsoWriter.Options {
+    private val options = IsoWriteOptions {
         volumeId = "ARCHIVEKODEC"
         time = this@IsoWriterTest.time
-        boot = IsoWriter.Boot("isolinux/isolinux.bin", "isolinux/boot.cat", bootInfoTable = true)
+        boots = listOf(IsoWriter.Boot("isolinux/isolinux.bin", bootInfoTable = true))
+        bootCatalogPath = "isolinux/boot.cat"
     }
 
     private fun read(image: ByteArray): Map<String, Pair<ArchiveEntry, ByteArray>> =
@@ -75,7 +77,7 @@ class IsoWriterTest {
     @Feature("iso9660", "write-rock-ridge")
     @Feature("iso9660", "write-zisofs")
     fun rockRidgeRoundTripsThroughTheReader() {
-        val image = IsoWriter.writeEntries(entries(), options)
+        val image = IsoWriter.write(entries(), options)
         assertEquals(0, image.size % 2048)
         val listed = read(image)
         for (spec in entries()) {
@@ -131,13 +133,13 @@ class IsoWriterTest {
     @Test
     @Feature("iso9660", "write")
     fun theSameEntriesGiveTheSameImage() {
-        val image = IsoWriter.writeEntries(entries(), options)
-        assertContentEquals(image, IsoWriter.writeEntries(entries(), options))
+        val image = IsoWriter.write(entries(), options)
+        assertContentEquals(image, IsoWriter.write(entries(), options))
         assertEquals(GOLDEN_FULL, sha256(image))
-        val plain = IsoWriter.writeEntries(entries().filter { it.type == EntryType.FILE && it.method == null }, IsoWriter.Options { level = 1; rockRidge = false; joliet = false })
+        val plain = IsoWriter.write(entries().filter { it.type == EntryType.FILE && it.method == null }, IsoWriteOptions { level = 1; rockRidge = false; joliet = false })
         assertEquals(GOLDEN_PLAIN, sha256(plain))
         // No option, no time: the volume dates say "not specified".
-        val bare = IsoWriter.writeEntries(listOf(EntrySpec.file("a.txt", text)))
+        val bare = IsoWriter.write(listOf(EntrySpec.file("a.txt", text)))
         assertContentEquals("0000000000000000".encodeToByteArray(), bare.copyOfRange(16 * 2048 + 813, 16 * 2048 + 829))
         assertEquals(GOLDEN_BARE, sha256(bare))
     }
@@ -145,7 +147,7 @@ class IsoWriterTest {
     @Test
     @Feature("iso9660", "write-joliet")
     fun jolietKeepsUnicodeNamesWithoutRockRidge() {
-        val image = IsoWriter.writeEntries(entries().filter { it.type == EntryType.FILE && it.method == null }, IsoWriter.Options { rockRidge = false })
+        val image = IsoWriter.write(entries().filter { it.type == EntryType.FILE && it.method == null }, IsoWriteOptions { rockRidge = false })
         val listed = read(image)
         assertContentEquals("hello".encodeToByteArray(), listed.getValue("ünïcödé/日本語.txt").second)
         assertContentEquals(text, listed.getValue("a.txt").second)
@@ -153,8 +155,8 @@ class IsoWriterTest {
         assertTrue("Mixed Case Name with a very long name that passes sixty four cha" in listed, listed.keys.toString())
         assertNull(listed.getValue("a.txt").first.unixMode)
         // Names that clash once cut are made unique.
-        val clash = IsoWriter.writeEntries(listOf(EntrySpec.file("x".repeat(70) + "1", byteArrayOf(1)), EntrySpec.file("x".repeat(70) + "2", byteArrayOf(2))),
-            IsoWriter.Options { rockRidge = false })
+        val clash = IsoWriter.write(listOf(EntrySpec.file("x".repeat(70) + "1", byteArrayOf(1)), EntrySpec.file("x".repeat(70) + "2", byteArrayOf(2))),
+            IsoWriteOptions { rockRidge = false })
         assertEquals(listOf("x".repeat(61) + "000", "x".repeat(64)), read(clash).keys.toList())
     }
 
@@ -166,7 +168,7 @@ class IsoWriterTest {
             EntrySpec.file("a.b.c.tar.gz", byteArrayOf(3)), EntrySpec.file("longfilename1.txt", byteArrayOf(4)),
             EntrySpec.file("longfilename2.txt", byteArrayOf(5)), EntrySpec.file("some directory name/x", byteArrayOf(6)),
         )
-        fun names(level: Int) = read(IsoWriter.writeEntries(specs, IsoWriter.Options { this.level = level; rockRidge = false; joliet = false })).keys.toList()
+        fun names(level: Int) = read(IsoWriter.write(specs, IsoWriteOptions { this.level = level; rockRidge = false; joliet = false })).keys.toList()
         // Listed in ECMA-119 order, in which "_" sorts after the letters; a clash takes a number.
         assertEquals(listOf("A_B_C_TA.GZ", "LONGF000.TXT", "LONGFILE.TXT", "LONG_FIL.TEX", "README", "SOME_DIR/", "SOME_DIR/X"), names(1))
         val level2 = listOf("A_B_C_TAR.GZ", "LONGFILENAME1.TXT", "LONGFILENAME2.TXT", "LONG_FILE_NAME.TEXT", "README", "SOME_DIRECTORY_NAME/", "SOME_DIRECTORY_NAME/X")
@@ -177,7 +179,7 @@ class IsoWriterTest {
     @Test
     @Feature("iso9660", "write-el-torito")
     fun elToritoBootsTheImageNamed() {
-        val image = IsoWriter.writeEntries(entries(), options)
+        val image = IsoWriter.write(entries(), options)
         // The boot record (sector 17) points at the catalog.
         val record = image.copyOfRange(17 * 2048, 18 * 2048)
         assertEquals(0, record[0].toInt())
@@ -204,7 +206,7 @@ class IsoWriterTest {
         assertContentEquals(boot.copyOfRange(64, boot.size), patched.copyOfRange(64, boot.size))
         assertContentEquals(catalog, listed.getValue("isolinux/boot.cat").second.copyOf(64))
         // EFI, and no catalog in the tree.
-        val efi = IsoWriter.writeEntries(entries(), IsoWriter.Options { boot = IsoWriter.Boot("isolinux/isolinux.bin", null, IsoWriter.PLATFORM_EFI, loadSectors = 1) })
+        val efi = IsoWriter.write(entries(), IsoWriteOptions { boots = listOf(IsoWriter.Boot("isolinux/isolinux.bin", IsoWriter.PLATFORM_EFI, loadSectors = 1)); bootCatalogPath = null })
         val efiCatalog = readU32Le(efi, 17 * 2048 + 0x47).toInt() * 2048
         assertEquals(0xEF, efi[efiCatalog + 1].toInt() and 0xFF)
         assertEquals(1, readU16Le(efi, efiCatalog + 38))
@@ -213,9 +215,32 @@ class IsoWriterTest {
     }
 
     @Test
+    @Feature("iso9660", "write-el-torito")
+    fun aCatalogListsEachBootEntryWithItsPlatform() {
+        val uefi = ByteArray(3000) { 7 }
+        val image = IsoWriter.write(entries() + EntrySpec.file("efi.img", uefi), IsoWriteOptions {
+            boots = listOf(
+                IsoWriter.Boot("isolinux/isolinux.bin", loadSectors = 4, bootInfoTable = true),
+                IsoWriter.Boot("efi.img", IsoWriter.PLATFORM_EFI),
+                IsoWriter.Boot("isolinux/isolinux.bin", platform = 1),
+            )
+        })
+        val listed = read(image)
+        val catalog = listed.getValue("boot.cat").second
+        fun lba(name: String) = listed.getValue(name).first.dataOffset / 2048
+        // The validation and default entries, then a header and an entry for each further platform.
+        assertEquals(listOf(1, 0, 0x88, 0x90, 0xEF, 0x88, 0x91, 1, 0x88, 0), listOf(0, 1, 32, 64, 65, 96, 128, 129, 160, 192).map { catalog[it].toInt() and 0xFF })
+        assertEquals(listOf(4, 6, 8), listOf(32, 96, 160).map { readU16Le(catalog, it + 6) })
+        assertEquals(listOf(lba("isolinux/isolinux.bin"), lba("efi.img"), lba("isolinux/isolinux.bin")), listOf(32, 96, 160).map { readU32Le(catalog, it + 8) })
+        assertEquals(listOf(1, 1), listOf(66, 130).map { readU16Le(catalog, it) })
+        assertContentEquals(uefi, listed.getValue("efi.img").second)
+        assertFailsWith<IllegalArgumentException> { IsoWriteOptions { boots = List(33) { IsoWriter.Boot("a") } } }
+    }
+
+    @Test
     @Feature("iso9660", "write-zisofs")
     fun zisofsForEveryFileButTheBootImage() {
-        val image = IsoWriter.writeEntries(entries(), IsoWriter.Options { zisofs = true; boot = IsoWriter.Boot("isolinux/isolinux.bin") })
+        val image = IsoWriter.write(entries(), IsoWriteOptions { zisofs = true; boots = listOf(IsoWriter.Boot("isolinux/isolinux.bin")) })
         val listed = read(image)
         assertEquals(CodecId.ZLIB, listed.getValue("dir/sub/c.txt").first.codec)
         assertEquals(CodecId.STORE, listed.getValue("isolinux/isolinux.bin").first.codec)
@@ -226,26 +251,24 @@ class IsoWriterTest {
     @Test
     @Feature("iso9660", "write")
     fun strictWritingRefusesWhatTheImageDrops() {
-        val strictly = ArchiveWriteOptions { strict = true }
         val cases = listOf(
-            EntrySpec.file("a", byteArrayOf(1)) { ownerName = "root" } to IsoWriter.Options.DEFAULT,
-            EntrySpec.file("a", byteArrayOf(1)) { xattrs = mapOf("user.x" to byteArrayOf(1)) } to IsoWriter.Options.DEFAULT,
-            EntrySpec.file("a", byteArrayOf(1)) { windowsAttributes = 0x01 } to IsoWriter.Options.DEFAULT,
-            EntrySpec.file("a", byteArrayOf(1)) { mode = 0x1ED } to IsoWriter.Options { rockRidge = false },
-            EntrySpec.file("a", byteArrayOf(1)) { lastAccessed = time } to IsoWriter.Options { rockRidge = false },
-            EntrySpec.symbolicLink("a", "b") to IsoWriter.Options { rockRidge = false },
-            EntrySpec.file("a.txt", byteArrayOf(1)) to IsoWriter.Options { rockRidge = false; joliet = false },
-            EntrySpec.file("x".repeat(70), byteArrayOf(1)) to IsoWriter.Options { rockRidge = false },
+            EntrySpec.file("a", byteArrayOf(1)) { ownerName = "root" } to IsoWriteOptions.DEFAULT,
+            EntrySpec.file("a", byteArrayOf(1)) { xattrs = mapOf("user.x" to byteArrayOf(1)) } to IsoWriteOptions.DEFAULT,
+            EntrySpec.file("a", byteArrayOf(1)) { windowsAttributes = 0x01 } to IsoWriteOptions.DEFAULT,
+            EntrySpec.file("a", byteArrayOf(1)) { mode = 0x1ED } to IsoWriteOptions { rockRidge = false },
+            EntrySpec.file("a", byteArrayOf(1)) { lastAccessed = time } to IsoWriteOptions { rockRidge = false },
+            EntrySpec.symbolicLink("a", "b") to IsoWriteOptions { rockRidge = false },
+            EntrySpec.file("a.txt", byteArrayOf(1)) to IsoWriteOptions { rockRidge = false; joliet = false },
+            EntrySpec.file("x".repeat(70), byteArrayOf(1)) to IsoWriteOptions { rockRidge = false },
         )
         for ((spec, iso) in cases) {
-            assertFailsWith<ArchiveFormatException>(spec.toString()) { IsoWriter.writeEntries(listOf(spec), iso, strictly) }
-            IsoWriter.writeEntries(listOf(spec), iso) // dropped when not strict
+            assertFailsWith<ArchiveFormatException>(spec.toString()) { IsoWriter.write(listOf(spec), iso.copy { strict = true }) }
+            IsoWriter.write(listOf(spec), iso) // dropped when not strict
         }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("A.TXT", byteArrayOf(1))), IsoWriter.Options.DEFAULT, ArchiveWriteOptions { strict = true; comment = "c" }) }
         // What every tree keeps passes, and a hidden file keeps its flag.
-        IsoWriter.writeEntries(listOf(EntrySpec.file("A.TXT", byteArrayOf(1)) { windowsAttributes = 0x02 }), IsoWriter.Options { rockRidge = false; joliet = false }, strictly)
+        IsoWriter.write(listOf(EntrySpec.file("A.TXT", byteArrayOf(1)) { windowsAttributes = 0x02 }), IsoWriteOptions { rockRidge = false; joliet = false; strict = true })
         // Without Rock Ridge a symbolic link is left out.
-        assertEquals(listOf("b"), read(IsoWriter.writeEntries(listOf(EntrySpec.symbolicLink("a", "b"), EntrySpec.file("b", byteArrayOf(1))), IsoWriter.Options { rockRidge = false })).keys.toList())
+        assertEquals(listOf("b"), read(IsoWriter.write(listOf(EntrySpec.symbolicLink("a", "b"), EntrySpec.file("b", byteArrayOf(1))), IsoWriteOptions { rockRidge = false })).keys.toList())
     }
 
     @Test
@@ -265,18 +288,18 @@ class IsoWriterTest {
             listOf(EntrySpec.file("s", byteArrayOf(1)) { method = CodecId.BZIP2 }),
             listOf(EntrySpec.directory("d"), EntrySpec.directory("d/")),
         )
-        for (list in refused) assertFailsWith<ArchiveFormatException>(list.toString()) { IsoWriter.writeEntries(list) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("s", byteArrayOf(1)) { method = CodecId.ZLIB }), IsoWriter.Options { rockRidge = false }) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("b", byteArrayOf(1))), IsoWriter.Options { boot = IsoWriter.Boot("a") }) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("b", byteArrayOf(1))), IsoWriter.Options { boot = IsoWriter.Boot("b", bootInfoTable = true) }) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("b", byteArrayOf(1)), EntrySpec.file("boot.cat", byteArrayOf(1))), IsoWriter.Options { boot = IsoWriter.Boot("b") }) }
+        for (list in refused) assertFailsWith<ArchiveFormatException>(list.toString()) { IsoWriter.write(list) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("s", byteArrayOf(1)) { method = CodecId.ZLIB }), IsoWriteOptions { rockRidge = false }) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("b", byteArrayOf(1))), IsoWriteOptions { boots = listOf(IsoWriter.Boot("a")) }) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("b", byteArrayOf(1))), IsoWriteOptions { boots = listOf(IsoWriter.Boot("b", bootInfoTable = true)) }) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("b", byteArrayOf(1)), EntrySpec.file("boot.cat", byteArrayOf(1))), IsoWriteOptions { boots = listOf(IsoWriter.Boot("b")) }) }
         // A file of 4 GiB needs level 3; the size is checked before any byte is read.
         val huge = EntrySpec("huge") { data(object : ByteSource { override fun read(into: ByteArray, offset: Int, length: Int): Int = error("not read") }, 1L shl 32) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(huge), RecordingSink(), IsoWriter.Options { level = 2 }) }
-        assertFailsWith<IllegalArgumentException> { IsoWriter.Options { level = 4 } }
-        assertFailsWith<IllegalArgumentException> { IsoWriter.Options { volumeId = "x".repeat(33) } }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(huge), RecordingSink(), IsoWriteOptions { level = 2 }) }
+        assertFailsWith<IllegalArgumentException> { IsoWriteOptions { level = 4 } }
+        assertFailsWith<IllegalArgumentException> { IsoWriteOptions { volumeId = "x".repeat(33) } }
         // A directory listed after its contents takes the attributes given.
-        val late = read(IsoWriter.writeEntries(listOf(EntrySpec.file("d/x", byteArrayOf(1)), EntrySpec.directory("d") { mode = 0x1C0 })))
+        val late = read(IsoWriter.write(listOf(EntrySpec.file("d/x", byteArrayOf(1)), EntrySpec.directory("d") { mode = 0x1C0 })))
         assertEquals(0x41C0, late.getValue("d/").first.unixMode)
     }
 
@@ -284,15 +307,15 @@ class IsoWriterTest {
     fun longHardLinkChainsAndDeepTreesStayWithinWhatIsRead() {
         // Links listed in reverse, each naming the next: resolved without recursion.
         val chain = (0 until 5000).map { EntrySpec.hardLink("l$it", if (it == 4999) "f" else "l${it + 1}") } + EntrySpec.file("f", byteArrayOf(7))
-        val listed = read(IsoWriter.writeEntries(chain))
+        val listed = read(IsoWriter.write(chain))
         assertContentEquals(byteArrayOf(7), listed.getValue("l0").second)
         val deepest = (1..255).joinToString("/") { "d" } + "/f"
-        assertContentEquals(byteArrayOf(1), read(IsoWriter.writeEntries(listOf(EntrySpec.file(deepest, byteArrayOf(1))))).getValue(deepest).second)
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("d/$deepest", byteArrayOf(1)))) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.file("n".repeat(4097), byteArrayOf(1)))) }
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(listOf(EntrySpec.symbolicLink("s", "t".repeat(4097)))) }
+        assertContentEquals(byteArrayOf(1), read(IsoWriter.write(listOf(EntrySpec.file(deepest, byteArrayOf(1))))).getValue(deepest).second)
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("d/$deepest", byteArrayOf(1)))) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.file("n".repeat(4097), byteArrayOf(1)))) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(listOf(EntrySpec.symbolicLink("s", "t".repeat(4097)))) }
         val cycle = listOf(EntrySpec.hardLink("a", "b"), EntrySpec.hardLink("b", "a"))
-        assertFailsWith<ArchiveFormatException> { IsoWriter.writeEntries(cycle) }
+        assertFailsWith<ArchiveFormatException> { IsoWriter.write(cycle) }
     }
 
     /** Keeps nothing; for refusals that must come before any write. */

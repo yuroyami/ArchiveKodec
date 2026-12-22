@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec.lzma
 
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,6 +43,23 @@ class XzFiltersTest {
             while (at < data.size) { val n = minOf(10_007, data.size - at); session.write(data, at, n); at += n }
             session.finish()
             assertContentEquals(data, Codecs.XZ.decompress(out.toByteArray()), "session, block size $blockSize")
+        }
+    }
+
+    @Test
+    fun aFilteredBlockReachesTheSinkInPieces() {
+        val data = code(6_000_000)
+        for (filter in listOf(XzFilter.Branch(BranchArchitecture.X86), XzFilter.Delta(4))) {
+            val packed = Codecs.XZ.compress(data, LzmaOptions { level = 0; filters = listOf(filter) })
+            var largest = 0
+            var at = 0
+            Codecs.XZ.decompress(packed, ByteSink { bytes, offset, length ->
+                for (i in 0 until length) if (bytes[offset + i] != data[at + i]) error("$filter differs at ${at + i}")
+                at += length
+                largest = maxOf(largest, length)
+            }, ArchiveLimits.DEFAULT)
+            assertEquals(data.size, at)
+            assertTrue(largest <= 2_000_000, "$filter wrote $largest bytes at once")
         }
     }
 

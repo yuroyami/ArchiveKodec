@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.archive.wim.WimReader
@@ -107,7 +108,7 @@ class WimSplitTest {
     }
 
     private fun open(parts: List<ByteArray?>, limits: ArchiveLimits = ArchiveLimits.DEFAULT): WimReader =
-        ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]!!), null, ArchiveOpenOptions {
+        ArchiveKodec.open(ByteArrayRandomAccessSource(parts[0]!!), ArchiveOpenOptions {
             volumes = Parts(parts)
             this.limits = limits
         }) as WimReader
@@ -141,7 +142,7 @@ class WimSplitTest {
         assertTrue("VolumeResolver" in alone.message.orEmpty(), alone.message)
         // A later part is not a place to start.
         val later = assertFailsWith<ArchiveUnsupportedException> {
-            (ArchiveKodec.open(ByteArrayRandomAccessSource(parts[1]), null, ArchiveOpenOptions { volumes = Parts(parts) })).use { it.entries() }
+            (ArchiveKodec.open(ByteArrayRandomAccessSource(parts[1]), ArchiveOpenOptions { volumes = Parts(parts) })).use { it.entries() }
         }
         assertTrue("part 2 of 3" in later.message.orEmpty(), later.message)
         // A missing part is named.
@@ -171,5 +172,28 @@ class WimSplitTest {
             } catch (_: ArchiveException) {
             }
         }
+    }
+
+    @Test
+    fun aListingCanBeRetriedAndClosesWhatItOpened() {
+        var open = 0
+        var ready = false
+        val resolver = object : VolumeResolver {
+            override fun volume(index: Int): RandomAccessSource? {
+                if (index == 2 && !ready) return null
+                open++
+                val bytes = ByteArrayRandomAccessSource(parts[index])
+                return object : RandomAccessSource by bytes {
+                    override fun close() { open-- }
+                }
+            }
+        }
+        val wim = WimReader(ByteArrayRandomAccessSource(parts[0]), ArchiveOpenOptions { volumes = resolver })
+        repeat(3) { assertFailsWith<ArchiveFormatException> { wim.entries() } }
+        assertTrue(open <= 1, "$open parts are open")
+        ready = true
+        for ((name, crc) in crcs) assertEquals(crc, Crc32.of(wim.read(wim.entries().single { it.name == name })), name)
+        wim.close()
+        assertEquals(0, open)
     }
 }

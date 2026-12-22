@@ -143,7 +143,7 @@ class InitramfsSegmentsTest {
 
     private fun cpioOf(vararg files: Pair<String, String>): ByteArray =
         io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.write(files.map { (name, text) ->
-            io.github.yuroyami.archivekodec.archive.cpio.CpioWriter.FileSpec(name, text.encodeToByteArray())
+            plainFile(name, text.encodeToByteArray())
         })
 
     private fun onPath(tool: String) = System.getenv("PATH").orEmpty().split(File.pathSeparator).any { File(it, tool).canExecute() }

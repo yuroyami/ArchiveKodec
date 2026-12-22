@@ -4,7 +4,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.util.readU32Le
 
-internal fun zipMetadataBase(): ByteArray = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", "ABC".encodeToByteArray(), ZipMethod.STORED)))
+internal fun zipMetadataBase(): ByteArray = ZipWriter.write(listOf(zipFile("a.txt", "ABC".encodeToByteArray(), ZipMethod.STORED)))
 
 internal fun zipWithComment(bytes: ByteArray, comment: ByteArray): ByteArray {
     val result = bytes + comment

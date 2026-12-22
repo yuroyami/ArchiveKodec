@@ -68,11 +68,11 @@ class ZipStreamReaderTest {
     @Test
     fun readsWhatZipWriterWrites() {
         val archive = ZipWriter.write(listOf(
-            ZipWriter.FileSpec("a.txt", text),
-            ZipWriter.FileSpec("stored.bin", noise, ZipMethod.STORED),
-            ZipWriter.FileSpec("dir/", ByteArray(0)),
-            ZipWriter.FileSpec("dir/empty", ByteArray(0)),
-            ZipWriter.FileSpec("dir/ünïcode.txt", "x".encodeToByteArray()),
+            zipFile("a.txt", text),
+            zipFile("stored.bin", noise, ZipMethod.STORED),
+            zipFile("dir/", ByteArray(0)),
+            zipFile("dir/empty", ByteArray(0)),
+            zipFile("dir/ünïcode.txt", "x".encodeToByteArray()),
         ))
         assertSameAsRandomAccess(archive)
         ZipStreamReader(ByteSource.of(archive)).apply {
@@ -124,7 +124,7 @@ class ZipStreamReaderTest {
 
     @Test
     fun encryptedEntriesAreRefusedButSkipped() {
-        val archive = ZipWriter.write(listOf(ZipWriter.FileSpec("secret", text), ZipWriter.FileSpec("also", noise)), ZipEncryption("pw".toCharArray()))
+        val archive = ZipWriter.write(listOf(zipFile("secret", text), zipFile("also", noise)), ZipEncryption("pw".toCharArray()))
         val reader = ZipStreamReader(ByteSource.of(archive))
         assertTrue(reader.next()!!.isEncrypted)
         assertFailsWith<ArchiveUnsupportedException> { reader.read(Collector()) }
@@ -136,7 +136,7 @@ class ZipStreamReaderTest {
 
     @Test
     fun damageIsReported() {
-        val archive = ZipWriter.write(listOf(ZipWriter.FileSpec("stored", noise, ZipMethod.STORED)))
+        val archive = ZipWriter.write(listOf(zipFile("stored", noise, ZipMethod.STORED)))
         val corrupt = archive.copyOf().also { it[30 + "stored".length + 100] = (it[30 + "stored".length + 100] + 1).toByte() }
         assertFailsWith<ArchiveFormatException> { forward(corrupt, 4096) }
         assertFailsWith<ArchiveFormatException> { forward(archive.copyOf(1000), 4096) }
@@ -149,7 +149,7 @@ class ZipStreamReaderTest {
     @Test
     fun limitsApply() {
         // The writer refuses an unsafe name, so one is patched in.
-        val archive = ZipWriter.write(listOf(ZipWriter.FileSpec("big", text), ZipWriter.FileSpec("xx/evil", noise))).also { bytes ->
+        val archive = ZipWriter.write(listOf(zipFile("big", text), zipFile("xx/evil", noise))).also { bytes ->
             for (i in 0 until bytes.size - 1) if (bytes[i] == 'x'.code.toByte() && bytes[i + 1] == 'x'.code.toByte()) { bytes[i] = 46; bytes[i + 1] = 46 }
         }
         val reader = ZipStreamReader(ByteSource.of(archive))
@@ -157,7 +157,7 @@ class ZipStreamReaderTest {
         // A size refusal consumes nothing, so the reader can still move on.
         assertFailsWith<DecompressionBombException> { reader.read(Collector(), ArchiveLimits { maxUncompressedBytes = 10 }) }
         assertFailsWith<ArchivePathException> { reader.next() }
-        val counted = ZipStreamReader(ByteSource.of(archive), ArchiveLimits { maxEntries = 1; rejectUnsafeNames = false })
+        val counted = ZipStreamReader(ByteSource.of(archive), ArchiveLimits { maxEntries = 1 })
         counted.next()
         assertFailsWith<DecompressionBombException> { counted.next() }
         // A descriptor entry's size is checked as it is decoded.

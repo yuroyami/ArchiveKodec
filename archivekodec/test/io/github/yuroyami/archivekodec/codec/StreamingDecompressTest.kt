@@ -59,17 +59,13 @@ class StreamingDecompressTest {
     }
 
     @Test
-    fun gzipMembersAndPresetFreeZlibStream() {
+    fun gzipMembers() {
         val a = Random(1).nextBytes(1_200_000)
         val b = ByteArray(1_300_000) { (it % 7).toByte() }
         val members = Codecs.GZIP.compress(a) + Codecs.GZIP.compress(b)
         val sink = Collector()
         assertEquals((a.size + b.size).toLong(), Codecs.GZIP.decompress(members, sink, ArchiveLimits.DEFAULT))
         assertContentEquals(a + b, sink.bytes())
-        // Gzip decoding also accepts one zlib stream.
-        val zlibSink = Collector()
-        Codecs.GZIP.decompress(Codecs.ZLIB.compress(b), zlibSink, ArchiveLimits.DEFAULT)
-        assertContentEquals(b, zlibSink.bytes())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.cab.CabReader
 import io.github.yuroyami.archivekodec.archive.wim.WimReader
@@ -105,7 +106,7 @@ class DecoderMemoryTest {
     @Test
     fun wimChunksDeclareThemselves() {
         for (compression in listOf(CodecId.XPRESS_HUFFMAN, CodecId.LZX)) {
-            val wim = WimWriter.writeEntries(listOf(EntrySpec.file("t", text)), WimWriter.Options {
+            val wim = WimWriter.write(listOf(EntrySpec.file("t", text)), WimWriteOptions {
                 this.compression = compression
                 chunkSize = 1 shl 15
             })
