@@ -1,6 +1,7 @@
 public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z;
 	public final fun compress ([BLio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;)[B
+	public final fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public final fun decompress ([B[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lkotlin/jvm/functions/Function1;)[B
 	public static synthetic fun decompress$default (Lio/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z;[B[BJLio/github/yuroyami/archivekodec/security/ArchiveLimits;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)[B
 	public final fun properties (Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;J)[B
@@ -8,6 +9,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z {
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z$EncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdOptions;)V
+	public fun close ()V
 	public fun finish ()V
 	public fun flush ()V
 	public fun fullFlush ()V
@@ -18,6 +20,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/Ppmd7z$EncoderSess
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -30,6 +33,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodec : io/git
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdCodecs {
@@ -110,6 +114,7 @@ public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdZip {
 
 public final class io/github/yuroyami/archivekodec/codec/ppmd/PpmdZip$EncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
+	public fun close ()V
 	public fun finish ()V
 	public fun flush ()V
 	public fun fullFlush ()V

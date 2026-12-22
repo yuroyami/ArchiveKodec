@@ -2,12 +2,13 @@ public final class io/github/yuroyami/archivekodec/archive/xar/XarReader : io/gi
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/xar/XarReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public fun close ()V
 	public fun entries ()Ljava/util/List;
 	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public fun getFormat ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public fun open (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -21,40 +22,53 @@ public final class io/github/yuroyami/archivekodec/archive/xar/XarReader : io/gi
 public final class io/github/yuroyami/archivekodec/archive/xar/XarReader$Companion {
 }
 
-public final class io/github/yuroyami/archivekodec/archive/xar/XarWriter {
-	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/xar/XarWriter;
-	public static final fun writeEntries (Ljava/util/List;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;)J
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
-	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
-	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
-}
-
-public final class io/github/yuroyami/archivekodec/archive/xar/XarWriter$Options {
-	public static final field Companion Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options$Companion;
-	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
-	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
-	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
-	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
+public final class io/github/yuroyami/archivekodec/archive/xar/XarWriteOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
 	public final fun getChecksum ()Ljava/lang/String;
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/CodecId;
-	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
+	public final fun getStrict ()Z
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/yuroyami/archivekodec/archive/xar/XarWriter$Options$Builder {
+public final class io/github/yuroyami/archivekodec/archive/xar/XarWriteOptions$Builder {
 	public fun <init> ()V
-	public final fun build ()Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
 	public final fun getChecksum ()Ljava/lang/String;
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun getCompression ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public final fun getStrict ()Z
 	public final fun setChecksum (Ljava/lang/String;)V
+	public final fun setCodecs (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
 	public final fun setCompression (Lio/github/yuroyami/archivekodec/codec/CodecId;)V
+	public final fun setStrict (Z)V
 }
 
-public final class io/github/yuroyami/archivekodec/archive/xar/XarWriter$Options$Companion {
-	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriter$Options;
+public final class io/github/yuroyami/archivekodec/archive/xar/XarWriteOptions$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/xar/XarWriter {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/xar/XarWriter;
+	public static final fun write (Ljava/util/List;)[B
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;)[B
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;)J
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;ILjava/lang/Object;)J
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;ILjava/lang/Object;)[B
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;ILjava/lang/Object;)J
+	public static final fun writer (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static final fun writer (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static final fun writer (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static final fun writer (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static synthetic fun writer$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static synthetic fun writer$default (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/xar/XarWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
 }
 

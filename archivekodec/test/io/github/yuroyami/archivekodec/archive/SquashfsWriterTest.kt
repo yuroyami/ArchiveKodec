@@ -210,6 +210,22 @@ class SquashfsWriterTest {
         }
     }
 
+    /** A link's target takes the name decoder, as names do, and keeps its bytes (#300). */
+    @Test
+    fun linkTargetsUseTheNameDecoder() {
+        val image = SquashfsWriter.write(listOf(EntrySpec.symbolicLink("link", "caf#")), SquashfsWriteOptions { compressMetadata = false })
+        val target = "caf#".encodeToByteArray()
+        val at = (0..image.size - target.size).single { i -> target.indices.all { image[i + it] == target[it] } }
+        image[at + 3] = 0x82.toByte() // e with an acute accent in CP437
+        for ((decoder, expected) in listOf(null to "caf\uFFFD", ArchiveNameDecoder.CP437 to "caf\u00E9")) {
+            SquashfsReader(ByteArrayRandomAccessSource(image), ArchiveOpenOptions { nameDecoder = decoder }).use { reader ->
+                val link = reader.entries().single()
+                assertEquals(expected, link.linkTarget)
+                assertContentEquals(image.copyOfRange(at, at + 4), reader.read(link))
+            }
+        }
+    }
+
     @Test
     fun theSuperblockRecordsTheSettings() {
         val small = listOf(EntrySpec.file("a", text), EntrySpec.file("b", "tail".encodeToByteArray()))

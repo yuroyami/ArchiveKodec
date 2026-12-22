@@ -280,7 +280,7 @@ internal class LayeredReader(
         /** Decode what follows the archive, so the layer's last checks run too, and close. */
         fun finish() {
             val rest = ByteArray(1 shl 16)
-            while (layer.read(rest, 0, rest.size) >= 0) Unit
+            while (layer.read(rest, 0, rest.size) >= 0) { }
             close()
         }
 

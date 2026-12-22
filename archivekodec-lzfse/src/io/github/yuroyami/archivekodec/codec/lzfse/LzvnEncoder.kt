@@ -5,16 +5,20 @@
  */
 package io.github.yuroyami.archivekodec.codec.lzfse
 
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.EncoderSession
+
 /**
  * The LZVN encoder of Apple's lzfse (`lzvn_encode_buffer` with room to spare): a 4-way hash of
  * 3-byte prefixes, the previous distance tried too, one match kept pending so an overlapping
  * better one can replace it. The stream ends with the end-of-stream opcode and 7 zero bytes.
  */
-internal class LzvnEncoder private constructor(private val src: ByteArray) {
-    private val out = LzfseOut(maxOf(64, src.size + src.size / 8 + 32))
+internal class LzvnEncoder private constructor(private val src: ByteArray, private val out: LzfseOut) : WindowEncoder {
     private val tableIndex = IntArray(HASH_VALUES * 4)
     private val tableValue = IntArray(HASH_VALUES * 4)
-    private val srcEnd = src.size
+    private var srcEnd = 0
+    private var at = 0
+    private var started = false
     private var srcLiteral = 0
     private var dPrev = 0
     private val pending = Match()
@@ -38,22 +42,33 @@ internal class LzvnEncoder private constructor(private val src: ByteArray) {
         }
     }
 
-    private fun encode(): ByteArray {
-        if (srcEnd >= MIN_SRC_SIZE) {
-            val value = load4(0)
-            tableIndex.fill(0)
-            tableValue.fill(value)
-            encodeAll(srcEnd - MIN_MARGIN)
-        }
-        emitLiteral(srcEnd - srcLiteral)
+    override fun finish(end: Int) {
+        if (end >= MIN_SRC_SIZE) encode(end, end - MIN_MARGIN)
+        emitLiteral(end - srcLiteral)
         out.u8(0x06)
         out.zeros(7)
-        return out.toByteArray()
     }
 
-    private fun encodeAll(currentEnd: Int) {
-        var current = 0
-        while (current < currentEnd) {
+    // One byte more than the longest distance, since a match grows backward while a byte is before it.
+    override val keepFrom: Int get() = maxOf(0, minOf(srcLiteral, at) - MAX_DISTANCE - 1)
+
+    override fun slide(by: Int) {
+        at -= by
+        srcLiteral -= by
+        pending.mBegin -= by
+        pending.mEnd -= by
+        // Positions this old are out of reach whatever they are.
+        for (i in tableIndex.indices) tableIndex[i] = maxOf(-MAX_DISTANCE - 1, tableIndex[i] - by)
+    }
+
+    override fun encode(end: Int, until: Int) {
+        srcEnd = end
+        if (!started) {
+            started = true
+            tableValue.fill(load4(0))
+        }
+        var current = at
+        while (current < until) {
             val vi = load4(current)
             val line = hash3i(vi) * 4
             val i0 = tableIndex[line]; val i1 = tableIndex[line + 1]; val i2 = tableIndex[line + 2]; val i3 = tableIndex[line + 3]
@@ -63,6 +78,7 @@ internal class LzvnEncoder private constructor(private val src: ByteArray) {
             tableValue[line] = vi; tableValue[line + 1] = v0; tableValue[line + 2] = v1; tableValue[line + 3] = v2
             current++
         }
+        at = current
     }
 
     private fun step(current: Int, vi: Int, i0: Int, v0: Int, i1: Int, v1: Int, i2: Int, v2: Int, i3: Int, v3: Int) {
@@ -218,7 +234,18 @@ internal class LzvnEncoder private constructor(private val src: ByteArray) {
         const val MEMORY = HASH_VALUES * 4 * 8L
 
         /** [data] as one raw LZVN stream. */
-        fun encode(data: ByteArray): ByteArray = LzvnEncoder(data).encode()
+        fun encode(data: ByteArray): ByteArray {
+            val out = LzfseOut(maxOf(64, data.size + data.size / 8 + 32))
+            LzvnEncoder(data, out).finish(data.size)
+            return out.toByteArray()
+        }
+
+        /** The window a session keeps, and what it needs past a position. */
+        private const val WINDOW = 1 shl 19
+        private const val LOOKAHEAD = 1 shl 16
+
+        /** A streaming [encode]. A match that runs past the lookahead is written in parts. */
+        fun session(sink: ByteSink): EncoderSession = WindowSession(sink, WINDOW, LOOKAHEAD, ::encode) { window, out -> LzvnEncoder(window, out) }
 
         private fun hash3i(i: Int): Int = (((i and 0xFFFFFF) * (1 + (1 shl 6) + (1 shl 12))) ushr 12) and (HASH_VALUES - 1)
 

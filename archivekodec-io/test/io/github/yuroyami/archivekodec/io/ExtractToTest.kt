@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
@@ -60,6 +61,33 @@ class ExtractToTest {
             block(files, top, out)
         } finally {
             files.deleteTree(top)
+        }
+    }
+
+    private fun <T> reading(path: String, block: (FileRandomAccessSource) -> T): T {
+        val source = FileRandomAccessSource(path)
+        return try { block(source) } finally { source.close() }
+    }
+
+    /** The platform's own error for this does not leave the library (#290). */
+    @Test
+    fun aFolderIsNotAFile() = withTree { _, _, out ->
+        assertFailsWith<ArchiveIOException> { reading(out) { it.read(0, ByteArray(1), 0, 1) } }
+        assertFailsWith<ArchiveIOException> { FileRandomAccessSink(out).close() }
+    }
+
+    /** Past the 260 characters that Windows allows without the extended form (#299). */
+    @Test
+    fun aLongPathIsReadAndWritten() = withTree { _, _, out ->
+        val folder = List(4) { "f".repeat(80) }.joinToString("/")
+        ArchiveKodec.open(tar(EntrySpec.file("$folder/a", text("alpha")))).use { it.extractTo(out) }
+        reading("$out/$folder/a") { assertEquals(5, it.size) }
+        val sink = FileRandomAccessSink("$out/$folder/b")
+        try { sink.write(0, text("beta"), 0, 4) } finally { sink.close() }
+        reading("$out/$folder/b") { source ->
+            val bytes = ByteArray(4)
+            assertEquals(4, source.read(0, bytes, 0, 4))
+            assertContentEquals(text("beta"), bytes)
         }
     }
 

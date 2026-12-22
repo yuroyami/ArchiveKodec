@@ -723,7 +723,7 @@ From the code:
 | LZW | A hash table of at most 64 KiB | The 4,096-entry code table and up to 1 MiB of output |
 | PackBits | None | Up to 1 MiB of output |
 | PalmDOC | 4 bytes per input byte of match chains, 16 KiB of heads | Up to 1 MiB of output, which matches reach back into |
-| LZFSE | 512 KiB of match history and one block's literals and matches | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
+| LZFSE | 512 KiB of match history and one block's literals and matches; a session keeps 1 MiB of input | The 256 KiB window and one block's payload and tables: about 3.4 MiB, declared against `maxDecoderMemory` |
 
 `(whole input)` means the codec has no streaming decoder, which of the built-in codecs is true of raw Snappy alone, so `decompress(source, sink)` reads
 the whole input and decodes it in memory. `ArchiveLimits.maxDecoderMemory`, 256 MiB by default,

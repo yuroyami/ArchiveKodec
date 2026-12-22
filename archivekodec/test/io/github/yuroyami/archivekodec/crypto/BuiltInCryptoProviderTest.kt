@@ -32,6 +32,17 @@ open class BuiltInCryptoProviderTest {
 
     private fun hex(text: String) = ByteArray(text.length / 2) { text.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
 
+    /** A new copy for each read would stay on the heap, since no reader clears a provider's array (#301). */
+    @Test
+    fun aFixedPasswordIsOneArray() {
+        val typed = "secret".toCharArray()
+        val provider = ArchivePasswordProvider.of(typed)
+        typed.fill('x')
+        val first = provider.password("a")
+        assertContentEquals("secret".toCharArray(), first)
+        assertSame(first, provider.password("b"))
+    }
+
     @Test
     fun primitivesMatchPublishedVectors() {
         // FIPS 197 appendix C, RFC 2202 and RFC 6070.

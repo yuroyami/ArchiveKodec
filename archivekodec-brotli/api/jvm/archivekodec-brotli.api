@@ -22,6 +22,7 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliBytes {
 
 public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCodec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -34,13 +35,14 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodec : io
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/brotli/BrotliCodecs;
+	public static final fun decoder (Z)Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getBROTLI ()Lio/github/yuroyami/archivekodec/codec/Codec;
-	public static final fun getLARGE_WINDOW_DECODER ()Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public static final fun register (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 }
 
@@ -59,6 +61,7 @@ public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor
 
 public final class io/github/yuroyami/archivekodec/codec/brotli/BrotliCompressor$Session : io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;II)V
+	public fun close ()V
 	public fun finish ()V
 	public fun flush ()V
 	public fun fullFlush ()V

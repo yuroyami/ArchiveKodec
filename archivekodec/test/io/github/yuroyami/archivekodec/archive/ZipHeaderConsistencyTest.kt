@@ -89,6 +89,19 @@ class ZipHeaderConsistencyTest {
         invalidRead(bytes, 6)
     }
 
+    /** Bits 1 and 2 give the level and bit 3 a descriptor: none changes how a member decodes (#293). */
+    @Test
+    fun flagsThatDoNotChangeDecodingMayDiffer() {
+        for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) for (bit in listOf(1, 2, 3)) for (local in listOf(true, false)) {
+            val bytes = zip(method)
+            val at = if (local) 6 else central(bytes) + 8
+            bytes[at] = (bytes[at].toInt() xor (1 shl bit)).toByte()
+            ZipReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
+                assertContentEquals(payload, reader.read(reader.entries().single()), "$method bit $bit local $local")
+            }
+        }
+    }
+
     @Test
     fun namesAreComparedAsBytesEvenWhenTextDecodingCollides() {
         val bytes = zip()

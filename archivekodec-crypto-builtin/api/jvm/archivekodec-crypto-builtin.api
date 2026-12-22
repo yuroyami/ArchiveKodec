@@ -1,34 +1,20 @@
 public final class io/github/yuroyami/archivekodec/crypto/builtin/BuiltInCryptoProvider : io/github/yuroyami/archivekodec/crypto/CryptoProvider {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/crypto/builtin/BuiltInCryptoProvider;
-	public fun aesCbcDecrypt ([B[B[B)[B
-	public fun aesCbcEncrypt ([B[B[B)[B
-	public fun aesEcbEncrypt ([B[B)[B
-	public fun hmacSha1 ([B[B)[B
-	public fun pbkdf2HmacSha1 ([B[BII)[B
+	public fun aes ([B)Lio/github/yuroyami/archivekodec/crypto/AesKey;
+	public fun hasher (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;)Lio/github/yuroyami/archivekodec/crypto/Hasher;
+	public fun hmac (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;[B)Lio/github/yuroyami/archivekodec/crypto/Hasher;
+	public fun pbkdf2 (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;[B[BII)[B
 	public fun randomBytes (I)[B
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class io/github/yuroyami/archivekodec/crypto/builtin/ConstantTimeAes {
-	public fun <init> ([B)V
-	public final fun clear ()V
-	public final fun decryptCbc ([B[B)[B
-	public final fun encryptCbc ([B[B)[B
-	public final fun encryptEcb ([B)[B
-	public final fun xorCounterKeystream ([BJ)V
-}
-
-public final class io/github/yuroyami/archivekodec/crypto/builtin/HmacSha1 {
-	public static final field INSTANCE Lio/github/yuroyami/archivekodec/crypto/builtin/HmacSha1;
-	public final fun mac ([B[B)[B
-	public final fun pbkdf2 ([B[BII)[B
-}
-
-public final class io/github/yuroyami/archivekodec/crypto/builtin/HmacSha1$Key {
-	public fun <init> ([B)V
-	public final fun clear ()V
-	public final fun getInner ()[I
-	public final fun getOuter ()[I
-	public final fun mac ([B)[B
+public final class io/github/yuroyami/archivekodec/crypto/builtin/KotlinCryptoProvider : io/github/yuroyami/archivekodec/crypto/CryptoProvider {
+	public static final field INSTANCE Lio/github/yuroyami/archivekodec/crypto/builtin/KotlinCryptoProvider;
+	public fun aes ([B)Lio/github/yuroyami/archivekodec/crypto/AesKey;
+	public fun hasher (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;)Lio/github/yuroyami/archivekodec/crypto/Hasher;
+	public fun hmac (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;[B)Lio/github/yuroyami/archivekodec/crypto/Hasher;
+	public fun pbkdf2 (Lio/github/yuroyami/archivekodec/crypto/CryptoHash;[B[BII)[B
+	public fun randomBytes (I)[B
+	public fun toString ()Ljava/lang/String;
 }
 

@@ -6,6 +6,8 @@
  */
 package io.github.yuroyami.archivekodec.codec.lzfse
 
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.util.commonLength
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.D_BASE_VALUE
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.D_EXTRA_BITS
@@ -30,12 +32,13 @@ import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.M_SYMB
  * stored; under 4 KiB it is one LZVN block, or stored if that is no smaller; else LZFSE `bvx2`
  * blocks from a 4-way hash of 4-byte matches.
  */
-internal class LzfseEncoder private constructor(private val src: ByteArray, private val out: LzfseOut) {
+internal class LzfseEncoder private constructor(private val src: ByteArray, private val out: LzfseOut) : WindowEncoder {
     // The history: HASH_WIDTH positions and 4-byte values per hash, the most recent first.
     private val historyPos = IntArray(HASH_VALUES * HASH_WIDTH) { INVALID_POS }
     private val historyValue = IntArray(HASH_VALUES * HASH_WIDTH)
 
-    private val srcEnd = src.size
+    private var srcEnd = 0
+    private var at = 0
     private var srcLiteral = 0
     private var pendingPos = 0
     private var pendingRef = 0
@@ -58,10 +61,22 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
     private val dTable = FseEncoderTable(D_SYMBOLS)
     private val literalTable = FseEncoderTable(LITERAL_SYMBOLS)
 
-    private fun encodeBase() {
-        val encodeEnd = srcEnd - 8
-        var pos = 0
-        while (pos < encodeEnd) {
+    // One byte more than the longest distance, since a match grows backward while a byte is before it.
+    override val keepFrom: Int get() = maxOf(0, minOf(srcLiteral, at) - MAX_D_VALUE - 1)
+
+    override fun slide(by: Int) {
+        at -= by
+        srcLiteral -= by
+        pendingPos -= by
+        pendingRef -= by
+        // Positions this old are out of reach whatever they are.
+        for (i in historyPos.indices) historyPos[i] = maxOf(INVALID_POS, historyPos[i] - by)
+    }
+
+    override fun encode(end: Int, until: Int) {
+        srcEnd = end
+        var pos = at
+        while (pos < until) {
             val x = load4(src, pos)
             val line = hashX(x) * HASH_WIDTH
             if (pos >= srcLiteral) searchAt(pos, x, line)
@@ -73,6 +88,7 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
             historyValue[line] = x
             pos++
         }
+        at = pos
     }
 
     private fun searchAt(pos: Int, x: Int, line: Int) {
@@ -126,7 +142,8 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
         pendingLength = 0; pendingPos = 0; pendingRef = 0
     }
 
-    private fun finish() {
+    override fun finish(end: Int) {
+        encode(end, end - 8)
         if (pendingLength > 0) {
             backendMatch(pendingPos, pendingRef, pendingLength)
             pendingLength = 0
@@ -356,7 +373,7 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
                     return out.toByteArray()
                 }
             } else if (n >= LZVN_THRESHOLD) {
-                LzfseEncoder(data, out).apply { encodeBase(); finish() }
+                LzfseEncoder(data, out).finish(n)
                 return out.toByteArray()
             }
             out.u32(LzfseDecoder.UNCOMPRESSED)
@@ -365,6 +382,13 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
             out.u32(LzfseDecoder.END_OF_STREAM)
             return out.toByteArray()
         }
+
+        /** The window a session keeps, and what it needs past a position: the longest match. */
+        private const val WINDOW = 1 shl 20
+        private const val LOOKAHEAD = MAX_MATCH_LENGTH + 32
+
+        /** A streaming [encode]. */
+        fun session(sink: ByteSink): EncoderSession = WindowSession(sink, WINDOW, LOOKAHEAD, ::encode) { window, out -> LzfseEncoder(window, out) }
 
         private fun hashX(x: Int): Int = (x * -1640531535) ushr (32 - HASH_BITS)
 
@@ -535,4 +559,9 @@ internal class LzfseOut(capacity: Int) {
     }
 
     fun toByteArray(): ByteArray = buf.copyOf(size)
+
+    fun drainTo(sink: ByteSink) {
+        if (size > 0) sink.write(buf, 0, size)
+        size = 0
+    }
 }

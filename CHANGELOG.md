@@ -62,6 +62,7 @@
 - Listing a ZIP reads only the central directory. The local header is checked on the first read of a member. (#324)
 - A read of a small file decodes a 7z or CAB folder up to the end of that file, and keeps only that file. xz blocks with a filter stream. (#327)
 - The kotlinx-io adapters stream. (#318)
+- LZFSE and LZVN sessions keep up to 1 MiB of input, and a streamed LZVN decode keeps 64 KiB. Both held everything before.
 - DMG, ISO and UDF find extents with a binary search, and DMG keeps up to 16 MiB of decoded chunks. (#340)
 - ISO names take linear time. `XarWriter` and `RpmWriter` can write to a `RandomAccessSink` with memory that does not grow with the archive. (#341)
 - Extraction and listing of many small files allocate less. (#342)

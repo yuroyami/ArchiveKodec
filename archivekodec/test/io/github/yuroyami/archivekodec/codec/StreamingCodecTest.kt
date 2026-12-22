@@ -317,8 +317,9 @@ class StreamingCodecTest {
             Triple(Codecs.PPMD, null, input),
             Triple(Codecs.PPMD, null, data(1_300_000, 14)),
             // Past several 512 KiB pieces. A brotli session takes window 22 where compress fits the
-            // window to the input; the default quality, 1, has no other use for the size.
-            Triple(Codecs.BROTLI, io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions { window = 22 }, data(2_500_000, 15)),
+            // window to the input. Quality 11, the default, is slow, so its input is shorter.
+            Triple(Codecs.BROTLI, io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions { quality = 1; window = 22 }, data(2_500_000, 15)),
+            Triple(Codecs.BROTLI, io.github.yuroyami.archivekodec.codec.brotli.BrotliOptions { window = 22 }, data(1_100_000, 15)),
         )
         for ((codec, options, bytes) in cases) {
             val expected = if (options == null) codec.compress(bytes) else codec.compress(bytes, options)

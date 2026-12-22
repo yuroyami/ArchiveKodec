@@ -1,15 +1,15 @@
-public final class io/github/yuroyami/archivekodec/archive/rar/RarReader : io/github/yuroyami/archivekodec/archive/ArchiveReader {
+public final class io/github/yuroyami/archivekodec/archive/rar/RarReader : io/github/yuroyami/archivekodec/archive/ArchiveReader, io/github/yuroyami/archivekodec/archive/DecodeGroups {
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/rar/RarReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
 	public fun close ()V
+	public fun decodeGroup (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)I
 	public fun entries ()Ljava/util/List;
 	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public fun getFormat ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public fun open (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -21,11 +21,5 @@ public final class io/github/yuroyami/archivekodec/archive/rar/RarReader : io/gi
 }
 
 public final class io/github/yuroyami/archivekodec/archive/rar/RarReader$Companion {
-}
-
-public final class io/github/yuroyami/archivekodec/codec/rar/RarVmTesting {
-	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/rar/RarVmTesting;
-	public final fun getInterpretStandardFilters ()Z
-	public final fun setInterpretStandardFilters (Z)V
 }
 

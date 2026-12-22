@@ -34,7 +34,7 @@ The tables below say how much of each format ArchiveKodec implements. The
 | PalmDOC (PalmDOC and MOBI text) | Yes | Hash-chain matching over the 2047-byte window |
 | HUFF/CDIC (MOBI text) | Yes, with phrases decoded once and kept | A phrase dictionary shared by the book's records (suffix-array phrase search, optimal parse, codes up to 32 bits), phrases stored compressed where smaller (`HuffCdic.encode`) |
 | LZFSE (Apple, `lzfse`) | Raw, LZVN and LZFSE (v1 and v2) blocks, concatenated streams; whole or streamed (`Lzfse`, `LzfseCodecs.LZFSE`) | The bytes `lzfse -encode` writes (raw, LZVN and LZFSE v2 blocks, chosen by size as the tool chooses); raw LZVN streams (`Lzfse.compressLzvn`, `LzfseCodecs.LZVN`) |
-| LZVN (raw) | Yes (`Lzfse.decompressLzvn`, `LzfseCodecs.LZVN`) | As the reference's `lzvn_encode_buffer`, with the end-of-stream opcode (`Lzfse.compressLzvn`, `LzfseCodecs.LZVN`) |
+| LZVN (raw) | Yes, whole or streamed (`Lzfse.decompressLzvn`, `LzfseCodecs.LZVN`) | As the reference's `lzvn_encode_buffer`, with the end-of-stream opcode (`Lzfse.compressLzvn`, `LzfseCodecs.LZVN`) |
 
 Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read them with
 `BrotliCodecs.decoder(largeWindow = true)`.

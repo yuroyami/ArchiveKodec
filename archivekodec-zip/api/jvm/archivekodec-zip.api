@@ -9,12 +9,12 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipCrypto {
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipEditor {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/zip/ZipEditor;
 	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;)J
-	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
-	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)J
+	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)J
+	public static final fun append (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)J
 	public static final fun append ([BLjava/util/List;)[B
-	public static final fun append ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
-	public static synthetic fun append$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;ILjava/lang/Object;)J
-	public static synthetic fun append$default ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static final fun append ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)[B
+	public static synthetic fun append$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;ILjava/lang/Object;)J
+	public static synthetic fun append$default ([BLjava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;ILjava/lang/Object;)[B
 	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;)I
 	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;Z)I
 	public static final fun delete (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Ljava/util/Collection;ZLio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)I
@@ -77,20 +77,14 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader : io/gi
 	public static final field HEADER Lio/github/yuroyami/archivekodec/archive/HeaderMatcher;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
 	public fun close ()V
 	public fun entries ()Ljava/util/List;
 	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public fun getFormat ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public fun open (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -109,10 +103,7 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipReader$Compani
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamReader {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
-	public synthetic fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public final fun getCurrent ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public final fun next ()Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
@@ -121,91 +112,55 @@ public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamReader {
 	public static synthetic fun read$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipStreamReader;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;ILjava/lang/Object;)J
 }
 
-public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter {
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter : io/github/yuroyami/archivekodec/archive/ArchiveWriter {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)V
-	public final fun finish ()V
-	public final fun finish (Ljava/lang/String;)V
-	public final fun put (Lio/github/yuroyami/archivekodec/archive/EntrySpec;)V
-	public final fun putDirectory (Ljava/lang/String;)V
-	public final fun putDirectory (Ljava/lang/String;Ljava/lang/Long;)V
-	public final fun putDirectory (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;)V
-	public final fun putDirectory (Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;)V
-	public static synthetic fun putDirectory$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;ILjava/lang/Object;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Ljava/lang/Long;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Ljava/lang/Long;Ljava/lang/Integer;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;)V
-	public final fun putFile (Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;)V
-	public static synthetic fun putFile$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipStreamWriter;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Ljava/lang/Long;Ljava/lang/Integer;Ljava/lang/String;Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;ILjava/lang/Object;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)V
+	public fun finish ()V
+	public fun put (Lio/github/yuroyami/archivekodec/archive/EntrySpec;)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun getComment ()Ljava/lang/String;
+	public final fun getEncryption ()Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;
+	public final fun getStrict ()Z
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun getComment ()Ljava/lang/String;
+	public final fun getEncryption ()Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;
+	public final fun getStrict ()Z
+	public final fun setCodecs (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
+	public final fun setComment (Ljava/lang/String;)V
+	public final fun setEncryption (Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;)V
+	public final fun setStrict (Z)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
 	public static final fun staged (Ljava/util/List;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
-	public static final fun staged (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
-	public static synthetic fun staged$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
+	public static final fun staged (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
+	public static synthetic fun staged$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/StagedArchiveWrite;
 	public static final fun write (Ljava/util/List;)[B
-	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;)[B
-	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)[B
-	public static final fun write (Ljava/util/List;Ljava/lang/String;)[B
-	public static final fun write (Ljava/util/List;Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;)[B
-	public static final fun write (Ljava/util/List;Ljava/lang/String;Lio/github/yuroyami/archivekodec/archive/zip/ZipEncryption;Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)[B
-	public static final fun writeEntries (Ljava/util/List;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
-	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
-}
-
-public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec {
-	public static final field Companion Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec$Companion;
-	public fun <init> (Ljava/lang/String;[B)V
-	public fun <init> (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;)V
-	public final fun copy ()Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public static synthetic fun copy$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getComment ()Ljava/lang/String;
-	public final fun getData ()[B
-	public final fun getDeflateOptions ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
-	public final fun getLastModifiedEpochSeconds ()Ljava/lang/Long;
-	public final fun getMethod ()Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;
-	public final fun getName ()Ljava/lang/String;
-	public final fun getOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
-	public final fun getUnixMode ()Ljava/lang/Integer;
-	public fun hashCode ()I
-	public static final fun invoke (Ljava/lang/String;[B)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public static final fun invoke (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public static final fun invoke (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec$Builder {
-	public fun <init> (Ljava/lang/String;[B)V
-	public final fun build ()Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public final fun getComment ()Ljava/lang/String;
-	public final fun getData ()[B
-	public final fun getDeflateOptions ()Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;
-	public final fun getLastModifiedEpochSeconds ()Ljava/lang/Long;
-	public final fun getMethod ()Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;
-	public final fun getName ()Ljava/lang/String;
-	public final fun getOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
-	public final fun getUnixMode ()Ljava/lang/Integer;
-	public final fun setComment (Ljava/lang/String;)V
-	public final fun setData ([B)V
-	public final fun setDeflateOptions (Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;)V
-	public final fun setLastModifiedEpochSeconds (Ljava/lang/Long;)V
-	public final fun setMethod (Lio/github/yuroyami/archivekodec/archive/zip/ZipMethod;)V
-	public final fun setName (Ljava/lang/String;)V
-	public final fun setOptions (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
-	public final fun setUnixMode (Ljava/lang/Integer;)V
-}
-
-public final class io/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec$Companion {
-	public final fun invoke (Ljava/lang/String;[B)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public final fun invoke (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public final fun invoke (Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
-	public static synthetic fun invoke$default (Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec$Companion;Ljava/lang/String;[BLio/github/yuroyami/archivekodec/archive/zip/ZipMethod;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/zip/ZipWriter$FileSpec;
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)[B
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;)J
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;ILjava/lang/Object;)[B
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/archive/zip/ZipWriteOptions;ILjava/lang/Object;)J
 }
 

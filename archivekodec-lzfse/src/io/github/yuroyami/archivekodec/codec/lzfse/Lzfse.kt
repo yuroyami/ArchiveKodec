@@ -9,6 +9,7 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.Encoder
+import io.github.yuroyami.archivekodec.codec.EncoderSession
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -84,6 +85,22 @@ public object Lzfse {
     }
 
     /**
+     * Decode one raw LZVN stream read from [source] to [sink]; return the bytes written.
+     * @throws ArchiveException for the failures of [decompressLzvn] and those of [source] or [sink].
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    public fun decompressLzvn(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = SourceBuffer(source)
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = Lzvn.MAX_DISTANCE + 1)
+        out.compressedProgress = { input.streamPosition }
+        Lzvn.decode(input, out)
+        if (!input.atEnd()) throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("lzvn: data after the end-of-stream opcode", input.streamPosition)
+        out.flush()
+        return out.produced
+    }
+
+    /**
      * Encode [data] as one LZFSE stream, byte for byte as `lzfse -encode` (lzfse 1.0) writes it:
      * input under 8 bytes as a raw block, under 4 KiB as one LZVN block when that is smaller, and
      * otherwise as LZFSE `bvx2` blocks of up to 10,000 matches and 40,000 literals.
@@ -125,16 +142,19 @@ internal object LzfseDecoding : Decoder {
 internal object LzvnDecoding : Decoder {
     override val id: CodecId get() = Lzfse.LZVN_ID
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Lzfse.decompressLzvn(data, limits)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Lzfse.decompressLzvn(source, sink, limits)
 }
 
 internal object LzfseEncoding : Encoder {
     override val id: CodecId get() = Lzfse.ID
     override fun compress(data: ByteArray): ByteArray = Lzfse.compress(data)
+    override fun encoder(sink: ByteSink): EncoderSession = LzfseEncoder.session(sink)
 }
 
 internal object LzvnEncoding : Encoder {
     override val id: CodecId get() = Lzfse.LZVN_ID
     override fun compress(data: ByteArray): ByteArray = Lzfse.compressLzvn(data)
+    override fun encoder(sink: ByteSink): EncoderSession = LzvnEncoder.session(sink)
 }
 
 internal object LzfseCodec : Codec, Decoder by LzfseDecoding, Encoder by LzfseEncoding {
@@ -152,7 +172,7 @@ internal object LzvnCodec : Codec, Decoder by LzvnDecoding, Encoder by LzvnEncod
 public object LzfseCodecs {
     /**
      * LZFSE streams (`lzfse -encode`, XAR's `application/x-lzfse`, UDIF `ULFO` chunks). Encoding
-     * writes what `lzfse -encode` writes; a streaming encoder keeps the input until it finishes.
+     * writes what `lzfse -encode` writes; a streaming encoder keeps up to 1 MiB of the input.
      */
     @JvmStatic
     public val LZFSE: Codec get() = LzfseCodec

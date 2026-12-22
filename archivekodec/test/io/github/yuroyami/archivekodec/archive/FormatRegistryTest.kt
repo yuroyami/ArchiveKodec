@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -79,6 +80,13 @@ class FormatRegistryTest {
             assertNull(registry.byName(bad))
         }
         assertFailsWith<IllegalArgumentException> { FormatSpec("UNKNOWN", { true }, { source, options -> TestReader(source, squash, options) }) }
+    }
+
+    /** The id is the one the method table and the file extension use (#286). */
+    @Test fun sevenZipIsNamed7z() {
+        assertEquals("7z", ArchiveFormat.SEVEN_ZIP.name)
+        val bytes = SevenZipWriter.write(listOf(EntrySpec.file("a", byteArrayOf(1))))
+        ArchiveKodec.open(bytes) { format = ArchiveFormat("7z") }.use { assertEquals("a", it.entries().single().name) }
     }
 
     @Test fun customReaderIsReachableFromBytesAndSourcesWithoutChangingDefaults() {

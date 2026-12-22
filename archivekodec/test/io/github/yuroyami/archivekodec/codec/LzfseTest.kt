@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec
 
+import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Feature
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -187,6 +188,61 @@ class LzfseTest {
     }
 
     @Feature("lzfse", "encode")
+    /** Sessions slide a window over the input, and write what the array call writes. */
+    @Test
+    fun sessionsWriteWhatTheArrayCallWrites() {
+        val block = sample(300_000, 21) + kotlin.random.Random(6).nextBytes(60_000)
+        val long = ByteArray(3_500_000) { block[(it + it / 1_000_003) % block.size] }
+        val inputs = listOf(ByteArray(0), sample(7, 1), sample(4000, 2), sample(700_000, 3), long)
+        for (codec in listOf(LzfseCodecs.LZFSE, LzfseCodecs.LZVN)) for (input in inputs) {
+            val expected = codec.compress(input)
+            for (piece in listOf(977, 1 shl 20)) {
+                assertContentEquals(expected, session(codec, input, piece), "${codec.id} ${input.size} by $piece")
+            }
+            assertContentEquals(input, streamed(codec, expected), "${codec.id} ${input.size}")
+        }
+    }
+
+    /** A match longer than the lookahead is cut, so the bytes may differ, but they decode and stay small. */
+    @Test
+    fun sessionsCutMatchesThatOutrunTheWindow() {
+        val zeros = ByteArray(5_000_000)
+        val far = sample(260_000, 9).let { a -> ByteArray(4_000_000) { a[it % a.size] } }
+        for (codec in listOf(LzfseCodecs.LZFSE, LzfseCodecs.LZVN)) for (input in listOf(zeros, far)) {
+            val packed = session(codec, input, 100_000)
+            assertTrue(packed.size <= codec.compress(input).size + 2000, "${codec.id} wrote ${packed.size}")
+            assertContentEquals(input, codec.decompress(packed, ArchiveLimits.UNBOUNDED))
+            assertContentEquals(input, streamed(codec, packed))
+        }
+    }
+
+    @Test
+    fun aStreamedLzvnDecodeRefusesCutAndTrailingData() {
+        val packed = LzfseCodecs.LZVN.compress(sample(200_000, 4))
+        assertFailsWith<ArchiveFormatException> { streamed(LzfseCodecs.LZVN, packed + 1) }
+        for (cut in listOf(0, 1, packed.size / 2, packed.size - 1)) {
+            assertFailsWith<ArchiveFormatException>("cut at $cut") { streamed(LzfseCodecs.LZVN, packed.copyOf(cut)) }
+        }
+    }
+
+    private fun session(codec: Codec, input: ByteArray, piece: Int): ByteArray {
+        val out = ByteArrayBuilder()
+        val session = codec.encoder { bytes, offset, length -> out.append(bytes, offset, length) }
+        for (at in input.indices step piece) session.write(input, at, minOf(piece, input.size - at))
+        session.finish()
+        return out.takeByteArray()
+    }
+
+    private fun streamed(codec: Codec, packed: ByteArray): ByteArray {
+        val out = ByteArrayBuilder()
+        var at = 0
+        val source = ByteSource { into, offset, length ->
+            if (at == packed.size) -1 else minOf(length, packed.size - at, 1009).also { packed.copyInto(into, offset, at, at + it); at += it }
+        }
+        codec.decompress(source, { bytes, offset, length -> out.append(bytes, offset, length) }, ArchiveLimits.UNBOUNDED)
+        return out.takeByteArray()
+    }
+
     @Test
     fun outputIsDeterministic() {
         val random = Random(9)

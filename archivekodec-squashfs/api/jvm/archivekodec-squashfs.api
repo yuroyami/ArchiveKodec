@@ -2,13 +2,13 @@ public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsRead
 	public static final field Companion Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion;
 	public static final field FORMAT Lio/github/yuroyami/archivekodec/archive/FormatSpec;
 	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveNameDecoder;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
-	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)V
+	public fun <init> (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/ArchiveOpenOptions;)V
 	public fun close ()V
 	public fun entries ()Ljava/util/List;
 	public fun entry (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;
 	public fun getFormat ()Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public fun getLimits ()Lio/github/yuroyami/archivekodec/security/ArchiveLimits;
+	public fun open (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;)[B
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun read (Lio/github/yuroyami/archivekodec/archive/ArchiveEntry;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
@@ -22,17 +22,80 @@ public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsRead
 public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsReader$Companion {
 }
 
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions {
+	public static final field Companion Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions$Companion;
+	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;
+	public final fun copy (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;
+	public final fun getAlwaysFragments ()Z
+	public final fun getBlockSize ()I
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun getCompressData ()Z
+	public final fun getCompressFragments ()Z
+	public final fun getCompressMetadata ()Z
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
+	public final fun getCompressorOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getDeduplicate ()Z
+	public final fun getExportTable ()Z
+	public final fun getFragments ()Z
+	public final fun getModificationTime ()J
+	public final fun getPadding ()Z
+	public final fun getSparse ()Z
+	public final fun getStrict ()Z
+	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions$Builder {
+	public fun <init> ()V
+	public final fun build ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;
+	public final fun getAlwaysFragments ()Z
+	public final fun getBlockSize ()I
+	public final fun getCodecs ()Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
+	public final fun getCompressData ()Z
+	public final fun getCompressFragments ()Z
+	public final fun getCompressMetadata ()Z
+	public final fun getCompression ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
+	public final fun getCompressorOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
+	public final fun getDeduplicate ()Z
+	public final fun getExportTable ()Z
+	public final fun getFragments ()Z
+	public final fun getModificationTime ()J
+	public final fun getPadding ()Z
+	public final fun getSparse ()Z
+	public final fun getStrict ()Z
+	public final fun setAlwaysFragments (Z)V
+	public final fun setBlockSize (I)V
+	public final fun setCodecs (Lio/github/yuroyami/archivekodec/codec/CodecRegistry;)V
+	public final fun setCompressData (Z)V
+	public final fun setCompressFragments (Z)V
+	public final fun setCompressMetadata (Z)V
+	public final fun setCompression (Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;)V
+	public final fun setCompressorOptions (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
+	public final fun setDeduplicate (Z)V
+	public final fun setExportTable (Z)V
+	public final fun setFragments (Z)V
+	public final fun setModificationTime (J)V
+	public final fun setPadding (Z)V
+	public final fun setSparse (Z)V
+	public final fun setStrict (Z)V
+}
+
+public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions$Companion {
+	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;
+}
+
 public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter;
 	public static final field METHODS Lio/github/yuroyami/archivekodec/codec/CodecRegistry;
-	public static final fun writeEntries (Ljava/util/List;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)J
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;)J
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)J
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;)[B
-	public static final fun writeEntries (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;)[B
-	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)J
-	public static synthetic fun writeEntries$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;Lio/github/yuroyami/archivekodec/archive/ArchiveWriteOptions;ILjava/lang/Object;)[B
+	public static final fun write (Ljava/util/List;)[B
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;)J
+	public static final fun write (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;)[B
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;ILjava/lang/Object;)J
+	public static synthetic fun write$default (Ljava/util/List;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;ILjava/lang/Object;)[B
+	public static final fun writer (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static final fun writer (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
+	public static synthetic fun writer$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSink;Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriteOptions;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/ArchiveWriter;
 }
 
 public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression : java/lang/Enum {
@@ -47,60 +110,5 @@ public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWrit
 	public final fun getId ()I
 	public static fun valueOf (Ljava/lang/String;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
 	public static fun values ()[Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
-}
-
-public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings {
-	public static final field Companion Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings$Companion;
-	public static final field DEFAULT Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;
-	public final fun getAlwaysFragments ()Z
-	public final fun getBlockSize ()I
-	public final fun getCompressData ()Z
-	public final fun getCompressFragments ()Z
-	public final fun getCompressMetadata ()Z
-	public final fun getCompression ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
-	public final fun getCompressorOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
-	public final fun getDeduplicate ()Z
-	public final fun getExportTable ()Z
-	public final fun getFragments ()Z
-	public final fun getModificationTime ()J
-	public final fun getPadding ()Z
-	public final fun getSparse ()Z
-	public static final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings$Builder {
-	public fun <init> ()V
-	public final fun build ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;
-	public final fun getAlwaysFragments ()Z
-	public final fun getBlockSize ()I
-	public final fun getCompressData ()Z
-	public final fun getCompressFragments ()Z
-	public final fun getCompressMetadata ()Z
-	public final fun getCompression ()Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;
-	public final fun getCompressorOptions ()Lio/github/yuroyami/archivekodec/codec/CodecOptions;
-	public final fun getDeduplicate ()Z
-	public final fun getExportTable ()Z
-	public final fun getFragments ()Z
-	public final fun getModificationTime ()J
-	public final fun getPadding ()Z
-	public final fun getSparse ()Z
-	public final fun setAlwaysFragments (Z)V
-	public final fun setBlockSize (I)V
-	public final fun setCompressData (Z)V
-	public final fun setCompressFragments (Z)V
-	public final fun setCompressMetadata (Z)V
-	public final fun setCompression (Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Compression;)V
-	public final fun setCompressorOptions (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
-	public final fun setDeduplicate (Z)V
-	public final fun setExportTable (Z)V
-	public final fun setFragments (Z)V
-	public final fun setModificationTime (J)V
-	public final fun setPadding (Z)V
-	public final fun setSparse (Z)V
-}
-
-public final class io/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings$Companion {
-	public final fun invoke (Lkotlin/jvm/functions/Function1;)Lio/github/yuroyami/archivekodec/archive/squashfs/SquashfsWriter$Settings;
 }
 

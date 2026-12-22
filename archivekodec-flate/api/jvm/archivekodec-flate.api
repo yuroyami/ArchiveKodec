@@ -6,6 +6,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate {
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Codec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/Deflate64Codec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -18,6 +19,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Codec 
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Decoding : io/github/yuroyami/archivekodec/codec/Decoder {
@@ -27,10 +29,12 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/Deflate64Decodi
 	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/DeflateCodec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -43,6 +47,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateCodec : 
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateCodecsKt {
@@ -57,12 +62,14 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateDecoding
 	public fun decompress ([BLio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
 	public fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public class io/github/yuroyami/archivekodec/codec/deflate/DeflateEncoderSession : io/github/yuroyami/archivekodec/codec/EncoderSession {
 	public static final field CHUNK I
 	public static final field Companion Lio/github/yuroyami/archivekodec/codec/deflate/DeflateEncoderSession$Companion;
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;Lio/github/yuroyami/archivekodec/codec/ByteSink;)V
+	public fun close ()V
 	protected fun consumed ([BII)V
 	public fun finish ()V
 	public fun flush ()V
@@ -77,6 +84,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateEncoderS
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateEncoding : io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/DeflateEncoding;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun encoder (Lio/github/yuroyami/archivekodec/codec/ByteSink;)Lio/github/yuroyami/archivekodec/codec/EncoderSession;
@@ -152,6 +160,9 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/DeflateStrategy
 
 public final class io/github/yuroyami/archivekodec/codec/deflate/FlateCodecs {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/codec/deflate/FlateCodecs;
+	public static final fun decoder ([B)Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public static final fun decoder ([BLio/github/yuroyami/archivekodec/codec/CodecId;)Lio/github/yuroyami/archivekodec/codec/Decoder;
+	public static synthetic fun decoder$default ([BLio/github/yuroyami/archivekodec/codec/CodecId;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/codec/Decoder;
 	public static final fun getALL ()Ljava/util/List;
 	public static final fun getDEFLATE ()Lio/github/yuroyami/archivekodec/codec/Codec;
 	public static final fun getDEFLATE64 ()Lio/github/yuroyami/archivekodec/codec/Codec;
@@ -229,7 +240,7 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/InflateError : 
 public final class io/github/yuroyami/archivekodec/codec/deflate/InflateError$Companion {
 }
 
-public final class io/github/yuroyami/archivekodec/codec/deflate/InflateException : io/github/yuroyami/archivekodec/base/ArchiveException, io/github/yuroyami/archivekodec/base/MalformedInputFailure {
+public final class io/github/yuroyami/archivekodec/codec/deflate/InflateException : io/github/yuroyami/archivekodec/base/ArchiveFormatException {
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;)V
 	public fun <init> (Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/Throwable;)V
 	public final fun getError ()Lio/github/yuroyami/archivekodec/codec/deflate/InflateError;
@@ -318,20 +329,18 @@ public final class io/github/yuroyami/archivekodec/codec/deflate/PlatformInflate
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/Gzip {
-	public static final field DEFAULT_MAXIMUM_SIZE J
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/wrapper/Gzip;
 	public static final fun compress ([B)[B
 	public static final fun compress ([BLio/github/yuroyami/archivekodec/wrapper/GzipHeader;)[B
 	public static final fun compress ([BLio/github/yuroyami/archivekodec/wrapper/GzipHeader;Lio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;)[B
 	public static final fun decompress ([B)[B
-	public static final fun decompress ([BJ)[B
 	public static final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
-	public static synthetic fun decompress$default ([BJILjava/lang/Object;)[B
 	public static final fun readHeader ([B)Lio/github/yuroyami/archivekodec/wrapper/GzipHeader;
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/GzipCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/wrapper/GzipCodec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -344,6 +353,7 @@ public final class io/github/yuroyami/archivekodec/wrapper/GzipCodec : io/github
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/GzipHeader {
@@ -400,15 +410,14 @@ public final class io/github/yuroyami/archivekodec/wrapper/Zlib {
 	public static final fun compress ([BLio/github/yuroyami/archivekodec/codec/deflate/DeflateOptions;)[B
 	public static final fun decompress ([B)[B
 	public static final fun decompress ([BIILio/github/yuroyami/archivekodec/codec/deflate/InflateOptions;)Lio/github/yuroyami/archivekodec/codec/deflate/InflateResult;
-	public static final fun decompress ([BJ)[B
 	public static final fun decompress ([BLio/github/yuroyami/archivekodec/codec/deflate/InflateOptions;)Lio/github/yuroyami/archivekodec/codec/deflate/InflateResult;
 	public static final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;)[B
 	public static final fun decompress ([BLio/github/yuroyami/archivekodec/security/ArchiveLimits;[B)[B
-	public static synthetic fun decompress$default ([BJILjava/lang/Object;)[B
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/ZlibCodec : io/github/yuroyami/archivekodec/codec/BuiltinCodec, io/github/yuroyami/archivekodec/codec/Codec, io/github/yuroyami/archivekodec/codec/Decoder, io/github/yuroyami/archivekodec/codec/Encoder {
 	public static final field INSTANCE Lio/github/yuroyami/archivekodec/wrapper/ZlibCodec;
+	public fun check (Lio/github/yuroyami/archivekodec/codec/CodecOptions;)V
 	public fun compress ([B)[B
 	public fun compress ([BLio/github/yuroyami/archivekodec/codec/CodecOptions;)[B
 	public fun decompress (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/codec/ByteSink;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)J
@@ -421,6 +430,7 @@ public final class io/github/yuroyami/archivekodec/wrapper/ZlibCodec : io/github
 	public fun getEncoding ()Lio/github/yuroyami/archivekodec/codec/Encoder;
 	public fun getId ()Lio/github/yuroyami/archivekodec/codec/CodecId;
 	public fun getLevels ()Lkotlin/ranges/IntRange;
+	public fun source (Lio/github/yuroyami/archivekodec/codec/ByteSource;Lio/github/yuroyami/archivekodec/security/ArchiveLimits;)Lio/github/yuroyami/archivekodec/codec/ByteSource;
 }
 
 public final class io/github/yuroyami/archivekodec/wrapper/ZlibHeaderKt {
