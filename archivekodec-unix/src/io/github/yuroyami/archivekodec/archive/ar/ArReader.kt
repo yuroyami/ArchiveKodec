@@ -143,7 +143,8 @@ public class ArReader public constructor(
             var step = headers.onHeader(source.readFully(pos, ArHeaderState.HEADER_SIZE), pos) ?: break // padding, or damage: checked below
             pos += ArHeaderState.HEADER_SIZE
             if (step is ArHeaderState.Step.Name) {
-                val name = source.readFullyChecked(pos, step.length.toLong())
+                val length = step.length.toLong()
+                val name = withEntryContext(step.reference, pos) { source.readFullyChecked(pos, length) }
                 step = headers.onName(name, pos)
                 pos += name.size
             }
@@ -154,7 +155,11 @@ public class ArReader public constructor(
                     headers.onTable(source.readFullyChecked(pos, step.size.toLong()))
                     step.size.toLong() + step.padding
                 }
-                is ArHeaderState.Step.Skip -> step.bytes.also { source.requireRange(pos, it) }
+                is ArHeaderState.Step.Skip -> {
+                    source.requireRange(pos, step.size)
+                    source.requireRange(pos + step.size, step.padding.toLong())
+                    step.size + step.padding
+                }
                 is ArHeaderState.Step.Entry -> {
                     source.requireRange(pos, step.size)
                     source.requireRange(pos + step.size, step.padding.toLong())

@@ -269,16 +269,20 @@ public class CabReader public constructor(
                 }
                 val splitter = RangeSplitter(offsets, sizes, { k -> sinks.open(group[k]) }) { k, _ -> sinks.done(group[k], sizes[k]) }
                 val end = offsets.last() + sizes.last()
-                folderRange(folder, 0, end, splitter, limits)
+                folderRange(folder, 0, end, splitter, limits, sizes.sum())
             }
             i = j
         }
     }
 
-    /** Decode [folder] up to the end of `[from, from + length)` and write that range to [sink]. */
-    private fun folderRange(folder: Folder, from: Long, length: Long, sink: ByteSink, limits: ArchiveLimits): Long {
+    /**
+     * Decode [folder] up to the end of `[from, from + length)` and write that range to [sink].
+     * The files asked for hold [asked] bytes of it; the rest is decoded only to reach them.
+     */
+    private fun folderRange(folder: Folder, from: Long, length: Long, sink: ByteSink, limits: ArchiveLimits, asked: Long = length): Long {
         val wanted = from + length
         limits.checkRatio(maxOf(folder.packed, 1L), wanted)
+        limits.checkSkipped(maxOf(folder.packed, 1L), wanted - asked)
         var position = 0L
         val range = ByteSink { bytes, offset, count ->
             val start = maxOf(position, from)
@@ -305,8 +309,8 @@ public class CabReader public constructor(
             }
             return length
         }
-        // The output counts the whole decoded prefix against the limits, as the folder route does.
-        val output = Inflate.Output(limits, folder.packed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), sink = range, reserveInputSize = false)
+        // The caller checked the files asked for, and the rest is checked above, so whole blocks may pass the limit.
+        val output = Inflate.Output(limits.copy { maxUncompressedBytes = Long.MAX_VALUE }, folder.packed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), sink = range, reserveInputSize = false)
         while (output.produced < wanted) {
             val block = block(folder, i)
             if (block.size < 2 || block[0] != 'C'.code.toByte() || block[1] != 'K'.code.toByte()) {

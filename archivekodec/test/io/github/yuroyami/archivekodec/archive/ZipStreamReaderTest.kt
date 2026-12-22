@@ -152,7 +152,7 @@ class ZipStreamReaderTest {
         val archive = ZipWriter.write(listOf(zipFile("big", text), zipFile("xx/evil", noise))).also { bytes ->
             for (i in 0 until bytes.size - 1) if (bytes[i] == 'x'.code.toByte() && bytes[i + 1] == 'x'.code.toByte()) { bytes[i] = 46; bytes[i + 1] = 46 }
         }
-        val reader = ZipStreamReader(ByteSource.of(archive))
+        val reader = ZipStreamReader(ByteSource.of(archive), ArchiveOpenOptions { rejectUnsafeNames = true })
         reader.next()
         // A size refusal consumes nothing, so the reader can still move on.
         assertFailsWith<DecompressionBombException> { reader.read(Collector(), ArchiveLimits { maxUncompressedBytes = 10 }) }

@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.write
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.EntrySpec
@@ -63,8 +65,8 @@ class InputEndTest {
 
     @Test
     fun sevenZipTakesZstdAsAnEntryMethod() {
-        val bytes = SevenZipWriter.write(listOf(EntrySpec.file("a", ByteArray(100)) { method = CodecId.ZSTD }))
-        SevenZipReader(ByteArrayRandomAccessSource(bytes)).let { assertContentEquals(ByteArray(100), it.read(it.entries().single())) }
+        val bytes = SevenZipWriter.write(listOf(EntrySpec.file("a", ByteArray(100)) { method = CodecId.ZSTD }), SevenZipWriteOptions { codecs = Codecs.REGISTRY })
+        SevenZipReader(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { codecs = Codecs.REGISTRY }).let { assertContentEquals(ByteArray(100), it.read(it.entries().single())) }
     }
 
     @Test

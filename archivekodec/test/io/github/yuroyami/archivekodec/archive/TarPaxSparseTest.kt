@@ -90,6 +90,24 @@ class TarPaxSparseTest {
         }
     }
 
+    @Test
+    fun theForwardReadersListASparseMemberAsTheRandomAccessReaderDoes() {
+        for ((dialect, bytes) in sparse) {
+            val expected = reader(bytes).use { it.entries().single() }
+            assertEquals(0L, expected.uid, dialect)
+            val pulled = TarStreamReader(ByteSource.of(bytes)).next()!!
+            val pushed = ArrayList<ArchiveEntry>()
+            TarStreamSink(object : TarStreamVisitor {
+                override fun onEntry(entry: ArchiveEntry) { pushed += entry }
+                override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) = Unit
+            }).also { it.write(bytes, 0, bytes.size); it.finish() }
+            for (entry in listOf(pulled, pushed.single())) {
+                assertEquals(expected, entry, dialect)
+                assertEquals(listOf(expected.uid, expected.gid, expected.ownerName, expected.groupName), listOf(entry.uid, entry.gid, entry.ownerName, entry.groupName), dialect)
+            }
+        }
+    }
+
     @Feature("tar", "sparse")
     @Test
     fun sparseMembersExpandWithZeroFilledHoles() {
@@ -178,7 +196,7 @@ class TarPaxSparseTest {
             val entry = reader.entries().single()
             assertEquals(realSize, entry.size)
             assertEquals(0L, entry.compressedSize)
-            assertFailsWith<DecompressionBombException> { reader.read(entry) }
+            assertFailsWith<DecompressionBombException> { reader.read(entry, ArchiveLimits { maxCompressionRatio = 10_000 }) }
             val ratio = ((realSize + bytes.size - 1) / bytes.size).toInt()
             assertFailsWith<DecompressionBombException> { reader.read(entry, ArchiveLimits { maxCompressionRatio = ratio - 1 }) }
             assertEquals(realSize.toInt(), reader.read(entry, ArchiveLimits { maxCompressionRatio = ratio }).size)

@@ -34,7 +34,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
     public fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
         val out = ByteArrayBuilder(minOf(maxOf(256, input.size * 3), 1 shl 20))
-        runSteps { decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { input.size.toLong() } }
+        runSteps { decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { limits.checkRatio(input.size.toLong(), it) } }
         return out.takeByteArray()
     }
 
@@ -44,17 +44,17 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
      */
     public fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
-        return runSteps { decode(input, sink, limits) { input.streamPosition } }
+        return runSteps { decode(input, sink, limits) { limits.checkStreamRatio(input.streamPosition, it) } }
     }
 
     /** The output of [decompress] as a source, decoded in pieces of about 64 KiB. */
     internal fun source(source: ByteSource, limits: ArchiveLimits): ByteSource {
         val input = SourceBuffer(source)
-        return SteppedSource(source) { decode(input, it, limits) { input.streamPosition } }
+        return SteppedSource(source) { decode(input, it, limits) { limits.checkStreamRatio(input.streamPosition, it) } }
     }
 
-    /** The decoder; [compressed] gives the compressed size the ratio limit is measured against. */
-    private suspend fun Steps.decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, compressed: () -> Long): Long {
+    /** The decoder; [checkRatio] checks the output so far against the compressed size, whole or read so far. */
+    private suspend fun Steps.decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, checkRatio: (Long) -> Unit): Long {
         limits.checkOutputSize(0)
         val header = ByteArray(3)
         if (!input.ensure(3)) throw ArchiveFormatException("compress: missing 1F 9D magic", 0)
@@ -129,7 +129,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         fun emit(bytes: ByteArray, from: Int, to: Int) {
             val length = to - from
             limits.checkOutputSize(total + length)
-            limits.checkStreamRatio(compressed(), total + length)
+            checkRatio(total + length)
             if (pendingSize + length > pending.size) flush()
             if (length > pending.size) sink.write(bytes, from, length)
             else { bytes.copyInto(pending, pendingSize, from, to); pendingSize += length }

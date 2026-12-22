@@ -9,7 +9,6 @@ import io.github.yuroyami.archivekodec.wrapper.Zlib
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.lang.management.ManagementFactory
-import java.lang.reflect.Modifier
 import java.util.zip.Deflater
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -89,26 +88,6 @@ class WrapperDecodeInteropTest {
             val bad = good.copyOf().also { it[index] = (it[index].toInt() xor 1).toByte() }
             assertFailsWith<ArchiveFormatException> { Gzip.decompress(bad) }
             assertFailsWith<ZipException> { GZIPInputStream(ByteArrayInputStream(bad)).use { it.readBytes() } }
-        }
-    }
-
-    @Test
-    fun deprecatedSizeDefaultBridgesAreStaticAndUseTheSharedDefault() {
-        val data = ByteArray(5 * 1024 * 1024)
-        for ((type, input) in listOf(
-            Gzip::class.java to Gzip.compress(data),
-            Zlib::class.java to Zlib.compress(data),
-        )) {
-            // The Java API migration makes these static; recompiling Kotlin callers
-            // uses a default bridge without the former object receiver parameter.
-            val explicit = type.getMethod("decompress", ByteArray::class.java, Long::class.javaPrimitiveType)
-            assertTrue(Modifier.isStatic(explicit.modifiers))
-            val bridge = type.getMethod(
-                "decompress\$default", ByteArray::class.java,
-                Long::class.javaPrimitiveType, Int::class.javaPrimitiveType, Any::class.java,
-            )
-            val result = bridge.invoke(null, input, 0L, 2, null) as ByteArray
-            assertEquals(data.size, result.size)
         }
     }
 

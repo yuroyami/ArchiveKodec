@@ -383,8 +383,9 @@ class RpmReaderTest {
     fun namesOutsideUtf8KeepTheirBytes() {
         // RpmTestPackage writes text, so 0xFF bytes replace a marker of the same length.
         val marker = "QQQ".encodeToByteArray()
-        val built = RpmTestPackage().apply { file("/aQQQ", hello); symlink("/link", "aQQQ") }.build()
-        for (i in 0..built.size - 3) if (built[i] == marker[0] && built[i + 1] == marker[1] && built[i + 2] == marker[2]) built.fill(-1, i, i + 3)
+        val built = RpmTestPackage().apply { file("/aQQQ", hello); symlink("/link", "aQQQ") }.build { part ->
+            for (i in 0..part.size - 3) if (part[i] == marker[0] && part[i + 1] == marker[1] && part[i + 2] == marker[2]) part.fill(-1, i, i + 3)
+        }
         val raw = byteArrayOf('a'.code.toByte(), -1, -1, -1)
         for ((decoder, name) in listOf(null to "a\uFFFD\uFFFD\uFFFD", ArchiveNameDecoder.CP437 to "a\u00A0\u00A0\u00A0")) {
             RpmReader(ByteArrayRandomAccessSource(built), ArchiveOpenOptions { nameDecoder = decoder }).use { rpm ->

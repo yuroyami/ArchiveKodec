@@ -20,10 +20,10 @@ internal class ArHeaderState(options: ArchiveOpenOptions, private val thin: Bool
         class Table(val size: Int, val padding: Int) : Step()
 
         /** A BSD member: pass the [length] bytes of its name to [onName], which gives the next step. */
-        class Name(val length: Int) : Step()
+        class Name(val length: Int, val reference: String) : Step()
 
-        /** Nothing to report: skip [bytes]. */
-        class Skip(val bytes: Long) : Step()
+        /** Nothing to report: skip [size] bytes of data, then [padding]. */
+        class Skip(val size: Long, val padding: Int) : Step()
 
         /** A member with [size] bytes of data, then [padding]; or, when not [inline], with none in the archive. */
         class Entry(val entry: ArchiveEntry, val size: Long, val padding: Int, val inline: Boolean) : Step()
@@ -55,7 +55,7 @@ internal class ArHeaderState(options: ArchiveOpenOptions, private val thin: Bool
         while (end > 0 && stored[end - 1].toInt() == 0) end--
         val nameBytes = stored.copyOf(end)
         val dataSize = size - stored.size
-        if (at == FIRST && isBsdSymbolTable(nameBytes.decodeToString())) return Step.Skip(dataSize + (size and 1L))
+        if (at == FIRST && isBsdSymbolTable(nameBytes.decodeToString())) return Step.Skip(dataSize, (size and 1L).toInt())
         limits.checkEntryCount(++count)
         return entry(nameDecoder.decodeStoredName(nameBytes, nameAt), nameBytes, dataSize, true)
     }
@@ -87,15 +87,15 @@ internal class ArHeaderState(options: ArchiveOpenOptions, private val thin: Bool
                 Step.Table(size.toInt(), (size and 1L).toInt())
             }
             // Symbol tables: GNU's, and a leading BSD ranlib index.
-            rawName == "/" || rawName == "/SYM64/" || rawName.isEmpty() -> Step.Skip(size + (size and 1L))
-            at == FIRST && isBsdSymbolTable(rawName.removeSuffix("/")) -> Step.Skip(size + (size and 1L))
+            rawName == "/" || rawName == "/SYM64/" || rawName.isEmpty() -> Step.Skip(size, (size and 1L).toInt())
+            at == FIRST && isBsdSymbolTable(rawName.removeSuffix("/")) -> Step.Skip(size, (size and 1L).toInt())
             rawName.startsWith("#1/") -> {
                 val digits = rawName.substring(3)
                 val length = digits.toLongOrNull()
                 if (length == null || digits.any { it !in '0'..'9' }) throw ArchiveFormatException("ar: invalid BSD name length '$rawName'", at, rawName)
                 if (length > size) throw ArchiveFormatException("ar: BSD name length $length exceeds member size $size", at, rawName)
                 if (length > MAX_NAME) throw ArchiveFormatException("ar: BSD name length $length is too long", at, rawName)
-                Step.Name(length.toInt())
+                Step.Name(length.toInt(), rawName)
             }
             inTable -> {
                 val digits = rawName.substring(1)

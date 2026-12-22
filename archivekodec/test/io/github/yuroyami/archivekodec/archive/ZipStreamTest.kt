@@ -152,8 +152,8 @@ class ZipStreamTest {
             assertFailsWith<ArchiveFormatException>(name.take(10)) { ZipWriter.write(listOf(zipFile(name, ByteArray(1)))) }
         }
         assertFailsWith<ArchiveFormatException> { writer.put(EntrySpec("dir/") { data(data) }) }
-        assertFailsWith<ArchiveFormatException> { writer.putFile("a", data, comment = "x".repeat(65_536)) }
-        assertFailsWith<ArchiveFormatException> { writer.putDirectory("d", comment = "\uD800") }
+        assertFailsWith<IllegalArgumentException> { writer.putFile("a", data, comment = "x".repeat(65_536)) }
+        assertFailsWith<IllegalArgumentException> { writer.putDirectory("d", comment = "\uD800") }
         assertFailsWith<IllegalArgumentException> { writer.putFile("a", data, deflateOptions = DeflateOptions { dictionary = ByteArray(4) }) }
         assertFailsWith<IllegalArgumentException> { ZipWriteOptions { comment = "x".repeat(65_536) } }
         assertEquals(0, out.size)

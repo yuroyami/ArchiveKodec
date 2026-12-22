@@ -175,7 +175,7 @@ class StreamingCodecTest {
             }
             assertTrue(sink.out.size <= 100_000, "${codec.id}: ${sink.out.size} bytes reached the sink")
             assertFailsWith<DecompressionBombException>(codec.id.toString()) {
-                codec.decompress(ByteSource.of(stream), Collector(), ArchiveLimits.DEFAULT)
+                codec.decompress(ByteSource.of(stream), Collector(), ArchiveLimits { maxCompressionRatio = 10_000 })
             }
         }
     }

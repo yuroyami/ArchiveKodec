@@ -43,7 +43,8 @@ internal class LzxDecoding(private val windowBits: Int) : Decoder {
             val n = source.read(piece, 0, piece.size)
             if (n < 0) null else { read += n; if (n == piece.size) piece else piece.copyOf(n) }
         }
-        return Lzx.decodeStream(windowBits, pieces, { if (size >= 0) size else read }, sink, limits)
+        // Only a whole input has its size known from the start.
+        return Lzx.decodeStream(windowBits, pieces, { if (size >= 0) limits.checkRatio(size, it) else limits.checkStreamRatio(read, it) }, sink, limits)
     }
 
     companion object {

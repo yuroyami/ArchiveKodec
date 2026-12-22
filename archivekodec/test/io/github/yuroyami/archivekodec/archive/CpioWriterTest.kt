@@ -155,8 +155,9 @@ class CpioWriterTest {
         val names = listOf(".", "./a", "a/b", "雪", "same", "same")
         val files = names.map { plainFile(it, byteArrayOf()) }
         assertEquals(names, read(CpioWriter.write(files), RAW_NAMES).first.map { it.name })
-        // A regular file named "." names no path, so the default policy refuses the listing.
-        assertEquals(".", assertFailsWith<ArchivePathException> { read(CpioWriter.write(files)) }.entryName)
+        // A regular file named "." names no path, so a strict listing refuses it.
+        val strict = CpioReader(ByteArrayRandomAccessSource(CpioWriter.write(files)), ArchiveOpenOptions { rejectUnsafeNames = true })
+        assertEquals(".", assertFailsWith<ArchivePathException> { strict.entries() }.entryName)
     }
 
     @Test

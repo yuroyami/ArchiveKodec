@@ -607,7 +607,8 @@ public object Lz4 {
         val linked = flg and 0x20 == 0
         val sizeBytes = if (flg and 0x08 != 0) 8 else 0
         val descriptorSize = 2 + sizeBytes + (if (flg and 0x01 != 0) 4 else 0)
-        need(descriptorSize + 1, "frame")
+        need(descriptorSize, "frame")
+        if (!input.ensure(descriptorSize + 1)) throw ArchiveFormatException("lz4: truncated header checksum", input.streamPosition + descriptorSize)
         val at = input.position
         val declaredBits = if (sizeBytes > 0) readI64Le(input.buffer, at + 2) else null
         val dictionaryId = if (flg and 0x01 != 0) readU32Le(input.buffer, at + 2 + sizeBytes) else null
@@ -665,8 +666,9 @@ public object Lz4 {
             }
             input.position += if (blockChecksum) size + 4 else size
             out.flush()
-            // Each frame answers for its own ratio, so padding and other frames cannot hide it.
-            limits.checkStreamRatio(input.streamPosition - frameStart, out.produced - frameBase)
+            // Each frame answers for its own ratio, so padding and other frames cannot hide it. An
+            // array is measured as a whole, below, so a repetitive start does not fail.
+            if (out.slides) limits.checkStreamRatio(input.streamPosition - frameStart, out.produced - frameBase)
             yield(Unit)
         }
         out.onWrite = null

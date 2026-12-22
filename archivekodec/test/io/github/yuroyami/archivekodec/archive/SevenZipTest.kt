@@ -495,7 +495,9 @@ class SevenZipTest {
         assertFailsWith<ArchiveFormatException> { open(badHeader).use { it.entries() } }
         assertFailsWith<ArchiveFormatException> { open(solid.copyOf(40)).use { it.entries() } }
         open(big).use { reader ->
-            assertFailsWith<DecompressionBombException> { reader.read(reader.entries().last(), ArchiveLimits { maxUncompressedBytes = 1000 }) }
+            assertFailsWith<DecompressionBombException> { reader.read(reader.entries()[1], ArchiveLimits { maxUncompressedBytes = 3999 }) }
+            // The limit covers the wanted file, not the larger ones before it in the folder.
+            assertEquals("aaa", reader.read(reader.entries().last(), ArchiveLimits { maxUncompressedBytes = 1000 }).decodeToString())
         }
         open(solid).use { reader ->
             assertFailsWith<ArchiveFormatException> { reader.read(ArchiveEntry("a.txt", 3, false)) }

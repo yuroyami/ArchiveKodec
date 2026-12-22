@@ -1196,7 +1196,7 @@ public class ZipReader public constructor(
         for (i in members.indices) {
             val member = members[i]
             if (!member.sizedByDescriptor || member.method != 0 || !isEmptyMember(member, boundaryAfter(offsets, cdOffset, member.entry.dataOffset))) continue
-            val entry = member.entry.copy { size = 0; compressedSize = 0; crc32 = 0 }.withNameBytes(member.nameBytes)
+            val entry = member.entry.copy { size = 0; compressedSize = 0; crc32 = 0 } // keeps the stored name bytes
             if (byName[entry.name] === member.entry) byName[entry.name] = entry
             entries[i] = entry
             members[i] = Member(entry, member.nameBytes, 0, member.flags, member.unicodeName, localNameBytes = member.localNameBytes)

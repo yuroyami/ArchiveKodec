@@ -27,6 +27,9 @@ import kotlin.test.assertSame
  * archive here is built by hand; the refused member's data is itself a valid header.
  */
 class StreamFailStopTest {
+    /** The names here are unsafe, which only a strict listing refuses. */
+    private val strict = ArchiveOpenOptions { rejectUnsafeNames = true }
+
     private fun transient() = ArchiveIOException("transient failure", IllegalStateException("flaky"))
 
     /** [bytes], at most [step] bytes per read, throwing once when a read starts at [failAt]. */
@@ -67,7 +70,7 @@ class StreamFailStopTest {
 
     @Test
     fun aRefusedTarEntryStopsTheReader() {
-        val reader = TarStreamReader(ByteSource.of(evilTar))
+        val reader = TarStreamReader(ByteSource.of(evilTar), strict)
         val first = assertFailsWith<ArchivePathException> { reader.next() }
         assertSame(first, assertFailsWith<ArchivePathException> { reader.next() })
         assertSame(first, assertFailsWith<ArchivePathException> { reader.read({ _, _, _ -> }) })
@@ -80,7 +83,7 @@ class StreamFailStopTest {
         val sink = TarStreamSink(object : TarStreamVisitor {
             override fun onEntry(entry: ArchiveEntry) { seen += entry.name }
             override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {}
-        })
+        }, strict)
         val first = assertFailsWith<ArchivePathException> { sink.write(evilTar, 0, 512) }
         assertSame(first, assertFailsWith<ArchivePathException> { sink.write(evilTar, 512, evilTar.size - 512) })
         assertSame(first, assertFailsWith<ArchivePathException> { sink.finish() })
@@ -108,7 +111,7 @@ class StreamFailStopTest {
     @Test
     fun aRefusedArMemberStopsTheReader() {
         val ar = arMagic + arMember("../evil/", arMember("smuggled/", "owned".encodeToByteArray()))
-        val reader = ArStreamReader(ByteSource.of(ar))
+        val reader = ArStreamReader(ByteSource.of(ar), strict)
         val first = assertFailsWith<ArchivePathException> { reader.next() }
         assertSame(first, assertFailsWith<ArchivePathException> { reader.next() })
         assertSame(first, assertFailsWith<ArchivePathException> { reader.data().read(ByteArray(8), 0, 8) })
@@ -164,7 +167,7 @@ class StreamFailStopTest {
     @Test
     fun aRefusedCpioRecordStopsTheReader() {
         val cpio = newc("../evil", newc("smuggled", "owned".encodeToByteArray())) + trailer
-        val reader = CpioStreamReader(ByteSource.of(cpio))
+        val reader = CpioStreamReader(ByteSource.of(cpio), strict)
         val first = assertFailsWith<ArchivePathException> { reader.next() }
         assertSame(first, assertFailsWith<ArchivePathException> { reader.next() })
         assertSame(first, assertFailsWith<ArchivePathException> { reader.read({ _, _, _ -> }) })
@@ -374,7 +377,7 @@ class StreamFailStopTest {
         for (index in 0 until 3) {
             val sink = Collector()
             val writer = writers(sink)[index]
-            assertFailsWith<IllegalArgumentException>(writer.name) { writer.put("a.txt", -1, ByteSource.of(ByteArray(0))) }
+            assertFailsWith<IllegalArgumentException>(writer.name) { writer.put("a.txt", -2, ByteSource.of(ByteArray(0))) }
             assertFailsWith<ArchiveFormatException>(writer.name) { writer.put("../evil\u0000", 0, ByteSource.of(ByteArray(0))) }
             assertEquals(0, sink.out.size, writer.name)
             writer.put("a.txt", 5, ByteSource.of("hello".encodeToByteArray()))
@@ -383,7 +386,9 @@ class StreamFailStopTest {
         // What the writers wrote after the refusals reads back.
         val tar = Collector()
         TarStreamWriter(tar).also { w ->
-            assertFailsWith<IllegalArgumentException> { w.putFile("a.txt", -1, ByteSource.of(ByteArray(0))) }
+            // -1 is an unknown size, which TAR cannot store.
+            assertFailsWith<ArchiveFormatException> { w.putFile("a.txt", -1, ByteSource.of(ByteArray(0))) }
+            assertFailsWith<IllegalArgumentException> { w.putFile("a.txt", -2, ByteSource.of(ByteArray(0))) }
             w.putFile("a.txt", 5, ByteSource.of("hello".encodeToByteArray()))
             w.finish()
         }

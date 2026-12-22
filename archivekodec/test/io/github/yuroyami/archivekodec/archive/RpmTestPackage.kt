@@ -51,8 +51,9 @@ internal class RpmTestPackage(
         files += File(path, 0x81A4, inode = files.size + 1, flags = 0x40)
     }
 
-    fun build(): ByteArray {
-        val main = header(mainTags())
+    /** The package, with [edit] applied to its main header and its payload before they are digested. */
+    fun build(edit: (ByteArray) -> Unit = {}): ByteArray {
+        val main = header(mainTags()).also(edit)
         val signature = header(listOf(273 to (STRING to "${headerDigest ?: hex(Sha256().apply { update(main) }.digest())}\u0000".encodeToByteArray())))
         val out = ByteArrayBuilder(1024)
         val lead = ByteArray(96)
@@ -64,7 +65,7 @@ internal class RpmTestPackage(
         out.append(signature)
         repeat(((8 - signature.size % 8) % 8)) { out.append(byteArrayOf(0)) }
         out.append(main)
-        out.append(compress(payload()))
+        out.append(compress(payload().also(edit)))
         return out.takeByteArray()
     }
 

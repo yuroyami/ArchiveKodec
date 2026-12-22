@@ -226,7 +226,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 
 | Feature | Status | Tests |
 | --- | --- | --- |
-| Decode and encode a raw block | Accepted | `SnappyCompressionTest.copyOffsetsSelectAllThreeWireForms`, `SnappyTest.decodesForeignCopyAndOverlapVectors`, `SnappyTest.decodesLibsnappyStreamWithHighOffsetBits` |
+| Decode and encode a raw block | Accepted | `SnappyCompressionTest.copyOffsetsSelectTheShortestWireFormAndStopAt65535`, `SnappyTest.decodesForeignCopyAndOverlapVectors`, `SnappyTest.decodesLibsnappyStreamWithHighOffsetBits` |
 | Decode and encode framed .sz with CRC-32C checks | Accepted | `SnappyFramingTest.aLongCompressedChunkDecodesOnBothPaths`, `SnappyFramingTest.decodesIndependentStoredCompressedAndMultipleChunks`, `SnappyFramingTest.encoderHandlesChunkBoundariesAndUsesStoredFallback`, and 1 more |
 | Concatenated streams, repeated identifiers and skippable chunks | Accepted | `SnappyFramingTest.acceptsConcatenationRepeatIdentifiersAndUninterpretedSkippableChunks` |
 
@@ -276,7 +276,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | ZIP64 sizes, offsets and counts | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `ZipEndMetadataInteropTest.conditionalZip64EntryPayloadsAgreeWithJdk`, `ZipInteropTest.zip64LongCommentsAgreeWithJdkCentralDirectoryReader` |
 | A launcher or self-extracting prefix before the archive | Accepted | `ZipPrefixTest.classicLaunchersOpenThroughBothFacadeOverloadsAndDirectReader`, `ZipPrefixTest.zip64LaunchersResolveEndAndLocalHeaderOffsets` |
 | Members whose sizes follow their data (flag bit 3) | Accepted | `ZipCodecRegistryInteropTest.jdkInflaterReplacementReadsForeignZipIncludingDataDescriptors`, `ZipReadingOptionsTest.descriptorEntriesReadWithAndWithoutTheSignature` |
-| Refuse a local header that contradicts the central directory | Accepted | `ZipHeaderConsistencyTest.listingRejectsALocalMethodContradiction`, `ZipHeaderConsistencyTest.listingRejectsALocalNameContradiction`, `ZipReaderTest.aLocalExtraFieldPaddedByZipalignStillLists` |
+| Refuse a local header that contradicts the central directory | Accepted | `ZipHeaderConsistencyTest.readRejectsALocalMethodContradiction`, `ZipHeaderConsistencyTest.readRejectsALocalNameContradiction`, `ZipReaderTest.aLocalExtraFieldPaddedByZipalignStillLists` |
 | Refuse overlapping members | Accepted | `ZipOverlapInteropTest.jdkDecodesBothOverlappingMembersWithValidChecksumsButReaderRejectsTheirStructure`, `ZipOverlapTest.originalReportedStoreFixtureIsRejected`, `ZipOverlapTest.storedPayloadContainingAnotherCompleteMemberIsRejected` |
 | UTF-8 names (flag bit 11) and the Unicode path extra field | Accepted | `ZipNameEncodingTest.independentJavaUtf8NamesIncludeSupplementaryCharacters`, `ZipUnicodePathTest.independentJavaUnicodePathFixturePreservesStoredFallbackBytes` |
 | CP437 names | Accepted | `ZipNameEncodingTest.independentJavaCp437NamesAndAllHighBytesDecodeExactly`, `ZipNameEncodingTest.unflaggedUtf8LookingBytesAreCp437WithoutGuessing` |
@@ -299,10 +299,10 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Read v7 and ustar, with the pathname prefix | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `TarChecksumTest.validV7HeadersNeedNoUstarMagic`, `TarNameLayoutTest.independentUstarLongPathAndOldGnuTimeRecordsKeepTheirNames` |
 | GNU long names and long link names | Accepted | `ArchiveFacadeTest.opensForeignContainersThroughBothOverloads`, `TarNameLayoutTest.gnuLongNamesOverrideEveryFollowingHeaderLayout` |
 | pax x and g records | Accepted | `TarPaxSparseTest.globalRecordsApplyToEveryLaterMember`, `TarPaxSparseTest.paxPathAndMtimeOverrideTheUstarHeader` |
-| Sparse members: GNU S, pax 0.0, 0.1 and 1.0 | Accepted | `TarPaxSparseTest.sparseMembersExpandWithZeroFilledHoles` |
+| Sparse members: GNU S, pax 0.0, 0.1 and 1.0 | Accepted | `TarPaxSparseTest.forwardAndPushReadersExpandSparseMembersToo`, `TarPaxSparseTest.sparseMembersExpandWithZeroFilledHoles` |
 | Check every header checksum, unsigned and signed | Accepted | `TarChecksumTest.independentUnsignedAndLegacySignedHeadersRemainReadable`, `TarChecksumTest.invalidChecksumFieldsCannotHideBehindAValidPrefix` |
 | Read and write as a stream | Accepted | `TarStreamTest.forwardReadsAgreeWithTheSeekableReader`, `TarStreamTest.theStreamWriterWritesWhatTarWriterWrites` |
-| Write ustar with GNU long names | Accepted | `TarWriterTest.unsplittableNamesUseGnuLongRecordsWithAFullTerminatedName`, `TarWriterTest.ustarHeaderContainsOctalMetadataMagicVersionAndUnsignedChecksum` |
+| Write ustar with GNU long names | Accepted | `TarWriterTest.unsplittableNamesUsePaxPathRecords`, `TarWriterTest.ustarHeaderContainsOctalMetadataMagicVersionAndUnsignedChecksum` |
 | Write pax records: long names and links, large sizes and ids, nanosecond times, owner names, extended attributes | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader`, `EntrySpecWriterTest.strictRefusesWhatTarDrops` |
 | Write symbolic and hard links | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader` |
 | Write character and block devices and FIFOs | Accepted | `EntrySpecWriterTest.paxRoundTripsThroughTheReader` |
@@ -368,7 +368,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Write Rock Ridge: names, modes, ids, times, symbolic and hard links, devices, FIFOs and sockets | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.rockRidgeRoundTripsThroughTheReader` |
 | Write Joliet UTF-16 names | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.jolietKeepsUnicodeNamesWithoutRockRidge` |
 | Write files of 4 GiB or more in several extents | Accepted | `IsoWriterInteropTest.aFileOfFourAndAHalfGibibytesTakesTwoExtents` |
-| Write an El Torito no-emulation boot entry, with an optional boot information table | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.elToritoBootsTheImageNamed` |
+| Write an El Torito no-emulation boot entry, with an optional boot information table | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.aCatalogListsEachBootEntryWithItsPlatform`, `IsoWriterTest.elToritoBootsTheImageNamed` |
 | Write zisofs version 1 files | Accepted | `IsoWriterInteropTest.xorrisoBsdtarAndSevenZipExtractWhatTheReaderReads`, `IsoWriterTest.rockRidgeRoundTripsThroughTheReader`, `IsoWriterTest.zisofsForEveryFileButTheBootImage` |
 
 ## udf
@@ -494,7 +494,7 @@ Generated from the tests' `@Feature` marks by `ComplianceMatrixTest`; do not edi
 | Feature | Status | Tests |
 | --- | --- | --- |
 | RAR4 stored members | Accepted | `RarReaderTest.rar4StoredMembersLinksAndDirectories` |
-| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 3 more |
+| RAR 2.9 compression: LZ77, PPMd and filters with the virtual machine | Accepted | `Rar29Test.aMemberLargerThanTheHeapStreams`, `Rar29Test.everyMemberStreamsWhatAWholeReadReturns`, `Rar29Test.lzssPpmdFiltersAndUnicodeNamesDecodeWithTheirCrc`, and 2 more |
 | RAR5 compression, delta, x86 and ARM filters | Accepted | `RarFixturesTest.aDamagedBlake2spHashIsCaught`, `RarFixturesTest.everyMemberReadsAsTheReferenceToolsExtractIt`, `RarReaderTest.rar5PasswordsAndVolumes`, and 2 more |
 | Solid archives | Accepted | `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `RarReaderTest.aFailedSolidReadDoesNotSkipAMember`, `RarReaderTest.rar5SolidStreamsAndFilters`, and 1 more |
 | RAR 1.5 and 2.0 compression | Accepted | `Rar20AudioInteropTest.unarAndSevenZipExtractTheWritersAudioBlocks`, `Rar20AudioTest.aSolidMemberContinuesTheAudioState`, `Rar20AudioTest.audioBlocksSwitchWithLzBlocks`, and 3 more |

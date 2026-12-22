@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.codec.ppmd
 
 import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import kotlin.jvm.JvmStatic
 
@@ -30,7 +31,8 @@ public object PpmdCodecs {
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
         SpiVersion.checked("archivekodec-ppmd", SpiVersion.CURRENT, registry).with(PPMD)
-            .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
+            // The codec writes the method, and its own decoder reads it, since the size comes from the entry.
+            .withMethod("zip", "98", CodecId.PPMD).withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
             .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
             .withMethodEncoder("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD_ENCODER)
 }

@@ -20,6 +20,12 @@ class ZipSizeTest {
 
     private fun central(bytes: ByteArray) = readU32Le(bytes, bytes.size - 6).toInt()
 
+    /** Rename the one entry of [bytes]: a writer gives a folder no data and no method. */
+    private fun named(bytes: ByteArray, name: String): ByteArray {
+        for (at in listOf(30, central(bytes) + 46)) name.encodeToByteArray().copyInto(bytes, at)
+        return bytes
+    }
+
     private fun declareSize(bytes: ByteArray, size: Long) {
         putLe(bytes, 22, size, 4)
         putLe(bytes, central(bytes) + 24, size, 4)
@@ -122,12 +128,12 @@ class ZipSizeTest {
     fun directoryNameCannotBypassPayloadIntegrity() {
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             for (data in listOf(ByteArray(0), "ABC".encodeToByteArray())) {
-                val reader = ZipReader(ByteArrayRandomAccessSource(zip(method, data, "dir/")))
+                val reader = ZipReader(ByteArrayRandomAccessSource(named(zip(method, data, "dirx"), "dir/")))
                 val entry = reader.entries().single()
                 assertTrue(entry.isDirectory)
                 assertContentEquals(data, reader.read(entry))
             }
-            val bytes = zip(method, ByteArray(0), "dir/")
+            val bytes = named(zip(method, ByteArray(0), "dirx"), "dir/")
             declareSize(bytes, 1)
             val reader = ZipReader(ByteArrayRandomAccessSource(bytes))
             assertFailsWith<ArchiveFormatException> { reader.read(reader.entries().single()) }

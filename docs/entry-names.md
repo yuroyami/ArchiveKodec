@@ -81,21 +81,23 @@ the root. Create links only after every file is written, so no file is written t
 ZIP decodes a name as strict UTF-8 when bit 11 is set. Otherwise a valid Unicode Path extra
 field (`0x7075`) whose CRC-32 matches the stored name wins over CP437. Two valid Unicode names
 that disagree throw `ArchiveFormatException`. A stale CRC, an unknown version or a damaged
-UTF-8 payload falls back to the stored name. TAR, ar and cpio use strict UTF-8, and invalid
-UTF-8 throws `ArchiveFormatException`.
+UTF-8 payload falls back to the stored name. TAR, ar and cpio use UTF-8. A name that the decoder
+refuses does not fail the listing: it is read as UTF-8, with U+FFFD in place of each invalid
+sequence. `entry.nameBytes` still holds the stored bytes.
 
 Many tools write UTF-8 names without bit 11, and EPUB names are UTF-8.
 `ArchiveNameDecoder.UTF8_OR_CP437` reads a name that is valid UTF-8 as UTF-8, and any other
 name as CP437. Pass it in `ArchiveOpenOptions.nameDecoder` for such archives. Pure ASCII names
 decode the same with every built-in decoder.
 
-For another legacy encoding, pass an `ArchiveNameDecoder` to `open` or to a reader. On the
+For another legacy encoding, pass your own `ArchiveNameDecoder` the same way. On the
 JVM, for example:
 
 ```kotlin
 val charset = Charset.forName("GBK")
 val decoder = ArchiveNameDecoder { bytes -> String(bytes, charset) }
-ArchiveKodec.open(source, decoder).use { reader -> /* list and read entries */ }
+val options = ArchiveOpenOptions { nameDecoder = decoder }
+ArchiveKodec.open(source, options).use { reader -> /* list and read entries */ }
 ```
 
 ZIP's UTF-8 flag and a valid Unicode Path field still win over the decoder. There is no

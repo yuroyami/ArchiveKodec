@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.security
 import io.github.yuroyami.archivekodec.archive.plainFile
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -62,7 +63,9 @@ class UnsafeNameListingTest {
                     ?.let { CpioReader(ByteArrayRandomAccessSource(it), strict) },
             )
             for (reader in archives) reader.use {
-                assertEquals(name, assertFailsWith<ArchivePathException>("$name in ${it.format}") { it.entries() }.entryName)
+                // The ZIP fixture is made on DOS, so its backslash is a separator.
+                val listed = if (it.format == ArchiveFormat.ZIP) name.replace('\\', '/') else name
+                assertEquals(listed, assertFailsWith<ArchivePathException>("$name in ${it.format}") { it.entries() }.entryName)
             }
         }
     }

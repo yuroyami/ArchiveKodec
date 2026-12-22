@@ -190,9 +190,9 @@ val message = ZstdCodecs.decoder(dictionary).decompress(packed)
 
 ## Stream the output
 
-A decode into a `ByteSink` writes the output in chunks instead of returning one array.
-DEFLATE, Deflate64, zlib and gzip hold about 1 MiB of output at a time, so their output can
-be larger than memory. The other codecs decode in memory and then write.
+A decode into a `ByteSink` writes the output in chunks instead of returning one array. A codec
+keeps its window or block and no more, so the output can be larger than memory. The table under
+[Memory](#memory) gives the figure for each codec.
 
 ```kotlin
 val written: Long = Codecs.GZIP.decompress(gzBytes, ByteSink { chunk, offset, length ->

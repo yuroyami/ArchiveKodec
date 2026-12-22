@@ -33,12 +33,14 @@ class SnappyCompressionTest {
     }
 
     @Feature("snappy", "raw")
-    @Test fun copyOffsetsSelectAllThreeWireForms() {
+    @Test fun copyOffsetsSelectTheShortestWireFormAndStopAt65535() {
         val prefix = hex("1c037afd920be4618d5e2a37")
-        for ((distance, type) in listOf(300 to 1, 2047 to 1, 2048 to 2, 65535 to 2, 65536 to 3, 70000 to 3)) {
+        for ((distance, type) in listOf(300 to 1, 2047 to 1, 2048 to 2, 65535 to 2, 65536 to null, 70000 to null)) {
             val input = prefix + ByteArray(distance - prefix.size) + prefix.copyOf(7)
             val compressed = Snappy.compress(input)
-            assertTrue(copies(compressed).any { it == Copy(type, 7, distance) }, "missing type $type copy at offset $distance")
+            // Past 65,535 a copy takes five bytes, so the encoder leaves such matches alone (#338).
+            if (type == null) assertTrue(copies(compressed).none { it.type == 3 }, "a five-byte copy at offset $distance")
+            else assertTrue(copies(compressed).any { it == Copy(type, 7, distance) }, "missing type $type copy at offset $distance")
             assertContentEquals(input, Snappy.decompress(compressed))
         }
     }

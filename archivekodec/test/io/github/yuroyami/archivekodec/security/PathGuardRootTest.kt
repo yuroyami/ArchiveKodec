@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.security
 import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zipForeignStoredName
@@ -94,7 +95,7 @@ class PathGuardRootTest {
     fun documentedLoopStillRejectsUnsafeArchivedDirectories() {
         for (name in listOf("../", "/", "./C:/", ".\\..\\/")) {
             val bytes = zipForeignStoredName(name)
-            ArchiveKodec.open(ByteArrayRandomAccessSource(bytes)).use { reader ->
+            ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), ArchiveOpenOptions { rejectUnsafeNames = true }).use { reader ->
                 assertEquals(name, assertFailsWith<ArchivePathException>(name) { reader.entries() }.entryName)
             }
             ArchiveKodec.open(ByteArrayRandomAccessSource(bytes), ArchiveLimits.DEFAULT).use { reader ->

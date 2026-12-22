@@ -14,6 +14,7 @@ import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.random.Random
 import kotlin.test.Test
@@ -58,10 +59,13 @@ class DecodeOnceTest {
         }
     }
 
+    /** Every codec, for the readers that decode only their own methods by default. */
+    private val all = ArchiveOpenOptions { codecs = Codecs.REGISTRY }
+
     private fun assertOnce(passes: Double) = assertTrue(passes < 1.5, "read the archive $passes times")
 
     @Test
-    fun aCompressedInitramfsSegment() = assertOnce(passes(Codecs.GZIP.compress(CpioWriter.write(specs)), files) { InitramfsReader(it) })
+    fun aCompressedInitramfsSegment() = assertOnce(passes(Codecs.GZIP.compress(CpioWriter.write(specs)), files) { InitramfsReader(it, all) })
 
     @Test
     fun aCabinetFolder() = assertOnce(passes(CabWriter.write(specs), files) { CabReader(it) })
@@ -102,14 +106,16 @@ class DecodeOnceTest {
         val entries = listOf(EntrySpec.file("small.bin", small)) + (0 until 30).map { EntrySpec.file("large$it", Random(it).nextBytes(100_000)) }
         val coders = listOf(SevenZipCoder.lzma2(), SevenZipCoder.ppmd(), SevenZipCoder.bzip2(), SevenZipCoder.deflate())
         val archives = coders.map { coder ->
-            Triple("7z $coder", SevenZipWriter.write(entries, SevenZipWriteOptions { methods = listOf(coder) })) { source: RandomAccessSource -> SevenZipReader(source) as ArchiveReader }
+            Triple("7z $coder", SevenZipWriter.write(entries, SevenZipWriteOptions { methods = listOf(coder); codecs = Codecs.REGISTRY })) { source: RandomAccessSource -> SevenZipReader(source, all) as ArchiveReader }
         } + Triple("cab", CabWriter.write(entries)) { source: RandomAccessSource -> CabReader(source) as ArchiveReader }
+        val tight = ArchiveLimits { maxUncompressedBytes = 1000 }
         for ((name, archive, open) in archives) {
             val source = CountingSource(archive)
             open(source).use { reader ->
                 val entry = reader.entries().first { it.name == "small.bin" }
                 source.read = 0
-                assertContentEquals(small, reader.read(entry), name)
+                // A folder within the limit may be decoded whole and kept for the next read; this one is above it.
+                assertContentEquals(small, reader.read(entry, tight), name)
                 assertTrue(source.read < archive.size / 2, "$name read ${source.read} bytes of ${archive.size}")
             }
         }

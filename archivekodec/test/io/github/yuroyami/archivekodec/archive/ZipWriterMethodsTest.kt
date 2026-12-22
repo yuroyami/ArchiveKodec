@@ -89,7 +89,7 @@ class ZipWriterMethodsTest {
         assertFailsWith<IllegalArgumentException> {
             ZipWriter.write(listOf(zipFile("a", data, ZipMethod.DEFLATE64) { options = LevelOptions(9) }), Codecs.REGISTRY)
         }
-        assertFailsWith<IllegalArgumentException> { zipFile("a", data, ZipMethod.STORED) { options = LevelOptions(9) } }
+        assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(zipFile("a", data, ZipMethod.STORED) { options = LevelOptions(9) }), Codecs.REGISTRY) }
     }
 
     @Test

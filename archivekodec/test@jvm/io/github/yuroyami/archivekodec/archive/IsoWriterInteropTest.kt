@@ -144,7 +144,7 @@ class IsoWriterInteropTest {
                 val sevenZip = tree(File(scratch, "7z"))
                 assertEquals(expected.getValue("a.txt"), sevenZip.getValue("a.txt"))
                 assertEquals(expected.getValue("dir/sub/c.txt"), sevenZip.getValue("dir/sub/c.txt"))
-                assertEquals(expected.getValue("isolinux/isolinux.bin"), sevenZip.getValue("[BOOT]/Boot-NoEmul.img"))
+                assertEquals(expected.getValue("isolinux/isolinux.bin"), sevenZip.getValue("[BOOT]/1-Boot-NoEmul.img"))
                 assertEquals(expected.getValue("Mixed Case Name with a very long name that passes sixty four characters.txt"),
                     sevenZip.getValue("Mixed Case Name with a very long name that passes sixty four cha"))
             } else println("Skipped the 7z check: not installed")

@@ -151,7 +151,7 @@ class ArBsdTest {
     @Test
     fun inlineMembersStillRequireTheirDeclaredRangeAndAlignmentByte() {
         for ((declared, body, offset) in listOf(
-            Triple(5L, ByteArray(4), 68L), Triple(5L, ByteArray(5), 73L),
+            Triple(5L, ByteArray(4), 72L), Triple(5L, ByteArray(5), 73L),
         )) {
             ArReader(ByteArrayRandomAccessSource(magic + header("#1/4", declared) + body)).use { reader ->
                 assertEquals(offset, assertFailsWith<ArchiveFormatException> { reader.entries() }.offset)
@@ -242,7 +242,7 @@ class ArBsdTest {
             }
             assertEquals(0, indexReads)
             ArReader(ByteArrayRandomAccessSource(magic + header(marker, 20L + nameBytes.size) + nameBytes + ByteArray(10))).use { reader ->
-                assertEquals(68L, assertFailsWith<ArchiveFormatException> { reader.entries() }.offset)
+                assertEquals(68L + nameBytes.size, assertFailsWith<ArchiveFormatException> { reader.entries() }.offset)
             }
         }
     }

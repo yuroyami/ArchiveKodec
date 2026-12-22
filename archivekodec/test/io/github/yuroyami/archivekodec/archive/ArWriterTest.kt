@@ -101,7 +101,7 @@ class ArWriterTest {
             mode = 0xFFF
         }
         val archive = ArWriter.write(listOf(file))
-        assertEquals("999999999999999999123456107777          `\n", archive.decodeToString(24, 68))
+        assertEquals("999999999999999999123456107777  0         `\n", archive.decodeToString(24, 68))
         assertContentEquals(archive, ArWriter.write(listOf(file)))
     }
 

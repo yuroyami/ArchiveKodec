@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
@@ -9,7 +10,7 @@ import kotlin.jvm.JvmStatic
  * Formats store different precisions: DOS times two seconds, Unix times one second, NTFS
  * times 100 nanoseconds and pax times nanoseconds; a reader never invents digits.
  */
-public class ArchiveTime(
+public class ArchiveTime @JvmOverloads constructor(
     /** Whole seconds since 1970-01-01T00:00:00Z, rounded toward negative infinity. */
     public val epochSeconds: Long,
     /** The part below a second, in nanoseconds, `0..999_999_999`. */

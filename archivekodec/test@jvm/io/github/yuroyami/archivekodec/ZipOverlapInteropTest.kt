@@ -41,7 +41,7 @@ class ZipOverlapInteropTest {
                 }
             } finally { Files.deleteIfExists(path) }
             ZipReader(ByteArrayRandomAccessSource(bytes)).use { reader ->
-                val error = assertFailsWith<ArchiveFormatException> { reader.entries() }
+                val error = assertFailsWith<ArchiveFormatException> { reader.entries().forEach { reader.read(it) } }
                 assertEquals("a", error.entryName)
                 assertEquals(boundary, error.offset)
             }

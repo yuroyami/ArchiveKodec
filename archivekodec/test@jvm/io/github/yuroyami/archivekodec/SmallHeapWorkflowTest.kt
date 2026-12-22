@@ -12,6 +12,7 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.Codecs
+import io.github.yuroyami.archivekodec.codec.lzma.LzmaOptions
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import java.io.File
 import java.io.FileInputStream
@@ -99,7 +100,9 @@ object SmallHeapWorkflow {
         val file = File(args[0], "big.tar.${args[1]}")
         val written = LongArray(ENTRIES)
         FileOutputStream(file).buffered().use { out ->
-            val gzip = codec.encoder(ByteSink { b, o, n -> out.write(b, o, n) })
+            val sink = ByteSink { b, o, n -> out.write(b, o, n) }
+            // An xz session keeps its dictionary, so a small heap takes a level with a small one.
+            val gzip = if (args[1] == "xz") codec.encoder(sink, LzmaOptions { level = 1 }) else codec.encoder(sink)
             val tar = TarStreamWriter(ByteSink { b, o, n -> gzip.write(b, o, n) })
             for (i in 0 until ENTRIES) {
                 val crc = Crc32()

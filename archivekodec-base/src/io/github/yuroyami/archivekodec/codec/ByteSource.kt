@@ -87,6 +87,8 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
     public var base: Long = 0L
         private set
     private var exhausted = false
+    /** The most bytes the next read asks for: small at first, so a short prefix costs little input. */
+    private var step = FIRST_READ
 
     /** Read [bytes] in place. Nothing is copied, and the array is not changed. */
     public constructor(bytes: ByteArray) : this(ByteSource { _, _, _ -> -1 }, 0) {
@@ -118,10 +120,13 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
         }
         if (need > buffer.size) buffer = buffer.copyOf(maxOf(need, buffer.size * 2))
         while (end < need) {
-            val n = source.read(buffer, end, buffer.size - end)
+            val room = buffer.size - end
+            val asked = minOf(room, maxOf(step, need - end))
+            val n = source.read(buffer, end, asked)
             if (n < 0) { exhausted = true; return false }
-            if (n == 0 || n > buffer.size - end) throw ArchiveFormatException("source returned $n bytes for ${buffer.size - end} asked", base + end)
+            if (n == 0 || n > asked) throw ArchiveFormatException("source returned $n bytes for $asked asked", base + end)
             end += n
+            if (step < buffer.size) step *= 2
         }
         return true
     }
@@ -154,4 +159,8 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
 
     /** Stream offset of the next unread byte. */
     public val streamPosition: Long get() = base + position
+
+    private companion object {
+        const val FIRST_READ = 4 * 1024
+    }
 }

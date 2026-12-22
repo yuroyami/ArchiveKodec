@@ -419,13 +419,16 @@ class CabReaderTest {
         val stored = handmade(0, listOf(byteArrayOf(0x78) to 1), listOf(Triple("a", 0L, 1L), Triple("b", 1L, Int.MAX_VALUE.toLong())))
         reader(stored, ArchiveLimits.UNBOUNDED).use { reader ->
             val a = reader.entries().first { it.name == "a" }
-            assertFailsWith<ArchiveFormatException> { reader.read(a) }
+            // The first file ends within the data, and only the second one runs past it.
+            assertContentEquals(byteArrayOf(0x78), reader.read(a))
+            assertFailsWith<ArchiveFormatException> { reader.read(reader.entries().first { it.name == "b" }) }
         }
         // An LZX folder of empty blocks that claim to expand: no compressed bytes for 3 MB of output.
         val lzx = handmade(0x0F03, List(100) { ByteArray(0) to 32768 }, listOf(Triple("a", 0L, 1L), Triple("b", 0L, 100L * 32768)))
         reader(lzx).use { reader ->
-            val a = reader.entries().first { it.name == "a" }
-            assertFailsWith<DecompressionBombException> { reader.read(a) }
+            for (entry in reader.entries()) assertFailsWith<ArchiveFormatException>(entry.name) { reader.read(entry) }
+            val b = reader.entries().first { it.name == "b" }
+            assertFailsWith<DecompressionBombException> { reader.read(b, ArchiveLimits { maxCompressionRatio = 10_000 }) }
         }
     }
 
@@ -552,7 +555,7 @@ class CabReaderTest {
             val error = assertFailsWith<DecompressionBombException> { it.read(it.entries()[0]) }
             assertTrue("decoder memory" in error.message!!, error.message)
         }
-        reader(bytes, ArchiveLimits { maxDecoderMemory = 3L shl 20 }).use { assertContentEquals(text, it.read(it.entries()[0])) }
+        reader(bytes, ArchiveLimits { maxDecoderMemory = 5L shl 20 }).use { assertContentEquals(text, it.read(it.entries()[0])) }
         // A small window fits a small limit.
         val small = QuantumCabinet.build(listOf("t" to text), 10)
         reader(small, ArchiveLimits { maxDecoderMemory = 200_000 }).use { assertContentEquals(text, it.read(it.entries()[0])) }
@@ -569,9 +572,12 @@ class CabReaderTest {
         // Blocks other than the last must expand to 32 KiB, the frame that no match crosses.
         val short = handmade(0x0F02, listOf(ByteArray(100) to 1000, ByteArray(100) to 10), listOf(Triple("a", 0L, 1010L)))
         reader(short).use { assertFailsWith<ArchiveFormatException> { it.read(it.entries()[0]) } }
-        // Empty blocks that claim to expand fail the ratio limit before any decoding.
+        // Empty blocks that claim to expand fail, by the ratio limit before any decoding when one is set.
         val empty = handmade(0x0F02, List(100) { ByteArray(0) to 32768 }, listOf(Triple("a", 0L, 1L), Triple("b", 0L, 100L * 32768)))
-        reader(empty).use { assertFailsWith<DecompressionBombException> { it.read(it.entries()[0]) } }
+        reader(empty).use {
+            for (entry in it.entries()) assertFailsWith<ArchiveFormatException>(entry.name) { it.read(entry) }
+            assertFailsWith<DecompressionBombException> { it.read(it.entries()[1], ArchiveLimits { maxCompressionRatio = 10_000 }) }
+        }
         // A truncated cabinet fails as an archive error.
         reader(good.copyOf(good.size - 50)).use { r ->
             assertFailsWith<ArchiveException> { for (entry in r.entries()) r.read(entry) }

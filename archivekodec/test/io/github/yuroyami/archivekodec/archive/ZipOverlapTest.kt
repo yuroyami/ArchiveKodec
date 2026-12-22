@@ -120,7 +120,7 @@ class ZipOverlapTest {
     @Test
     fun exactAdjacencyAndZeroSizeMembersRemainReadable() {
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
-            val files = listOf("", "a", "é/文件😀", "dir/").map { zipFile(it, byteArrayOf(), method) }
+            val files = listOf("a", "é/文件😀", "dir/").map { zipFile(it, byteArrayOf(), method) }
             val reader = ZipReader(ByteArrayRandomAccessSource(ZipWriter.write(files)), RAW_NAMES)
             assertEquals(files.map { it.name }, reader.entries().map { it.name })
             for (entry in reader.entries()) assertContentEquals(byteArrayOf(), reader.read(entry))

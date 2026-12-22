@@ -704,7 +704,9 @@ class RarReaderTest {
         reader(rar5WithoutData(100_000_000)).use { reader ->
             val entry = reader.entries().single()
             assertEquals(100_000_000L, entry.size)
-            assertFailsWith<DecompressionBombException> { reader.read(entry) }
+            assertFailsWith<DecompressionBombException> { reader.read(entry, ArchiveLimits { maxCompressionRatio = 10_000 }) }
+            // Without a ratio limit, the read fails on the missing data.
+            assertFailsWith<ArchiveFormatException> { reader.read(entry) }
         }
     }
 

@@ -141,8 +141,16 @@ class ArchiveFacadeConvenienceTest {
         for (sourceCall in listOf(false, true)) {
             fun open(policy: ArchiveLimits): ArchiveReader = if (sourceCall) ArchiveKodec.open(TrackingSource(bytes), policy)
                 else ArchiveKodec.open(bytes, policy)
-            assertFailsWith<DecompressionBombException> { open(ArchiveLimits { maxUncompressedBytes = plain.size - 1L }) }
-            assertFailsWith<DecompressionBombException> { open(ArchiveLimits { maxCompressionRatio = 1 }) }
+            // The output limit covers an entry, not the layer around the archive, as in a plain TAR.
+            open(ArchiveLimits { maxUncompressedBytes = data.size.toLong() }).use { assertContentEquals(data, it.read(it.entries().single())) }
+            open(ArchiveLimits { maxUncompressedBytes = data.size - 1L }).use { assertFailsWith<DecompressionBombException> { it.read(it.entries().single()) } }
+            // The layer is a stream, so its ratio counts from 256 KiB of output on.
+            open(ArchiveLimits { maxCompressionRatio = 1 }).close()
+            val zeros = Gzip.compress(TarWriter.write(listOf(plainFile("zeros", ByteArray(300_000)))))
+            assertFailsWith<DecompressionBombException> {
+                val tight = ArchiveLimits { maxCompressionRatio = 100 }
+                if (sourceCall) ArchiveKodec.open(TrackingSource(zeros), tight) else ArchiveKodec.open(zeros, tight)
+            }
             val exact = ArchiveLimits { maxUncompressedBytes = plain.size.toLong() }
             open(exact).use {
                 assertSame(exact, it.limits)
@@ -222,8 +230,8 @@ class ArchiveFacadeConvenienceTest {
             source.close()
             assertEquals(1, source.closes)
         }
-        val limited = TrackingSource(valid)
-        assertFailsWith<DecompressionBombException> { ArchiveKodec.open(limited, ArchiveLimits { maxUncompressedBytes = 1 }) }
+        val limited = TrackingSource(Gzip.compress(ByteArray(300_000)))
+        assertFailsWith<DecompressionBombException> { ArchiveKodec.open(limited, ArchiveLimits { maxCompressionRatio = 0 }) }
         assertEquals(0, limited.closes)
         limited.close()
         val failedRead = TrackingSource(valid).also { it.failAtRead = 2 }

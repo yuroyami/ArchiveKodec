@@ -48,7 +48,7 @@ class ZipInteropTest {
             for (file in files) {
                 val entry = zis.nextEntry!!
                 assertEquals(file.name, entry.name)
-                assertContentEquals(file.data, zis.readBytes())
+                assertContentEquals(file.data ?: ByteArray(0), zis.readBytes())
                 zis.closeEntry()
             }
             assertNull(zis.nextEntry)
@@ -63,7 +63,7 @@ class ZipInteropTest {
         bytes.fill(0x7F.toByte(), centralStart, bytes.size - 22)
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
             assertEquals(file.name, zis.nextEntry!!.name)
-            assertContentEquals(file.data, zis.readBytes())
+            assertContentEquals(file.data ?: ByteArray(0), zis.readBytes())
             zis.closeEntry()
             assertNull(zis.nextEntry)
         }
@@ -128,7 +128,7 @@ class ZipInteropTest {
             val entry = entries.nextElement()
             assertEquals(file.name, entry.name)
             assertEquals(file.name.endsWith('/'), entry.isDirectory)
-            val method = if (file.method == CodecId.STORE) ZipEntry.STORED else ZipEntry.DEFLATED
+            val method = if (file.method == CodecId.STORE || entry.isDirectory) ZipEntry.STORED else ZipEntry.DEFLATED
             assertEquals(method, entry.method, file.name)
             assertEquals(data.size.toLong(), entry.size, file.name)
             assertEquals(CRC32().also { it.update(data) }.value, entry.crc, file.name)

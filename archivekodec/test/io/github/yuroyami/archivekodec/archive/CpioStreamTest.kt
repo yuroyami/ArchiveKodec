@@ -152,7 +152,8 @@ class CpioStreamTest {
         val bad = crc.copyOf().also { it[at] = 'O'.code.toByte() }
         assertEquals("ArchiveFormatException", listStreamed(bad, 4096, readEvery = false))
         val unsafe = CpioWriter.write(listOf(plainFile("../x", ByteArray(0))))
-        assertFailsWith<ArchivePathException> { CpioStreamReader(ByteSource.of(unsafe)).next() }
+        assertFailsWith<ArchivePathException> { CpioStreamReader(ByteSource.of(unsafe), ArchiveOpenOptions { rejectUnsafeNames = true }).next() }
+        assertEquals("../x", CpioStreamReader(ByteSource.of(unsafe)).next()!!.name)
         assertFailsWith<ArchiveFormatException> { CpioStreamReader(ByteSource.of(ByteArray(0))).next() }
     }
 

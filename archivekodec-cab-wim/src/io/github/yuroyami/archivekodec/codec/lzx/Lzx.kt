@@ -314,10 +314,10 @@ internal class Lzx private constructor(
         /**
          * Decode a whole cabinet-form stream whose size is not stored (the codec form): frames
          * until the input ends at a block boundary, a short frame being the last. [next] gives
-         * the input in pieces, then null; [consumed] the compressed bytes read so far, for the
-         * ratio limit. Memory is [streamMemory], checked against [limits] first.
+         * the input in pieces, then null; [checkRatio] measures the output so far against the
+         * compressed bytes. Memory is [streamMemory], checked against [limits] first.
          */
-        fun decodeStream(windowBits: Int, next: () -> ByteArray?, consumed: () -> Long, sink: ByteSink, limits: io.github.yuroyami.archivekodec.security.ArchiveLimits): Long {
+        fun decodeStream(windowBits: Int, next: () -> ByteArray?, checkRatio: (Long) -> Unit, sink: ByteSink, limits: io.github.yuroyami.archivekodec.security.ArchiveLimits): Long {
             positionSlots(windowBits)
             val memory = streamMemory(windowBits)
             if (memory > limits.maxDecoderMemory) {
@@ -346,7 +346,7 @@ internal class Lzx private constructor(
                 lzx.realign()
                 val frame = reached - at
                 limits.checkOutputSize(produced + frame)
-                limits.checkStreamRatio(maxOf(1L, consumed()), produced + frame)
+                checkRatio(produced + frame)
                 if (translated != null && produced / FRAME < 32768) {
                     out.copyInto(translated, 0, at, reached)
                     undoE8(translated, 0, frame, e8Size, produced.toInt())

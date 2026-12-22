@@ -195,10 +195,13 @@ class ArchiveFacadeTest {
             // Only one layer is removed.
             assertFailsWith<ArchiveUnsupportedException>("${codec.id}") { ArchiveKodec.open(Codecs.GZIP.compress(wrapped)) }
         }
-        // The limits apply to the layer as they do to gzip.
+        // The ratio limit covers the layer. The output limit covers each entry, as in a plain archive.
         val zeros = Codecs.XZ.compress(ByteArray(1_000_000))
         assertFailsWith<io.github.yuroyami.archivekodec.security.DecompressionBombException> {
-            ArchiveKodec.open(zeros, io.github.yuroyami.archivekodec.security.ArchiveLimits { maxUncompressedBytes = 1000 })
+            ArchiveKodec.open(zeros, io.github.yuroyami.archivekodec.security.ArchiveLimits { maxCompressionRatio = 100 })
+        }
+        ArchiveKodec.open(zeros, io.github.yuroyami.archivekodec.security.ArchiveLimits { maxUncompressedBytes = 1000 }).use {
+            assertEquals(emptyList(), it.entries())
         }
     }
 }

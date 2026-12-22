@@ -200,7 +200,7 @@ public class ArStreamReader public constructor(
                     headers.onTable(table.takeByteArray())
                     skip(step.padding.toLong())
                 }
-                is ArHeaderState.Step.Skip -> skip(step.bytes)
+                is ArHeaderState.Step.Skip -> skip(step.size + step.padding)
                 is ArHeaderState.Step.Entry -> {
                     names.check(step.entry)
                     remaining = step.size

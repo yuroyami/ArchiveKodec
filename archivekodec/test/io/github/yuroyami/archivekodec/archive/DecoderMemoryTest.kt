@@ -92,8 +92,8 @@ class DecoderMemoryTest {
     fun cabinetLzxDeclaresItsWindow() {
         for (bits in listOf(15, 21)) {
             val cab = LzxCabinet.build(listOf("t" to text), bits)
-            // The window, a frame, a frame's E8 copy and the match slack.
-            val memory = (1L shl bits) + 3 * 32_768 + 512
+            // Two windows, a frame, a frame's E8 copy and the match slack.
+            val memory = (2L shl bits) + 2 * 32_768 + 512
             CabReader(ByteArrayRandomAccessSource(cab), limit(memory - 1)).use { reader ->
                 refused("2^$bits") { reader.read(reader.entries()[0]) }
             }

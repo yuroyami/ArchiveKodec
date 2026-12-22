@@ -99,7 +99,11 @@ internal class TarHeaderState(options: ArchiveOpenOptions, checkNames: Boolean =
             }
             return Step.Metadata(type, size.toInt(), padding(size).toInt())
         }
-        if (type != 'S') return member(record, type, pax, size, at, null)
+        if (type != 'S') {
+            // A sparse map stored with the data is read before the entry is made, when [record] may hold it.
+            val kept = if (pax.values["GNU.sparse.major"] != null) record.copyOf() else record
+            return member(kept, type, pax, size, at, null)
+        }
         // An old GNU sparse header goes on in extension records before the data.
         val header = record.copyOf()
         val offsets = ArrayList<Long>()

@@ -464,7 +464,7 @@ class SquashfsReaderTest {
         assertTrue(bytes.size < 400, "${bytes.size}")
         reader(bytes).use {
             val file = it.entries().single { e -> e.name == "f" }
-            assertFailsWith<DecompressionBombException> { it.read(file) }
+            assertFailsWith<DecompressionBombException> { it.read(file, ArchiveLimits { maxCompressionRatio = 10_000 }) }
             val ratio = ((size + bytes.size - 1) / bytes.size).toInt()
             assertContentEquals(ByteArray(size.toInt()), it.read(file, ArchiveLimits { maxCompressionRatio = ratio }))
             assertFailsWith<DecompressionBombException> { it.read(file, ArchiveLimits { maxCompressionRatio = ratio - 1 }) }

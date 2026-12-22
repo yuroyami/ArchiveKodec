@@ -26,12 +26,12 @@ import kotlin.test.assertTrue
 class EntryConversionTest {
     private val text = "one entry goes from format to format\n".repeat(300).encodeToByteArray()
 
-    /** A new writer over [out] for each format that holds folders, files and links, by name. */
-    private fun writers(out: ByteArrayRandomAccessSink): Map<String, ArchiveWriter> {
+    /** Makes a writer over [out] for each format that holds folders, files and links, by name. */
+    private fun writers(out: ByteArrayRandomAccessSink): Map<String, () -> ArchiveWriter> {
         val sink = { bytes: ByteArray, offset: Int, length: Int -> out.write(out.size, bytes, offset, length) }
         return mapOf(
-            "zip" to ZipStreamWriter(sink), "tar" to TarStreamWriter(sink), "cpio" to CpioStreamWriter(sink),
-            "7z" to SevenZipStreamWriter(out), "iso" to IsoWriter.writer(out), "squashfs" to SquashfsWriter.writer(out),
+            "zip" to { ZipStreamWriter(sink) }, "tar" to { TarStreamWriter(sink) }, "cpio" to { CpioStreamWriter(sink) },
+            "7z" to { SevenZipStreamWriter(out) }, "iso" to { IsoWriter.writer(out) }, "squashfs" to { SquashfsWriter.writer(out) },
         )
     }
 
@@ -47,7 +47,7 @@ class EntryConversionTest {
 
     private fun archive(format: String, fill: (ArchiveWriter) -> Unit): ByteArray {
         val out = ByteArrayRandomAccessSink()
-        val writer = writers(out).getValue(format)
+        val writer = writers(out).getValue(format)()
         fill(writer)
         writer.finish()
         return out.toByteArray()

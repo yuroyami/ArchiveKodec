@@ -204,17 +204,18 @@ class FormatRegistryTest {
 
     @Test fun gzipUnwrappingKeepsTheRegistryOptionsAndOriginalSourceOwnership() {
         val source = Source(Gzip.compress(bytes))
-        val options = ArchiveOpenOptions { nameDecoder = ArchiveNameDecoder { "renamed" }; limits = ArchiveLimits { maxEntries = 1 } }
-        for (reader in listOf(ArchiveKodec.open(source, registry, options = options),
-            ArchiveKodec.open(Gzip.compress(bytes), registry, options = options))) reader.use {
+        val options = ArchiveOpenOptions { formats = registry; nameDecoder = ArchiveNameDecoder { "renamed" }; limits = ArchiveLimits { maxEntries = 1 } }
+        for (reader in listOf(ArchiveKodec.open(source, options), ArchiveKodec.open(Gzip.compress(bytes), options))) reader.use {
             assertEquals(squash, it.format)
             assertSame(options, assertIs<TestReader>(it).options)
             val entry = it.entries().single()
             assertEquals("renamed", entry.name); assertContentEquals(data, it.read(entry))
         }
         assertEquals(1, source.closes)
-        assertFailsWith<DecompressionBombException> {
-            ArchiveKodec.open(Gzip.compress(bytes), registry, options = options.copy { limits = ArchiveLimits { maxUncompressedBytes = 1 } })
+        // The output limit covers the entries, not the layer around them (#308).
+        ArchiveKodec.open(Gzip.compress(bytes), options.copy { limits = ArchiveLimits { maxUncompressedBytes = 1 } }).use {
+            val entry = it.entries().single()
+            assertFailsWith<DecompressionBombException> { it.read(entry) }
         }
         assertFailsWith<ArchiveUnsupportedException> { ArchiveKodec.open(Gzip.compress(Gzip.compress(bytes)), registry) }
     }

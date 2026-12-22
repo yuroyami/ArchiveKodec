@@ -144,7 +144,7 @@ class SquashfsWriterTest {
             Compression.LZMA to "ffacbe84fcd638beca0f59b5c492214f6ce22c268aeb3ffeb35718e48a9e79e2",
             Compression.LZO to "381534493c8d93b16247863c4b3783501fe97627394ee5c7947ac07eb9ac13e8",
             Compression.XZ to "36ff662b07f3f0d613eec5b0a87216e1a43d645869239dd625b10316cb018bb0",
-            Compression.LZ4 to "b6d85e7437b50ed92c440a2c5de28a6b266098c3884d17ba9af8740cd827b48a",
+            Compression.LZ4 to "48fddaaa1f6fc1802e78be343bea4d8baed1d3b6a5b8685d0fa14005d43a9551",
             Compression.ZSTD to "8f55220d0f9365a3287faf8ddfb97d8bbfdeed229824d05a24710314a068a884",
         )
         val actual = Compression.entries.associateWith { sha256(SquashfsWriter.write(entries(), settings(it))) }

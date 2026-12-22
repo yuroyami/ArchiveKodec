@@ -61,7 +61,7 @@ class WrapperLimitsTest {
     }
 
     @Test
-    fun gzipBudgetIsSharedAcrossMembersAndFallbackUsesTheSamePolicy() {
+    fun gzipBudgetIsSharedAcrossMembersAndZlibUsesTheSamePolicy() {
         val data = "hello".encodeToByteArray()
         val concatenated = Gzip.compress(data) + Gzip.compress(data)
         assertContentEquals(data + data, Gzip.decompress(concatenated, ArchiveLimits { maxUncompressedBytes = 10 }))
@@ -69,7 +69,7 @@ class WrapperLimitsTest {
             Gzip.decompress(concatenated, ArchiveLimits { maxUncompressedBytes = 9 })
         }
         assertFailsWith<DecompressionBombException> {
-            Gzip.decompress(Zlib.compress(data), ArchiveLimits { maxUncompressedBytes = 4 })
+            Zlib.decompress(Zlib.compress(data), ArchiveLimits { maxUncompressedBytes = 4 })
         }
     }
 

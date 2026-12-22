@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.zip.ZipFormat
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
@@ -7,6 +8,7 @@ import io.github.yuroyami.archivekodec.util.readU32Le
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class Zip64EntryMetadataTest {
@@ -141,12 +143,16 @@ class Zip64EntryMetadataTest {
                 return count
             }
         }
-        val entry = ZipReader(source).entries().single()
+        val reader = ZipReader(source)
+        val entry = reader.entries().single()
         assertEquals(marker, entry.compressedSize)
         assertEquals(marker, entry.dataOffset)
         assertEquals(3L, entry.size)
-        assertTrue(reads.contains(marker to 30))
         assertTrue(reads.all { it.second <= 65557 }, reads.toString())
+        // The listing leaves the local header alone; a read finds it by the same 32-bit offset.
+        assertFalse(reads.contains(marker to 30))
+        assertFailsWith<ArchiveException> { reader.read(entry) }
+        assertTrue(reads.contains(marker to 30))
     }
 
 }

@@ -31,6 +31,7 @@ private fun entry(name: String, size: Long, source: ByteSource?, bytes: ByteArra
             fields.isDirectory || name.endsWith('/') || kind == 0x4000 -> type = EntryType.DIRECTORY
             kind == 0xA000 -> { type = EntryType.SYMBOLIC_LINK; linkTarget = bytes!!.decodeToString() }
             bytes != null -> data(bytes)
+            size == EntrySpec.UNKNOWN_SIZE -> data(source!!)
             else -> data(source!!, size)
         }
         lastModified = fields.modificationTime?.let { ArchiveTime(it) }

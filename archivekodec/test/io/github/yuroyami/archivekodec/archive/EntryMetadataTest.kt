@@ -135,8 +135,8 @@ class EntryMetadataTest {
         assertEquals(30 + 5 + 3 + 46 + 5 + 22, bytes.size)
         assertContentEquals(bytes, ZipWriter.write(listOf(plain), ""))
         assertFailsWith<IllegalArgumentException> { EntrySpec("a") { mode = 0x1000 } }
-        assertFailsWith<ArchiveFormatException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "x".repeat(65_536) })) }
-        assertFailsWith<ArchiveFormatException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "\uD800" })) }
+        assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "x".repeat(65_536) })) }
+        assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(zipFile("a", byteArrayOf()) { comment = "\uD800" })) }
         assertFailsWith<IllegalArgumentException> { ZipWriter.write(listOf(plain), "x".repeat(65_536)) }
     }
 

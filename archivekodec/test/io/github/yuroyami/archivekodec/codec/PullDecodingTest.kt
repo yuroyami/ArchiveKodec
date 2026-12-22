@@ -70,8 +70,11 @@ class PullDecodingTest {
 
     @Test
     fun aFewBytesNeedLittleOfTheInput() {
-        val data = Random(3).nextBytes(4_000_000)
+        val short = Random(3).nextBytes(4_000_000)
+        // A block is the least a codec can decode, and LZ4's hold 4 MiB.
+        val long = Random(3).nextBytes(10_000_000)
         for (codec in onDemand) {
+            val data = if (codec == Codecs.LZ4) long else short
             val input = Counting(codec.compress(data))
             codec.source(input).use { source ->
                 val head = ByteArray(100)
@@ -79,7 +82,7 @@ class PullDecodingTest {
                 while (got < head.size) got += source.read(head, got, head.size - got)
                 assertContentEquals(data.copyOf(100), head, "$codec")
             }
-            assertTrue(input.read < 2_500_000, "$codec read ${input.read} bytes for 100")
+            assertTrue(input.read < data.size * 5L / 8, "$codec read ${input.read} bytes for 100")
         }
     }
 

@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import io.github.yuroyami.archivekodec.Feature
 
 class ZipNameEncodingTest {
@@ -47,14 +48,15 @@ class ZipNameEncodingTest {
     }
 
     @Test
-    fun invalidFlaggedUtf8FailsInsteadOfReplacingNameBytes() {
+    fun invalidFlaggedUtf8IsListedAndKeepsItsNameBytes() {
         val data = ZipWriter.write(listOf(zipFile("ab", byteArrayOf(42), ZipMethod.STORED)))
         val central = data.size - 22 - 48
         data[30] = 0xc0.toByte(); data[31] = 0xaf.toByte()
         data[central + 46] = 0xc0.toByte(); data[central + 47] = 0xaf.toByte()
-        val error = assertFailsWith<ArchiveFormatException> {
-            ZipReader(ByteArrayRandomAccessSource(data)).entries()
-        }
-        assertEquals((central + 46).toLong(), error.offset)
+        val reader = ZipReader(ByteArrayRandomAccessSource(data))
+        val entry = reader.entries().single()
+        assertTrue(entry.name.isNotEmpty() && entry.name.all { it == '\uFFFD' }, entry.name)
+        assertContentEquals(byteArrayOf(0xc0.toByte(), 0xaf.toByte()), entry.nameBytes)
+        assertContentEquals(byteArrayOf(42), reader.read(entry))
     }
 }

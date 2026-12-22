@@ -342,9 +342,10 @@ class WimLzmsTest {
             val files = it.entries().filter { e -> !e.isDirectory }
             val seen = HashMap<String, Long>()
             it.readEach(files, object : EntrySinks {
-                var crc = Crc32()
-                override fun open(entry: ArchiveEntry): ByteSink { crc = Crc32(); return ByteSink { b, o, n -> crc.update(b, o, n) } }
-                override fun done(entry: ArchiveEntry, written: Long) { seen[entry.name] = crc.value() }
+                // Files that share their data are open together.
+                val open = HashMap<String, Crc32>()
+                override fun open(entry: ArchiveEntry): ByteSink = Crc32().let { crc -> open[entry.name] = crc; ByteSink { b, o, n -> crc.update(b, o, n) } }
+                override fun done(entry: ArchiveEntry, written: Long) { seen[entry.name] = open.remove(entry.name)!!.value() }
             })
             for (file in files) assertEquals(Crc32.of(it.read(file)), seen[file.name], file.name)
         }

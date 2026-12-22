@@ -197,7 +197,10 @@ class ZipHeaderConsistencyTest {
     fun unchangedValueCopiesAndUtf8OrEmptyNamesRemainReadable() {
         for (method in listOf(ZipMethod.STORED, ZipMethod.DEFLATED)) {
             for (name in listOf("", "a.txt", "é/文件😀.txt")) {
-                val reader = ZipReader(ByteArrayRandomAccessSource(zip(method, name)), RAW_NAMES)
+                // A writer refuses an empty name, so that one is made by hand.
+                val bytes = if (name.isEmpty()) zipForeignStoredName(name, payload) else zip(method, name)
+                val method = if (name.isEmpty()) ZipMethod.STORED else method
+                val reader = ZipReader(ByteArrayRandomAccessSource(bytes), RAW_NAMES)
                 val entry = reader.entries().single()
                 assertEquals(name, entry.name)
                 assertFalse(entry.isEncrypted)

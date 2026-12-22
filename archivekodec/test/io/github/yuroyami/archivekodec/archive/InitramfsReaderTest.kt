@@ -292,7 +292,8 @@ class InitramfsReaderTest {
         val entry = record("x", byteArrayOf(1)).also { it[110] = 0x82.toByte() }
         val bytes = trailer + entry + trailer
         reader(bytes).use {
-            assertEquals(234L, assertFailsWith<ArchiveFormatException> { it.entries() }.offset)
+            assertEquals("\uFFFD", it.entries().single().name)
+            assertContentEquals(byteArrayOf(0x82.toByte()), it.entries().single().nameBytes)
         }
         InitramfsReader(ByteArrayRandomAccessSource(bytes), ArchiveNameDecoder.CP437).use {
             assertEquals("é", it.entries().single().name)

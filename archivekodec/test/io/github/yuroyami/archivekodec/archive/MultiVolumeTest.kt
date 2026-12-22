@@ -157,10 +157,7 @@ class MultiVolumeTest {
         val parts = splitZipSet()
         val padded = listOf(ByteArray(1024) + parts[0], parts[1])
         assertEquals(ArchiveFormat.TAR, ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0])).use { it.format })
-        val error = assertFailsWith<ArchiveFormatException> {
-            ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0]), options(Volumes(padded))).use { it.entries() }
-        }
-        assertTrue(error.message!!.contains("ZIP"), error.toString())
+        ArchiveKodec.open(ByteArrayRandomAccessSource(padded[0]), options(Volumes(padded))).use { assertEquals(ArchiveFormat.ZIP, it.format) }
         // A TAR of zeros alone stays a TAR, volumes or not.
         ArchiveKodec.open(ByteArrayRandomAccessSource(ByteArray(10240)), options(Volumes(listOf(ByteArray(10240))))).use {
             assertEquals(ArchiveFormat.TAR, it.format)

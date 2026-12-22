@@ -90,12 +90,13 @@ class ArchiveNameDecoderTest {
     }
 
     @Test
-    fun utf8DefaultRejectsMalformedNonZipNamesWithSourceContext() {
-        for (data in containers().drop(1)) {
+    fun utf8DefaultListsMalformedNonZipNamesAndKeepsTheirBytes() {
+        for ((index, data) in containers().withIndex().drop(1)) {
             ArchiveKodec.open(ByteArrayRandomAccessSource(data)).use { reader ->
-                val error = assertFailsWith<ArchiveFormatException> { reader.entries() }
-                assertNotNull(error.offset)
-                assertNotNull(error.cause)
+                val entry = reader.entries().single()
+                assertEquals(if (index == 2) "dir/caf\uFFFD" else "caf\uFFFD", entry.name, "layout $index")
+                assertContentEquals(if (index == 2) "dir/".encodeToByteArray() + raw else raw, entry.nameBytes)
+                assertContentEquals(payload, reader.read(entry))
             }
         }
     }
@@ -166,7 +167,7 @@ class ArchiveNameDecoderTest {
     }
 
     @Test
-    fun callbackExceptionsRemainTypedAndKeepTheirCause() {
+    fun aRefusedNameIsListedAndAnotherCallbackFailureKeepsItsCause() {
         for (data in containers()) {
             val cause = IllegalArgumentException("bad charset")
             ArchiveKodec.open(ByteArrayRandomAccessSource(data), ArchiveNameDecoder { throw cause }).use { reader ->
@@ -175,9 +176,10 @@ class ArchiveNameDecoderTest {
                 assertNotNull(error.offset)
             }
             ArchiveKodec.open(ByteArrayRandomAccessSource(data), ArchiveNameDecoder { throw ArchiveUnsupportedException("charset unavailable") }).use { reader ->
-                val error = assertFailsWith<ArchiveUnsupportedException> { reader.entries() }
-                assertNotNull(error.offset)
-                assertIs<ArchiveUnsupportedException>(error.cause)
+                // A decoder that refuses a name does not hide the entry (#282).
+                val entry = reader.entries().single()
+                assertTrue(entry.name.endsWith("caf\uFFFD"), entry.name)
+                assertContentEquals(payload, reader.read(entry))
             }
         }
     }

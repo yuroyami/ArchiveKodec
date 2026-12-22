@@ -133,7 +133,7 @@ class ArStreamTest {
         val thin = "!<thin>\n".encodeToByteArray()
         assertFailsWith<ArchiveUnsupportedException> { ArStreamReader(ByteSource.of(thin)).next() }
         val unsafe = ArWriter.write(specs.take(1)).also { "../".encodeToByteArray().copyInto(it, 8) }
-        assertFailsWith<ArchivePathException> { ArStreamReader(ByteSource.of(unsafe)).next() }
-        assertEquals("../xt", ArStreamReader(ByteSource.of(unsafe), ArchiveLimits.DEFAULT).next()!!.name)
+        assertFailsWith<ArchivePathException> { ArStreamReader(ByteSource.of(unsafe), ArchiveOpenOptions { rejectUnsafeNames = true }).next() }
+        assertEquals("../xt", ArStreamReader(ByteSource.of(unsafe)).next()!!.name)
     }
 }

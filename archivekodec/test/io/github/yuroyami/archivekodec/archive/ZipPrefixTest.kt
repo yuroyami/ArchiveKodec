@@ -229,7 +229,10 @@ class ZipPrefixTest {
         val brokenDirectory = (prefix + base).also { it[prefix.size + directory] = 0 }
         assertEquals((prefix.size + directory).toLong(), assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(brokenDirectory)).entries() }.offset)
         val inconsistent = (prefix + base).also { it[prefix.size + 8] = 8 }
-        val error = assertFailsWith<ArchiveFormatException> { ZipReader(ByteArrayRandomAccessSource(inconsistent)).entries() }
+        // A listing reads the central directory only; the first read of a member checks its local header.
+        val reader = ZipReader(ByteArrayRandomAccessSource(inconsistent))
+        val listed = reader.entries().first { it.name == "a.txt" }
+        val error = assertFailsWith<ArchiveFormatException> { reader.read(listed) }
         assertEquals("a.txt", error.entryName); assertEquals(prefix.size.toLong() + 8, error.offset)
     }
 

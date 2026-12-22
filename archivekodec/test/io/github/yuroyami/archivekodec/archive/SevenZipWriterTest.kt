@@ -375,7 +375,7 @@ class SevenZipWriterTest {
             SevenZipWriter.write(listOf(EntrySpec.file("z", text(10)) { method = CodecId.BZIP2 }))
         }
         assertFailsWith<ArchiveUnsupportedException> {
-            SevenZipWriter.write(listOf(EntrySpec.file("z", text(10)) { method = CodecId.ZSTD }), write)
+            SevenZipWriter.write(listOf(EntrySpec.file("z", text(10)) { method = CodecId.SNAPPY }), write)
         }
         assertReadsBack(SevenZipWriter.write(corpus(), options { methods = chains.getValue("x86-delta") }), corpus())
         assertFailsWith<IllegalArgumentException> { options { methods = emptyList() } }
