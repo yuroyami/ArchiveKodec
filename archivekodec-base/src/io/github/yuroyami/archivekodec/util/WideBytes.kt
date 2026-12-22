@@ -57,8 +57,8 @@ internal fun intHash64(bytes: ByteArray, offset: Int, shift: Int, primeHigh: Int
 
 /**
  * Copy [length] bytes from [distance] before [to] to [to], overlapping forward as LZ77 requires,
- * and return the end of the copy. It may also write up to 15 bytes after that end, when
- * [bytes] has room for them.
+ * and return the end of the copy. A copy of fewer than 16 bytes may write the 16
+ * bytes from [to] on, when [bytes] has room for them.
  */
 @ArchiveKodecSpi public fun copyMatch(bytes: ByteArray, to: Int, distance: Int, length: Int): Int {
     val end = to + length

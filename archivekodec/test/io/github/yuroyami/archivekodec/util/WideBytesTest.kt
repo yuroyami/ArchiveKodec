@@ -43,8 +43,8 @@ class WideBytesTest {
             assertEquals(history + length, copyMatch(bytes, history, distance, length))
             val end = history + length
             assertContentEquals(expected.copyOf(end), bytes.copyOf(end), "distance $distance, length $length, room $room")
-            // Only the 15 bytes after the end may change.
-            for (i in end + 15 until bytes.size) assertEquals(expected[i], bytes[i])
+            // A short copy may change 16 bytes, and a longer one nothing after its end.
+            for (i in maxOf(end, history + 16) until bytes.size) assertEquals(expected[i], bytes[i])
         }
     }
 
