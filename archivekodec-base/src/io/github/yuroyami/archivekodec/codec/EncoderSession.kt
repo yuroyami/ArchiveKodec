@@ -8,16 +8,21 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  * stream goes to the [ByteSink] the session was opened with as it is produced. [finish] ends
  * the stream; a session is single use and not thread-safe. [Codec.encoder] opens one.
  *
+ * A session is itself a [ByteSink], so it can stand where compressed output should go:
+ * `TarStreamWriter(Codecs.GZIP.encoder(sink))` writes a `.tar.gz`. Closing it frees what it holds
+ * and does not end the stream, so call [finish] first when the output matters. The sink it was
+ * opened with stays open.
+ *
  * Threads: not thread-safe; use it from one thread at a time, `close` included (docs/threads.md).
  */
-public interface EncoderSession {
+public interface EncoderSession : ByteSink, AutoCloseable {
     /**
      * Encode `bytes[offset, offset + length)`. The array is not kept after this returns.
      * @throws ArchiveException if the sink fails.
      * @throws IllegalStateException after [finish].
      */
     @Throws(ArchiveException::class)
-    public fun write(bytes: ByteArray, offset: Int, length: Int)
+    override fun write(bytes: ByteArray, offset: Int, length: Int)
 
     /** Encode all of [bytes]. */
     @Throws(ArchiveException::class)
@@ -35,7 +40,7 @@ public interface EncoderSession {
      * [flush], and nothing written after it refers to input before it: a DEFLATE full flush, or a
      * new independent frame or block. A stream can then be cut and resumed at this point, and an
      * error in earlier output does not spread past it. DEFLATE, zlib, gzip, Deflate64, zstd,
-     * LZ4, xz, bzip2, lzop and framed Snappy sessions support it.
+     * LZ4, LZMA2, xz, lzip, bzip2, lzop and framed Snappy sessions support it.
      * @throws ArchiveException if the sink fails.
      * @throws UnsupportedOperationException for a session that cannot drop its history mid-stream.
      */
@@ -48,6 +53,12 @@ public interface EncoderSession {
      */
     @Throws(ArchiveException::class)
     public fun finish()
+
+    /**
+     * Free what the session holds, finished or not. An unfinished stream stays cut short. The
+     * default does nothing, which is right for a session that holds only arrays.
+     */
+    override fun close() {}
 }
 
 /**

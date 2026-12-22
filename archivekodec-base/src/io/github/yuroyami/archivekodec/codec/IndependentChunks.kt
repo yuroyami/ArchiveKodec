@@ -5,10 +5,10 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
- * An encoder session whose output is a run of chunks encoded independently: [start], then
+ * An encoder session that can also encode its input as a run of independent chunks: [start], then
  * [encodeChunk] of each [chunkSize]-byte piece of the input in order (the last may be shorter),
- * then [end] over every chunk's result. Written through the session, the same input gives the
- * same bytes. archivekodec-parallel encodes the chunks at once.
+ * then [end] over every chunk's result. The session itself may write one unit for all input, which
+ * is smaller. archivekodec-parallel encodes the chunks at once.
  */
 @ArchiveKodecSpi public interface IndependentChunks {
     /** Input bytes per chunk; only the last chunk is shorter. */

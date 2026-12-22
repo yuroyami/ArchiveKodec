@@ -26,9 +26,6 @@ public class CodecId @Throws(IllegalArgumentException::class) public constructor
         this.name = name.lowercase()
     }
 
-    /** Human-readable codec name; the same canonical value as [name]. */
-    public val displayName: String get() = name
-
     /** Compare canonical names; implementation availability is not part of identity. */
     override fun equals(other: Any?): Boolean = other is CodecId && name == other.name
 

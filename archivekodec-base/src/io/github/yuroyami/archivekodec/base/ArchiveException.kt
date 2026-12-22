@@ -62,7 +62,7 @@ public open class ArchiveException @JvmOverloads public constructor(
     /** What kind of failure this is; the same value in every facade. */
     public open val kind: ArchiveErrorKind
         get() = when (this) {
-            is ArchiveFormatException, is MalformedInputFailure -> ArchiveErrorKind.FORMAT
+            is ArchiveFormatException -> ArchiveErrorKind.FORMAT
             is ArchiveUnsupportedException -> ArchiveErrorKind.UNSUPPORTED
             is DecompressionBombException -> ArchiveErrorKind.LIMIT
             is ArchiveSizeException -> ArchiveErrorKind.SIZE
@@ -83,8 +83,8 @@ public open class ArchiveException @JvmOverloads public constructor(
     }
 }
 
-/** Malformed or truncated archive data, including a declared range outside its source. */
-public class ArchiveFormatException @JvmOverloads public constructor(
+/** Malformed or truncated data of any format or codec, including a declared range outside its source. */
+public open class ArchiveFormatException @JvmOverloads public constructor(
     message: String,
     offset: Long? = null,
     entryName: String? = null,

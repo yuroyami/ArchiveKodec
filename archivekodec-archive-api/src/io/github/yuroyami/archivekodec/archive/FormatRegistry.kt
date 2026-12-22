@@ -45,7 +45,7 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
 
     /** Case-insensitive ASCII identifier lookup; unknown or invalid names return null. */
     public fun byName(id: String): FormatSpec? =
-        if (id.any { it.code > 127 }) null else specs.firstOrNull { it.id.id == id.lowercase() }
+        if (id.any { it.code > 127 }) null else specs.firstOrNull { it.id.name == id.lowercase() }
 
     /**
      * Return the first descriptor whose probe matches, or null when unrecognized. Does not
@@ -70,7 +70,7 @@ public class FormatRegistry private constructor(private val specs: List<FormatSp
     public fun detect(source: RandomAccessSource): FormatSpec? =
         sniff(source) ?: specs.firstOrNull { it.fallback?.matches(source) == true }
 
-    override fun toString(): String = "FormatRegistry(${specs.joinToString { it.id.id }})"
+    override fun toString(): String = "FormatRegistry(${specs.joinToString { it.id.name }})"
 
     /** Default detection rules and registered reader factories. */
     public companion object {

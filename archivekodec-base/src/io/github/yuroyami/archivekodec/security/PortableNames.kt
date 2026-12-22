@@ -9,14 +9,14 @@ import kotlin.jvm.JvmStatic
  * A component is refused when Windows reserves it (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to
  * `COM9`, `LPT1` to `LPT9` and their superscript forms, `CONIN$`, `CONOUT$`, with or without an
  * extension, in any case), when it ends in a dot or a space, which Windows drops, when it holds
- * `<>:"|?*` (a colon names an NTFS stream), or when it is longer than [MAX_COMPONENT_BYTES]
+ * `<>:"|?*` or `\` (a colon names an NTFS stream, and `\` separates folders), or when it is longer than [MAX_COMPONENT_BYTES]
  * bytes of UTF-8, the limit of ext4, APFS and NTFS alike.
  */
 public object PortableNames {
     /** The longest component, in bytes of UTF-8, that ext4, APFS, HFS+ and NTFS all accept. */
     public const val MAX_COMPONENT_BYTES: Int = 255
 
-    private const val INVALID = "<>:\"|?*"
+    private const val INVALID = "<>:\"|?*\\"
     private val DEVICES = setOf("CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$") +
         (1..9).flatMap { listOf("COM$it", "LPT$it") } +
         listOf("¹", "²", "³").flatMap { listOf("COM$it", "LPT$it") }

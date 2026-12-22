@@ -6,58 +6,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  * SHA-256 (FIPS 180-4), for xz's type-10 integrity check, or SHA-224 when [bits] is 224 (its own
  * initial values, the digest cut to 28 bytes), for XAR and RPM digests.
  */
-@ArchiveKodecSpi public class Sha256(private val bits: Int = 256) {
-    init {
-        require(bits == 256 || bits == 224) { "SHA-2 with 32-bit words is SHA-256 or SHA-224, not $bits bits" }
-    }
-
-    private val h = if (bits == 256) {
-        intArrayOf(0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19)
-    } else {
-        intArrayOf(0xc1059ed8.toInt(), 0x367cd507, 0x3070dd17, 0xf70e5939.toInt(), 0xffc00b31.toInt(), 0x68581511, 0x64f98fa7, 0xbefa4fa4.toInt())
-    }
-    private val block = ByteArray(64)
-    private var blockSize = 0
-    private var total = 0L
-    private val w = IntArray(64)
-
-    public fun update(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
-        var i = offset
-        val end = offset + length
-        total += length
-        if (blockSize > 0) {
-            val n = minOf(64 - blockSize, end - i)
-            data.copyInto(block, blockSize, i, i + n)
-            blockSize += n
-            i += n
-            if (blockSize < 64) return
-            compress(block, 0)
-            blockSize = 0
-        }
-        // Whole blocks are hashed where they are, without a copy.
-        while (end - i >= 64) {
-            compress(data, i)
-            i += 64
-        }
-        data.copyInto(block, 0, i, end)
-        blockSize = end - i
-    }
-
-    public fun digest(): ByteArray {
-        val bits = total * 8
-        update(byteArrayOf(0x80.toByte()))
-        while (blockSize != 56) update(byteArrayOf(0))
-        val length = ByteArray(8) { (bits ushr (56 - 8 * it)).toByte() }
-        update(length)
-        return ByteArray(this.bits / 8) { (h[it / 4] ushr (24 - 8 * (it % 4))).toByte() }
-    }
-
-    private fun compress(source: ByteArray, at: Int) {
-        for (t in 0 until 16) {
-            val o = at + 4 * t
-            w[t] = (source[o].toInt() and 0xFF shl 24) or (source[o + 1].toInt() and 0xFF shl 16) or
-                (source[o + 2].toInt() and 0xFF shl 8) or (source[o + 3].toInt() and 0xFF)
-        }
+@ArchiveKodecSpi public class Sha256(bits: Int = 256) : BlockHash(initial(bits), bits / 8, 64) {
+    override fun compress() {
         for (t in 16 until 64) {
             val s0 = w[t - 15].rotateRight(7) xor w[t - 15].rotateRight(18) xor (w[t - 15] ushr 3)
             val s1 = w[t - 2].rotateRight(17) xor w[t - 2].rotateRight(19) xor (w[t - 2] ushr 10)
@@ -74,6 +24,12 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     }
 
     private companion object {
+        fun initial(bits: Int): IntArray = when (bits) {
+            256 -> intArrayOf(0x6a09e667, 0xbb67ae85.toInt(), 0x3c6ef372, 0xa54ff53a.toInt(), 0x510e527f, 0x9b05688c.toInt(), 0x1f83d9ab, 0x5be0cd19)
+            224 -> intArrayOf(0xc1059ed8.toInt(), 0x367cd507, 0x3070dd17, 0xf70e5939.toInt(), 0xffc00b31.toInt(), 0x68581511, 0x64f98fa7, 0xbefa4fa4.toInt())
+            else -> throw IllegalArgumentException("SHA-2 with 32-bit words is SHA-256 or SHA-224, not $bits bits")
+        }
+
         val K = intArrayOf(
             0x428a2f98.toInt(), 0x71374491.toInt(), 0xb5c0fbcf.toInt(), 0xe9b5dba5.toInt(), 0x3956c25b.toInt(), 0x59f111f1.toInt(), 0x923f82a4.toInt(), 0xab1c5ed5.toInt(),
             0xd807aa98.toInt(), 0x12835b01.toInt(), 0x243185be.toInt(), 0x550c7dc3.toInt(), 0x72be5d74.toInt(), 0x80deb1fe.toInt(), 0x9bdc06a7.toInt(), 0xc19bf174.toInt(),

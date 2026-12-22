@@ -3,24 +3,32 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
-import io.github.yuroyami.archivekodec.codec.CodecRegistry
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.util.checkedArraySize
 import io.github.yuroyami.archivekodec.util.describeName
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
- * One member to write: the write side of [ArchiveEntry], taken by every archive writer next to
- * its own `FileSpec`. A writer stores what its format can hold and documents what it drops;
- * given [ArchiveWriteOptions.strict], it refuses an entry whose metadata it would drop instead.
+ * One member to write: the write side of [ArchiveEntry], taken by every archive writer. A writer
+ * stores what its format can hold and documents what it drops. With `strict` set in its options,
+ * it refuses an entry whose metadata it would drop. [ArchiveEntry.toSpec] turns a listed entry
+ * into one of these.
  *
  * Every property but [name] is optional: a null time, owner or mode is written as the format's
  * zero or left out, never read from a clock or the file system, so the same entries give the
  * same bytes on every platform.
  *
  * The data is either an owned array ([Builder.data] with bytes), which [openData] can read any
- * number of times, or a [ByteSource] with its [size], which is read once by the writer: such a
- * spec can be written once. Only [EntryType.FILE] entries have data.
+ * number of times, or a [ByteSource], which is read once by the writer: such a spec can be
+ * written once. A source comes with its [size] when the caller knows it. The ZIP writers
+ * take a source of unknown size; the other formats store the size before the data and refuse it.
+ * Only [EntryType.FILE] entries have data.
  *
  * Instances are immutable apart from that one-shot source. Build one with [Builder], the
  * `EntrySpec(name) { ... }` factory, or [file], [directory], [symbolicLink] and [hardLink].
@@ -32,7 +40,10 @@ public class EntrySpec private constructor(builder: Builder) {
     /** What kind of member this is; [EntryType.FILE] by default. */
     public val type: EntryType = builder.type
 
-    /** The number of data bytes: the array's size, or the size given with a [ByteSource]; 0 without data. */
+    /**
+     * The number of data bytes: the array's size, or the size given with a [ByteSource]; 0 without
+     * data, and [UNKNOWN_SIZE] for a source given without a size.
+     */
     public val size: Long
 
     private val bytes: ByteArray? = builder.bytes?.copyOf()
@@ -115,7 +126,6 @@ public class EntrySpec private constructor(builder: Builder) {
             builder.source != null -> builder.sourceSize
             else -> 0L
         }
-        require(size >= 0) { "EntrySpec: size $size is negative" }
         require(type == EntryType.FILE || (bytes == null && builder.source == null)) { "EntrySpec: only a FILE entry has data, not $type" }
         val link = type == EntryType.SYMBOLIC_LINK || type == EntryType.HARD_LINK
         require(link == (linkTarget != null)) {
@@ -129,6 +139,7 @@ public class EntrySpec private constructor(builder: Builder) {
         require((uid ?: 0) >= 0 && (gid ?: 0) >= 0) { "EntrySpec: uid and gid must not be negative" }
         require(options == null || method != null) { "EntrySpec: options need a method" }
         require(holes.isEmpty() || type == EntryType.FILE) { "EntrySpec: only a FILE entry has holes" }
+        require(holes.isEmpty() || size != UNKNOWN_SIZE) { "EntrySpec: holes need a known size" }
         var end = 0L
         for (hole in holes) {
             require(hole.offset >= end) { "EntrySpec: holes must be sorted and must not overlap" }
@@ -154,6 +165,64 @@ public class EntrySpec private constructor(builder: Builder) {
         val taken = source ?: throw IllegalStateException("EntrySpec: the data source of \"${describeName(name)}\" was read already")
         source = null
         return taken
+    }
+
+    /**
+     * For writers whose [format] stores the size before the data: [size], which must be known.
+     * @throws ArchiveFormatException for a source given without a size.
+     */
+    @ArchiveKodecSpi
+    @Throws(ArchiveFormatException::class)
+    public fun knownSize(format: String): Long {
+        if (size == UNKNOWN_SIZE) {
+            throw ArchiveFormatException("$format stores the size before the data, so the size of '${describeName(name)}' must be given with its source", entryName = name)
+        }
+        return size
+    }
+
+    /**
+     * For writers: copy the data to [sink] through [buffer], check it against [size] when that is
+     * known, and return the number of bytes copied. [format] starts the messages.
+     * @throws ArchiveFormatException when the source ends early or runs past the size.
+     */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    public fun copyData(format: String, buffer: ByteArray, sink: ByteSink): Long {
+        val data = openData()
+        var copied = 0L
+        while (true) {
+            val n = data.read(buffer, 0, buffer.size)
+            if (n < 0) break
+            FailStop.checkRead(n, buffer.size, format, name)
+            if (size != UNKNOWN_SIZE && n > size - copied) {
+                throw ArchiveFormatException("$format: '${describeName(name)}' has more data than its size $size", entryName = name)
+            }
+            sink.write(buffer, 0, n)
+            copied += n
+        }
+        if (size != UNKNOWN_SIZE && copied != size) {
+            throw ArchiveFormatException("$format: '${describeName(name)}' ended after $copied of $size bytes", entryName = name)
+        }
+        return copied
+    }
+
+    /**
+     * For writers that hold an entry in memory: the data as one array, which must not be changed.
+     * @throws ArchiveFormatException as [copyData] does.
+     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException when it cannot fit in one ByteArray.
+     */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    public fun readData(format: String): ByteArray {
+        bytes?.let { return it }
+        if (!sourceGiven) return ByteArray(0)
+        if (size != UNKNOWN_SIZE) checkedArraySize(size)
+        val out = ByteArrayBuilder(size.coerceIn(0, 1L shl 20).toInt())
+        copyData(format, ByteArray(64 * 1024)) { b, o, n ->
+            checkedArraySize(out.size.toLong() + n)
+            out.append(b, o, n)
+        }
+        return out.takeByteArray()
     }
 
     /**
@@ -232,6 +301,9 @@ public class EntrySpec private constructor(builder: Builder) {
             this.source = source; sourceSize = size; bytes = null
         }
 
+        /** Take all the bytes of [source], read once, as the data; [EntrySpec.size] is then [UNKNOWN_SIZE]. */
+        public fun data(source: ByteSource): Builder = apply { this.source = source; sourceSize = UNKNOWN_SIZE; bytes = null }
+
         /**
          * Snapshot the settings.
          * @throws IllegalArgumentException for inconsistent settings: data or holes on a non-file,
@@ -242,8 +314,28 @@ public class EntrySpec private constructor(builder: Builder) {
         public fun build(): EntrySpec = EntrySpec(this)
     }
 
+    /**
+     * A copy with [configure] applied. The copy shares a [ByteSource] given as the data, which can
+     * be read once, so write only one of the two.
+     * @throws IllegalArgumentException as [Builder.build] does.
+     * @throws IllegalStateException when the data source was read already.
+     */
+    @Throws(IllegalArgumentException::class, IllegalStateException::class)
+    @JvmOverloads
+    public fun copy(configure: Builder.() -> Unit = {}): EntrySpec = Builder(name).also {
+        it.type = type; it.linkTarget = linkTarget; it.bytes = bytes
+        if (sourceGiven) {
+            it.source = source ?: throw IllegalStateException("EntrySpec: the data source of \"${describeName(name)}\" was read already")
+            it.sourceSize = size
+        }
+        it.mode = mode; it.uid = uid; it.gid = gid; it.ownerName = ownerName; it.groupName = groupName
+        it.lastModified = lastModified; it.lastAccessed = lastAccessed; it.statusChanged = statusChanged; it.created = created
+        it.deviceMajor = deviceMajor; it.deviceMinor = deviceMinor; it.xattrs = storedXattrs
+        it.windowsAttributes = windowsAttributes; it.comment = comment; it.method = method; it.options = options; it.holes = holes
+    }.apply(configure).build()
+
     /** Describe the entry with an escaped name; never reads its data. */
-    override fun toString(): String = "EntrySpec(name=\"${describeName(name)}\", type=$type, size=$size" +
+    override fun toString(): String = "EntrySpec(name=\"${describeName(name)}\", type=$type, size=${if (size == UNKNOWN_SIZE) "unknown" else size.toString()}" +
         listOfNotNull(
             linkTarget?.let { "linkTarget=\"${describeName(it)}\"" }, mode?.let { "mode=0o${it.toString(8)}" },
             uid?.let { "uid=$it" }, gid?.let { "gid=$it" },
@@ -257,6 +349,9 @@ public class EntrySpec private constructor(builder: Builder) {
 
     /** Builder-based construction. */
     public companion object {
+        /** The [size] of an entry whose data came from a source without a size. */
+        public const val UNKNOWN_SIZE: Long = -1
+
         /**
          * Configure an entry named [name], for example
          * `EntrySpec("bin/tool") { data(bytes); mode = 0b111_101_101 }`.
@@ -272,6 +367,13 @@ public class EntrySpec private constructor(builder: Builder) {
         @JvmOverloads
         public fun file(name: String, data: ByteArray, configure: Builder.() -> Unit = {}): EntrySpec =
             Builder(name).data(data).apply(configure).build()
+
+        /** A regular file holding all the bytes of [source], which is read once when the entry is written. */
+        @Throws(IllegalArgumentException::class)
+        @JvmStatic
+        @JvmOverloads
+        public fun file(name: String, source: ByteSource, size: Long = UNKNOWN_SIZE, configure: Builder.() -> Unit = {}): EntrySpec =
+            Builder(name).apply { if (size == UNKNOWN_SIZE) data(source) else data(source, size) }.apply(configure).build()
 
         /** A directory. */
         @Throws(IllegalArgumentException::class)
@@ -293,52 +395,5 @@ public class EntrySpec private constructor(builder: Builder) {
         @JvmOverloads
         public fun hardLink(name: String, target: String, configure: Builder.() -> Unit = {}): EntrySpec =
             Builder(name).apply { type = EntryType.HARD_LINK; linkTarget = target }.apply(configure).build()
-    }
-}
-
-/**
- * Settings that every archive writer taking [EntrySpec]s reads.
- */
-public class ArchiveWriteOptions private constructor(builder: Builder) {
-    /**
-     * Refuse, with [io.github.yuroyami.archivekodec.base.ArchiveFormatException], an entry whose
-     * metadata the format cannot hold, instead of dropping it. Each writer lists what it drops.
-     * Rounding a time to the format's precision is not dropping.
-     */
-    public val strict: Boolean = builder.strict
-
-    /**
-     * Where writers that choose a method per entry (ZIP) find its encoder, or null for the
-     * writer's own `METHODS`; pass the umbrella's `Codecs.REGISTRY` to write every method.
-     */
-    public val codecs: CodecRegistry? = builder.codecs
-
-    /** The archive comment, for formats that have one (ZIP), or null. */
-    public val comment: String? = builder.comment
-
-    /** Mutable settings; [build] takes a snapshot. */
-    public class Builder public constructor() {
-        /** See [ArchiveWriteOptions.strict]; initially false. */
-        public var strict: Boolean = false
-        /** See [ArchiveWriteOptions.codecs]; initially null. */
-        public var codecs: CodecRegistry? = null
-        /** See [ArchiveWriteOptions.comment]; initially null. */
-        public var comment: String? = null
-
-        /** Snapshot the settings. */
-        public fun build(): ArchiveWriteOptions = ArchiveWriteOptions(this)
-    }
-
-    override fun toString(): String = "ArchiveWriteOptions(strict=$strict, codecs=${codecs != null}, comment=${comment != null})"
-
-    /** The defaults and builder-based construction. */
-    public companion object {
-        /** Not strict, the writer's own methods, no comment. */
-        @JvmField
-        public val DEFAULT: ArchiveWriteOptions = Builder().build()
-
-        /** Configure options, for example `ArchiveWriteOptions { strict = true }`. */
-        @JvmStatic
-        public operator fun invoke(configure: Builder.() -> Unit): ArchiveWriteOptions = Builder().apply(configure).build()
     }
 }

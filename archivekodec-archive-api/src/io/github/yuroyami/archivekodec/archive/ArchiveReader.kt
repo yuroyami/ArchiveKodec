@@ -2,6 +2,7 @@
 
 package io.github.yuroyami.archivekodec.archive
 
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
@@ -52,7 +53,7 @@ public interface ArchiveReader {
      * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed metadata or invalid filename encoding.
      * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException for an unsupported container dialect or directory feature.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if the entry count exceeds this reader's policy.
-     * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe name when the policy's `rejectUnsafeNames` is set.
+     * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe or repeated name when the [ArchiveOpenOptions] refuse them.
      * @throws ArchiveException if the source or a custom filename decoder reports another archive failure.
      */
     @Throws(ArchiveException::class)
@@ -88,7 +89,7 @@ public interface ArchiveReader {
      *
      * The built-in readers stream: the input is read as the decoder needs it and the output
      * written as it is produced, so neither side has to fit in memory (raise
-     * [ArchiveLimits.maxUncompressedBytes] above its 2 GiB default for a larger output). TAR,
+     * [ArchiveLimits.maxUncompressedBytes] above its 16 GiB default for a larger output). TAR,
      * ar, cpio and ISO 9660 copy stored data in pieces of at most a MiB. ZIP streams every
      * built-in method whose sizes are in the central directory, decrypting ZipCrypto and
      * WinZip AES on the way; a WinZip AES member's authentication code is checked over the
@@ -114,6 +115,23 @@ public interface ArchiveReader {
     }
 
     /**
+     * Open [entry] to read its uncompressed bytes piece by piece, for a parser that takes a stream.
+     * [limits] are checked as the bytes are read. A size or checksum that does not match fails the
+     * read that reaches the end, so data is only known to be whole once a read has returned -1.
+     *
+     * Close the result when done with it, and before this reader; it does not close the reader.
+     * Several entries may be open together, on the reader's own thread.
+     *
+     * Stored data is read from the archive as the caller asks for it, and ZIP members decode as
+     * their codec's [io.github.yuroyami.archivekodec.codec.Decoder.source] does. Other entries
+     * are read whole when they are opened, which is also this default.
+     *
+     * @throws ArchiveException for the listing, decoding, integrity and limit failures documented by [read].
+     */
+    @Throws(ArchiveException::class)
+    public fun open(entry: ArchiveEntry, limits: ArchiveLimits = this.limits): ByteSource = ByteSource.of(read(entry, limits))
+
+    /**
      * Read [entries] in archive order, each into the sink [sinks] opens for it, and tell [sinks]
      * when each is done. An entry whose sink is null is skipped. The first failure stops the pass
      * and propagates; entries already done stay done.
@@ -123,6 +141,9 @@ public interface ArchiveReader {
      * again for each entry. A WIM with solid resources is read in the order its data is stored
      * rather than archive order, so each solid chunk is decoded once. Memory stays bounded by the decoder's window, as for [read] with a
      * sink. Other readers read each entry with [read] with a sink, which is also this default.
+     *
+     * Entries that share their data, as hard links do, can be open together: a reader then opens the
+     * sinks of up to 64 of them and writes the data to all, so it is decoded once.
      *
      * @throws IllegalArgumentException if an entry was not listed by this reader.
      * @throws ArchiveException for the failures documented by [read] with a sink.
@@ -267,6 +288,33 @@ public fun interface EntrySinks {
 
     /** Called once [entry] was written whole to the sink [open] gave, with the [written] byte count. */
     public fun done(entry: ArchiveEntry, written: Long) {}
+}
+
+/** The most sinks [ArchiveReader.readEach] holds open at once for entries that share data. */
+@ArchiveKodecSpi public const val MAX_SHARED_SINKS: Int = 64
+
+/** One sink that writes to each of [sinks]. */
+@ArchiveKodecSpi public fun sharedSink(sinks: List<ByteSink>): ByteSink =
+    sinks.singleOrNull() ?: ByteSink { bytes, offset, length -> for (sink in sinks) sink.write(bytes, offset, length) }
+
+/**
+ * [ArchiveReader.readEach] over [ordered], this reader's own entries: neighbours for which [shared]
+ * is true hold the same data, so they are open together and one [ArchiveReader.read] writes to all.
+ */
+@ArchiveKodecSpi public fun ArchiveReader.readSharing(
+    ordered: List<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks, shared: (ArchiveEntry, ArchiveEntry) -> Boolean,
+) {
+    var next = 0
+    while (next < ordered.size) {
+        val first = ordered[next]
+        var end = next + 1
+        while (end < ordered.size && end - next < MAX_SHARED_SINKS && shared(first, ordered[end])) end++
+        val open = ordered.subList(next, end).mapNotNull { entry -> sinks.open(entry)?.let { entry to it } }
+        next = end
+        if (open.isEmpty()) continue
+        val written = read(open[0].first, sharedSink(open.map { it.second }), limits)
+        for ((entry, _) in open) sinks.done(entry, written)
+    }
 }
 
 /**

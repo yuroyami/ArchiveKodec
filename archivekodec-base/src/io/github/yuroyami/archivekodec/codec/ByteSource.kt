@@ -9,8 +9,11 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  * read compressed bytes from a source as they need them, so the input never has to sit in
  * memory whole, and the source can be a file, a socket or another decoder.
  * `archivekodec-io` adapts a kotlinx-io `RawSource` to it.
+ *
+ * A source that holds a file or a connection releases it in [close]; the default does nothing.
+ * A decoder reads the source it is given and does not close it.
  */
-public fun interface ByteSource {
+public fun interface ByteSource : AutoCloseable {
     /**
      * Read up to [length] bytes into `into[offset, offset + length)` and return how many were
      * read, or -1 at the end of the input. Return at least one byte unless the input has
@@ -20,6 +23,9 @@ public fun interface ByteSource {
      */
     @Throws(ArchiveException::class)
     public fun read(into: ByteArray, offset: Int, length: Int): Int
+
+    /** Release what the source holds. Reads after it fail or give nothing; repeated calls do nothing. */
+    override fun close() {}
 
     /** Sources over common inputs. */
     public companion object {
@@ -32,6 +38,18 @@ public fun interface ByteSource {
             }
             return ArraySource(bytes, offset, offset + length)
         }
+    }
+}
+
+/** Every byte left in this source, in one array. */
+internal fun ByteSource.readRemaining(): ByteArray {
+    val input = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(64 * 1024)
+    val chunk = ByteArray(64 * 1024)
+    while (true) {
+        val n = read(chunk, 0, chunk.size)
+        if (n < 0) return input.takeByteArray()
+        if (n == 0) throw ArchiveFormatException("the source returned 0 bytes for a read of ${chunk.size}", input.size.toLong())
+        input.append(chunk, 0, n)
     }
 }
 
@@ -69,6 +87,19 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
     public var base: Long = 0L
         private set
     private var exhausted = false
+
+    /** Read [bytes] in place. Nothing is copied, and the array is not changed. */
+    public constructor(bytes: ByteArray) : this(ByteSource { _, _, _ -> -1 }, 0) {
+        buffer = bytes
+        end = bytes.size
+        exhausted = true
+    }
+
+    /** Read `bytes[offset, offset + length)` in place; stream offsets are indices into [bytes]. */
+    public constructor(bytes: ByteArray, offset: Int, length: Int) : this(bytes) {
+        position = offset
+        end = offset + length
+    }
 
     public val available: Int get() = end - position
 
@@ -112,6 +143,14 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
 
     /** True if no byte remains in the buffer or the source. */
     public fun atEnd(): Boolean = !ensure(1)
+
+    /** Skip zero bytes; true if the input ended with them, false if another byte follows. */
+    public fun skipZeros(): Boolean {
+        while (ensure(1)) {
+            while (position < end) if (buffer[position].toInt() == 0) position++ else return false
+        }
+        return true
+    }
 
     /** Stream offset of the next unread byte. */
     public val streamPosition: Long get() = base + position

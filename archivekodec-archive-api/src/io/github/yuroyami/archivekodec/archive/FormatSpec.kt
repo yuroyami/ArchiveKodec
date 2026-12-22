@@ -123,7 +123,7 @@ public class FormatSpec private constructor(
     public fun open(source: RandomAccessSource, options: ArchiveOpenOptions): ArchiveReader =
         factory?.open(source, options) ?: throw ArchiveUnsupportedException("no container reader for $id", offset = 0)
 
-    override fun toString(): String = "FormatSpec(id=${id.id})"
+    override fun toString(): String = "FormatSpec(id=${id.name})"
 
     /** Factories for header-matched containers, compression layers and reader-less formats. */
     public companion object {

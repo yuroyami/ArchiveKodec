@@ -73,11 +73,11 @@ public interface MethodEncoderSession : EncoderSession {
  */
 @ArchiveKodecSpi
 @OptIn(ArchiveKodecImplementationApi::class)
-public class EncoderMethod(private val encoder: Encoder) : MethodEncoder {
+public class EncoderMethod(public val encoder: Encoder) : MethodEncoder {
     override val id: CodecId get() = encoder.id
 
     override fun check(options: CodecOptions?) {
-        if (options != null) encoder.compress(ByteArray(0), options)
+        if (options != null) encoder.check(options)
     }
 
     override fun encode(data: ByteArray, options: CodecOptions?, sink: ByteSink): ByteArray {

@@ -29,11 +29,31 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     /** Number of bytes written so far. */
     public val size: Int get() = len
 
+    /** The last byte written; the builder must not be empty. */
+    public fun last(): Byte = buf[len - 1]
+
     /** Append a single byte. */
     @Throws(io.github.yuroyami.archivekodec.base.ArchiveException::class)
     public fun append(b: Byte) {
         ensure(1)
         buf[len++] = b
+    }
+
+    /** Append the low 16 bits of [value], lowest byte first. */
+    @Throws(io.github.yuroyami.archivekodec.base.ArchiveException::class)
+    public fun append16(value: Int) {
+        ensure(2)
+        buf[len] = value.toByte()
+        buf[len + 1] = (value ushr 8).toByte()
+        len += 2
+    }
+
+    /** Append the 32 bits of [value], lowest byte first. */
+    @Throws(io.github.yuroyami.archivekodec.base.ArchiveException::class)
+    public fun append32(value: Int) {
+        ensure(4)
+        writeI32Le(buf, len, value)
+        len += 4
     }
 
     /** Append a slice of [bytes]. */
@@ -78,28 +98,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public fun copyBack(distance: Int, length: Int) {
         require(distance in 1..len && length >= 0)
         ensure(length)
-        val output = buf
-        val end = len + length
-        var source = len - distance
-        if (distance >= length) {
-            output.copyInto(output, len, source, source + length)
-        } else if (distance == 1) {
-            output.fill(output[source], len, end)
-        } else if (length >= 64) {
-            // Seed one complete pattern, then double only already-written bytes.
-            // Every copy is non-overlapping, including matches across old blocks.
-            output.copyInto(output, len, source, source + distance)
-            var copied = distance
-            while (copied < length) {
-                val count = minOf(copied, length - copied)
-                output.copyInto(output, len + copied, len, len + count)
-                copied += count
-            }
-        } else {
-            var destination = len
-            while (destination < end) output[destination++] = output[source++]
-        }
-        len = end
+        len = copyMatch(buf, len, distance, length)
     }
 
     /**

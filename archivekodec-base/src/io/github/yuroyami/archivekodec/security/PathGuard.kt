@@ -13,9 +13,11 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  *  - empty names and names containing NUL or control characters,
  *  - absolute paths (`/foo`) and Windows drive-letter paths (`C:\foo`),
  *  - any `..` traversal segment (rejected outright, not just resolved),
- *  - backslash separators (normalised, then re-checked).
+ *  - all of these with `\` as the separator too, since Windows takes it for one.
  *
- * It returns a clean, forward-slash relative path safe to resolve under a root.
+ * It returns a clean, forward-slash relative path safe to resolve under a root on every
+ * platform. Only `/` separates components: elsewhere than on Windows `a\b` is one file name, and
+ * it is kept. Readers of formats that store `\` as the separator list such names with `/`.
  * (Spaces in names are allowed. Only control characters and NUL are rejected.)
  */
 public object PathGuard {
@@ -50,14 +52,14 @@ public object PathGuard {
             }
         }
 
-        val normalized = entryName.replace('\\', '/')
-        if (normalized.startsWith("/")) throw ArchivePathException("absolute path: '$entryName'", entryName)
+        if (entryName[0] == '/' || entryName[0] == '\\') throw ArchivePathException("absolute path: '$entryName'", entryName)
 
         val stack = ArrayList<String>()
-        for (part in normalized.split('/')) {
-            when (part) {
-                "", "." -> {} // collapse empty + current-dir segments
-                ".." -> throw ArchivePathException("path traversal ('..') in: '$entryName'", entryName)
+        for (part in entryName.split('/')) {
+            when {
+                part == ".." || hasWindowsStep(part, "..") -> throw ArchivePathException("path traversal ('..') in: '$entryName'", entryName)
+                isCurrentFolder(part) -> {} // collapse empty + current-dir segments
+                hasWindowsDrive(part) -> throw ArchivePathException("drive-letter path: '$entryName'", entryName)
                 else -> stack.add(part)
             }
         }
@@ -72,6 +74,15 @@ public object PathGuard {
         }
         return result
     }
+
+    /** Whether [part] is `.` or empty, or only that between the `\` it holds. */
+    private fun isCurrentFolder(part: String): Boolean = part.all { it == '.' || it == '\\' } && part.split('\\').all { it.isEmpty() || it == "." }
+
+    /** Whether Windows would see the component [step] in [part], which holds `\`. */
+    private fun hasWindowsStep(part: String, step: String): Boolean = '\\' in part && step in part.split('\\')
+
+    /** Whether Windows would see a drive such as `C:` after a `\` in [part], or before one. */
+    private fun hasWindowsDrive(part: String): Boolean = '\\' in part && part.split('\\').any { it.length >= 2 && it[1] == ':' }
 
     /**
      * Where a symbolic link named [linkName] that points at [target] lands, as a safe path
@@ -92,15 +103,15 @@ public object PathGuard {
         for (ch in target) {
             if (ch.code < 0x20 || ch.code == 0x7f) throw ArchivePathException("control/NUL character in link target of '$linkName'", linkName)
         }
-        val normalized = target.replace('\\', '/')
-        if (normalized.startsWith("/") || (normalized.length >= 2 && normalized[1] == ':')) {
+        if (target[0] == '/' || target[0] == '\\' || (target.length >= 2 && target[1] == ':')) {
             throw ArchivePathException("link '$linkName' has an absolute target '$target'", linkName)
         }
         val stack = ArrayList(link.split('/').dropLast(1))
-        for (part in normalized.split('/')) {
-            when (part) {
-                "", "." -> {}
-                ".." -> if (stack.isEmpty()) {
+        for (part in target.split('/')) {
+            when {
+                isCurrentFolder(part) -> {}
+                hasWindowsStep(part, "..") -> throw ArchivePathException("link '$linkName' has a target '$target' that Windows reads as a path traversal", linkName)
+                part == ".." -> if (stack.isEmpty()) {
                     throw ArchivePathException("link '$linkName' -> '$target' leaves the extraction root", linkName)
                 } else {
                     stack.removeAt(stack.size - 1)
@@ -108,7 +119,7 @@ public object PathGuard {
                 else -> {
                     // `./C:/x` drops its `.` and would read as a drive on Windows, and a link's
                     // text is rewritten relative to its folder, so no component may look like one.
-                    if (part.length >= 2 && part[1] == ':' && part[0].isLetter()) {
+                    if (hasWindowsDrive(part) || part.length >= 2 && part[1] == ':' && part[0].isLetter()) {
                         throw ArchivePathException("link '$linkName' has a drive-letter target '$target'", linkName)
                     }
                     stack.add(part)

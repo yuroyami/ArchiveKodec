@@ -50,6 +50,18 @@ public interface Encoder {
         throw IllegalArgumentException("$id takes no compression options, not ${options::class.simpleName}")
 
     /**
+     * Check that this encoder takes [options], without encoding anything, so that a writer can
+     * refuse an entry before it writes the entry's header. An encoder that takes options
+     * overrides this and [compress] with options; the default rejects all options.
+     *
+     * @throws IllegalArgumentException if this codec does not take [options]' class or a setting.
+     */
+    @Throws(IllegalArgumentException::class)
+    public fun check(options: CodecOptions) {
+        throw IllegalArgumentException("$id takes no compression options, not ${options::class.simpleName}")
+    }
+
+    /**
      * Open a streaming encoder that writes its compressed output to [sink]; see
      * [EncoderSession]. Every built-in codec but raw Snappy, whose length comes first, encodes in
      * pieces as the input arrives, so the input may be larger than memory. Raw Snappy and codecs
@@ -65,7 +77,7 @@ public interface Encoder {
     @Throws(IllegalArgumentException::class)
     public fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession {
         // Fail on unsuitable options now, not at finish.
-        compress(ByteArray(0), options)
+        check(options)
         return BufferingEncoderSession({ compress(it, options) }, sink)
     }
 }

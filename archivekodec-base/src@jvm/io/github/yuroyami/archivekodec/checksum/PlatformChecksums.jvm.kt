@@ -1,7 +1,5 @@
 package io.github.yuroyami.archivekodec.checksum
 
-import io.github.yuroyami.archivekodec.util.readI32Le
-
 /** Adapts a `java.util.zip` checksum, whose `getValue` is already unsigned 32-bit. */
 private class JdkChecksum(private val delegate: java.util.zip.Checksum) : Checksum {
     override fun update(data: ByteArray, offset: Int, length: Int) {
@@ -29,5 +27,3 @@ private val CRC32C_CONSTRUCTOR: java.lang.reflect.Constructor<*>? = try {
 
 internal actual fun platformCrc32c(): Checksum? =
     CRC32C_CONSTRUCTOR?.let { JdkChecksum(it.newInstance() as java.util.zip.Checksum) }
-
-internal actual fun checksumWord(data: ByteArray, index: Int): Int = readI32Le(data, index)

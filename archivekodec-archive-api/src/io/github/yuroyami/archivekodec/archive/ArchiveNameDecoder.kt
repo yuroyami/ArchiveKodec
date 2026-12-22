@@ -61,10 +61,14 @@ public fun interface ArchiveNameDecoder {
     }
 }
 
+/**
+ * Decode one stored name. Bytes the decoder refuses become UTF-8 with U+FFFD for each malformed
+ * part, so one odd name does not stop a listing; [ArchiveEntry.nameBytes] keeps the stored form.
+ */
 @ArchiveKodecSpi public fun ArchiveNameDecoder.decodeStoredName(bytes: ByteArray, offset: Long): String = try {
     decode(bytes.copyOf())
-} catch (error: ArchiveException) {
-    throw error.withEntryContext(bytes.decodeToString(), offset)
+} catch (_: ArchiveException) {
+    bytes.decodeToString()
 } catch (error: Exception) {
     throw ArchiveFormatException("filename decoder failed", offset, bytes.decodeToString(), error)
 }

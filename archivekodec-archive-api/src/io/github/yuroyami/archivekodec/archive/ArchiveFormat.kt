@@ -4,34 +4,31 @@ import kotlin.jvm.JvmField
 
 /**
  * Open container or stream identifier, compared by its canonical lowercase ASCII
- * [id]. Construct application values with `ArchiveFormat("erofs")` and use the
+ * [name]. Construct application values with `ArchiveFormat("erofs")` and use the
  * same value in a [FormatSpec] and its [ArchiveReader.format]. An identifier does
  * not imply an available reader or decoder. New identifiers need an `else` branch
  * in dispatch; this class has no enum entries, ordinal or exhaustive value list.
  *
- * @throws IllegalArgumentException unless [id] starts with an ASCII letter/digit
+ * @throws IllegalArgumentException unless [name] starts with an ASCII letter/digit
  * and contains only ASCII letters/digits, `.`, `_`, `+` or `-`.
  */
-public class ArchiveFormat @Throws(IllegalArgumentException::class) public constructor(id: String) {
+public class ArchiveFormat @Throws(IllegalArgumentException::class) public constructor(name: String) {
     /** Canonical lowercase ASCII format identifier, used for explicit selection. */
-    public val id: String
+    public val name: String
 
     init {
         fun letterOrDigit(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9'
-        require(id.isNotEmpty() && letterOrDigit(id[0]) && id.all { letterOrDigit(it) || it in "._+-" }) {
-            "format id must be a nonempty ASCII identifier beginning with a letter or digit"
+        require(name.isNotEmpty() && letterOrDigit(name[0]) && name.all { letterOrDigit(it) || it in "._+-" }) {
+            "format name must be a nonempty ASCII identifier beginning with a letter or digit"
         }
-        this.id = id.lowercase()
+        this.name = name.lowercase()
     }
 
-    /** Uppercase diagnostic name; preserves the spelling of the former built-in enum names. */
-    public val name: String get() = id.uppercase()
-
     /** Compare canonical identifiers. */
-    override fun equals(other: Any?): Boolean = other is ArchiveFormat && id == other.id
+    override fun equals(other: Any?): Boolean = other is ArchiveFormat && name == other.name
     /** Hash the canonical identifier. */
-    override fun hashCode(): Int = id.hashCode()
-    /** Return the uppercase diagnostic [name]. */
+    override fun hashCode(): Int = name.hashCode()
+    /** Return the canonical name. */
     override fun toString(): String = name
 
     /** Well-known identifiers and the unknown-detection sentinel. */
@@ -65,7 +62,7 @@ public class ArchiveFormat @Throws(IllegalArgumentException::class) public const
         /** LZ4 compressed frame format. */
         @JvmField public val LZ4: ArchiveFormat = ArchiveFormat("lz4")
         /** 7z member container. */
-        @JvmField public val SEVEN_ZIP: ArchiveFormat = ArchiveFormat("seven_zip")
+        @JvmField public val SEVEN_ZIP: ArchiveFormat = ArchiveFormat("7z")
         /** RAR member container. */
         @JvmField public val RAR: ArchiveFormat = ArchiveFormat("rar")
         /** Brotli stream identifier; the sniffer does not return this value. */

@@ -5,6 +5,7 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Immutable decompression policy. Create one with `ArchiveLimits { ... }`, or
@@ -19,9 +20,6 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  * and split archives, split RAR members, DMG images, HFS+ volumes and UDF also apply [maxSegments]. No API opens archives
  * found inside other archives, so there is no nesting-depth setting.
  *
- * [rejectUnsafeNames] makes built-in readers run [PathGuard] on every listed name, and
- * [rejectDuplicateNames] makes them refuse a listing that repeats a name.
- *
  * Every numeric setting is nonnegative. Zero permits only zero output, a zero ratio,
  * zero entries, zero segments or no up-front decoder memory respectively. [DEFAULT] preserves the default
  * values; [UNBOUNDED] raises every ceiling for trusted input.
@@ -32,25 +30,33 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
  * Threads: immutable; share it freely. Its `Builder` is not thread-safe (docs/threads.md).
  */
 public class ArchiveLimits private constructor(builder: Builder) {
-    /** Output ceiling for one decode/read call, in bytes. Default 2 GiB. */
+    /**
+     * Output ceiling for one decode or read call, in bytes. Default 16 GiB, for a call that writes
+     * to a sink. A call that returns an array also stops at the largest array, about 2 GiB, so pass
+     * that call lower limits when its input is not trusted and memory is small.
+     *
+     * It does not cover a compression layer around an archive, as in `.tar.gz`: what the layer
+     * holds is limited entry by entry, as in the plain archive, and the layer as a whole by
+     * [checkSkipped].
+     */
     public val maxUncompressedBytes: Long = builder.maxUncompressedBytes
 
     /**
-     * Uncompressed/compressed ratio ceiling, checked during decode. Default 10000:1.
-     * This default cannot reject a valid DEFLATE, gzip, zlib, LZ4, Snappy or STORE stream:
-     * DEFLATE (including gzip/zlib) stays below 1032:1, LZ4 below 255:1, Snappy
-     * (raw or framed) below 64:3, and STORE is 1:1. Codecs without such a bound can pass
-     * it with valid input: a 6-byte Deflate64 stream can hold 65,539 bytes and a 13-byte
-     * Brotli stream 16 MiB. Raise the ratio to read input like that. The default can also
-     * reject impossible declared sizes before decoding. The high default preserves highly
-     * compressible legitimate input; choose a lower value when ratio-based rejection is required.
+     * Uncompressed/compressed ratio ceiling. Default [Int.MAX_VALUE], which turns the ratio
+     * check off: zstd, brotli and bzip2 pass 100,000:1 on valid repetitive data, so
+     * [maxUncompressedBytes] is the bound that protects a caller by default.
      *
-     * [maxUncompressedBytes] is the effective default output bound and applies to one
-     * decode/read call. Bound cumulative output across reads with an [ExtractionBudget].
+     * A lower value applies to each stream or entry as a whole. A streaming decode does not
+     * know the whole compressed size, so it compares the output with the input read so far, and
+     * only once the output passes 256 KiB. Data that a reader decodes only to
+     * reach the entry behind it has a check of its own; see [checkSkipped].
+     *
+     * [maxUncompressedBytes] applies to one decode/read call. Bound cumulative output across
+     * reads with an [ExtractionBudget].
      */
     public val maxCompressionRatio: Int = builder.maxCompressionRatio
 
-    /** Entry ceiling enforced while built-in readers parse their listings. Default 100k. */
+    /** Entry ceiling enforced while built-in readers parse their listings. Default 1,000,000. */
     public val maxEntries: Int = builder.maxEntries
 
     /**
@@ -75,24 +81,6 @@ public class ArchiveLimits private constructor(builder: Builder) {
      */
     public val maxDecoderMemory: Long = builder.maxDecoderMemory
 
-    /**
-     * Whether built-in readers reject a listing that contains a name [PathGuard.sanitize]
-     * refuses: empty, absolute, drive-letter, `..` traversal or control-character names.
-     * Directory entries naming the root, such as `./`, are allowed. Listed names keep
-     * their stored spelling; run [PathGuard.sanitize] for the normalized path. Default true.
-     */
-    public val rejectUnsafeNames: Boolean = builder.rejectUnsafeNames
-
-    /**
-     * Whether built-in readers reject a listing in which a name repeats, unless every entry
-     * with that name is a directory. Names compare exactly as decoded. When a name repeats,
-     * name lookups such as [io.github.yuroyami.archivekodec.archive.ArchiveReader.entry] give
-     * the last entry, which is what extracting leaves in place, but tools differ on which copy
-     * they read or verify, so reject repeats where that matters, as when a signature check
-     * reads the same archive. Default false.
-     */
-    public val rejectDuplicateNames: Boolean = builder.rejectDuplicateNames
-
     init {
         require(maxUncompressedBytes >= 0) { "archive limits: maxUncompressedBytes must be nonnegative" }
         require(maxCompressionRatio >= 0) { "archive limits: maxCompressionRatio must be nonnegative" }
@@ -110,13 +98,13 @@ public class ArchiveLimits private constructor(builder: Builder) {
      */
     public class Builder public constructor() {
         /** See [ArchiveLimits.maxUncompressedBytes]. Must be nonnegative at build time. */
-        public var maxUncompressedBytes: Long = 2L * 1024 * 1024 * 1024
+        public var maxUncompressedBytes: Long = 16L * 1024 * 1024 * 1024
 
         /** See [ArchiveLimits.maxCompressionRatio]. Must be nonnegative at build time. */
-        public var maxCompressionRatio: Int = 10_000
+        public var maxCompressionRatio: Int = Int.MAX_VALUE
 
         /** See [ArchiveLimits.maxEntries]. Must be nonnegative at build time. */
-        public var maxEntries: Int = 100_000
+        public var maxEntries: Int = 1_000_000
 
         /** See [ArchiveLimits.maxSegments]. Must be nonnegative at build time. */
         public var maxSegments: Int = 100_000
@@ -124,11 +112,6 @@ public class ArchiveLimits private constructor(builder: Builder) {
         /** See [ArchiveLimits.maxDecoderMemory]. Must be nonnegative at build time. */
         public var maxDecoderMemory: Long = 256L * 1024 * 1024
 
-        /** See [ArchiveLimits.rejectUnsafeNames]. */
-        public var rejectUnsafeNames: Boolean = true
-
-        /** See [ArchiveLimits.rejectDuplicateNames]. */
-        public var rejectDuplicateNames: Boolean = false
 
         internal constructor(source: ArchiveLimits) : this() {
             maxUncompressedBytes = source.maxUncompressedBytes
@@ -136,8 +119,6 @@ public class ArchiveLimits private constructor(builder: Builder) {
             maxEntries = source.maxEntries
             maxSegments = source.maxSegments
             maxDecoderMemory = source.maxDecoderMemory
-            rejectUnsafeNames = source.rejectUnsafeNames
-            rejectDuplicateNames = source.rejectDuplicateNames
         }
 
         /**
@@ -162,8 +143,7 @@ public class ArchiveLimits private constructor(builder: Builder) {
     override fun equals(other: Any?): Boolean = other is ArchiveLimits &&
         maxUncompressedBytes == other.maxUncompressedBytes && maxCompressionRatio == other.maxCompressionRatio &&
         maxEntries == other.maxEntries && maxSegments == other.maxSegments &&
-        maxDecoderMemory == other.maxDecoderMemory && rejectUnsafeNames == other.rejectUnsafeNames &&
-        rejectDuplicateNames == other.rejectDuplicateNames
+        maxDecoderMemory == other.maxDecoderMemory
 
     /** Hash the policy ceilings used by [equals]. */
     override fun hashCode(): Int {
@@ -171,16 +151,13 @@ public class ArchiveLimits private constructor(builder: Builder) {
         result = 31 * result + maxCompressionRatio
         result = 31 * result + maxEntries
         result = 31 * result + maxSegments
-        result = 31 * result + maxDecoderMemory.hashCode()
-        result = 31 * result + rejectUnsafeNames.hashCode()
-        return 31 * result + rejectDuplicateNames.hashCode()
+        return 31 * result + maxDecoderMemory.hashCode()
     }
 
     /** Describe each configured policy ceiling. */
     override fun toString(): String = "ArchiveLimits(maxUncompressedBytes=$maxUncompressedBytes, " +
         "maxCompressionRatio=$maxCompressionRatio, maxEntries=$maxEntries, maxSegments=$maxSegments, " +
-        "maxDecoderMemory=$maxDecoderMemory, rejectUnsafeNames=$rejectUnsafeNames, " +
-        "rejectDuplicateNames=$rejectDuplicateNames)"
+        "maxDecoderMemory=$maxDecoderMemory)"
 
     /** @throws DecompressionBombException if [bytes] exceeds [maxUncompressedBytes]. */
     @Throws(ArchiveException::class)
@@ -192,15 +169,53 @@ public class ArchiveLimits private constructor(builder: Builder) {
         }
     }
 
-    /** @throws DecompressionBombException if the ratio exceeds [maxCompressionRatio]. */
+    /**
+     * Checks a ratio whose [compressedBytes] are known in full. [Int.MAX_VALUE] allows any ratio.
+     * @throws DecompressionBombException if the ratio exceeds [maxCompressionRatio].
+     */
     @Throws(ArchiveException::class)
     public fun checkRatio(compressedBytes: Long, uncompressedBytes: Long) {
-        if (compressedBytes <= 0) return
+        if (compressedBytes <= 0 || maxCompressionRatio == Int.MAX_VALUE) return
         val quotient = uncompressedBytes / compressedBytes
         val remainder = uncompressedBytes % compressedBytes
         if (quotient > maxCompressionRatio || (quotient == maxCompressionRatio.toLong() && remainder > 0)) {
             throw DecompressionBombException(
                 "compression ratio $uncompressedBytes/$compressedBytes exceeds ${maxCompressionRatio}:1",
+            )
+        }
+    }
+
+    /**
+     * Checks the ratio of a stream that is still being read: [compressedBytes] is the input read
+     * so far. Output up to 256 KiB always passes, so a repetitive start does not fail.
+     * @throws DecompressionBombException if the ratio exceeds [maxCompressionRatio].
+     */
+    @Throws(ArchiveException::class)
+    public fun checkStreamRatio(compressedBytes: Long, uncompressedBytes: Long) {
+        if (uncompressedBytes > STREAM_RATIO_FLOOR) checkRatio(compressedBytes, uncompressedBytes)
+    }
+
+    /**
+     * Output a reader may decode that no caller asked for, before the size of its input matters:
+     * [maxUncompressedBytes], but never more than 2 GiB.
+     */
+    @ArchiveKodecSpi
+    public val maxUnaskedBytes: Long get() = minOf(maxUncompressedBytes, UNASKED_CEILING)
+
+    /**
+     * Checks data that a reader decodes only to reach the entry behind it, such as the files
+     * before it in a solid block, or a whole compression layer around an archive. The caller never
+     * receives [skippedBytes], so they may pass [maxUncompressedBytes] and 2 GiB, as long as they stay
+     * within 10,000 times their [compressedBytes]. This bounds the work that a small file can cause.
+     * @throws DecompressionBombException if [skippedBytes] pass that bound or [maxCompressionRatio].
+     */
+    @Throws(ArchiveException::class)
+    public fun checkSkipped(compressedBytes: Long, skippedBytes: Long) {
+        checkRatio(compressedBytes, skippedBytes)
+        if (skippedBytes <= maxUnaskedBytes) return
+        if (skippedBytes / SKIPPED_RATIO > maxOf(compressedBytes, 1L)) {
+            throw DecompressionBombException(
+                "skipped output $skippedBytes B exceeds limit $maxUnaskedBytes B and $SKIPPED_RATIO times its $compressedBytes B of input",
             )
         }
     }
@@ -229,6 +244,10 @@ public class ArchiveLimits private constructor(builder: Builder) {
 
     /** Default policies and builder-based policy construction. */
     public companion object {
+        private const val STREAM_RATIO_FLOOR = 256L * 1024
+        private const val SKIPPED_RATIO = 10_000L
+        private const val UNASKED_CEILING = 2L * 1024 * 1024 * 1024
+
         /**
          * Build a policy from default settings, for example `ArchiveLimits { maxEntries = 5 }`.
          * @throws IllegalArgumentException if a configured setting is negative.
@@ -241,15 +260,12 @@ public class ArchiveLimits private constructor(builder: Builder) {
 
         /**
          * Policy applied when a caller does not supply one. Bounds each call's output
-         * and each reader's entry count, plus initramfs segments, and rejects unsafe
-         * entry names. Its ratio ceiling cannot reject valid DEFLATE, gzip, zlib, LZ4, Snappy
-         * or stored data, but it can reject valid streams of other codecs; see
-         * [maxCompressionRatio] before relying on it.
+         * and each reader's entry count, plus initramfs segments. It sets no [maxCompressionRatio].
          */
         @JvmField
         public val DEFAULT: ArchiveLimits = ArchiveLimits()
 
-        /** Opt-out for trusted input: every guard relaxed to its maximum, and names unchecked. */
+        /** Opt-out for trusted input: every guard relaxed to its maximum. */
         @JvmField
         public val UNBOUNDED: ArchiveLimits = ArchiveLimits {
             maxUncompressedBytes = Long.MAX_VALUE
@@ -257,7 +273,6 @@ public class ArchiveLimits private constructor(builder: Builder) {
             maxEntries = Int.MAX_VALUE
             maxSegments = Int.MAX_VALUE
             maxDecoderMemory = Long.MAX_VALUE
-            rejectUnsafeNames = false
         }
     }
 }

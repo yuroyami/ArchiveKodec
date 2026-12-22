@@ -8,7 +8,6 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.base.MalformedInputFailure
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -36,28 +35,23 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         is ArchivePasswordException -> ArchivePasswordException(text, position, label, this)
         is ArchiveAuthenticationException -> ArchiveAuthenticationException(text, position, label, this)
         is ArchiveSizeException -> ArchiveSizeException(text, position, label, this)
-        is ArchiveFormatException, is MalformedInputFailure -> ArchiveFormatException(text, position, label, this)
+        is ArchiveFormatException -> ArchiveFormatException(text, position, label, this)
         else -> ArchiveException(text, this, position, label)
     }
 }
 
 /**
- * Check every name against [limits], then mark each listed entry as [owner]'s, so
+ * Check every name as [options] ask, then mark each listed entry as [owner]'s, so
  * [resolveIssued] accepts it and its unchanged copies. Returns a read-only snapshot,
  * so a caller cannot replace a trusted entry.
  *
  * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe
- * name when [ArchiveLimits.rejectUnsafeNames] is set, or a repeated one when
- * [ArchiveLimits.rejectDuplicateNames] is.
+ * name when [ArchiveOpenOptions.rejectUnsafeNames] is set, or a repeated one when
+ * [ArchiveOpenOptions.rejectDuplicateNames] is.
  */
-@ArchiveKodecSpi public fun List<ArchiveEntry>.issuedBy(owner: Any, limits: ArchiveLimits): List<ArchiveEntry> {
-    if (limits.rejectUnsafeNames) {
-        for (entry in this) if (!PathGuard.isRootDirectory(entry)) PathGuard.sanitize(entry.name)
-    }
-    if (limits.rejectDuplicateNames) {
-        val names = DuplicateNames()
-        for (entry in this) names.add(entry)
-    }
+@ArchiveKodecSpi public fun List<ArchiveEntry>.issuedBy(owner: Any, options: ArchiveOpenOptions): List<ArchiveEntry> {
+    val names = NameChecks(options)
+    for (entry in this) names.check(entry)
     val snapshot = toTypedArray()
     snapshot.forEachIndexed { index, entry -> entry.issue(owner, index) }
     return object : AbstractList<ArchiveEntry>() {
@@ -80,16 +74,19 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 }
 
 /**
- * Tracks listed names for [ArchiveLimits.rejectDuplicateNames]: a name may repeat only when
- * every entry with it is a directory. Holds one map entry per distinct name, which
+ * The name checks that [options] ask for, over the entries of one listing in order. With
+ * [ArchiveOpenOptions.rejectDuplicateNames] it holds one map entry for each distinct name, which
  * [ArchiveLimits.maxEntries] bounds.
  */
-@ArchiveKodecSpi public class DuplicateNames {
-    // Name -> whether every entry with it so far was a directory.
-    private val seen = HashMap<String, Boolean>()
+@ArchiveKodecSpi public class NameChecks(options: ArchiveOpenOptions) {
+    private val unsafe = options.rejectUnsafeNames
+    /** Name to whether every entry with it so far was a directory; null when names may repeat. */
+    private val seen = if (options.rejectDuplicateNames) HashMap<String, Boolean>() else null
 
-    /** @throws io.github.yuroyami.archivekodec.security.ArchivePathException if [entry]'s name repeats. */
-    public fun add(entry: ArchiveEntry) {
+    /** @throws io.github.yuroyami.archivekodec.security.ArchivePathException if [entry]'s name is refused. */
+    public fun check(entry: ArchiveEntry) {
+        if (unsafe && !PathGuard.isRootDirectory(entry)) PathGuard.sanitize(entry.name)
+        if (seen == null) return
         val previous = seen[entry.name]
         if (previous != null && !(previous && entry.isDirectory)) {
             throw io.github.yuroyami.archivekodec.security.ArchivePathException("archive: the name '${entry.name}' repeats", entry.name)

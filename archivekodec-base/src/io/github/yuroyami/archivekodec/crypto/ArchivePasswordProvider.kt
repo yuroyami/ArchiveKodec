@@ -22,7 +22,8 @@ public fun interface ArchivePasswordProvider {
         @JvmStatic
         public fun of(password: CharArray): ArchivePasswordProvider {
             val copy = password.copyOf()
-            return ArchivePasswordProvider { copy.copyOf() }
+            // The same array each time, as the contract allows, so reads leave no copies behind.
+            return ArchivePasswordProvider { copy }
         }
 
         /** A provider that answers [password] for every member. */

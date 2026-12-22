@@ -29,7 +29,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         private set
     /** Index in [bytes] of the first byte not yet written to the sink. */
     private var pending = 0
-    /** Sees every byte on its way to the sink, as an xz block's check must. */
+    /** Sees every byte once, at each [flush], as an xz block's check must. */
     public var onWrite: ((ByteArray, Int, Int) -> Unit)? = null
     /**
      * The output size a header declares, or 0: the last growth stops there, so [take] need not
@@ -53,12 +53,12 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public val produced: Long get() = discarded + size
 
     private fun ensure(extra: Int) {
+        // Writes within the buffer need no check: flush and growth hold the output to the limits.
+        if (extra <= bytes.size - size && extra <= maximum - size) return
         val needed = size.toLong() + extra
         if (sink != null) {
-            val total = discarded + needed
-            limits.checkOutputSize(total)
-            limits.checkRatio(compressedProgress?.invoke() ?: compressedSize.toLong(), total)
-            if (needed > bytes.size) slide(extra)
+            checkTotal(discarded + needed)
+            slide(extra)
             return
         }
         if (needed > maximum) {
@@ -68,24 +68,39 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         if (needed > bytes.size) bytes = bytes.copyOf(byteArrayCapacity(bytes.size, size, extra, maximum, sizeHint))
     }
 
+    private fun checkTotal(total: Long) {
+        limits.checkOutputSize(total)
+        val progress = compressedProgress
+        if (progress != null) limits.checkStreamRatio(progress(), total) else limits.checkRatio(compressedSize.toLong(), total)
+    }
+
+    /** Account for [drop] bytes leaving the front of the buffer. */
+    private fun dropped(drop: Int) {
+        // A reset further back than an Int reaches keeps only its low 4 bits, which LZMA's
+        // position masks (pb and lp, at most 4 bits) still read.
+        val moved = dictionaryStart.toLong() - drop
+        dictionaryStart = if (moved < 0) ((moved and 15) - 16).toInt() else moved.toInt()
+        discarded += drop
+    }
+
     /** Make room for [extra] more bytes: write what is pending, keep the last [window] bytes. */
     private fun slide(extra: Int) {
         flush()
         val keep = minOf(size, window)
         val drop = size - keep
-        // Double, up to the window plus a chunk, so a large window costs memory only once the
-        // output fills it; a single huge match can need more for a moment.
-        val cap = minOf(window.toLong() + SLIDE_CHUNK, Int.MAX_VALUE - 8L)
-        // Slide in place only when that frees a whole chunk (or the buffer cannot grow), so each
-        // byte is moved a bounded number of times: freeing a few bytes at a time would move the
-        // whole window for every match.
-        val enough = if (bytes.size >= cap) extra else maxOf(extra, SLIDE_CHUNK)
+        // Double, up to one and a half windows, so a large window costs memory only once the
+        // output fills it; a single huge match can need more for a moment. The part past the
+        // window counts as decoder memory, but a chunk of it is always there.
+        val spare = maxOf(SLIDE_CHUNK.toLong(), minOf(window.toLong() / 2, limits.maxDecoderMemory - window))
+        val cap = minOf(window + spare, Int.MAX_VALUE - 8L)
+        // Slide in place only when that frees the spare part (or the buffer cannot grow), so each
+        // byte is moved about twice at most, not once for every chunk of output.
+        val enough = if (bytes.size >= cap) extra.toLong() else maxOf(extra.toLong(), spare)
         if (drop > 0 && bytes.size - keep >= enough) {
             bytes.copyInto(bytes, 0, drop, size)
             size = keep
             pending = keep
-            dictionaryStart -= drop
-            discarded += drop
+            dropped(drop)
             return
         }
         val wanted = maxOf(keep.toLong() + extra, minOf(cap, maxOf(bytes.size * 2L, SLIDE_CHUNK.toLong())))
@@ -94,28 +109,31 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         bytes = grown
         size = keep
         pending = keep
-        dictionaryStart -= drop
-        discarded += drop
+        dropped(drop)
     }
 
-    /** Write every byte not yet written to the sink. */
+    /** Write every byte not yet written to the sink; without one, only [onWrite] sees them. */
     public fun flush() {
-        val target = sink ?: return
         if (size > pending) {
             // Single bytes are put without a check until the buffer fills, so the limits are
             // checked here, before anything reaches the sink.
-            val total = discarded + size
-            limits.checkOutputSize(total)
-            limits.checkRatio(compressedProgress?.invoke() ?: compressedSize.toLong(), total)
+            if (sink != null) checkTotal(discarded + size)
             onWrite?.invoke(bytes, pending, size - pending)
-            target.write(bytes, pending, size - pending)
+            sink?.write(bytes, pending, size - pending)
             pending = size
         }
     }
 
-    /** Forget the history, as an xz block boundary does; flush first. */
+    /** Whether the output leaves through a sink; without one, [bytes] holds all of it. */
+    public val slides: Boolean get() = sink != null
+
+    /** Start data that never refers to what came before it, such as an xz block. */
     public fun dropHistory() {
         flush()
+        if (sink == null) {
+            dictionaryStart = size
+            return
+        }
         discarded += size
         dictionaryStart = 0
         size = 0
@@ -129,8 +147,20 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
     public fun put(source: ByteArray, offset: Int, length: Int) {
         ensure(length)
-        source.copyInto(bytes, size, offset, offset + length)
-        size += length
+        val end = size + length
+        if (length <= SHORT && offset <= source.size - length - 7 && end <= bytes.size - 7) {
+            // A run of a few bytes costs less than the call that copies a range.
+            var from = offset
+            var at = size
+            while (at < end) {
+                copy8(source, from, bytes, at)
+                from += 8
+                at += 8
+            }
+        } else {
+            source.copyInto(bytes, size, offset, offset + length)
+        }
+        size = end
     }
 
     /** The byte [distance] + 1 positions back. */
@@ -142,32 +172,29 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     /** Copy [length] bytes from [distance] + 1 back, overlapping forward as LZ77 requires. */
     public fun copy(distance: Int, length: Int) {
         ensure(length)
-        val output = bytes
         val period = distance + 1
         // A decoder checks its distances; this keeps a missed one an ArchiveException, not an
         // index error or a copy that never advances.
         if (distance < 0 || period > size) {
             throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("match distance $period reaches before the output held")
         }
-        var from = size - period
-        if (period >= length) {
-            output.copyInto(output, size, from, from + length)
-        } else if (period == 1) {
-            output.fill(output[from], size, size + length)
-        } else if (length >= 32) {
-            // Seed one period, then double the bytes already written: every copy is disjoint.
-            output.copyInto(output, size, from, size)
-            var copied = period
-            while (copied < length) {
-                val count = minOf(copied, length - copied)
-                output.copyInto(output, size + copied, size, size + count)
-                copied += count
-            }
-        } else {
-            var to = size
-            val end = size + length
-            while (to < end) output[to++] = output[from++]
-        }
+        copyMatch(bytes, size, period, length)
+        size += length
+    }
+
+    /** How many bytes fit after [size] with no [reserve]. */
+    public val room: Int get() = minOf(bytes.size, maximum) - size
+
+    /** Make room for [length] more bytes, to be written to [bytes] from [size] on and then given to [advance]. */
+    public fun reserve(length: Int): Unit = ensure(length)
+
+    /** Count [length] bytes written after [reserve]. */
+    public fun advance(length: Int) { size += length }
+
+    /** Append [length] copies of [value]. */
+    public fun fill(value: Int, length: Int) {
+        ensure(length)
+        bytes.fill(value.toByte(), size, size + length)
         size += length
     }
 
@@ -175,5 +202,6 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
     private companion object {
         const val SLIDE_CHUNK = 1 shl 20
+        const val SHORT = 32
     }
 }

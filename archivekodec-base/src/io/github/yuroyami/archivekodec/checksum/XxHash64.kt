@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.checksum
 
+import io.github.yuroyami.archivekodec.util.readI64Le
+import io.github.yuroyami.archivekodec.util.readU32Le
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /** xxHash64 with seed 0, for the zstd content checksum (its low 32 bits). */
@@ -10,17 +12,9 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     private const val P4 = -8796714831421723037L // 9650029242287828579
     private const val P5 = 2870177450012600261L
 
-    private fun long(b: ByteArray, i: Int): Long {
-        var v = 0L
-        for (k in 7 downTo 0) v = v shl 8 or (b[i + k].toLong() and 0xFF)
-        return v
-    }
+    private fun long(b: ByteArray, i: Int): Long = readI64Le(b, i)
 
-    private fun int(b: ByteArray, i: Int): Long {
-        var v = 0L
-        for (k in 3 downTo 0) v = v shl 8 or (b[i + k].toLong() and 0xFF)
-        return v
-    }
+    private fun int(b: ByteArray, i: Int): Long = readU32Le(b, i)
 
     private fun round(acc: Long, input: Long): Long = (acc + input * P2).rotateLeft(31) * P1
 

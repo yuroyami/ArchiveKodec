@@ -43,6 +43,15 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         return previous
     }
 
+    /** Move every position back by [by], after the caller moved its input; earlier ones become absent. */
+    public fun slide(by: Int) {
+        check(!compact) { "a table for a small input does not slide" }
+        for (i in entries.indices) entries[i] = if (entries[i] >= by) entries[i] - by else -1
+    }
+
+    /** Forget every position. */
+    public fun clear(): Unit = entries.fill(if (compact) 0 else -1)
+
     private fun position(packed: Int): Int =
         if (packed == 0) -1 else inputBase + (packed ushr 16) - 1
 

@@ -15,6 +15,13 @@ import kotlin.jvm.JvmStatic
  * Callback and codec instances are shared and retain their own thread-safety rules.
  */
 public class ArchiveOpenOptions private constructor(builder: Builder) {
+    /** The format to open as, without detection; null detects it. A reader built directly ignores it. */
+    public val format: ArchiveFormat? = builder.format
+    /**
+     * The formats to detect and open. Null means every format of the umbrella artifact, when it
+     * opens the archive. A reader built directly ignores it.
+     */
+    public val formats: FormatRegistry? = builder.formats
     /** Policy for wrapper decoding, listing and each read, applied separately. */
     public val limits: ArchiveLimits = builder.limits
     /**
@@ -50,9 +57,28 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
     public val crcPolicy: CrcPolicy = builder.crcPolicy
     /** Told about each mismatch under [CrcPolicy.LENIENT]; null tells no one. */
     public val crcMismatchListener: CrcMismatchListener? = builder.crcMismatchListener
+    /**
+     * Whether a listing with a name that [io.github.yuroyami.archivekodec.security.PathGuard.sanitize]
+     * refuses fails as a whole. Off by default: a listing shows every entry, and
+     * [ArchiveEntry.safePath] is null for one whose name must not become a path. Extracting to a
+     * folder checks every name whatever this says. Directories naming the root, such as `./`, are allowed.
+     */
+    public val rejectUnsafeNames: Boolean = builder.rejectUnsafeNames
+    /**
+     * Whether a listing in which a name repeats fails as a whole, unless every entry with that
+     * name is a directory. Names compare exactly as decoded. Off by default: [ArchiveReader.entry]
+     * then gives the last entry, which is what extracting leaves in place. Tools differ on which
+     * copy they read or verify, so turn this on where that matters, as when a signature check
+     * reads the same archive.
+     */
+    public val rejectDuplicateNames: Boolean = builder.rejectDuplicateNames
 
     /** Mutable single-thread configuration; [build] snapshots the property values. */
     public class Builder public constructor() {
+        /** See [ArchiveOpenOptions.format]; initially null. */
+        public var format: ArchiveFormat? = null
+        /** See [ArchiveOpenOptions.formats]; initially null. */
+        public var formats: FormatRegistry? = null
         /** Policy passed to each reader and gzip decoding stage. */
         public var limits: ArchiveLimits = ArchiveLimits.DEFAULT
         /** Null preserves ZIP's CP437 and the other readers' UTF-8 defaults. See [ArchiveOpenOptions.nameDecoder] for the formats that ignore it. */
@@ -71,8 +97,14 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
         public var crcPolicy: CrcPolicy = CrcPolicy.STRICT
         /** See [ArchiveOpenOptions.crcMismatchListener]; initially null. */
         public var crcMismatchListener: CrcMismatchListener? = null
+        /** See [ArchiveOpenOptions.rejectUnsafeNames]; initially false. */
+        public var rejectUnsafeNames: Boolean = false
+        /** See [ArchiveOpenOptions.rejectDuplicateNames]; initially false. */
+        public var rejectDuplicateNames: Boolean = false
 
         internal constructor(source: ArchiveOpenOptions) : this() {
+            format = source.format
+            formats = source.formats
             limits = source.limits
             nameDecoder = source.nameDecoder
             codecs = source.codecs
@@ -82,6 +114,8 @@ public class ArchiveOpenOptions private constructor(builder: Builder) {
             crypto = source.crypto
             crcPolicy = source.crcPolicy
             crcMismatchListener = source.crcMismatchListener
+            rejectUnsafeNames = source.rejectUnsafeNames
+            rejectDuplicateNames = source.rejectDuplicateNames
         }
 
         /** Snapshot settings, reserving an argument-validation error contract for future options. */

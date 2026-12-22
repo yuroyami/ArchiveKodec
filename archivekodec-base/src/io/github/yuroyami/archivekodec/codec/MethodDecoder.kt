@@ -49,7 +49,7 @@ public interface MethodDecoder {
  * about it.
  */
 public class MethodInput(
-    /** The format's id, as [io.github.yuroyami.archivekodec.archive.ArchiveFormat.id] spells it: `zip`, `7z`. */
+    /** The format's id, as [io.github.yuroyami.archivekodec.archive.ArchiveFormat.name] spells it: `zip`, `7z`. */
     @JvmField public val format: String,
     /** The wire id of the method as the format spells it: `14` for ZIP, `030101` for 7z. */
     @JvmField public val method: String,
@@ -74,6 +74,7 @@ public class MethodInput(
         while (true) {
             val n = source.read(chunk, 0, chunk.size)
             if (n < 0) break
+            if (n == 0) throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("the source returned 0 bytes for a read of ${chunk.size}", out.size.toLong())
             out.append(chunk, 0, n)
         }
         out.takeByteArray()

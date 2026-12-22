@@ -1,6 +1,9 @@
 package io.github.yuroyami.archivekodec.archive
 
 import io.github.yuroyami.archivekodec.security.PathGuard
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.util.describeName
@@ -9,11 +12,14 @@ import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import kotlin.jvm.JvmSynthetic
 
+/** The longest link target [ArchiveEntry.toSpec] reads from an entry's data. */
+private const val MAX_LINK_TARGET = 64 * 1024
+
 /**
  * One member of a container. [name] is the decoded stored name, including trailing
  * directory slashes. Use [isDirectory] to identify directories. Built-in readers refuse
  * unsafe names by default (see
- * [io.github.yuroyami.archivekodec.security.ArchiveLimits.rejectUnsafeNames]) but keep the
+ * [ArchiveOpenOptions.rejectUnsafeNames]) but keep the
  * stored spelling: join [io.github.yuroyami.archivekodec.security.PathGuard.sanitize]'s
  * result, not the raw name, to an output directory. [nameBytes] preserves the stored filename without format padding or
  * terminators. It may differ from [name]'s UTF-8 encoding.
@@ -90,7 +96,7 @@ public class ArchiveEntry private constructor(builder: Builder) {
      */
     public val windowsAttributes: Int? = builder.windowsAttributes
 
-    private val storedXattrs: Map<String, ByteArray> = builder.xattrs.mapValues { it.value.copyOf() }
+    private val storedXattrs: Map<String, ByteArray> = copyOf(builder.xattrs)
 
     /**
      * Extended attributes by name, such as `user.comment` or `security.capability`, as the
@@ -98,7 +104,22 @@ public class ArchiveEntry private constructor(builder: Builder) {
      * `system.posix_acl_access` and `system.posix_acl_default` attributes. A fresh copy on each
      * access. Extraction never applies them.
      */
-    public val xattrs: Map<String, ByteArray> get() = storedXattrs.mapValues { it.value.copyOf() }
+    public val xattrs: Map<String, ByteArray> get() = copyOf(storedXattrs)
+
+    private fun copyOf(xattrs: Map<String, ByteArray>): Map<String, ByteArray> =
+        if (xattrs.isEmpty()) emptyMap() else xattrs.mapValues { it.value.copyOf() }
+
+    /**
+     * [name] as a relative path that stays inside an extraction folder, from
+     * [io.github.yuroyami.archivekodec.security.PathGuard.sanitize], or null when the name is
+     * unsafe: absolute, empty, with a `..` step, a drive letter or a control character. The root
+     * directory's own entry, `./`, is null too.
+     */
+    public val safePath: String? get() = try {
+        io.github.yuroyami.archivekodec.security.PathGuard.sanitize(name)
+    } catch (_: io.github.yuroyami.archivekodec.security.ArchivePathException) {
+        null
+    }
 
     /** The kind of member, from [isDirectory], [isSymbolicLink], [isHardLink] and the [unixMode] file type. */
     public val type: EntryType get() = when {
@@ -382,6 +403,61 @@ public class ArchiveEntry private constructor(builder: Builder) {
     @Throws(IllegalArgumentException::class)
     @JvmOverloads
     public fun copy(configure: Builder.() -> Unit = {}): ArchiveEntry = Builder(this).apply(configure).build()
+
+    /**
+     * This entry as an [EntrySpec] to write, with its name, type, times, mode, owner, link target,
+     * device numbers, attributes and comment, and [data] as its data. The compression method is not
+     * kept: the writer uses its default. Pass `reader.open(entry)` as [data]; it is ignored for an
+     * entry without data. For a symbolic link whose format keeps the target in the data (ZIP, cpio,
+     * 7z), it is read here to get [EntrySpec.linkTarget].
+     *
+     * [configure] changes the spec before it is built, for example its name.
+     *
+     * @throws ArchiveFormatException for a link without a target.
+     * @throws IllegalArgumentException if the result breaks the rules of [EntrySpec.Builder.build].
+     * @throws ArchiveException if reading a link's target from [data] fails.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @JvmOverloads
+    public fun toSpec(data: ByteSource, configure: EntrySpec.Builder.() -> Unit = {}): EntrySpec {
+        val entry = this
+        return EntrySpec(name) {
+            type = entry.type
+            when (entry.type) {
+                EntryType.FILE -> if (entry.size < 0) data(data) else data(data, entry.size)
+                EntryType.SYMBOLIC_LINK -> linkTarget = entry.linkTarget ?: readTarget(data)
+                EntryType.HARD_LINK -> linkTarget = entry.linkTarget ?: throw ArchiveFormatException("the hard link has no target", entryName = entry.name)
+                EntryType.CHARACTER_DEVICE, EntryType.BLOCK_DEVICE -> { deviceMajor = entry.deviceMajor; deviceMinor = entry.deviceMinor }
+                else -> {}
+            }
+            mode = entry.unixMode?.and(0xFFF)
+            uid = entry.uid
+            gid = entry.gid
+            ownerName = entry.ownerName
+            groupName = entry.groupName
+            lastModified = entry.lastModified
+            lastAccessed = entry.lastAccessed
+            statusChanged = entry.statusChanged
+            created = entry.created
+            xattrs = entry.storedXattrs
+            windowsAttributes = entry.windowsAttributes
+            comment = entry.comment
+            configure()
+        }
+    }
+
+    private fun readTarget(data: ByteSource): String {
+        val bytes = ByteArray(MAX_LINK_TARGET + 1)
+        var size = 0
+        while (size < bytes.size) {
+            val n = data.read(bytes, size, bytes.size - size)
+            if (n < 0) break
+            FailStop.checkRead(n, bytes.size - size, "link target", name)
+            size += n
+        }
+        if (size == 0 || size > MAX_LINK_TARGET) throw ArchiveFormatException("the symbolic link has a target of ${if (size == 0) "0" else "more than $MAX_LINK_TARGET"} bytes", entryName = name)
+        return bytes.decodeToString(0, size)
+    }
 
     /** Compare the metadata properties; stored names, ZIP methods and the issuing reader are not part of equality. */
     override fun equals(other: Any?): Boolean = this === other || other is ArchiveEntry &&

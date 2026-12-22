@@ -2,6 +2,8 @@
 
 package io.github.yuroyami.archivekodec.archive
 
+import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
@@ -72,6 +74,35 @@ public interface RandomAccessSource {
 @Throws(ArchiveException::class)
 public fun RandomAccessSource.readFully(offset: Long, length: Int): ByteArray =
     readFullyChecked(offset, length.toLong())
+
+/**
+ * The bytes `[offset, offset + length)` of this source, read forward: how stored data feeds a
+ * decoder. Closing the result does not close this source.
+ *
+ * @throws ArchiveFormatException for a range outside the source.
+ * @throws ArchiveException if the source reports another failure.
+ */
+@Throws(ArchiveException::class)
+@JvmOverloads
+public fun RandomAccessSource.asByteSource(offset: Long = 0, length: Long = size - offset): ByteSource {
+    requireRange(offset, length)
+    return RangeSource(this, offset, offset + length)
+}
+
+private class RangeSource(private val source: RandomAccessSource, private var position: Long, private val end: Long) : ByteSource {
+    override fun read(into: ByteArray, offset: Int, length: Int): Int {
+        if (position >= end) return -1
+        if (length == 0) return 0
+        val n = source.read(position, into, offset, minOf(length.toLong(), end - position).toInt())
+        if (n <= 0 || n > length) throw ArchiveFormatException("source returned $n bytes for $length asked", position)
+        position += n
+        return n
+    }
+
+    override fun close() {
+        position = end
+    }
+}
 
 @ArchiveKodecSpi public fun RandomAccessSource.requireRange(offset: Long, length: Long) {
     val total = size

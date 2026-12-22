@@ -1,15 +1,14 @@
 package io.github.yuroyami.archivekodec.codec
 
 import kotlin.jvm.JvmField
-import kotlin.jvm.JvmOverloads
-import kotlin.jvm.JvmSynthetic
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
- * Immutable codec and ZIP-method bindings. Start with [EMPTY], or with `Codecs.REGISTRY` from the umbrella artifact,, then use [with]
- * to add or replace codecs without changing another reader or the global defaults:
- * `val codecs = Codecs.REGISTRY.with(custom, zipMethod = 93)`.
- * Pass the result to [io.github.yuroyami.archivekodec.archive.zip.ZipReader].
+ * Immutable table of codecs, and of the methods that archive formats number or name. Start with
+ * [EMPTY], or with `Codecs.REGISTRY` from the umbrella artifact, then use [with] to add or replace
+ * a codec and [withMethod] to bind a format's method, without changing another reader or the
+ * global defaults: `Codecs.REGISTRY.with(custom).withMethod("zip", "93", custom.id)`.
+ * Pass the result in [io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions].
  *
  * Decoders and encoders are registered separately. [with] registers both halves of a [Codec];
  * [withDecoder] and [withEncoder] register one, so a registry used only for reading need not
@@ -18,21 +17,21 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
  *
  * Bindings are immutable snapshots, but codec instances are shared, not copied.
  * Custom implementations must keep their [Codec.id] stable and document their
- * own thread-safety. They must decode the payload framing used by the registered
- * ZIP method and enforce [io.github.yuroyami.archivekodec.security.ArchiveLimits]
- * while producing output. Registration does not add a sniffer or an encoder to
- * [io.github.yuroyami.archivekodec.archive.zip.ZipWriter].
+ * own thread-safety. They must enforce [io.github.yuroyami.archivekodec.security.ArchiveLimits]
+ * while producing output. Registration does not add a sniffer.
  *
  * Threads: immutable; share it freely (docs/threads.md).
  */
 public class CodecRegistry private constructor(
-    private val codecs: Map<String, Codec>,
     private val decoders: Map<String, Decoder>,
     private val encoders: Map<String, Encoder>,
-    private val zipMethods: Map<Int, CodecId>,
-    private val methods: Map<String, MethodDecoder> = emptyMap(),
-    private val methodEncoders: Map<String, MethodEncoder> = emptyMap(),
+    private val methods: Map<String, Method>,
+    /** The codecs of which both halves are registered, derived from the two maps above. */
+    private val codecs: Map<String, Codec>,
 ) {
+    /** What one method of one format runs: its own [decoder] and [encoder], or those registered for [codec]. */
+    private class Method(val codec: CodecId?, val decoder: MethodDecoder?, val encoder: MethodEncoder?)
+
     /** Independent snapshot of the identifiers with a decoder or an encoder, in insertion order. */
     public val implemented: List<CodecId> get() = (decoders.keys + encoders.keys).map { CodecId(it) }
 
@@ -53,45 +52,22 @@ public class CodecRegistry private constructor(
     public fun encoder(id: CodecId): Encoder? = encoders[id.name]
 
     /**
-     * Resolve a ZIP wire-method number through this registry, or null when no
-     * codec is registered as a whole for it. Numbers outside `0..65535` return null.
+     * Return a new registry containing [codec], replacing any implementation with the same id in
+     * both directions. A method bound to that id uses the replacement. This registry stays
+     * unchanged. The codec instance is shared.
      */
-    public fun byZipMethod(method: Int): Codec? = zipMethods[method]?.let { byId(it) }
-
-
-    /**
-     * Return a new registry containing [codec], replacing any implementation with
-     * the same id in both directions. Existing ZIP bindings for that id use the replacement,
-     * including known methods whose engines were previously unavailable. An explicit
-     * [zipMethod] adds or replaces that number's binding; other bindings remain.
-     * This registry stays unchanged. The codec instance is shared.
-     *
-     * @throws IllegalArgumentException if [zipMethod] is outside `0..65535`.
-     */
-    @Throws(IllegalArgumentException::class)
-    @JvmOverloads
-    public fun with(codec: Codec, zipMethod: Int? = null): CodecRegistry {
-        require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
+    public fun with(codec: Codec): CodecRegistry {
         val id = codec.id.name
-        return CodecRegistry(codecs + (id to codec), decoders + (id to codec.decodingHalf()), encoders + (id to codec.encodingHalf()),
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to codec.id), zipTakeover(codec.id, zipMethod),
-            zipEncoderTakeover(codec.id, zipMethod))
+        return CodecRegistry(decoders + (id to codec.decodingHalf()), encoders + (id to codec.encodingHalf()), methods, codecs + (id to codec))
     }
 
     /**
      * Return a new registry whose decoder for [decoder]'s id is [decoder]. A codec registered as a
-     * whole for that id stops being returned by [byId], since its halves now differ. An explicit
-     * [zipMethod] binds that ZIP method number to the id.
-     *
-     * @throws IllegalArgumentException if [zipMethod] is outside `0..65535`.
+     * whole for that id stops being returned by [byId], since its halves now differ.
      */
-    @Throws(IllegalArgumentException::class)
-    @JvmOverloads
-    public fun withDecoder(decoder: Decoder, zipMethod: Int? = null): CodecRegistry {
-        require(zipMethod == null || zipMethod in 0..65535) { "ZIP method must be in 0..65535" }
+    public fun withDecoder(decoder: Decoder): CodecRegistry {
         val id = decoder.id.name
-        return CodecRegistry(whole(id, decoder, encoders[id]), decoders + (id to decoder), encoders,
-            if (zipMethod == null) zipMethods else zipMethods + (zipMethod to decoder.id), zipTakeover(decoder.id, zipMethod), methodEncoders)
+        return CodecRegistry(decoders + (id to decoder), encoders, methods, whole(id, decoder, encoders[id]))
     }
 
     /**
@@ -100,71 +76,80 @@ public class CodecRegistry private constructor(
      */
     public fun withEncoder(encoder: Encoder): CodecRegistry {
         val id = encoder.id.name
-        return CodecRegistry(whole(id, decoders[id], encoder), decoders, encoders + (id to encoder), zipMethods, methods,
-            zipEncoderTakeover(encoder.id, null))
+        return CodecRegistry(decoders, encoders + (id to encoder), methods, whole(id, decoders[id], encoder))
     }
 
     /**
      * Return a registry with every registration of this one and of [other]. Where both register
-     * the same id or ZIP method, [other] wins.
+     * the same id or method, [other] wins.
      */
     public operator fun plus(other: CodecRegistry): CodecRegistry {
-        if (other.isEmpty()) return this
-        if (isEmpty()) return other
+        if (other === EMPTY) return this
+        if (this === EMPTY) return other
         val decoding = decoders + other.decoders
         val encoding = encoders + other.encoders
-        val whole = LinkedHashMap<String, Codec>()
-        for ((id, codec) in codecs + other.codecs) {
-            if (decoding[id] === codec.decodingHalf() && encoding[id] === codec.encodingHalf()) whole[id] = codec
+        val whole = (codecs + other.codecs).filter { (id, codec) -> decoding[id] === codec.decodingHalf() && encoding[id] === codec.encodingHalf() }
+        val merged = LinkedHashMap(methods)
+        for ((key, method) in other.methods) {
+            val mine = merged[key]
+            merged[key] = if (mine == null || method.codec != null) method
+                else Method(mine.codec, method.decoder ?: mine.decoder, method.encoder ?: mine.encoder)
         }
-        return CodecRegistry(whole, decoding, encoding, zipMethods + other.zipMethods, methods + other.methods,
-            methodEncoders + other.methodEncoders)
+        return CodecRegistry(decoding, encoding, merged, whole)
     }
 
     /**
-     * Return a new registry in which [format]'s wire [method] decodes with [decoder]. The
-     * built-in readers resolve their methods here first: ZIP by its method number, `14`; 7z by
-     * its coder id in lowercase hex, `030101`; SquashFS by its compressor number, `4`; CAB by
-     * `mszip`. A ZIP method bound here is read with this decoder, not the codec bound to the
-     * method number.
+     * Return a new registry in which [format]'s wire [method] holds a plain stream of [codec], in
+     * both directions: the method runs whichever decoder and encoder are registered for that id.
+     * It replaces every earlier binding of the method.
+     *
+     * [format] is an [io.github.yuroyami.archivekodec.archive.ArchiveFormat.name]. [method] is
+     * spelt as the format's readers look it up: ZIP by its method number, `93`; 7z by its coder id
+     * in lowercase hex, `030101`; SquashFS by its compressor number, `4`; CAB by `mszip`.
      */
-    public fun withMethod(format: String, method: String, decoder: MethodDecoder): CodecRegistry =
-        CodecRegistry(codecs, decoders, encoders, zipMethods, methods + (key(format, method) to decoder), methodEncoders)
+    public fun withMethod(format: String, method: String, codec: CodecId): CodecRegistry =
+        bound(format, method, Method(codec, null, null))
 
-    /** The decoder bound to [format]'s wire [method], or null. Format ids and methods are compared as given. */
-    public fun method(format: String, method: String): MethodDecoder? = methods[key(format, method)]
+    /**
+     * Return a new registry in which [format]'s wire [method] decodes with [decoder], for a method
+     * that frames its codec's stream in a way of its own. The encoder of the method stays as it was.
+     */
+    public fun withMethod(format: String, method: String, decoder: MethodDecoder): CodecRegistry {
+        val old = methods[key(format, method)]
+        return bound(format, method, Method(old?.codec, decoder, old?.encoder))
+    }
+
+    /** The decoder that [format]'s wire [method] runs, or null. Format names and methods are compared as given. */
+    public fun method(format: String, method: String): MethodDecoder? =
+        methods[key(format, method)]?.let { it.decoder ?: plain(it)?.let(::DecoderMethod) }
 
     /**
      * Return a new registry in which [format]'s wire [method] encodes with [encoder], the mirror
-     * of [withMethod], spelt the same way: ZIP by its method number (`14`), 7z by its coder id in
-     * lowercase hex. The built-in writers resolve their methods here first; a ZIP writer then
-     * falls back to the encoder of the codec bound to the method number, whose stream is the
-     * method's bytes. A later registration of a codec for that ZIP number, or of the same codec,
-     * takes over from a ZIP binding made here.
+     * of [withMethod], spelt the same way. The decoder of the method stays as it was.
      */
-    public fun withMethodEncoder(format: String, method: String, encoder: MethodEncoder): CodecRegistry =
-        CodecRegistry(codecs, decoders, encoders, zipMethods, methods, methodEncoders + (key(format, method) to encoder))
-
-    /** The encoder bound to [format]'s wire [method], or null. Format ids and methods are compared as given. */
-    public fun methodEncoder(format: String, method: String): MethodEncoder? = methodEncoders[key(format, method)]
-
-    private fun isEmpty(): Boolean = decoders.isEmpty() && encoders.isEmpty() && zipMethods.isEmpty() && methods.isEmpty() &&
-        methodEncoders.isEmpty()
-
-    /** [methodEncoders] without the ZIP bindings that a registration of [id] (or of [zipMethod]) takes over. */
-    private fun zipEncoderTakeover(id: CodecId, zipMethod: Int?): Map<String, MethodEncoder> = methodEncoders.filter { (key, encoder) ->
-        !(key.startsWith("zip\u0000") && (encoder.id == id || (zipMethod != null && key == key("zip", zipMethod.toString()))))
+    public fun withMethodEncoder(format: String, method: String, encoder: MethodEncoder): CodecRegistry {
+        val old = methods[key(format, method)]
+        return bound(format, method, Method(old?.codec, old?.decoder, encoder))
     }
 
-    /**
-     * [methods] without the ZIP bindings that a registration of [id] takes over: those that
-     * decode with [id], and the one for [zipMethod].
-     */
-    private fun zipTakeover(id: CodecId, zipMethod: Int?): Map<String, MethodDecoder> = methods.filter { (key, decoder) ->
-        !(key.startsWith("zip\u0000") && (decoder.id == id || (zipMethod != null && key == key("zip", zipMethod.toString()))))
-    }
+    /** The encoder that [format]'s wire [method] runs, or null. Format names and methods are compared as given. */
+    public fun methodEncoder(format: String, method: String): MethodEncoder? =
+        methods[key(format, method)]?.let { it.encoder ?: it.codec?.let(::encoder)?.let(::EncoderMethod) }
 
-    private fun key(format: String, method: String): String = "$format\u0000$method"
+    /** The id of the codec behind [format]'s wire [method], or null when nothing is bound to it. */
+    public fun methodCodec(format: String, method: String): CodecId? =
+        methods[key(format, method)]?.let { it.codec ?: it.decoder?.id ?: it.encoder?.id }
+
+    /** The decoder that reads [format]'s [method] as a plain stream, or null when the method frames it. */
+    @ArchiveKodecSpi
+    public fun plainMethod(format: String, method: String): Decoder? = methods[key(format, method)]?.let(::plain)
+
+    private fun plain(method: Method): Decoder? = if (method.decoder != null) null else method.codec?.let(::decoder)
+
+    private fun bound(format: String, method: String, binding: Method): CodecRegistry =
+        CodecRegistry(decoders, encoders, methods + (key(format, method) to binding), codecs)
+
+    private fun key(format: String, method: String): String = "$format:$method"
 
     /** [codecs] with the entry for [id] kept only when both halves are the same codec. */
     private fun whole(id: String, decoder: Decoder?, encoder: Encoder?): Map<String, Codec> {
@@ -173,20 +158,12 @@ public class CodecRegistry private constructor(
         else codecs - id
     }
 
-    @JvmSynthetic
-    public fun idForZipMethod(method: Int): CodecId? = zipMethods[method]
-
-    /** The decoder bound to ZIP [method], whether registered alone or as part of a codec. */
-    @JvmSynthetic
-    public fun decoderForZipMethod(method: Int): Decoder? = zipMethods[method]?.let { decoder(it) }
-
     override fun toString(): String =
-        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, zipMethods=$zipMethods, methods=${methods.keys.map { it.replace('\u0000', ':') }}, " +
-            "methodEncoders=${methodEncoders.keys.map { it.replace('\u0000', ':') }})"
+        "CodecRegistry(decoders=${decoders.keys}, encoders=${encoders.keys}, methods=${methods.keys})"
 
     /** The empty registry; deriving a registry never mutates it. */
     public companion object {
-        /** No codecs and no ZIP bindings. Build a registry for a fixed set of methods from here. */
+        /** No codecs and no methods. Build a registry for a fixed set of methods from here. */
         @JvmField
         public val EMPTY: CodecRegistry = CodecRegistry(emptyMap(), emptyMap(), emptyMap(), emptyMap())
     }
