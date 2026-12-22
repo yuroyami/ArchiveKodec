@@ -199,40 +199,27 @@ Kotlin harness and Python validator.
 
 ### Smoke baseline
 
-Recorded on 2026-12-18, after the Stage 4 defaults (`compress` without options at each reference
-tool's default level), on a shared Linux x86_64 cloud worker reporting an Intel Xeon
-processor at 2.30 GHz, with four CPUs available to the process. Runtimes were OpenJDK
-21.0.13, Node 22.23.5 (V8 12.4.254.21) for Kotlin/JS and Kotlin/Wasm, and Kotlin/Native
-linuxX64, using Kotlin 2.5.0. Compilation finished before the separately executed runs. A smoke
-run takes about 12 minutes per platform. CI runs one job per platform on `ubuntu-24.04`, a
-different machine: the calibration removes its overall speed, but not every difference between
-processors, so replace this baseline with the reports of a CI run (the `benchmark-results-*`
-artifacts) if CI fails without a code change.
+Recorded on 2026-12-22 on a shared Linux x86_64 cloud worker reporting an Intel Xeon processor at
+2.30 GHz, with four CPUs available to the process. Runtimes were OpenJDK 25.0.5.1, Node 26.15.1
+(V8 14.6.202.34) for Kotlin/JS and Kotlin/Wasm, and Kotlin/Native linuxX64, using Kotlin 2.5.0.
+Compilation finished before the separately executed runs. Each row is the slower of two full runs,
+expressed in the first run's calibration. A smoke run takes about 8 minutes per platform.
 
-That happened on 2026-12-19: the first CI run on `main` after the Stage 5 to 9 work measured
-Kotlin/Wasm 15.5% slower than this worker in its geometric mean, against a limit of 15%, with
-checksums up to 1.8 times slower relative to the calibration and no change to their code. The
-JVM, Kotlin/JS and Kotlin/Wasm parts of the baseline are now that run's reports, at 89416c0 on
-`ubuntu-24.04` runners; the Kotlin/Native part is still this worker's, since that run could not
-build it. The numbers below are this worker's.
+CI runs one job per platform on `ubuntu-24.04`, a different machine. The calibration removes its
+overall speed, but not every difference between processors. If CI fails without a code change,
+replace this baseline with the reports of CI runs (the `benchmark-results-*` artifacts), and keep the
+slowest of them for each row. The baseline of 2026-12-19 was made that way: across three CI runs of
+one code, a single operation varied up to 4.5 times after calibration, and the geometric mean of a
+whole run up to 1.5 times on the JVM. The gate catches an operation 2.5 times slower than recorded, and
+a platform 15% slower in its mean. Finer comparisons need a dedicated machine.
 
-Two more CI runs that day, with no change to any codec, still failed single operations: the JDK's
-own `jdk.deflate.decode` at 3.1 times on the JVM and `deflate64.decode` at 2.8 times on Kotlin/JS.
-Across the three runs one operation varied up to 4.5 times after calibration (Kotlin/JS
-`bzip2.decode` of 100 bytes), and a whole run's geometric mean up to 1.5 times on the JVM: shared
-runners differ in processor, and the calibration loop does not scale every operation alike. So
-each JVM, Kotlin/JS and Kotlin/Wasm operation of the baseline is now the slowest of those three
-runs (89416c0, 55c09cb and 7f8719e), expressed in the first run's calibration, and the limits are
-unchanged. The gate on CI catches an operation 2.5 times slower than any runner has measured, and a
-platform 15% slower in its mean than the slowest runner; finer comparisons need a dedicated machine.
-
-A fourth run then measured the JVM's CRC-32 4 times slower, and the JDK's own `jdk.crc32` just as
+A CI run once measured the JVM's CRC-32 4 times slower, and the JDK's own `jdk.crc32` just as
 slow: on the JVM, `crc32`, `adler32` and `crc32c` hand off to `java.util.zip`, whose speed is the
 CPU's CRC instructions, which the calibration loop does not measure. So the gate holds those three
 to their JDK reference in the same run (within the 2.5x limit), which fails if the hand-off is
 lost, and leaves them and the `jdk.*` references out of the baseline comparison and the mean.
 
-A fifth run, again with no codec changed, measured Kotlin/JS `lzx.decode` of the 64 KiB runs
+Another run, with no codec changed, measured Kotlin/JS `lzx.decode` of the 64 KiB runs
 sample at 3 times the baseline, and 4.4 times in its re-run, while the platform's geometric mean
 was 6% faster than the baseline. Across the runs that one case took 137, 137, 274 and 842 µs: V8
 compiles it differently from one process to the next. A codec that really gets slower is slower on
@@ -253,95 +240,98 @@ quiet, dedicated machine.
 
 Representative **64 KiB text** results, in decimal MB/s of input. `.decode.reference` reads a
 reference tool's stream. These are short smoke measurements on a shared machine, not
-sustained-throughput claims; the full profile is preferable for optimization work. All 2,325
+sustained-throughput claims; the full profile is preferable for optimization work. All 2,477
 measurements, including the other corpora and small inputs, are in the
 [baseline JSON](https://github.com/yuroyami/ArchiveKodec/blob/main/benchmarks/baseline.json).
-Outliers for later speed work: zstd and PPMd decoding are 15 and 5 times slower on Kotlin/JS than
-on the JVM, and Kotlin/Wasm decodes zstd nine times faster than Kotlin/JS.
 
 | Operation | JVM | Kotlin/JS | Kotlin/Wasm | linuxX64 | JVM bytes allocated per call | Output bytes |
 |---|---:|---:|---:|---:|---:|---:|
-| `adler32` | 26,380.3 | 1,604.7 | 1,272.2 | 1,760.5 | 40 |  |
-| `brotli.decode` | 465.7 | 30.3 | 149.2 | 301.7 | 174,264 | 65,536 |
-| `brotli.decode.reference` | 467.9 | 30.0 | 150.8 | 301.9 | 174,264 | 65,536 |
-| `brotli.encode.default` | 0.5 | 0.0 | 0.2 | 0.5 | 8,995,234 | 11,200 |
-| `bzip2.decode` | 54.2 | 20.6 | 17.8 | 33.6 | 3,805,166 | 65,536 |
-| `bzip2.decode.reference` | 54.5 | 20.2 | 17.4 | 35.2 | 3,805,161 | 65,536 |
-| `bzip2.encode.1` | 14.3 | 7.4 | 2.1 | 12.7 | 1,981,531 | 8,058 |
-| `bzip2.encode.9` | 14.1 | 7.6 | 1.9 | 12.2 | 2,781,531 | 8,058 |
-| `compress.decode` | 75.4 | 35.9 | 39.9 | 116.6 | 726,664 | 65,536 |
-| `compress.decode.reference` | 75.8 | 35.0 | 40.6 | 117.1 | 726,664 | 65,536 |
-| `compress.encode.default` | 25.5 | 17.1 | 17.3 | 20.5 | 2,094,898 | 15,153 |
-| `crc32` | 72,706.4 | 963.6 | 312.9 | 1,311.4 | 24 |  |
-| `crc32c` | 72,464.5 | 973.1 | 313.9 | 1,315.5 | 24 |  |
-| `crc64` | 654.0 | 524.8 | 107.5 | 868.6 | 48 |  |
-| `deflate.decode` | 554.6 | 159.9 | 204.8 | 321.0 | 259,552 | 65,536 |
-| `deflate.decode.reference` | 546.6 | 165.5 | 205.8 | 325.6 | 259,576 | 65,536 |
-| `deflate.encode.1` | 70.9 | 33.4 | 23.0 | 52.8 | 452,296 | 16,205 |
-| `deflate.encode.6` | 16.1 | 11.2 | 7.8 | 15.6 | 449,235 | 12,118 |
-| `deflate.encode.9` | 8.3 | 5.9 | 4.2 | 8.2 | 449,142 | 12,046 |
-| `deflate64.decode` | 597.2 | 168.3 | 203.4 | 323.1 | 259,864 | 65,536 |
-| `deflate64.encode.default` | 16.0 | 10.9 | 7.7 | 15.3 | 580,379 | 12,138 |
-| `gzip.decode` | 647.5 | 141.3 | 124.6 | 236.8 | 162,792 | 65,536 |
-| `gzip.decode.reference` | 641.7 | 141.9 | 125.3 | 252.9 | 162,816 | 65,536 |
-| `gzip.encode.1` | 71.7 | 31.7 | 21.0 | 49.3 | 468,760 | 16,223 |
-| `gzip.encode.6` | 16.0 | 11.3 | 7.5 | 15.3 | 461,611 | 12,136 |
-| `gzip.encode.9` | 8.5 | 6.0 | 4.2 | 8.2 | 461,446 | 12,064 |
-| `lz4.decode` | 1,025.9 | 125.1 | 229.3 | 456.3 | 131,264 | 65,536 |
-| `lz4.decode.reference` | 820.1 | 118.5 | 157.1 | 382.8 | 131,344 | 65,536 |
-| `lz4.encode.default` | 272.6 | 96.9 | 73.4 | 173.1 | 386,752 | 29,444 |
-| `lzip.decode` | 98.3 | 33.9 | 47.4 | 73.0 | 313,720 | 65,536 |
-| `lzip.decode.reference` | 98.3 | 33.9 | 47.3 | 74.0 | 313,728 | 65,536 |
-| `lzip.encode.default` | 2.9 | 1.6 | 0.9 | 2.7 | 1,295,702 | 11,171 |
-| `lzma.decode` | 102.7 | 34.5 | 57.7 | 81.1 | 147,520 | 65,536 |
-| `lzma.decode.reference` | 103.0 | 35.7 | 57.8 | 81.0 | 147,520 | 65,536 |
-| `lzma.encode.default` | 2.8 | 1.7 | 0.9 | 2.7 | 1,295,646 | 11,153 |
-| `lzma2.decode` | 101.8 | 34.8 | 57.3 | 81.3 | 147,520 | 65,536 |
-| `lzma2.encode.default` | 2.8 | 1.6 | 0.9 | 2.7 | 1,372,454 | 11,147 |
-| `lznt1.decode` | 838.5 | 103.2 | 278.6 | 471.1 | 200,768 | 65,536 |
-| `lznt1.encode.default` | 56.2 | 34.8 | 19.4 | 46.7 | 88,913 | 18,405 |
-| `lzo1x.decode` | 544.8 | 72.3 | 166.4 | 240.0 | 200,760 | 65,536 |
-| `lzo1x.encode.default` | 299.9 | 192.4 | 108.9 | 220.5 | 121,040 | 22,622 |
-| `lzop.decode` | 394.2 | 110.5 | 188.0 | 240.8 | 287,776 | 65,536 |
-| `lzop.decode.reference` | 397.2 | 106.8 | 189.4 | 244.1 | 287,056 | 65,536 |
-| `lzop.encode.default` | 251.9 | 163.9 | 100.6 | 187.1 | 242,272 | 22,676 |
-| `lzw.decode` | 256.5 | 123.4 | 90.2 | 212.4 | 252,176 | 65,536 |
-| `lzw.encode.default` | 143.4 | 100.6 | 85.9 | 117.0 | 114,712 | 16,166 |
-| `lzx.decode` | 165.6 | 41.4 | 59.3 | 108.7 | 2,483,952 | 65,536 |
-| `lzx.encode.default` | 2.3 | 1.7 | 0.9 | 2.0 | 13,735,853 | 11,794 |
-| `packbits.decode` | 2,877.5 | 1,035.0 | 994.9 | 2,659.6 | 197,720 | 65,536 |
-| `packbits.encode.default` | 1,151.5 | 524.7 | 337.0 | 783.6 | 132,136 | 66,048 |
-| `palmdoc.decode` | 800.8 | 105.0 | 304.7 | 403.4 | 171,824 | 65,536 |
-| `palmdoc.encode.default` | 61.0 | 51.8 | 14.1 | 51.1 | 370,064 | 17,693 |
-| `ppmd.decode` | 20.5 | 3.8 | 4.2 | 17.3 | 1,198,194 | 65,536 |
-| `ppmd.encode.default` | 23.7 | 4.6 | 4.3 | 17.9 | 1,096,410 | 7,349 |
-| `snappy-framed.decode` | 685.7 | 111.8 | 142.8 | 409.5 | 217,392 | 65,536 |
-| `snappy-framed.encode.default` | 250.3 | 132.1 | 62.2 | 165.6 | 303,672 | 20,668 |
-| `snappy.decode` | 903.6 | 148.2 | 285.0 | 667.6 | 65,552 | 65,536 |
-| `snappy.encode.default` | 273.9 | 156.4 | 77.8 | 204.2 | 151,816 | 20,650 |
-| `xpress-huffman.decode` | 577.7 | 109.2 | 181.8 | 325.2 | 330,112 | 65,536 |
-| `xpress-huffman.encode.default` | 26.0 | 15.5 | 9.1 | 20.4 | 4,584,362 | 12,981 |
-| `xxhash32` | 4,542.3 | 1,879.9 | 426.6 | 2,415.5 | 24 |  |
-| `xz.decode` | 88.6 | 32.1 | 38.2 | 73.4 | 147,856 | 65,536 |
-| `xz.decode.reference` | 88.0 | 32.5 | 37.1 | 73.1 | 147,856 | 65,536 |
-| `xz.encode.default` | 2.8 | 1.6 | 0.9 | 2.7 | 1,373,174 | 11,204 |
-| `zlib.decode` | 540.0 | 153.8 | 174.6 | 274.4 | 259,696 | 65,536 |
-| `zlib.decode.reference` | 532.5 | 152.9 | 173.7 | 273.5 | 259,728 | 65,536 |
-| `zlib.encode.1` | 70.2 | 32.1 | 22.9 | 50.1 | 501,376 | 16,211 |
-| `zlib.encode.6` | 16.1 | 11.2 | 7.7 | 15.4 | 494,227 | 12,124 |
-| `zlib.encode.9` | 8.3 | 6.0 | 4.2 | 8.2 | 494,062 | 12,052 |
-| `zstd.decode` | 141.1 | 9.2 | 84.3 | 231.9 | 151,848 | 65,536 |
-| `zstd.decode.reference` | 243.4 | 9.1 | 84.9 | 227.0 | 152,008 | 65,536 |
-| `zstd.encode.default` | 90.9 | 8.5 | 22.2 | 70.6 | 839,144 | 13,944 |
+| `adler32` | 14,948.0 | 1,029.1 | 935.6 | 1,467.2 | 40 |  |
+| `brotli.decode` | 140.7 | 54.0 | 108.9 | 150.6 | 174,520 | 65,536 |
+| `brotli.decode.reference` | 258.1 | 54.7 | 115.2 | 142.7 | 174,344 | 65,536 |
+| `brotli.encode.default` | 0.6 | 0.1 | 0.2 | 0.5 | 8,995,570 | 11,200 |
+| `bzip2.decode` | 39.9 | 23.6 | 17.9 | 30.4 | 3,768,377 | 65,536 |
+| `bzip2.decode.reference` | 40.0 | 17.0 | 18.5 | 28.6 | 3,768,377 | 65,536 |
+| `bzip2.encode.1` | 11.5 | 3.5 | 4.9 | 8.4 | 2,347,252 | 8,058 |
+| `bzip2.encode.9` | 11.8 | 3.4 | 4.6 | 8.5 | 3,147,252 | 8,058 |
+| `compress.decode` | 136.0 | 28.3 | 56.5 | 85.2 | 726,880 | 65,536 |
+| `compress.decode.reference` | 119.6 | 28.5 | 54.9 | 84.8 | 726,880 | 65,536 |
+| `compress.encode.default` | 62.0 | 28.8 | 40.0 | 58.4 | 564,440 | 15,153 |
+| `crc32` | 69,388.1 | 503.9 | 328.7 | 1,098.5 | 24 |  |
+| `crc32c` | 62,958.4 | 504.3 | 345.2 | 1,105.9 | 24 |  |
+| `crc64` | 441.9 | 282.9 | 129.5 | 874.2 | 48 |  |
+| `deflate.decode` | 477.5 | 82.8 | 149.8 | 253.8 | 259,520 | 65,536 |
+| `deflate.decode.reference` | 471.8 | 70.6 | 142.5 | 315.0 | 259,544 | 65,536 |
+| `deflate.encode.1` | 100.3 | 41.2 | 50.8 | 115.4 | 454,680 | 16,205 |
+| `deflate.encode.6` | 17.4 | 7.1 | 10.0 | 18.6 | 451,643 | 12,118 |
+| `deflate.encode.9` | 7.8 | 4.1 | 4.0 | 9.1 | 451,550 | 12,046 |
+| `deflate64.decode` | 442.2 | 80.4 | 191.8 | 312.3 | 259,832 | 65,536 |
+| `deflate64.encode.default` | 16.0 | 9.5 | 8.4 | 16.6 | 582,803 | 12,138 |
+| `gzip.decode` | 512.1 | 67.0 | 120.3 | 269.5 | 162,760 | 65,536 |
+| `gzip.decode.reference` | 528.6 | 77.8 | 104.0 | 273.3 | 162,784 | 65,536 |
+| `gzip.encode.1` | 106.9 | 36.5 | 36.8 | 95.8 | 471,048 | 16,223 |
+| `gzip.encode.6` | 16.4 | 10.2 | 8.0 | 17.4 | 463,923 | 12,136 |
+| `gzip.encode.9` | 8.4 | 5.5 | 4.6 | 9.1 | 463,758 | 12,064 |
+| `lz4.decode` | 862.2 | 202.4 | 194.3 | 585.2 | 131,664 | 65,536 |
+| `lz4.decode.reference` | 780.6 | 145.4 | 183.3 | 498.1 | 131,760 | 65,536 |
+| `lz4.encode.default` | 294.7 | 46.4 | 62.9 | 155.7 | 386,680 | 29,415 |
+| `lzfse.decode` | 126.6 | 14.9 | 92.2 | 176.2 | 326,448 | 65,536 |
+| `lzfse.decode.reference` | 177.7 | 14.8 | 94.6 | 173.4 | 326,230 | 65,536 |
+| `lzfse.encode.default` | 22.8 | 7.1 | 13.2 | 24.3 | 741,522 | 14,850 |
+| `lzip.decode` | 71.2 | 29.6 | 42.9 | 62.9 | 148,016 | 65,536 |
+| `lzip.decode.reference` | 71.8 | 33.6 | 42.0 | 62.7 | 148,016 | 65,536 |
+| `lzip.encode.default` | 1.9 | 0.8 | 0.8 | 1.5 | 1,295,709 | 11,171 |
+| `lzma.decode` | 66.1 | 34.9 | 43.7 | 80.5 | 147,529 | 65,536 |
+| `lzma.decode.reference` | 93.1 | 37.7 | 43.9 | 82.3 | 147,528 | 65,536 |
+| `lzma.encode.default` | 1.9 | 0.8 | 0.8 | 2.0 | 1,295,653 | 11,153 |
+| `lzma2.decode` | 84.2 | 33.9 | 43.5 | 84.7 | 147,912 | 65,536 |
+| `lzma2.encode.default` | 1.8 | 0.8 | 0.8 | 1.5 | 1,373,573 | 11,147 |
+| `lznt1.decode` | 400.3 | 171.3 | 161.5 | 270.9 | 200,784 | 65,536 |
+| `lznt1.encode.default` | 35.4 | 25.6 | 20.4 | 31.1 | 88,913 | 18,405 |
+| `lzo1x.decode` | 524.9 | 73.9 | 226.2 | 333.6 | 131,128 | 65,536 |
+| `lzo1x.encode.default` | 325.3 | 126.0 | 173.3 | 179.2 | 121,080 | 22,622 |
+| `lzop.decode` | 371.1 | 55.2 | 155.9 | 202.2 | 353,872 | 65,536 |
+| `lzop.decode.reference` | 331.4 | 58.7 | 153.1 | 212.9 | 353,152 | 65,536 |
+| `lzop.encode.default` | 257.0 | 97.5 | 116.9 | 191.4 | 242,312 | 22,676 |
+| `lzvn.decode` | 449.2 | 175.8 | 182.7 | 296.9 | 131,072 | 65,536 |
+| `lzvn.encode.default` | 32.5 | 12.3 | 17.1 | 32.8 | 617,785 | 19,487 |
+| `lzw.decode` | 230.4 | 125.3 | 159.0 | 154.4 | 172,192 | 65,536 |
+| `lzw.encode.default` | 127.5 | 68.0 | 102.7 | 89.6 | 114,712 | 16,166 |
+| `lzx.decode` | 377.6 | 94.2 | 133.8 | 258.8 | 419,176 | 65,536 |
+| `lzx.encode.default` | 1.5 | 1.0 | 0.9 | 1.7 | 3,414,029 | 11,794 |
+| `packbits.decode` | 2,169.9 | 753.6 | 1,639.9 | 1,762.5 | 131,120 | 65,536 |
+| `packbits.encode.default` | 857.8 | 316.1 | 253.3 | 590.8 | 132,136 | 66,048 |
+| `palmdoc.decode` | 707.8 | 202.0 | 228.5 | 294.5 | 131,096 | 65,536 |
+| `palmdoc.encode.default` | 48.3 | 37.2 | 21.5 | 33.2 | 370,065 | 17,693 |
+| `ppmd.decode` | 21.5 | 4.4 | 4.1 | 11.6 | 1,198,195 | 65,536 |
+| `ppmd.encode.default` | 19.6 | 4.8 | 4.6 | 13.6 | 1,096,402 | 7,349 |
+| `snappy-framed.decode` | 541.1 | 140.4 | 102.9 | 319.7 | 217,360 | 65,536 |
+| `snappy-framed.encode.default` | 328.2 | 72.0 | 62.7 | 168.6 | 303,632 | 20,670 |
+| `snappy.decode` | 846.1 | 301.8 | 251.0 | 810.1 | 65,552 | 65,536 |
+| `snappy.encode.default` | 401.7 | 111.0 | 161.6 | 263.1 | 151,808 | 20,652 |
+| `xpress-huffman.decode` | 218.8 | 146.5 | 168.8 | 231.7 | 330,128 | 65,536 |
+| `xpress-huffman.encode.default` | 22.0 | 14.1 | 7.1 | 17.1 | 4,584,362 | 12,981 |
+| `xxhash32` | 4,024.2 | 1,059.7 | 678.0 | 5,171.5 | 24 |  |
+| `xz.decode` | 66.1 | 24.4 | 35.3 | 60.5 | 148,992 | 65,536 |
+| `xz.decode.reference` | 64.0 | 24.3 | 34.1 | 58.7 | 148,992 | 65,536 |
+| `xz.encode.default` | 1.9 | 0.7 | 0.8 | 1.5 | 1,374,309 | 11,204 |
+| `zlib.decode` | 413.7 | 77.4 | 124.5 | 248.8 | 259,664 | 65,536 |
+| `zlib.decode.reference` | 433.5 | 79.9 | 107.1 | 251.7 | 259,696 | 65,536 |
+| `zlib.encode.1` | 106.3 | 39.5 | 39.0 | 72.2 | 503,760 | 16,211 |
+| `zlib.encode.6` | 16.5 | 9.8 | 8.7 | 13.3 | 496,635 | 12,124 |
+| `zlib.encode.9` | 8.5 | 5.4 | 4.7 | 8.7 | 496,470 | 12,052 |
+| `zstd.decode` | 368.7 | 18.7 | 100.3 | 202.5 | 141,459 | 65,536 |
+| `zstd.decode.reference` | 368.8 | 19.0 | 102.2 | 204.4 | 141,741 | 65,536 |
+| `zstd.encode.default` | 89.5 | 9.7 | 23.7 | 50.7 | 836,105 | 13,944 |
 
 | JDK reference | JVM |
 |---|---:|
-| `jdk.adler32` | 26,563.8 |
-| `jdk.crc32` | 76,289.9 |
-| `jdk.crc32c` | 74,834.7 |
-| `jdk.deflate.decode` | 713.6 |
-| `jdk.deflate.encode.1` | 180.9 |
-| `jdk.deflate.encode.6` | 34.8 |
+| `jdk.adler32` | 20,088.3 |
+| `jdk.crc32` | 60,689.6 |
+| `jdk.crc32c` | 61,831.1 |
+| `jdk.deflate.decode` | 553.0 |
+| `jdk.deflate.encode.1` | 162.5 |
+| `jdk.deflate.encode.6` | 26.3 |
 
 ## Binary size
 
