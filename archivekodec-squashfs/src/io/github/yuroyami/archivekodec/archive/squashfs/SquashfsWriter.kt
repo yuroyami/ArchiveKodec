@@ -1,7 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.squashfs
 
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -13,7 +14,6 @@ import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.CodecOptions
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
 import io.github.yuroyami.archivekodec.codec.MethodModules
@@ -34,12 +34,12 @@ import kotlin.text.CharacterCodingException
  *
  * Every block, fragment and metadata block is compressed with one compressor of [Compression]
  * (gzip by default), resolved through a codec registry ([METHODS] unless
- * [ArchiveWriteOptions.codecs] gives one), with its [Settings.compressorOptions]; what does not
+ * [SquashfsWriteOptions.codecs] gives one), with its [SquashfsWriteOptions.compressorOptions]; what does not
  * shrink is stored. The compressor options block is written when the options are not the
- * defaults (always for LZ4 and LZO). Files are cut into [Settings.blockSize] blocks; blocks of
+ * defaults (always for LZ4 and LZO). Files are cut into [SquashfsWriteOptions.blockSize] blocks; blocks of
  * zeros are stored as holes, and the tail of a file smaller than a block (of every file with
- * [Settings.alwaysFragments]) is packed with others into a fragment block. A file whose content
- * equals an earlier one's shares its blocks and fragment ([Settings.deduplicate]).
+ * [SquashfsWriteOptions.alwaysFragments]) is packed with others into a fragment block. A file whose content
+ * equals an earlier one's shares its blocks and fragment ([SquashfsWriteOptions.deduplicate]).
  *
  * Directories are written sorted by name, as SquashFS requires, with a directory index for
  * those that span metadata blocks; symbolic links, character and block devices, FIFOs, sockets
@@ -48,13 +48,13 @@ import kotlin.text.CharacterCodingException
  * namespaces through the xattr table, and inodes through the export table, as `mksquashfs`
  * writes for NFS.
  *
- * Output is a function of the entries and settings, as
- * `mksquashfs -reproducible`: the image time is [Settings.modificationTime], a missing time
+ * Output is a function of the entries and options, as
+ * `mksquashfs -reproducible`: the image time is [SquashfsWriteOptions.modificationTime], a missing time
  * is 0, directories are sorted, inodes are numbered in a fixed order, and the data is written
  * in the order of the entries. Parent directories that no entry names are made with mode 0755,
  * owner 0 and time 0; the root takes the metadata of an entry named `.` or `./`.
  *
- * Dropped, and refused when [ArchiveWriteOptions.strict]: access, change and creation times,
+ * Dropped, and refused when [SquashfsWriteOptions.strict]: access, change and creation times,
  * owner and group names, Windows attributes, comments, a per-entry method or options (one
  * compressor serves the image), extended attributes outside the three namespaces, times before
  * 1970 or after 2106 (clamped), and a hard link's own metadata where it differs from its
@@ -90,121 +90,9 @@ public object SquashfsWriter {
         internal fun missing(): String = MethodModules.missingEncoder("SquashFS compressor $id, ${name.lowercase()},", module)
     }
 
-    /** The image settings; immutable. Build with `SquashfsWriter.Settings { blockSize = 65536 }`. */
-    public class Settings private constructor(builder: Builder) {
-        /** The compressor; [Compression.GZIP] by default. */
-        public val compression: Compression = builder.compression
-
-        /**
-         * The compressor's encoder options, or null for `mksquashfs`'s defaults: `DeflateOptions`
-         * (gzip, level 9), `LzmaOptions` (LZMA and xz; for xz its filters are the branch filters
-         * to try on each block), `Lz4Options` (level 1; 3 and up are LZ4HC), `ZstdOptions` (level
-         * 15), or `LevelOptions`. LZO takes none.
-         */
-        public val compressorOptions: CodecOptions? = builder.compressorOptions
-
-        /** The data block size, a power of two from 4 KiB to 1 MiB; 128 KiB by default. */
-        public val blockSize: Int = builder.blockSize
-
-        /** The image time in the superblock, in seconds since 1970 (`-mkfs-time`); 0 by default. */
-        public val modificationTime: Long = builder.modificationTime
-
-        /** Pack small files and tails into fragment blocks; true by default (false is `-no-fragments`). */
-        public val fragments: Boolean = builder.fragments
-
-        /** Pack the tail of every file, not only of files smaller than a block (`-always-use-fragments`); false by default. */
-        public val alwaysFragments: Boolean = builder.alwaysFragments
-
-        /** Store a file that repeats an earlier one's content once (`-no-duplicates` turns this off); true by default. */
-        public val deduplicate: Boolean = builder.deduplicate
-
-        /** Write the export table that NFS needs (`-no-exports` turns this off); true by default. */
-        public val exportTable: Boolean = builder.exportTable
-
-        /** Store blocks of zeros as holes (`-no-sparse` turns this off); true by default. */
-        public val sparse: Boolean = builder.sparse
-
-        /** Compress the inode, directory, id, xattr and lookup tables (`-noI` turns this off); true by default. */
-        public val compressMetadata: Boolean = builder.compressMetadata
-
-        /** Compress data blocks (`-noD` turns this off); true by default. */
-        public val compressData: Boolean = builder.compressData
-
-        /** Compress fragment blocks (`-noF` turns this off); true by default. */
-        public val compressFragments: Boolean = builder.compressFragments
-
-        /** Pad the image with zeros to a multiple of 4 KiB, as `mksquashfs` does unless `-nopad`; true by default. */
-        public val padding: Boolean = builder.padding
-
-        init {
-            require(blockSize in MIN_BLOCK..MAX_BLOCK && blockSize and (blockSize - 1) == 0) {
-                "SquashFS block size must be a power of two from 4 KiB to 1 MiB, not $blockSize"
-            }
-            require(modificationTime in 0..0xFFFFFFFFL) { "SquashFS image time must be within 0..4294967295 seconds, not $modificationTime" }
-        }
-
-        /** Mutable settings; [build] takes a snapshot. */
-        public class Builder public constructor() {
-            /** See [Settings.compression]. */
-            public var compression: Compression = Compression.GZIP
-            /** See [Settings.compressorOptions]. */
-            public var compressorOptions: CodecOptions? = null
-            /** See [Settings.blockSize]. */
-            public var blockSize: Int = 131_072
-            /** See [Settings.modificationTime]. */
-            public var modificationTime: Long = 0
-            /** See [Settings.fragments]. */
-            public var fragments: Boolean = true
-            /** See [Settings.alwaysFragments]. */
-            public var alwaysFragments: Boolean = false
-            /** See [Settings.deduplicate]. */
-            public var deduplicate: Boolean = true
-            /** See [Settings.exportTable]. */
-            public var exportTable: Boolean = true
-            /** See [Settings.sparse]. */
-            public var sparse: Boolean = true
-            /** See [Settings.compressMetadata]. */
-            public var compressMetadata: Boolean = true
-            /** See [Settings.compressData]. */
-            public var compressData: Boolean = true
-            /** See [Settings.compressFragments]. */
-            public var compressFragments: Boolean = true
-            /** See [Settings.padding]. */
-            public var padding: Boolean = true
-
-            /**
-             * Snapshot the settings.
-             * @throws IllegalArgumentException for a block size that is not a power of two from
-             *   4 KiB to 1 MiB, or an image time outside 32 unsigned bits.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Settings = Settings(this)
-        }
-
-        override fun toString(): String = "SquashfsWriter.Settings(compression=$compression, options=$compressorOptions, blockSize=$blockSize, " +
-            "modificationTime=$modificationTime, fragments=$fragments, alwaysFragments=$alwaysFragments, deduplicate=$deduplicate, " +
-            "exportTable=$exportTable, sparse=$sparse, compressMetadata=$compressMetadata, compressData=$compressData, " +
-            "compressFragments=$compressFragments, padding=$padding)"
-
-        /** The defaults and builder-based construction. */
-        public companion object {
-            /** gzip at level 9, 128 KiB blocks, fragments, deduplication, the export table, padding. */
-            @JvmField
-            public val DEFAULT: Settings = Builder().build()
-
-            /**
-             * Configure settings, for example `SquashfsWriter.Settings { compression = Compression.XZ }`.
-             * @throws IllegalArgumentException as [Builder.build] does.
-             */
-            @JvmStatic
-            @Throws(IllegalArgumentException::class)
-            public operator fun invoke(configure: Builder.() -> Unit): Settings = Builder().apply(configure).build()
-        }
-    }
-
     /**
      * The compressors this writer finds without being given a registry: all six, from the
-     * modules it depends on. A registry passed as [ArchiveWriteOptions.codecs] is searched for
+     * modules it depends on. A registry passed as [SquashfsWriteOptions.codecs] is searched for
      * `squashfs` method encoders instead, so an encoder bound there (such as the umbrella's
      * `Codecs.REGISTRY`) takes their place.
      */
@@ -218,6 +106,15 @@ public object SquashfsWriter {
         .withMethodEncoder("squashfs", "6", ZstdMethods.SQUASHFS_ZSTD_ENCODER)
 
     /**
+     * An [ArchiveWriter] of a SquashFS image to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: RandomAccessSink, options: SquashfsWriteOptions = SquashfsWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
+
+    /**
      * Write [entries] as one image in memory (see the class description). Data given as a
      * source is read once.
      *
@@ -225,19 +122,18 @@ public object SquashfsWriter {
      *   file, data that ends before or runs past its size, a value SquashFS cannot hold, or, when
      *   strict, metadata SquashFS drops.
      * @throws ArchiveUnsupportedException if the registry has no encoder for the compressor.
-     * @throws IllegalArgumentException if the compressor does not take [settings]' options.
+     * @throws IllegalArgumentException if the compressor does not take its options.
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the image cannot fit in one ByteArray.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
+    public fun write(
         entries: List<EntrySpec>,
-        settings: Settings = Settings.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        options: SquashfsWriteOptions = SquashfsWriteOptions.DEFAULT,
     ): ByteArray {
         val sink = ByteArrayRandomAccessSink(64 * 1024)
-        writeEntries(entries, sink, settings, options)
+        write(entries, sink, options)
         return sink.toByteArray()
     }
 
@@ -248,25 +144,27 @@ public object SquashfsWriter {
      *
      * @throws ArchiveFormatException as the in-memory overload does.
      * @throws ArchiveUnsupportedException if the registry has no encoder for the compressor.
-     * @throws IllegalArgumentException if the compressor does not take [settings]' options.
+     * @throws IllegalArgumentException if the compressor does not take its options.
      * @throws ArchiveException if the sink fails.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
+    public fun write(
         entries: List<EntrySpec>,
         sink: RandomAccessSink,
-        settings: Settings = Settings.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        options: SquashfsWriteOptions = SquashfsWriteOptions.DEFAULT,
     ): Long {
         val codecs = options.codecs ?: METHODS
-        val encoder = codecs.methodEncoder("squashfs", settings.compression.id.toString())
-            ?: throw ArchiveUnsupportedException(settings.compression.missing())
-        encoder.check(settings.compressorOptions)
+        val encoder = codecs.methodEncoder("squashfs", options.compression.id.toString())
+            ?: throw ArchiveUnsupportedException(options.compression.missing())
+        encoder.check(options.compressorOptions)
         val tree = Tree(options.strict)
-        for (entry in entries) tree.add(entry)
-        return Image(tree, encoder, settings, sink).write()
+        for (entry in entries) {
+            entry.knownSize("SquashFS")
+            tree.add(entry)
+        }
+        return Image(tree, encoder, options, sink).write()
     }
 
     // ---- The tree ----
@@ -504,10 +402,9 @@ public object SquashfsWriter {
 
     // ---- The image ----
 
-    private class Image(val tree: Tree, val encoder: MethodEncoder, val settings: Settings, val sink: RandomAccessSink) {
-        private val blockSize = settings.blockSize
-        private val options = settings.compressorOptions
-        private val compress: (ByteArray) -> ByteArray = { encoder.encodeToArray(it, options) }
+    private class Image(val tree: Tree, val encoder: MethodEncoder, val options: SquashfsWriteOptions, val sink: RandomAccessSink) {
+        private val blockSize = options.blockSize
+        private val compress: (ByteArray) -> ByteArray = { encoder.encodeToArray(it, options.compressorOptions) }
         private var position = 0L
 
         private fun put(bytes: ByteArray, from: Int = 0, length: Int = bytes.size) {
@@ -517,7 +414,7 @@ public object SquashfsWriter {
 
         fun write(): Long {
             // The compressor options, as an image of blocks this size needs them.
-            val properties = encoder.encode(ByteArray(blockSize), options, ByteSink { _, _, _ -> })
+            val properties = encoder.encode(ByteArray(blockSize), options.compressorOptions, ByteSink { _, _, _ -> })
             position = SUPERBLOCK.toLong()
             if (properties.isNotEmpty()) {
                 val header = properties.size or 0x8000
@@ -544,11 +441,11 @@ public object SquashfsWriter {
                 spec.openData().let { checkEnd(it, spec) }
                 return
             }
-            val tail = settings.fragments && size % blockSize != 0L && (size < blockSize || settings.alwaysFragments)
+            val tail = options.fragments && size % blockSize != 0L && (size < blockSize || options.alwaysFragments)
             val blocks = if (tail) size / blockSize else (size + blockSize - 1) / blockSize
             if (blocks > Int.MAX_VALUE / 4) throw ArchiveUnsupportedException("SquashFS: a file of $blocks blocks is not supported", entryName = spec.name)
             val source = spec.openData()
-            val sha = if (settings.deduplicate) Sha256() else null
+            val sha = if (options.deduplicate) Sha256() else null
             val start = position
             val sizes = IntArray(blocks.toInt())
             for (i in sizes.indices) {
@@ -589,9 +486,9 @@ public object SquashfsWriter {
 
         /** Write one data block of [n] bytes; its size word (0 for a hole). */
         private fun writeBlock(bytes: ByteArray, n: Int): Int {
-            if (settings.sparse && isZero(bytes, n)) return 0
+            if (options.sparse && isZero(bytes, n)) return 0
             val data = if (n == bytes.size) bytes else bytes.copyOf(n)
-            if (settings.compressData) {
+            if (options.compressData) {
                 val packed = compress(data)
                 if (packed.size < n) {
                     put(packed)
@@ -606,7 +503,7 @@ public object SquashfsWriter {
             if (fragmentFill == 0) return
             val data = fragmentBuffer.copyOf(fragmentFill)
             val start = position
-            val packed = if (settings.compressFragments) compress(data) else null
+            val packed = if (options.compressFragments) compress(data) else null
             val word = if (packed != null && packed.size < fragmentFill) {
                 put(packed)
                 packed.size
@@ -635,7 +532,7 @@ public object SquashfsWriter {
 
         // ---- Tables ----
 
-        private val metadataCompress = if (settings.compressMetadata) compress else null
+        private val metadataCompress = if (options.compressMetadata) compress else null
         private val inodes = MetadataWriter(metadataCompress)
         private val directories = MetadataWriter(metadataCompress)
         private val ids = ArrayList<Long>()
@@ -695,7 +592,7 @@ public object SquashfsWriter {
             val directoryTable = position
             put(directories.finish())
             val fragmentTable = lookupTable(fragmentEntries.size / 2, 16) { i, f -> f.u64(fragmentEntries[2 * i]); f.u32(fragmentEntries[2 * i + 1]); f.u32(0) }
-            val exportTable = if (settings.exportTable) {
+            val exportTable = if (options.exportTable) {
                 lookupTable(inodeCount.toInt(), 8) { i, f -> f.u64(byNumber[i]) }
             } else NONE
             val idTable = lookupTable(ids.size, 4) { i, f -> f.u32(ids[i]) }
@@ -719,25 +616,25 @@ public object SquashfsWriter {
             }
             val end = position
 
-            var flags = DUPLICATES.takeIf { settings.deduplicate } ?: 0
-            if (!settings.compressMetadata) flags = flags or UNCOMPRESSED_INODES or UNCOMPRESSED_XATTRS or UNCOMPRESSED_IDS
-            if (!settings.compressData) flags = flags or UNCOMPRESSED_DATA
-            if (!settings.compressFragments) flags = flags or UNCOMPRESSED_FRAGMENTS
-            if (!settings.fragments) flags = flags or NO_FRAGMENTS
-            if (settings.alwaysFragments) flags = flags or ALWAYS_FRAGMENTS
-            if (settings.exportTable) flags = flags or EXPORTABLE
+            var flags = DUPLICATES.takeIf { options.deduplicate } ?: 0
+            if (!options.compressMetadata) flags = flags or UNCOMPRESSED_INODES or UNCOMPRESSED_XATTRS or UNCOMPRESSED_IDS
+            if (!options.compressData) flags = flags or UNCOMPRESSED_DATA
+            if (!options.compressFragments) flags = flags or UNCOMPRESSED_FRAGMENTS
+            if (!options.fragments) flags = flags or NO_FRAGMENTS
+            if (options.alwaysFragments) flags = flags or ALWAYS_FRAGMENTS
+            if (options.exportTable) flags = flags or EXPORTABLE
             if (compressorOptions) flags = flags or COMPRESSOR_OPTIONS
 
             val sb = Fields(SUPERBLOCK)
-            sb.u32(MAGIC); sb.u32(inodeCount); sb.u32(settings.modificationTime); sb.u32(blockSize.toLong())
-            sb.u32(fragmentEntries.size / 2L); sb.u16(settings.compression.id); sb.u16(blockSize.countTrailingZeroBits())
+            sb.u32(MAGIC); sb.u32(inodeCount); sb.u32(options.modificationTime); sb.u32(blockSize.toLong())
+            sb.u32(fragmentEntries.size / 2L); sb.u16(options.compression.id); sb.u16(blockSize.countTrailingZeroBits())
             sb.u16(flags); sb.u16(ids.size); sb.u16(4); sb.u16(0)
             sb.u64(root.inode.ref); sb.u64(end); sb.u64(idTable); sb.u64(xattrTable)
             sb.u64(inodeTable); sb.u64(directoryTable); sb.u64(fragmentTable); sb.u64(exportTable)
             sink.write(0, sb.take())
 
             // Padding, and zeros over what a rewound duplicate left past the end.
-            val padded = if (settings.padding) (end + PAD - 1) / PAD * PAD else end
+            val padded = if (options.padding) (end + PAD - 1) / PAD * PAD else end
             val total = maxOf(padded, sink.size)
             val zeros = ByteArray(PAD)
             var at = end
@@ -952,8 +849,6 @@ public object SquashfsWriter {
     private const val MAGIC = 0x73717368L
     private const val SUPERBLOCK = 96
     private const val METADATA_BLOCK = 8192
-    private const val MIN_BLOCK = 4096
-    private const val MAX_BLOCK = 1 shl 20
     private const val MAX_NAME = 256
     private const val MAX_TARGET = 65535
     private const val PAD = 4096

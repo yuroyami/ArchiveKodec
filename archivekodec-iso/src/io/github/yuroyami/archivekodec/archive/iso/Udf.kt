@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.iso
 
+import io.github.yuroyami.archivekodec.archive.ExtentIndex
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
@@ -144,17 +145,14 @@ internal class Udf private constructor(
 
     /** A metadata partition: its blocks are the blocks of the metadata file, which lies in [physical]. */
     private inner class Metadata(number: Int, val physical: PartitionMap, val extents: LongArray) : PartitionMap(number) {
+        private val index = ExtentIndex(LongArray(extents.size / 2) { extents[2 * it + 1] })
+
         override fun sector(block: Long): Long {
             val offset = block * blockSize
-            var base = 0L
-            for (i in extents.indices step 2) {
-                if (offset >= base && offset < base + extents[i + 1]) {
-                    if (extents[i] < 0) fail("metadata block $block is not recorded")
-                    return (extents[i] + (offset - base)) / blockSize
-                }
-                base += extents[i + 1]
-            }
-            fail("block $block lies outside the metadata file of $base bytes")
+            val i = index.find(offset)
+            if (i < 0) fail("block $block lies outside the metadata file of ${index.total} bytes")
+            if (extents[2 * i] < 0) fail("metadata block $block is not recorded")
+            return (extents[2 * i] + (offset - index.start(i))) / blockSize
         }
 
         /** Walk the metadata file's extents over the range instead of block by block. */
@@ -162,20 +160,17 @@ internal class Udf private constructor(
             if (block < 0) fail("metadata block $block is negative")
             var offset = block * blockSize
             var left = bytes
-            var base = 0L
-            for (i in extents.indices step 2) {
-                if (left == 0L) return
-                val end = base + extents[i + 1]
-                if (offset < end) {
-                    if (extents[i] < 0) fail("metadata block ${offset / blockSize} is not recorded")
-                    val n = minOf(left, end - offset)
-                    run(extents[i] + (offset - base), n)
-                    offset += n
-                    left -= n
-                }
-                base = end
+            while (left > 0) {
+                val i = index.find(offset)
+                if (i < 0) break
+                if (extents[2 * i] < 0) fail("metadata block ${offset / blockSize} is not recorded")
+                val within = offset - index.start(i)
+                val n = minOf(left, extents[2 * i + 1] - within)
+                run(extents[2 * i] + within, n)
+                offset += n
+                left -= n
             }
-            if (left > 0) fail("an extent at metadata block $block runs past the metadata file of $base bytes")
+            if (left > 0) fail("an extent at metadata block $block runs past the metadata file of ${index.total} bytes")
         }
     }
 
@@ -751,11 +746,14 @@ internal class Udf private constructor(
         /** CRC-ITU-T (polynomial 0x1021, initial value 0), as ECMA-167 7.2.6 defines it. */
         fun crc(bytes: ByteArray, at: Int, length: Int): Int {
             var crc = 0
-            for (i in at until at + length) {
-                crc = crc xor ((bytes[i].toInt() and 0xFF) shl 8)
-                for (b in 0 until 8) crc = if (crc and 0x8000 != 0) (crc shl 1) xor 0x1021 else crc shl 1
-            }
-            return crc and 0xFFFF
+            for (i in at until at + length) crc = ((crc shl 8) and 0xFFFF) xor CRC[(crc ushr 8) xor (bytes[i].toInt() and 0xFF)]
+            return crc
+        }
+
+        private val CRC = IntArray(256) {
+            var crc = it shl 8
+            for (b in 0 until 8) crc = if (crc and 0x8000 != 0) (crc shl 1) xor 0x1021 else crc shl 1
+            crc and 0xFFFF
         }
 
         /** The identifier of a regid whose text starts at [at], without trailing NULs. */

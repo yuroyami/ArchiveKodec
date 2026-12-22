@@ -1,8 +1,9 @@
 package io.github.yuroyami.archivekodec.archive.iso
 
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -13,7 +14,6 @@ import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.util.describeName
 import io.github.yuroyami.archivekodec.wrapper.Zlib
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -22,12 +22,12 @@ import kotlin.jvm.JvmStatic
  * Torito, as `xorriso -as mkisofs -R -J` and `genisoimage -R -J` write them.
  *
  * The image holds three directory trees over the same file data, each read by different
- * systems: the plain ISO 9660 tree with names of [Options.level] 1 (8.3), 2 or 3 (up to 30
+ * systems: the plain ISO 9660 tree with names of [IsoWriteOptions.level] 1 (8.3), 2 or 3 (up to 30
  * characters) mapped to upper-case d-characters, made unique in each directory and sorted as
- * ECMA-119 orders them; with [Options.rockRidge], the same tree carries each entry's exact
+ * ECMA-119 orders them; with [IsoWriteOptions.rockRidge], the same tree carries each entry's exact
  * name (`NM`), POSIX mode, link count, uid and gid (`PX`), times (`TF`), symbolic link target
  * (`SL`) and device numbers (`PN`), announced by `SP` and `ER` in the root, with long areas in
- * continuation areas (`CE`); and with [Options.joliet], a second tree of UTF-16 names of at
+ * continuation areas (`CE`); and with [IsoWriteOptions.joliet], a second tree of UTF-16 names of at
  * most 64 units, as Windows reads them.
  *
  * Device numbers that fit 8 bits each go in `PN`'s low word as an old 8:8 number, which Linux,
@@ -37,23 +37,24 @@ import kotlin.jvm.JvmStatic
  *
  * Files of 4 GiB or more are recorded in several extents (ISO level 3 only), each of
  * 4 GiB - 2048 bytes but the last. Hard links share their target's extent. A file whose method
- * is [CodecId.ZLIB], or every file when [Options.zisofs] is set, is stored as zisofs (version
+ * is [CodecId.ZLIB], or every file when [IsoWriteOptions.zisofs] is set, is stored as zisofs (version
  * 1, 32 KiB blocks, a Rock Ridge `ZF` entry), which Linux, libarchive and xorriso decompress
  * as they read; zisofs needs Rock Ridge and files below 3.75 GiB, and larger files are stored.
- * [Options.boot] adds an El Torito boot record, a boot catalog and a no-emulation boot entry
- * for one of the files, optionally patched with an isolinux boot information table.
+ * [IsoWriteOptions.boots] adds an El Torito boot record and a boot catalog with a no-emulation boot entry
+ * for each file it names, for example one for BIOS and one for UEFI. A boot image can get an
+ * isolinux boot information table.
  *
  * The layout is that of mkisofs: the system area, the volume descriptors, the boot catalog,
  * the path tables, the directories (each followed by its continuation areas) and then the file
  * data in the order given, so streaming readers (libarchive) meet every directory before any
  * data. Entries may come in any order; missing parent directories are added with mode 0755.
  * Output is a function of the entries and options alone: no
- * clock is read; a missing time is [Options.time], and with none either the field is zero
+ * clock is read; a missing time is [IsoWriteOptions.time], and with none either the field is zero
  * ("not specified") and the Rock Ridge `TF` entry is left out. Directories nested deeper than
  * ECMA-119's eight levels are written in place, not relocated, as Linux, libarchive and xorriso
  * read them.
  *
- * Dropped, and refused by [ArchiveWriteOptions.strict] instead: the archive comment, and owner
+ * Dropped, and refused by [IsoWriteOptions.strict] instead: owner
  * and group names, extended attributes, comments and Windows attributes other than hidden
  * (written as the existence flag), always; without Rock Ridge also modes, ids, access, change and creation times,
  * symbolic links, devices, FIFOs and sockets (which are then left out), and names that neither
@@ -72,9 +73,7 @@ public object IsoWriter {
     public class Boot @JvmOverloads public constructor(
         /** The path of the boot image among the entries, for example `isolinux/isolinux.bin`. */
         public val imagePath: String,
-        /** Where the boot catalog is listed in the tree, or null to leave it out of the tree. */
-        public val catalogPath: String? = "boot.cat",
-        /** The platform id of the validation entry: [PLATFORM_X86] or [PLATFORM_EFI]. */
+        /** The platform that boots this image: [PLATFORM_X86] or [PLATFORM_EFI]. */
         public val platform: Int = PLATFORM_X86,
         /** The 512-byte sectors the firmware loads, or null for the whole image (at most 65535). */
         public val loadSectors: Int? = null,
@@ -83,7 +82,6 @@ public object IsoWriter {
     ) {
         init {
             require(imagePath.isNotEmpty()) { "IsoWriter.Boot: the image path is empty" }
-            require(catalogPath == null || catalogPath.isNotEmpty()) { "IsoWriter.Boot: the catalog path is empty" }
             require(platform in 0..255) { "IsoWriter.Boot: platform $platform is not a byte" }
             require(loadSectors == null || loadSectors in 1..0xFFFF) { "IsoWriter.Boot: loadSectors must be within 1..65535" }
         }
@@ -91,105 +89,14 @@ public object IsoWriter {
         override fun toString(): String = "IsoWriter.Boot(imagePath=\"${describeName(imagePath)}\", platform=$platform)"
     }
 
-    /** Image settings; build with [Builder] or `IsoWriter.Options { ... }`. */
-    public class Options private constructor(builder: Builder) {
-        /** The ISO 9660 interchange level, 1 to 3: 8.3 names, 30-character names, and multi-extent files. */
-        public val level: Int = builder.level
-
-        /** Write Rock Ridge (POSIX names, modes, owners, times, links and devices); true by default. */
-        public val rockRidge: Boolean = builder.rockRidge
-
-        /** Write a Joliet tree (UTF-16 names); true by default. */
-        public val joliet: Boolean = builder.joliet
-
-        /** The volume identifier, at most 32 printable ASCII characters; `CDROM` by default. */
-        public val volumeId: String = builder.volumeId
-
-        /** The system identifier, or null for blanks. */
-        public val systemId: String? = builder.systemId
-
-        /** The volume set identifier, or null for blanks. */
-        public val volumeSetId: String? = builder.volumeSetId
-
-        /** The publisher identifier, or null for blanks. */
-        public val publisherId: String? = builder.publisherId
-
-        /** The data preparer identifier, or null for blanks. */
-        public val preparerId: String? = builder.preparerId
-
-        /** The application identifier, or null for blanks. */
-        public val applicationId: String? = builder.applicationId
-
-        /**
-         * The volume's creation and modification time, also used for entries and added
-         * directories that have no time; null leaves them "not specified".
-         */
-        public val time: ArchiveTime? = builder.time
-
-        /** Store every file as zisofs unless its method says [CodecId.STORE]; false by default. */
-        public val zisofs: Boolean = builder.zisofs
-
-        /** The El Torito boot entry, or null for none. */
-        public val boot: Boot? = builder.boot
-
-        init {
-            require(level in 1..3) { "IsoWriter.Options: level $level is not within 1..3" }
-            require(volumeId.length <= 32 && volumeId.all { it in ' '..'~' }) { "IsoWriter.Options: the volume id must be at most 32 printable ASCII characters" }
-            require(systemId == null || systemId.length <= 32 && systemId.all { it in ' '..'~' }) { "IsoWriter.Options: the system id must be at most 32 printable ASCII characters" }
-            for (text in listOf(volumeSetId, publisherId, preparerId, applicationId)) {
-                require(text == null || text.length <= 128 && text.all { it in ' '..'~' }) { "IsoWriter.Options: identifiers must be at most 128 printable ASCII characters" }
-            }
-        }
-
-        /** Mutable settings; [build] takes a snapshot. */
-        public class Builder public constructor() {
-            /** See [Options.level]; initially 3. */
-            public var level: Int = 3
-            /** See [Options.rockRidge]; initially true. */
-            public var rockRidge: Boolean = true
-            /** See [Options.joliet]; initially true. */
-            public var joliet: Boolean = true
-            /** See [Options.volumeId]; initially `CDROM`. */
-            public var volumeId: String = "CDROM"
-            /** See [Options.systemId]. */
-            public var systemId: String? = null
-            /** See [Options.volumeSetId]. */
-            public var volumeSetId: String? = null
-            /** See [Options.publisherId]. */
-            public var publisherId: String? = null
-            /** See [Options.preparerId]. */
-            public var preparerId: String? = null
-            /** See [Options.applicationId]. */
-            public var applicationId: String? = null
-            /** See [Options.time]. */
-            public var time: ArchiveTime? = null
-            /** See [Options.zisofs]; initially false. */
-            public var zisofs: Boolean = false
-            /** See [Options.boot]. */
-            public var boot: Boot? = null
-
-            /**
-             * Snapshot the settings.
-             * @throws IllegalArgumentException for a level outside 1..3 or identifiers too long or not printable ASCII.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        override fun toString(): String = "IsoWriter.Options(level=$level, rockRidge=$rockRidge, joliet=$joliet, zisofs=$zisofs, boot=${boot != null})"
-
-        /** The defaults and builder-based construction. */
-        public companion object {
-            /** Level 3, Rock Ridge and Joliet, volume `CDROM`, no times, no zisofs, no boot entry. */
-            @JvmField
-            public val DEFAULT: Options = Builder().build()
-
-            /** Configure options, for example `IsoWriter.Options { level = 1; joliet = false }`. */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of an ISO 9660 image to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: RandomAccessSink, options: IsoWriteOptions = IsoWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
     /**
      * Write [entries] as an image in memory (at most about 2 GiB); see the class description.
@@ -204,9 +111,9 @@ public object IsoWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, iso: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun write(entries: List<EntrySpec>, options: IsoWriteOptions = IsoWriteOptions.DEFAULT): ByteArray {
         val sink = ByteArrayRandomAccessSink()
-        writeEntries(entries, sink, iso, options)
+        write(entries, sink, options)
         return sink.toByteArray()
     }
 
@@ -220,8 +127,8 @@ public object IsoWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, sink: RandomAccessSink, iso: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): Long =
-        IsoImage(entries, iso, options).write(sink)
+    public fun write(entries: List<EntrySpec>, sink: RandomAccessSink, options: IsoWriteOptions = IsoWriteOptions.DEFAULT): Long =
+        IsoImage(entries, options).write(sink)
 }
 
 /** One name in the image tree. */
@@ -232,6 +139,7 @@ private class Node(val name: String, val parent: Node?, val type: EntryType) {
     var link: Node? = null
     var catalog = false
     var boot = false
+    var bootChecksum = 0L
     var index = -1
 
     // Names in each tree.
@@ -278,17 +186,15 @@ private class Sua(val inRecord: List<ByteArray>, val areas: List<List<ByteArray>
     }
 }
 
-private class IsoImage(private val specs: List<EntrySpec>, private val options: IsoWriter.Options, writeOptions: ArchiveWriteOptions) {
-    private val strict = writeOptions.strict
-    private val archiveComment = writeOptions.comment
+private class IsoImage(private val specs: List<EntrySpec>, private val options: IsoWriteOptions) {
+    private val strict = options.strict
     private val rockRidge = options.rockRidge
     private val joliet = options.joliet
     private val root = Node("", null, EntryType.DIRECTORY)
     private val files = ArrayList<Node>() // data owners, in entry order
     private val nodes = ArrayList<Node>() // every listed node but the root, in entry order
-    private var bootNode: Node? = null
+    private var bootNodes: List<Node> = emptyList() // the image of each boot entry
     private var catalogNode: Node? = null
-    private var bootChecksum = 0L
 
     // Layout, in sectors.
     private var bootRecordLba = 0L
@@ -323,26 +229,28 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
     // ---- Planning: the tree, names and what each entry keeps ----
 
     private fun plan() {
-        if (strict && archiveComment != null) fail("an image has no archive comment; strict writing refuses to drop it")
-        for ((index, spec) in specs.withIndex()) add(spec, index)
+        for ((index, spec) in specs.withIndex()) {
+            spec.knownSize("ISO 9660")
+            add(spec, index)
+        }
         // Hard links resolve once every name is in, through chains of links.
         for (node in nodes) if (node.type == EntryType.HARD_LINK) resolve(node)
         for (node in nodes) node.link?.let { it.nlink++ }
         for (node in nodes) node.link?.let { node.nlink = it.nlink }
-        options.boot?.let { boot ->
+        bootNodes = options.boots.map { boot ->
             val image = lookup(boot.imagePath)?.data ?: fail("the boot image \"${describeName(boot.imagePath)}\" is not an entry")
             if (image.type != EntryType.FILE || image.catalog) fail("the boot image \"${describeName(boot.imagePath)}\" is not a file")
             if (boot.bootInfoTable && image.spec!!.size < 64) fail("a boot image with a boot information table needs at least 64 bytes", boot.imagePath)
             image.boot = true
-            bootNode = image
-            boot.catalogPath?.let { path ->
-                val parts = split(path, false, path)
-                val parent = directoryFor(parts, path)
-                if (parts.last() in parent.children) fail("the boot catalog path \"${describeName(path)}\" is taken", path)
-                val node = Node(parts.last(), parent, EntryType.FILE).apply { catalog = true; stored = SECTOR.toLong() }
-                parent.children[node.name] = node
-                catalogNode = node
-            }
+            image
+        }
+        if (bootNodes.isNotEmpty()) options.bootCatalogPath?.let { path ->
+            val parts = split(path, false, path)
+            val parent = directoryFor(parts, path)
+            if (parts.last() in parent.children) fail("the boot catalog path \"${describeName(path)}\" is taken", path)
+            val node = Node(parts.last(), parent, EntryType.FILE).apply { catalog = true; stored = SECTOR.toLong() }
+            parent.children[node.name] = node
+            catalogNode = node
         }
         for (node in files) planData(node)
         for (node in nodes) node.link?.let { node.extentCount = it.extentCount }
@@ -388,7 +296,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         if (parts.size > MAX_DEPTH + 1) fail("the name nests more than $MAX_DEPTH directories deep, deeper than images are read", entryName)
         if (parts.any { it.isEmpty() || it == "." || it == ".." }) fail("the name has an empty, \".\" or \"..\" component", entryName)
         for (part in parts) if (part.encodeToByteArray().decodeToString() != part) fail("the name is not valid Unicode", entryName)
-        if (rockRidge && parts.any { it.length > RockRidge.MAX_TEXT }) fail("a name component is longer than ${RockRidge.MAX_TEXT} characters, more than images are read with", entryName)
+        if (rockRidge && parts.any { it.encodeToByteArray().size > RockRidge.MAX_TEXT }) fail("a name component is longer than ${RockRidge.MAX_TEXT} bytes, more than images are read with", entryName)
         return parts
     }
 
@@ -414,8 +322,8 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
             return
         }
         if (type == EntryType.SYMBOLIC_LINK && '\u0000' in spec.linkTarget!!) fail("the link target contains NUL", name)
-        if (type == EntryType.SYMBOLIC_LINK && rockRidge && spec.linkTarget!!.length > RockRidge.MAX_TEXT) {
-            fail("the link target is longer than ${RockRidge.MAX_TEXT} characters, more than images are read with", name)
+        if (type == EntryType.SYMBOLIC_LINK && rockRidge && spec.linkTarget!!.encodeToByteArray().size > RockRidge.MAX_TEXT) {
+            fail("the link target is longer than ${RockRidge.MAX_TEXT} bytes, more than images are read with", name)
         }
         val parts = split(name, type == EntryType.DIRECTORY, name)
         val parent = directoryFor(parts, name)
@@ -480,8 +388,10 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         val children = dir.children.values.toList()
         // ISO 9660 identifiers: d-characters, unique in the directory, in the order of the entries' names.
         val taken = HashSet<String>()
+        // The next number to try for names that shorten to the same text.
+        val next = HashMap<String, Int>()
         for (child in children.sortedWith(compareBy(utf8Order) { it.name })) {
-            val id = uniqueIso(child, taken)
+            val id = uniqueIso(child, taken, next)
             if (strict && !rockRidge && !joliet && child.name != id.substringBefore(';').removeSuffix(".")) {
                 fail("the name \"${describeName(child.name)}\" becomes \"$id\" without Rock Ridge or Joliet; strict writing refuses to change it", child.spec?.name ?: child.path)
             }
@@ -490,8 +400,9 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         dir.isoChildren = children.sortedWith { a, b -> compareIso(a.isoId, b.isoId) }
         if (joliet) {
             val jolietTaken = HashSet<String>()
+            val jolietNext = HashMap<String, Int>()
             for (child in children.sortedWith(compareBy(utf8Order) { it.name })) {
-                val id = uniqueJoliet(child, jolietTaken)
+                val id = uniqueJoliet(child, jolietTaken, jolietNext)
                 if (strict && !rockRidge && id != child.name) {
                     fail("the name \"${describeName(child.name)}\" becomes \"${describeName(id)}\" in Joliet; strict writing refuses to change it", child.spec?.name ?: child.path)
                 }
@@ -502,7 +413,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         for (child in children) if (child.isDirectory) nameTree(child)
     }
 
-    private fun uniqueIso(node: Node, taken: MutableSet<String>): String {
+    private fun uniqueIso(node: Node, taken: MutableSet<String>, next: MutableMap<String, Int>): String {
         val level1 = options.level == 1
         val mapped = buildString { for (c in node.name) append(if (c in 'a'..'z') c - 32 else if (c in 'A'..'Z' || c in '0'..'9' || c == '_' || c == '.') c else '_') }
         val maxBase: Int
@@ -527,29 +438,35 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         if (base.isEmpty() && ext.isEmpty()) base = "_"
         fun form(b: String) = if (node.isDirectory) b else "$b.$ext;1"
         var id = form(base.take(maxBase))
-        var counter = 0
-        while (!taken.add(id.uppercase())) {
+        if (taken.add(id.uppercase())) return id
+        val stem = form(base.take(maxOf(0, maxBase - 3)))
+        var counter = next[stem] ?: 0
+        do {
             val digits = counter.toString().padStart(3, '0')
             if (digits.length >= maxBase) fail("too many names in one directory map to \"$id\"", node.path)
             id = form(base.take(maxBase - digits.length) + digits)
             counter++
-        }
+        } while (!taken.add(id.uppercase()))
+        next[stem] = counter
         return id
     }
 
-    private fun uniqueJoliet(node: Node, taken: MutableSet<String>): String {
+    private fun uniqueJoliet(node: Node, taken: MutableSet<String>, next: MutableMap<String, Int>): String {
         val cleaned = buildString { for (c in node.name) append(if (c < ' ' || c in "*/:;?\\") '_' else c) }
         var id = truncateUtf16(cleaned, JOLIET_MAX)
-        var counter = 0
-        while (!taken.add(id)) {
+        if (taken.add(id)) return id
+        val dot = cleaned.lastIndexOf('.')
+        val ext = if (!node.isDirectory && dot > 0 && cleaned.length - dot <= 8) cleaned.substring(dot) else ""
+        val base = if (ext.isEmpty()) cleaned else cleaned.substring(0, dot)
+        val stem = truncateUtf16(base, JOLIET_MAX - 3 - ext.length) + "/" + ext
+        var counter = next[stem] ?: 0
+        do {
             val digits = counter.toString().padStart(3, '0')
-            val dot = cleaned.lastIndexOf('.')
-            val ext = if (!node.isDirectory && dot > 0 && cleaned.length - dot <= 8) cleaned.substring(dot) else ""
-            val base = if (ext.isEmpty()) cleaned else cleaned.substring(0, dot)
             id = truncateUtf16(base, JOLIET_MAX - digits.length - ext.length) + digits + ext
             counter++
             if (counter > 1_000_000) fail("too many Joliet names map to \"${describeName(id)}\"", node.path)
-        }
+        } while (!taken.add(id))
+        next[stem] = counter
         return id
     }
 
@@ -564,10 +481,10 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
 
     private fun layout() {
         var lba = 16L + 1 // after the primary volume descriptor
-        if (options.boot != null) bootRecordLba = lba++
+        if (bootNodes.isNotEmpty()) bootRecordLba = lba++
         if (joliet) jolietSvdLba = lba++
         lba++ // terminator
-        if (options.boot != null) catalogLba = lba++
+        if (bootNodes.isNotEmpty()) catalogLba = lba++
         catalogNode?.lba = catalogLba
 
         // Directory numbers and path tables, breadth first.
@@ -898,7 +815,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         val start = cursor * SECTOR
         node.lba = cursor
         val source = spec.openData()
-        node.stored = if (node.zisofs) writeZisofs(spec, source, sink, start) else copy(spec, source, sink, start, buffer, node.boot)
+        node.stored = if (node.zisofs) writeZisofs(spec, source, sink, start) else copy(spec, source, sink, start, buffer, node)
         cursor += sectors(node.stored)
         if (size == 0L && node.stored == 0L) node.lba = cursor
     }
@@ -918,12 +835,12 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         if (source.read(buffer, 0, 1) >= 0) fail("'${describeName(spec.name)}' has more data than its size ${spec.size}", spec.name)
     }
 
-    private fun copy(spec: EntrySpec, source: ByteSource, sink: RandomAccessSink, start: Long, buffer: ByteArray, boot: Boolean): Long {
+    private fun copy(spec: EntrySpec, source: ByteSource, sink: RandomAccessSink, start: Long, buffer: ByteArray, node: Node): Long {
         var position = 0L
         while (position < spec.size) {
             val n = minOf(buffer.size.toLong(), spec.size - position).toInt()
             readBlock(spec, source, buffer, n, position)
-            if (boot) bootSum(buffer, n, position)
+            if (node.boot) node.bootChecksum = bootSum(node.bootChecksum, buffer, n, position)
             sink.write(start + position, buffer, 0, n)
             position += n
         }
@@ -931,13 +848,15 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         return spec.size
     }
 
-    /** The boot information table's checksum: the 32-bit little-endian words from byte 64 on. */
-    private fun bootSum(bytes: ByteArray, count: Int, position: Long) {
+    /** The boot information table's checksum, [sum] so far: the 32-bit little-endian words from byte 64 on. */
+    private fun bootSum(sum: Long, bytes: ByteArray, count: Int, position: Long): Long {
+        var checksum = sum
         for (i in 0 until count) {
             val at = position + i
             if (at < 64) continue
-            bootChecksum = (bootChecksum + ((bytes[i].toLong() and 0xFF) shl (8 * (at and 3).toInt()))) and 0xFFFFFFFFL
+            checksum = (checksum + ((bytes[i].toLong() and 0xFF) shl (8 * (at and 3).toInt()))) and 0xFFFFFFFFL
         }
+        return checksum
     }
 
     /** zisofs version 1: header, block pointers, then a zlib stream per 32 KiB block, an all-zero block left empty. */
@@ -975,7 +894,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
     private fun writeTables(sink: RandomAccessSink) {
         val volumeSectors = cursor
         sink.write(16L * SECTOR, volumeDescriptor(1, volumeSectors, isoPathTable.size, isoPathL, isoPathM, root.isoLba, root.isoSectors))
-        options.boot?.let { boot ->
+        if (bootNodes.isNotEmpty()) {
             val record = ByteArray(SECTOR)
             record[0] = 0
             "CD001".encodeToByteArray().copyInto(record, 1)
@@ -983,14 +902,13 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
             "EL TORITO SPECIFICATION".encodeToByteArray().copyInto(record, 7)
             le32(record, 0x47, catalogLba)
             sink.write(bootRecordLba * SECTOR, record)
-            sink.write(catalogLba * SECTOR, catalog(boot))
-            if (boot.bootInfoTable) {
-                val image = bootNode!!
+            sink.write(catalogLba * SECTOR, bootCatalog())
+            for ((image, boot) in bootNodes.zip(options.boots)) if (boot.bootInfoTable) {
                 val table = ByteArray(56)
                 le32(table, 0, 16)
                 le32(table, 4, image.lba)
                 le32(table, 8, image.stored)
-                le32(table, 12, bootChecksum)
+                le32(table, 12, image.bootChecksum)
                 sink.write(image.lba * SECTOR + 8, table)
             }
         }
@@ -999,7 +917,7 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         terminator[0] = 0xFF.toByte()
         "CD001".encodeToByteArray().copyInto(terminator, 1)
         terminator[6] = 1
-        sink.write((16L + 1 + (if (options.boot != null) 1 else 0) + (if (joliet) 1 else 0)) * SECTOR, terminator)
+        sink.write((16L + 1 + (if (bootNodes.isNotEmpty()) 1 else 0) + (if (joliet) 1 else 0)) * SECTOR, terminator)
         sink.write(isoPathL * SECTOR, isoPathTable)
         sink.write(isoPathM * SECTOR, isoPathTableM)
         if (joliet) {
@@ -1031,20 +949,30 @@ private class IsoImage(private val specs: List<EntrySpec>, private val options: 
         return entry
     }
 
-    private fun catalog(boot: IsoWriter.Boot): ByteArray {
+    /** The validation entry and the default entry, then a section of one entry for each other boot image. */
+    private fun bootCatalog(): ByteArray {
+        val boots = options.boots
         val catalog = ByteArray(SECTOR)
         catalog[0] = 1
-        catalog[1] = boot.platform.toByte()
+        catalog[1] = boots[0].platform.toByte()
         catalog[30] = 0x55
         catalog[31] = 0xAA.toByte()
         var sum = 0
         for (i in 0 until 32 step 2) sum += (catalog[i].toInt() and 0xFF) or ((catalog[i + 1].toInt() and 0xFF) shl 8)
         le16(catalog, 28, (-sum) and 0xFFFF)
-        val image = bootNode!!
-        catalog[32] = 0x88.toByte() // bootable, no emulation
-        val sectors = boot.loadSectors ?: ((image.stored + 511) / 512).coerceIn(1, 0xFFFF).toInt()
-        le16(catalog, 32 + 6, sectors)
-        le32(catalog, 32 + 8, image.lba)
+        for ((i, boot) in boots.withIndex()) {
+            val image = bootNodes[i]
+            val entry = 32 + 64 * i
+            if (i > 0) {
+                val header = entry - 32
+                catalog[header] = (if (i == boots.lastIndex) 0x91 else 0x90).toByte() // the last section, or more follow
+                catalog[header + 1] = boot.platform.toByte()
+                le16(catalog, header + 2, 1)
+            }
+            catalog[entry] = 0x88.toByte() // bootable, no emulation
+            le16(catalog, entry + 6, boot.loadSectors ?: ((image.stored + 511) / 512).coerceIn(1, 0xFFFF).toInt())
+            le32(catalog, entry + 8, image.lba)
+        }
         return catalog
     }
 

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.squashfs
 
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriteOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.EntrySpec
@@ -70,9 +71,9 @@ class SquashfsAloneTest {
         // SquashfsWriter.METHODS binds the encoders of the modules this one depends on.
         val text = (0 until 2000).joinToString("") { "line $it\n" }.encodeToByteArray()
         for (compression in SquashfsWriter.Compression.entries) {
-            val image = SquashfsWriter.writeEntries(
+            val image = SquashfsWriter.write(
                 listOf(EntrySpec.file("dir/text.txt", text), EntrySpec.symbolicLink("link", "dir/text.txt")),
-                SquashfsWriter.Settings { this.compression = compression; blockSize = 4096 },
+                SquashfsWriteOptions { this.compression = compression; blockSize = 4096 },
             )
             val reader = SquashfsReader(ByteArrayRandomAccessSource(image))
             try {

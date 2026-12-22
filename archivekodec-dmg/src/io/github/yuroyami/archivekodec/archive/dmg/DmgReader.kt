@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
@@ -42,11 +43,14 @@ import kotlin.jvm.JvmField
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class DmgReader(
+public class DmgReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
 
     private class Listing(
         val entries: List<ArchiveEntry>,
@@ -73,7 +77,7 @@ public class DmgReader(
     private fun parse(): Listing {
         val image = UdifImage(ownedSource.source, limits)
         // Probing a partition decodes the whole chunk holding its volume header, and partitions
-        // may share one packed stream: what the probes expand counts against maxUncompressedBytes,
+        // may share one packed stream: what the probes expand counts against maxUnaskedBytes,
         // past the one chunk any listing may need.
         var probed = 0L
         val main = image.partitions
@@ -82,8 +86,8 @@ public class DmgReader(
                 val chunk = partition.chunks.firstOrNull { 2 >= it.sector && 2 < it.sector + it.sectors }
                 if (chunk != null && chunk.type != UdifImage.TYPE_ZERO && chunk.type != UdifImage.TYPE_IGNORE) {
                     probed += chunk.sectors * 512
-                    if (probed > limits.maxUncompressedBytes + UdifImage.MAX_CHUNK) {
-                        throw DecompressionBombException("DMG: probing the partitions expands more than ${limits.maxUncompressedBytes} B", chunk.offset, null, null)
+                    if (probed > limits.maxUnaskedBytes + UdifImage.MAX_CHUNK) {
+                        throw DecompressionBombException("DMG: probing the partitions expands more than ${limits.maxUnaskedBytes} B", chunk.offset, null, null)
                     }
                 }
                 HfsVolume.detect(image.open(partition))
@@ -91,7 +95,7 @@ public class DmgReader(
             .maxByOrNull { it.size }
         if (main != null) {
             val volume = HfsVolume(image.open(main), limits)
-            return Listing(volume.entries.issuedBy(this, limits), volume, emptyList(), image)
+            return Listing(volume.entries.issuedBy(this, options), volume, emptyList(), image)
         }
         val entries = image.partitions.map { partition ->
             ArchiveEntry(partitionName(partition), partition.size, false) {
@@ -100,7 +104,7 @@ public class DmgReader(
                 crc32 = partition.crc32
             }.locatedAt(partition.chunks.firstOrNull { it.type != UdifImage.TYPE_ZERO && it.type != UdifImage.TYPE_IGNORE }?.offset ?: 0L)
         }
-        return Listing(entries.issuedBy(this, limits), null, image.partitions, image)
+        return Listing(entries.issuedBy(this, options), null, image.partitions, image)
     }
 
     @Throws(ArchiveException::class)
@@ -177,7 +181,7 @@ public class DmgReader(
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.DMG, { header, source ->
             val size = source.size
             size >= 2L * UdifImage.KOLY && mayStartAnImage(header) && UdifImage.isKoly(source.readFully(size - UdifImage.KOLY, 8))
-        }) { source, options -> DmgReader(source, options.limits) }
+        }) { source, options -> DmgReader(source, options) }
 
         private fun mayStartAnImage(header: ByteArray): Boolean {
             if (header.size < 6) return false

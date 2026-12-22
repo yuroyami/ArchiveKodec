@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.squashfs
 
+import io.github.yuroyami.archivekodec.archive.BlockCache
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.MethodInput
@@ -52,13 +54,15 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class SquashfsReader(
+public class SquashfsReader public constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
 
     /** A listed member's data: a file's blocks and fragment, or a link target. */
     private class Item(
@@ -85,8 +89,7 @@ public class SquashfsReader(
     override fun close() {
         metadataCache.clear()
         xattrCache.clear()
-        cachedFragment = -1
-        cachedFragmentBytes = null
+        fragments.clear()
         ownedSource.close()
     }
 
@@ -183,7 +186,7 @@ public class SquashfsReader(
         val root = inode(rootRef ushr 16, (rootRef and 0xFFFF).toInt())
         if (root.type != DIRECTORY) fail("root inode is not a directory", 32)
         Walker(entries, items).directory(root, "", 0)
-        return Directory(entries.issuedBy(this, limits), items)
+        return Directory(entries.issuedBy(this, options), items)
     }
 
     // ---- Blocks ----
@@ -468,7 +471,7 @@ public class SquashfsReader(
         private var retained = 0L
 
         /** A directory listing being read: what is left of it, and of its current header. */
-        private inner class Listing(val inode: Inode, val prefix: String, val depth: Int) {
+        private inner class Listing(val inode: Inode, val prefix: String, val prefixBytes: ByteArray, val depth: Int) {
             val stream = MetadataStream(directoryTable + inode.listing, inode.listingOffset)
             var left = inode.size - 3
             var inHeader = 0L
@@ -480,7 +483,7 @@ public class SquashfsReader(
         private val open = ArrayList<Listing>()
 
         fun directory(inode: Inode, prefix: String, depth: Int) {
-            enter(inode, prefix, depth)
+            enter(inode, prefix, prefix.encodeToByteArray(), depth)
             while (open.isNotEmpty()) {
                 val listing = open.last()
                 if (listing.inHeader == 0L) {
@@ -507,21 +510,21 @@ public class SquashfsReader(
                 if (raw.any { it == '/'.code.toByte() || it.toInt() == 0 }) fail("directory entry name contains '/' or NUL")
                 val name = nameDecoder.decodeStoredName(raw, directoryTable + listing.inode.listing)
                 val child = inode(listing.inodeBlock, readU16Le(e, 0))
-                add(child, listing.prefix + name, listing.depth)
+                add(child, listing.prefix + name, listing.prefixBytes + raw, listing.depth)
             }
         }
 
         /** Start reading [inode]'s listing; its entries come before the rest of its parent's. */
-        private fun enter(inode: Inode, prefix: String, depth: Int) {
+        private fun enter(inode: Inode, prefix: String, prefixBytes: ByteArray, depth: Int) {
             if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep")
             if (inode.size < 3) fail("directory listing size ${inode.size} is below 3")
             if (inode.size == 3L) return
             // Empty directories share a listing position; others never do.
             if (!visited.add((inode.listing shl 16) or inode.listingOffset.toLong())) fail("a directory is reached twice")
-            open.add(Listing(inode, prefix, depth))
+            open.add(Listing(inode, prefix, prefixBytes, depth))
         }
 
-        private fun add(inode: Inode, path: String, depth: Int) {
+        private fun add(inode: Inode, path: String, pathBytes: ByteArray, depth: Int) {
             limits.checkEntryCount(entries.size + 1)
             val isDirectory = inode.type == DIRECTORY
             val size = when (inode.type) {
@@ -529,6 +532,7 @@ public class SquashfsReader(
                 SYMLINK -> inode.target!!.size.toLong()
                 else -> 0
             }
+            val storedPath = if (isDirectory) pathBytes + '/'.code.toByte() else pathBytes
             entries.add(ArchiveEntry(if (isDirectory) "$path/" else path, size, isDirectory) {
                 lastModifiedEpochSeconds = inode.modified
                 unixMode = inode.mode
@@ -540,17 +544,17 @@ public class SquashfsReader(
                 }
                 compressedSize = size
                 codec = if (inode.type == FILE) CODECS[compression] else CodecId.STORE
-                linkTarget = inode.target?.decodeToString()
+                linkTarget = inode.target?.let { nameDecoder.decodeStoredName(it, inode.blocksStart) }
                 xattrs = xattrs(inode.xattr).also { kept ->
                     // A target is kept as bytes and as text; an entry copies each attribute value.
-                    retained += 3L * (inode.target?.size ?: 0) + kept.entries.sumOf { it.value.size + 2L * it.key.length }
+                    retained += storedPath.size + 3L * (inode.target?.size ?: 0) + kept.entries.sumOf { it.value.size + 2L * it.key.length }
                     if (retained > this@SquashfsReader.limits.maxDecoderMemory) {
                         throw DecompressionBombException("SquashFS: the listing's link targets and attributes exceed the decoder memory limit ${this@SquashfsReader.limits.maxDecoderMemory} B")
                     }
                 }
-            }.let { if (inode.type == FILE) it.locatedAt(inode.blocksStart) else it })
+            }.withNameBytes(storedPath).let { if (inode.type == FILE) it.locatedAt(inode.blocksStart) else it })
             items.add(Item(inode.blocksStart, inode.fragment, inode.fragmentOffset, inode.blockList, inode.blockListOffset, inode.target))
-            if (isDirectory) enter(inode, "$path/", depth + 1)
+            if (isDirectory) enter(inode, "$path/", storedPath, depth + 1)
         }
     }
 
@@ -615,18 +619,16 @@ public class SquashfsReader(
         }
     }
 
-    private var cachedFragment = -1L
-    private var cachedFragmentBytes: ByteArray? = null
+    private val fragments = BlockCache<Long>(minOf(FRAGMENT_CACHE, limits.maxDecoderMemory))
 
     private fun fragmentBytes(index: Long): ByteArray {
-        if (index == cachedFragment) return cachedFragmentBytes!!
+        fragments[index]?.let { return it }
         val (start, word) = fragmentEntry(index)
         val length = (word and BLOCK_SIZE_MASK).toInt()
         if (start < 0 || start + length > bytesUsed) fail("fragment $index lies outside the image", start)
         val raw = source.readFully(start, length)
         val bytes = if (word and BLOCK_UNCOMPRESSED != 0L) raw else decompress(raw, blockSize, start)
-        cachedFragment = index
-        cachedFragmentBytes = bytes
+        fragments[index] = bytes
         return bytes
     }
 
@@ -661,7 +663,7 @@ public class SquashfsReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.SQUASHFS, { header, _ ->
             header.hasPrefix(0x68, 0x73, 0x71, 0x73)
-        }) { source, options -> SquashfsReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        }) { source, options -> SquashfsReader(source, options) }
         private const val MAGIC = 0x73717368L // "hsqs"
         private const val SUPERBLOCK = 96
         private const val METADATA_BLOCK = 8192
@@ -680,6 +682,7 @@ public class SquashfsReader(
         /** Linux's XATTR_LIST_MAX: the most name bytes one inode lists. */
         private const val XATTR_LIST_MAX = 65_536L
         private const val MAX_XATTR_VALUE = 65_536L
+        private const val FRAGMENT_CACHE = 4L shl 20
         private const val BLOCK_SIZE_MASK = 0x00FFFFFFL
         private const val BLOCK_UNCOMPRESSED = 0x01000000L
 

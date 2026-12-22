@@ -4,7 +4,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.checksum.Sha256
+import io.github.yuroyami.archivekodec.crypto.AesKey
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -20,12 +21,10 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 
     public fun decrypt(crypto: CryptoProvider, password: CharArray, properties: ByteArray, data: ByteArray, cache: KeyCache): ByteArray {
         if (data.size % 16 != 0) throw ArchiveFormatException("7z: AES data is not a whole number of blocks")
-        val (key, iv) = keyAndIv(password, properties, cache)
-        try {
-            return crypto.aesCbcDecrypt(key, iv, data)
-        } finally {
-            key.fill(0)
-        }
+        val (key, iv) = keyAndIv(crypto, password, properties, cache)
+        val out = data.copyOf()
+        key.use { it.decryptCbc(iv, out, 0, out.size) }
+        return out
     }
 
     /**
@@ -33,12 +32,11 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
      * whole blocks, and its last ciphertext block is the next piece's IV. [close] wipes the key.
      */
     public class Decrypting(
-        private val crypto: CryptoProvider, private val key: ByteArray, private var iv: ByteArray,
-        private val input: ByteSource, private val length: Long,
+        private val key: AesKey, private val iv: ByteArray, private val input: ByteSource, private val length: Long,
     ) : ByteSource {
-        private val cipher = ByteArray(minOf(length, PIECE.toLong()).toInt())
-        private var plain = ByteArray(0)
+        private val buffer = ByteArray(minOf(length, PIECE.toLong()).toInt())
         private var at = 0
+        private var end = 0
         private var done = 0L
 
         init {
@@ -46,31 +44,29 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
         }
 
         override fun read(into: ByteArray, offset: Int, length: Int): Int {
-            if (at == plain.size) {
+            if (at == end) {
                 if (done == this.length) return -1
-                val n = minOf(cipher.size.toLong(), this.length - done).toInt()
+                val n = minOf(buffer.size.toLong(), this.length - done).toInt()
                 var got = 0
                 while (got < n) {
-                    val r = input.read(cipher, got, n - got)
+                    val r = input.read(buffer, got, n - got)
                     if (r <= 0) throw ArchiveFormatException("7z: AES data ends early")
                     got += r
                 }
-                val piece = if (n == cipher.size) cipher else cipher.copyOf(n)
-                plain = crypto.aesCbcDecrypt(key, iv, piece)
-                if (plain.size != n) throw IllegalStateException("crypto provider returned ${plain.size} bytes for $n")
-                iv = piece.copyOfRange(n - 16, n)
+                key.decryptCbc(iv, buffer, 0, n)
                 done += n
                 at = 0
+                end = n
             }
-            val n = minOf(length, plain.size - at)
-            plain.copyInto(into, offset, at, at + n)
+            val n = minOf(length, end - at)
+            buffer.copyInto(into, offset, at, at + n)
             at += n
             return n
         }
 
-        public fun close() {
-            key.fill(0)
-            plain.fill(0)
+        override fun close() {
+            key.close()
+            buffer.fill(0)
         }
     }
 
@@ -98,9 +94,9 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
      * zeros, as 7-Zip does (the coder's unpacked size drops them), and wipes the key.
      */
     public class Encrypting(
-        private val crypto: CryptoProvider, private val key: ByteArray, iv: ByteArray, private val out: ByteSink,
+        private val key: AesKey, iv: ByteArray, private val out: ByteSink,
     ) : ByteSink {
-        private var iv = iv.copyOf()
+        private val iv = iv.copyOf()
         private val buffer = ByteArray(PIECE)
         private var filled = 0
         private var finished = false
@@ -119,10 +115,8 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
         }
 
         private fun emit(size: Int) {
-            val cipher = crypto.aesCbcEncrypt(key, iv, if (size == buffer.size) buffer else buffer.copyOf(size))
-            if (cipher.size != size) throw IllegalStateException("crypto provider returned ${cipher.size} bytes for $size")
-            cipher.copyInto(iv, 0, size - 16, size)
-            out.write(cipher, 0, size)
+            key.encryptCbc(iv, buffer, 0, size)
+            out.write(buffer, 0, size)
             filled = 0
         }
 
@@ -138,14 +132,14 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
                 }
                 if (filled > 0) emit(filled)
             } finally {
-                key.fill(0)
+                key.close()
                 buffer.fill(0)
             }
         }
     }
 
-    /** The key and IV that [properties] name for [password]. The caller wipes the key. */
-    public fun keyAndIv(password: CharArray, properties: ByteArray, cache: KeyCache): Pair<ByteArray, ByteArray> {
+    /** The key and IV that [properties] name for [password]. The caller closes the key. */
+    public fun keyAndIv(crypto: CryptoProvider, password: CharArray, properties: ByteArray, cache: KeyCache): Pair<AesKey, ByteArray> {
         if (properties.isEmpty()) throw ArchiveFormatException("7z: missing AES properties")
         val b0 = properties[0].toInt() and 0xFF
         val power = b0 and 0x3F
@@ -163,11 +157,12 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
         if (power != 0x3F && power > MAX_CYCLES_POWER) {
             throw ArchiveUnsupportedException("7z: AES key derivation with 2^$power rounds is above the supported 2^$MAX_CYCLES_POWER")
         }
-        return cache.get(password, salt, power) to iv
+        val key = cache.get(crypto, password, salt, power)
+        return try { crypto.aes(key) to iv } finally { key.fill(0) }
     }
 
     /** The key for [password], [salt] and 2^[power] rounds; a [power] of 0x3F means no hashing. */
-    public fun deriveKey(password: CharArray, salt: ByteArray, power: Int): ByteArray {
+    public fun deriveKey(crypto: CryptoProvider, password: CharArray, salt: ByteArray, power: Int): ByteArray {
         require(power == 0x3F || power in 0..MAX_CYCLES_POWER) { "7z: AES key derivation power $power is out of range" }
         val utf16 = ByteArray(password.size * 2)
         for (i in password.indices) {
@@ -192,23 +187,24 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
         }
         utf16.fill(0)
         try {
-            val sha = Sha256()
-            var r = 0
-            while (r < rounds) {
-                val n = minOf(slots, rounds - r)
-                // At most 2^24 rounds, so the counter fits in its low 4 bytes and the upper 4 stay zero.
-                for (k in 0 until n) {
-                    val at = k * unit + unit - 8
-                    val counter = r + k
-                    batch[at] = counter.toByte()
-                    batch[at + 1] = (counter ushr 8).toByte()
-                    batch[at + 2] = (counter ushr 16).toByte()
-                    batch[at + 3] = (counter ushr 24).toByte()
+            return crypto.hasher(CryptoHash.SHA256).use { sha ->
+                var r = 0
+                while (r < rounds) {
+                    val n = minOf(slots, rounds - r)
+                    // At most 2^24 rounds, so the counter fits in its low 4 bytes and the upper 4 stay zero.
+                    for (k in 0 until n) {
+                        val at = k * unit + unit - 8
+                        val counter = r + k
+                        batch[at] = counter.toByte()
+                        batch[at + 1] = (counter ushr 8).toByte()
+                        batch[at + 2] = (counter ushr 16).toByte()
+                        batch[at + 3] = (counter ushr 24).toByte()
+                    }
+                    sha.update(batch, 0, n * unit)
+                    r += n
                 }
-                sha.update(batch, 0, n * unit)
-                r += n
+                sha.finish()
             }
-            return sha.digest()
         } finally {
             batch.fill(0)
         }
@@ -225,13 +221,13 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
         private var key: ByteArray? = null
 
         /** A copy of the key for these inputs, derived only when they differ from the last call. */
-        public fun get(password: CharArray, salt: ByteArray, power: Int): ByteArray {
+        public fun get(crypto: CryptoProvider, password: CharArray, salt: ByteArray, power: Int): ByteArray {
             val cached = key
             if (cached != null && power == this.power && salt.contentEquals(this.salt) && password.contentEquals(this.password)) {
                 return cached.copyOf()
             }
             clear()
-            val derived = deriveKey(password, salt, power)
+            val derived = deriveKey(crypto, password, salt, power)
             this.password = password.copyOf()
             this.salt = salt.copyOf()
             this.power = power

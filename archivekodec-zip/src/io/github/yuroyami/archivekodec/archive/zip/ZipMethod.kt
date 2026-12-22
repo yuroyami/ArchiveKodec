@@ -4,8 +4,8 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 
 /**
  * Compression methods supported by [ZipWriter] and [ZipStreamWriter]. [STORED] writes bytes
- * unchanged; [DEFLATED] uses raw DEFLATE and is the default for [ZipWriter.FileSpec]. Both are
- * built in. The others are encoded by the module that implements them, found through the
+ * unchanged; [DEFLATED] uses raw DEFLATE and is the default. Both are built in.
+ * `EntrySpec.method` picks one by its codec id, such as `CodecId.ZSTD`. The others are encoded by the module that implements them, found through the
  * writer's codec registry, so `archivekodec-zip` depends on
  * none of them: pass `Codecs.REGISTRY` of the umbrella artifact, or a module's
  * `register(ZipWriter.METHODS)`. Without it, writing such an entry fails and names the module.

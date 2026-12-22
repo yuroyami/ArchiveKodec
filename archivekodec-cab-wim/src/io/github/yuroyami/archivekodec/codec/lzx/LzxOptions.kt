@@ -9,7 +9,7 @@ import kotlin.jvm.JvmStatic
  * LZX encoder settings: wimlib's compression [level], the [windowBits] of the window and whether
  * x86 `E8` call operands are translated. The default is level 50, a 2 MiB window and no
  * translation, which is what `Codecs.LZX` decodes. A stream of another window decodes only with
- * that window, through `CabWimCodecs.lzxDecoder(windowBits)`. Instances are immutable.
+ * that window, through `CabWimCodecs.decoder(lzxOptions)`. Instances are immutable.
  */
 public class LzxOptions private constructor(builder: Builder) : CodecOptions {
     /**

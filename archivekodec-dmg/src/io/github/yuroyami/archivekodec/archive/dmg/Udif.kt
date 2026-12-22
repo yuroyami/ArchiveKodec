@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
+import io.github.yuroyami.archivekodec.archive.BlockCache
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
@@ -122,8 +123,7 @@ internal class UdifImage(private val source: RandomAccessSource, private val lim
 
     inner class PartitionSource(private val partition: UdifPartition) : RandomAccessSource {
         override val size: Long = partition.size
-        private var cached: UdifChunk? = null
-        private var buffer = ByteArray(0)
+        private val decoded = BlockCache<UdifChunk>(minOf(CACHE, limits.maxDecoderMemory))
 
         override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
             if (offset < 0) throw ArchiveFormatException("DMG: negative partition offset $offset", offset)
@@ -131,11 +131,12 @@ internal class UdifImage(private val source: RandomAccessSource, private val lim
             if (length == 0) return 0
             if (offset >= size) return -1
             val sector = offset / SECTOR
-            val chunk = find(sector)
+            val index = lastFrom(sector)
+            val chunk = partition.chunks.getOrNull(index)?.takeIf { sector < it.sector + it.sectors }
             val n: Int
             if (chunk == null) {
                 // A gap no chunk covers reads as zeros, up to the next chunk.
-                val next = partition.chunks.firstOrNull { it.sector > sector }?.sector ?: partition.sectors
+                val next = partition.chunks.getOrNull(index + 1)?.sector ?: partition.sectors
                 n = minOf(length.toLong(), next * SECTOR - offset).toInt()
                 into.fill(0, intoOffset, intoOffset + n)
                 return n
@@ -159,60 +160,49 @@ internal class UdifImage(private val source: RandomAccessSource, private val lim
                     if (stored < n) into.fill(0, intoOffset + stored, intoOffset + n)
                 }
                 else -> {
-                    decode(chunk)
-                    buffer.copyInto(into, intoOffset, within.toInt(), within.toInt() + n)
+                    val block = decoded[chunk] ?: decode(chunk).also { decoded[chunk] = it }
+                    block.copyInto(into, intoOffset, within.toInt(), within.toInt() + n)
                 }
             }
             return n
         }
 
-        private fun find(sector: Long): UdifChunk? {
+        /** The last chunk that starts at or before [sector], or -1. */
+        private fun lastFrom(sector: Long): Int {
             val chunks = partition.chunks
-            var lo = 0
-            var hi = chunks.size - 1
-            while (lo <= hi) {
-                val mid = (lo + hi) ushr 1
-                val c = chunks[mid]
-                when {
-                    sector < c.sector -> hi = mid - 1
-                    sector >= c.sector + c.sectors -> lo = mid + 1
-                    else -> return c
-                }
+            var low = 0
+            var high = chunks.size
+            while (low < high) {
+                val middle = (low + high) ushr 1
+                if (chunks[middle].sector <= sector) low = middle + 1 else high = middle
             }
-            return null
+            return low - 1
         }
 
-        private fun decode(chunk: UdifChunk) {
-            if (cached === chunk) return
-            cached = null
+        private fun decode(chunk: UdifChunk): ByteArray {
             val expected = chunk.sectors * SECTOR
             if (expected > MAX_CHUNK || expected > limits.maxDecoderMemory || chunk.length > MAX_CHUNK || chunk.length > limits.maxDecoderMemory) {
                 throw DecompressionBombException("DMG: a chunk of $expected B (${chunk.length} B packed) exceeds the reader's limits", chunk.offset, null, null)
             }
             val packed = source.readFullyChecked(chunk.offset, chunk.length)
-            val out = if (buffer.size == expected.toInt()) buffer else ByteArray(expected.toInt())
-            if (chunk.type == TYPE_ADC) {
-                Adc.decode(packed, 0, packed.size, out, chunk.offset)
-            } else {
-                val decoder: Decoder = when (chunk.type) {
-                    TYPE_ZLIB -> FlateCodecs.ZLIB
-                    TYPE_BZIP2 -> Bzip2Codecs.BZIP2
-                    TYPE_LZFSE -> LzfseCodecs.LZFSE
-                    TYPE_LZMA -> if (packed.size >= 6 && packed[0] == 0xFD.toByte() && packed[1] == '7'.code.toByte()) LzmaCodecs.XZ else LzmaCodecs.LZMA
-                    else -> throw ArchiveUnsupportedException("DMG: chunk type 0x${chunk.type.toString(16)} is not supported", chunk.offset)
-                }
-                // The chunk's size is declared and its memory checked above, so its ratio is not.
-                val decoded = try {
-                    decoder.decompress(packed, limits.copy { maxUncompressedBytes = expected; maxCompressionRatio = Int.MAX_VALUE })
-                } catch (error: ArchiveException) {
-                    if (error is DecompressionBombException) throw ArchiveFormatException("DMG: chunk decodes to more than its $expected B", chunk.offset, null, error)
-                    throw error
-                }
-                if (decoded.size.toLong() != expected) fail("chunk decodes to ${decoded.size} B, not its $expected B", chunk.offset)
-                decoded.copyInto(out)
+            decoded.reserve(expected)
+            if (chunk.type == TYPE_ADC) return ByteArray(expected.toInt()).also { Adc.decode(packed, 0, packed.size, it, chunk.offset) }
+            val decoder: Decoder = when (chunk.type) {
+                TYPE_ZLIB -> FlateCodecs.ZLIB
+                TYPE_BZIP2 -> Bzip2Codecs.BZIP2
+                TYPE_LZFSE -> LzfseCodecs.LZFSE
+                TYPE_LZMA -> if (packed.size >= 6 && packed[0] == 0xFD.toByte() && packed[1] == '7'.code.toByte()) LzmaCodecs.XZ else LzmaCodecs.LZMA
+                else -> throw ArchiveUnsupportedException("DMG: chunk type 0x${chunk.type.toString(16)} is not supported", chunk.offset)
             }
-            buffer = out
-            cached = chunk
+            // The chunk's size is declared and its memory checked above, so its ratio is not.
+            val block = try {
+                decoder.decompress(packed, limits.copy { maxUncompressedBytes = expected; maxCompressionRatio = Int.MAX_VALUE })
+            } catch (error: ArchiveException) {
+                if (error is DecompressionBombException) throw ArchiveFormatException("DMG: chunk decodes to more than its $expected B", chunk.offset, null, error)
+                throw error
+            }
+            if (block.size.toLong() != expected) fail("chunk decodes to ${block.size} B, not its $expected B", chunk.offset)
+            return block
         }
 
         override fun close() {}
@@ -226,6 +216,8 @@ internal class UdifImage(private val source: RandomAccessSource, private val lim
         private const val CHUNK = 40
         private const val MAX_PLIST = 64L shl 20
         internal const val MAX_CHUNK = 64L shl 20
+        /** Decoded chunks kept, so that reads that alternate between areas do not decode again. */
+        private const val CACHE = 16L shl 20
 
         const val TYPE_ZERO = 0L
         const val TYPE_RAW = 1L

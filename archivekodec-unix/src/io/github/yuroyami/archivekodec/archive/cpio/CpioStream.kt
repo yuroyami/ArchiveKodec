@@ -1,121 +1,91 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
+import io.github.yuroyami.archivekodec.archive.NameChecks
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
-import io.github.yuroyami.archivekodec.archive.DuplicateNames
 import io.github.yuroyami.archivekodec.archive.FailStop
-import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.PathGuard
 import kotlin.jvm.JvmOverloads
-import io.github.yuroyami.archivekodec.archive.isRootDirectory
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Writes a cpio archive to a [ByteSink] one member at a time, so the archive and its members
  * never sit in memory whole: [CpioWriter.Dialect.NEWC] or [CpioWriter.Dialect.ODC], with the
- * same records as [CpioWriter] writes. [CpioWriter.Dialect.CRC] is not offered, because its
- * header holds a sum of the body, which a stream has not read yet. Not thread-safe.
+ * same records as [CpioWriter] writes.
+ *
+ * Two things need more than one entry at a time, so [CpioWriter] has them and this writer does not:
+ * [CpioWriter.Dialect.CRC], whose header holds a sum of the data that follows it, which the
+ * constructor refuses with IllegalArgumentException; and hard links, since the first member of a
+ * group stores how many names come later. `CpioWriter.write(entries, sink)` streams both.
  *
  * The writer is fail-stop: once a call has handed any byte to the sink and then fails, for a
  * failure of the data source, the sink, or data of the wrong size, the archive in the sink is
- * incomplete, and every later put or [finish] rethrows that same exception without writing. A
- * failure before anything is written, such as a refused argument or name, leaves the writer
+ * incomplete, and every later [put] or [finish] rethrows that same exception without writing. A
+ * failure before anything is written, such as a refused name, leaves the writer
  * usable. A source read that returns 0, or more than was asked, is refused with
  * [ArchiveFormatException].
+ *
+ * Threads: not thread-safe, and single use. It does not close the sink it was given (docs/threads.md).
  */
-public class CpioStreamWriter @JvmOverloads public constructor(
-    private val sink: ByteSink,
-    private val dialect: CpioWriter.Dialect = CpioWriter.Dialect.NEWC,
-) {
+public class CpioStreamWriter @Throws(IllegalArgumentException::class) constructor(sink: ByteSink, private val options: CpioWriteOptions) : ArchiveWriter {
+    /** A writer with [CpioWriteOptions.DEFAULT], which writes newc. */
+    public constructor(sink: ByteSink) : this(sink, CpioWriteOptions.DEFAULT)
+
+    private val dialect = options.dialect
     private var finished = false
+    private var count = 0L
     private val failure = FailStop()
     private val out = failure.tracking(sink)
+    private val buffer = ByteArray(64 * 1024)
 
     init {
         require(dialect != CpioWriter.Dialect.CRC) { "cpio: the crc dialect needs each body's sum before the body; use CpioWriter" }
     }
 
     /**
-     * Write a regular file of [size] bytes read from [data], which must hold exactly that many.
+     * Write [entry], reading its data as it goes.
      *
-     * @throws ArchiveFormatException for an invalid name, a value an odc field cannot hold, or
-     *   when [data] holds a different number of bytes than [size].
-     * @throws ArchiveException for a failure of [data] or the sink, or the failure that stopped the writer.
+     * @throws ArchiveFormatException for a hard link, an entry [CpioWriter] refuses, or a source of
+     *   unknown size; and, after the header is written, for data that ends before or runs past its
+     *   size, which stops the writer.
+     * @throws IllegalStateException after [finish], or when the entry's data source was read already.
+     * @throws ArchiveException for a failure of the data or the sink, or the failure that stopped the writer.
      */
-    @Throws(ArchiveException::class)
-    @JvmOverloads
-    public fun putFile(name: String, size: Long, data: ByteSource, mode: Int = 0x81A4, modificationTime: Long = 0, uid: Long = 0, gid: Long = 0): Unit = failure.guardedWrite {
-        require(mode in 0..0xFFFF && (mode and 0xF000 == 0 || mode and 0xF000 == 0x8000)) { "cpio: mode must be permission bits or a regular file mode" }
-        // newc holds 8 hex digits, odc 11 octal digits.
-        val maxSize = if (dialect == CpioWriter.Dialect.ODC) 0x1FFFFFFFFL else 0xFFFFFFFFL
-        require(size in 0..maxSize) { "cpio: size must fit the ${dialect.name.lowercase()} size field (at most $maxSize)" }
-        val buffer = ByteArray(minOf(size, 64L * 1024).toInt().coerceAtLeast(1))
-        record(name, mode or 0x8000, size, modificationTime, uid, gid)
-        var copied = 0L
-        while (true) {
-            val n = data.read(buffer, 0, buffer.size)
-            if (n < 0) break
-            FailStop.checkRead(n, buffer.size, "cpio", name)
-            if (copied + n > size) throw ArchiveFormatException("cpio: '$name' holds more than its declared $size bytes", entryName = name)
-            out.write(buffer, 0, n)
-            copied += n
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun put(entry: EntrySpec): Unit = failure.guardedWrite {
+        check(!finished) { "the cpio stream is finished" }
+        if (entry.type == EntryType.HARD_LINK) {
+            throw ArchiveFormatException("cpio: a hard link needs all the entries at once; use CpioWriter.write", entryName = entry.name)
         }
-        if (copied != size) throw ArchiveFormatException("cpio: '$name' holds $copied bytes, not its declared $size", entryName = name)
-        pad(size)
-    }
-
-    /** Write a directory. @throws ArchiveFormatException for an invalid name. */
-    @Throws(ArchiveException::class)
-    @JvmOverloads
-    public fun putDirectory(name: String, mode: Int = 0x1ED, modificationTime: Long = 0, uid: Long = 0, gid: Long = 0): Unit = failure.guardedWrite {
-        require(mode in 0..0xFFF) { "cpio: mode must contain only permission bits" }
-        record(name, mode or 0x4000, 0, modificationTime, uid, gid)
-    }
-
-    /** Write a symbolic link to [target]. @throws ArchiveFormatException for an invalid name. */
-    @Throws(ArchiveException::class)
-    @JvmOverloads
-    public fun putSymbolicLink(name: String, target: String, modificationTime: Long = 0, uid: Long = 0, gid: Long = 0): Unit = failure.guardedWrite {
-        val bytes = target.encodeToByteArray()
-        require(bytes.isNotEmpty() && 0.toByte() !in bytes) { "cpio: a link target must be nonempty without NUL" }
-        record(name, 0xA1FF, bytes.size.toLong(), modificationTime, uid, gid)
-        out.write(bytes, 0, bytes.size)
-        pad(bytes.size.toLong())
+        val member = CpioWriter.member(entry, entry, count + 1, 1, options)
+        val head = CpioWriter.recordHead(dialect, member.name, member.fields)
+        count++
+        out.write(head, 0, head.size)
+        CpioWriter.writeData(member, buffer, out)
+        CpioWriter.pad(dialect, member.size, out)
     }
 
     /**
      * Write the trailer that ends the archive. Later calls do nothing once it was written, and
      * rethrow the failure if writing it, or an earlier call, failed.
      */
-    @Throws(ArchiveException::class)
-    public fun finish(): Unit = failure.guardedWrite {
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun finish(): Unit = failure.guardedWrite {
         if (finished) return@guardedWrite
         finished = true
         val trailer = CpioWriter.trailer(dialect)
         out.write(trailer, 0, trailer.size)
-    }
-
-    private fun record(name: String, mode: Int, size: Long, modificationTime: Long, uid: Long, gid: Long) {
-        check(!finished) { "the cpio stream is finished" }
-        require(modificationTime in 0..0xFFFFFFFFL && uid in 0..0xFFFFFFFFL && gid in 0..0xFFFFFFFFL) {
-            "cpio: metadata must fit an unsigned 32-bit field"
-        }
-        val encoded = CpioWriter.encodeName(name)
-        val head = CpioWriter.recordHead(dialect, encoded,
-            longArrayOf(0, mode.toLong(), uid, gid, 1, modificationTime, size, 0, 0, 0, 0, encoded.size + 1L, 0))
-        out.write(head, 0, head.size)
-    }
-
-    private fun pad(size: Long) {
-        val padding = CpioWriter.dataPadding(dialect, size)
-        if (padding > 0) out.write(ByteArray(padding), 0, padding)
     }
 }
 
@@ -128,45 +98,48 @@ public class CpioStreamWriter @JvmOverloads public constructor(
  * Each record is reported with the body it stores. [CpioReader] gives every link of a hard-link
  * group the group's data, but newc stores it with the last link, which a forward reader has
  * not reached at the earlier ones, so those read as empty here. Names are checked as
- * [ArchiveLimits.rejectUnsafeNames] says. Not thread-safe.
+ * [ArchiveOpenOptions.rejectUnsafeNames] says. Not thread-safe.
  *
  * The reader is fail-stop: once [next], [read] or a [data] source throws, the reader is
  * failed and every later call to them rethrows that same exception. It reads forward and
  * cannot rewind, so after a refused or damaged record it cannot tell where the next header
  * starts. A refused name or a crc sum mismatch is such a failure too; to list past unsafe
- * names, turn [ArchiveLimits.rejectUnsafeNames] off and check each [ArchiveEntry.name]
+ * names, leave [ArchiveOpenOptions.rejectUnsafeNames] off and check each [ArchiveEntry.name]
  * yourself, with [PathGuard] for example.
  * A size refusal is the one exception: when [read] or a [data] source refuses a record because
  * what is left of it exceeds [ArchiveLimits.maxUncompressedBytes], nothing was consumed, so the
  * reader stays usable and [next] skips it.
  *
- * Decoders write to a [ByteSink] rather than offer a source; to read a compressed archive
- * forward, decode it into a [CpioStreamSink].
+ * To read a compressed archive forward, give it the decoder's source, such as
+ * `Codecs.GZIP.source(input)`.
  */
-public class CpioStreamReader @JvmOverloads public constructor(
+public class CpioStreamReader public constructor(
     source: ByteSource,
-    private val limits: ArchiveLimits = ArchiveLimits.DEFAULT,
-    private val nameDecoder: ArchiveNameDecoder = ArchiveNameDecoder.UTF8,
+    options: ArchiveOpenOptions,
 ) {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: ByteSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    private val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
     private val input = SourceBuffer(source)
     private var remaining = 0L
     private var padding = 0L
     private var started = false
     private var ended = false
     private var count = 0
-    private var expectedSum: Long? = null
+    /** The header of a crc record whose sum is not checked yet. */
+    private var summed: CpioHeader? = null
     private var sum = 0L
-    private var sumOffset = 0L
-    private val duplicates = if (limits.rejectDuplicateNames) DuplicateNames() else null
+    private val names = NameChecks(options)
     private val failure = FailStop()
     private var linkKey: String? = null
     private var archive = 0
 
     private var sumEntry: ArchiveEntry? = null
-    private var sumSize = 0L
 
     /** When set, a crc record whose body does not match its sum is reported here instead of failing the reader. */
-    internal var onMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)? = null
+    @ArchiveKodecSpi public var onMismatch: ((ArchiveEntry, ArchiveFormatException) -> Unit)? = null
 
     /** The largest body a directory may claim; [CpioStreamSink] lowers it to fit its lookahead. */
     internal var directoryBodyLimit: Long = Long.MAX_VALUE
@@ -190,7 +163,7 @@ public class CpioStreamReader @JvmOverloads public constructor(
      * After any exception the reader is failed and later calls rethrow it.
      *
      * @throws ArchiveFormatException for a damaged or truncated header, or a crc sum mismatch.
-     * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe name, when the limits reject them.
+     * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for a name that the options refuse.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException past [ArchiveLimits.maxEntries].
      */
     @Throws(ArchiveException::class)
@@ -213,101 +186,33 @@ public class CpioStreamReader @JvmOverloads public constructor(
         started = true
         input.ensure(6)
         val prefix = input.buffer.copyOfRange(input.position, input.position + minOf(6, input.available))
-        val record = when {
-            isBinaryCpioMagic(prefix) -> binary(pos, prefix[0] == 0xc7.toByte())
-            prefix.size < 6 -> throw ArchiveFormatException("cpio: truncated header magic", pos)
-            else -> when (prefix.decodeToString()) {
-                "070701", "070702" -> newc(pos, prefix[5] == '2'.code.toByte())
-                "070707" -> odc(pos)
-                else -> throw ArchiveFormatException("cpio: unrecognized header magic", pos)
-            }
-        }
-        if (record == null) { ended = true; return null }
-        current = record
-        return record
+        val bytes = ByteArray(CpioHeader.sizeAt(prefix, pos))
+        input.readFully(bytes, 0, bytes.size, "cpio header")
+        val header = CpioHeader.parse(bytes, pos)
+        val stored = ByteArray(header.nameSize.toInt())
+        input.readFully(stored, 0, stored.size, "cpio name")
+        val nameBytes = header.name(stored)
+        skip(header.namePadding)
+        if (header.isTrailer(nameBytes)) { ended = true; return null }
+        return start(header, nameBytes)
     }
 
-    /** newc and crc: 110-byte header, name and body each padded to four bytes. */
-    private fun newc(pos: Long, crc: Boolean): ArchiveEntry? {
-        val h = header(110)
-        fun field(i: Int): Long = number(h, 6 + i * 8, 8, 16, pos)
-        val mode = field(1)
-        val mtime = field(5)
-        val size = field(6)
-        val nameSize = field(11)
-        val checksum = if (crc) field(12) else null
-        val owner = CpioOwner.lenient { CpioOwner(field(2), field(3), field(9), field(10)) }
-        if (field(4) > 1) linkKey = "$archive:n:${field(7)}:${field(8)}:${field(0)}"
-        val name = name(pos + 110, nameSize)
-        skip(align4(pos + 110 + nameSize) - (pos + 110 + nameSize))
-        return start(name, pos + 110, size, mode, mtime, checksum, pos + 102, align4(size) - size, owner)
-    }
-
-    /** odc: 76-byte octal header, no padding. */
-    private fun odc(pos: Long): ArchiveEntry? {
-        val h = header(76)
-        fun field(offset: Int, width: Int = 6) = number(h, offset, width, 8, pos)
-        val mode = field(18)
-        val mtime = field(48, 11)
-        val nameSize = field(59)
-        val size = field(65, 11)
-        val owner = CpioOwner.lenient { field(42).let { rdev -> CpioOwner(field(24), field(30), rdev / 256, rdev % 256) } }
-        if (field(36) > 1) linkKey = "$archive:o:${field(6)}:${field(12)}"
-        val name = name(pos + 76, nameSize)
-        return start(name, pos + 76, size, mode, mtime, null, pos, 0, owner)
-    }
-
-    /** Old binary cpio: thirteen 16-bit words, name and body each padded to two bytes. */
-    private fun binary(pos: Long, littleEndian: Boolean): ArchiveEntry? {
-        val h = header(26)
-        fun word(i: Int): Long {
-            val a = h[2 * i].toInt() and 0xFF
-            val b = h[2 * i + 1].toInt() and 0xFF
-            return (if (littleEndian) (b shl 8) or a else (a shl 8) or b).toLong()
-        }
-        val mode = word(3)
-        val mtime = (word(8) shl 16) or word(9)
-        val nameSize = word(10)
-        val size = (word(11) shl 16) or word(12)
-        if (word(6) > 1) linkKey = "$archive:o:${word(1)}:${word(2)}"
-        val name = name(pos + 26, nameSize)
-        skip(nameSize and 1)
-        return start(name, pos + 26, size, mode, mtime, null, pos, size and 1, CpioOwner(word(4), word(5), word(7) / 256, word(7) % 256))
-    }
-
-    private fun start(
-        nameBytes: ByteArray, nameStart: Long, size: Long, mode: Long, mtime: Long, checksum: Long?, checksumOffset: Long, pad: Long,
-        owner: CpioOwner,
-    ): ArchiveEntry? {
-        if (nameBytes.contentEquals(TRAILER)) {
-            linkKey = null
-            if (size != 0L) throw ArchiveFormatException("cpio: trailer has a data body", nameStart, "TRAILER!!!")
-            if (checksum != null && checksum != 0L) throw ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $checksum, got 0)", checksumOffset, "TRAILER!!!")
-            return null
-        }
+    private fun start(header: CpioHeader, nameBytes: ByteArray): ArchiveEntry {
         limits.checkEntryCount(++count)
-        val name = nameDecoder.decodeStoredName(nameBytes, nameStart)
-        val isDirectory = (mode and 0xF000L) == 0x4000L
-        val entry = ArchiveEntry(name, if (isDirectory) 0L else size, isDirectory) {
-            lastModifiedEpochSeconds = mtime
-            unixMode = mode.toInt()
-            owner.applyTo(this, mode)
-        }.withNameBytes(nameBytes).locatedAt(input.streamPosition)
-        if (isDirectory) linkKey = null
-        if (limits.rejectUnsafeNames && !PathGuard.isRootDirectory(entry)) PathGuard.sanitize(entry.name)
-        duplicates?.add(entry)
+        val entry = header.entry(nameBytes, nameDecoder, input.streamPosition)
+        if (!header.isDirectory && header.link != null) linkKey = "$archive:${header.link}"
+        names.check(entry)
         // A directory's stored body is skipped and reports no data, as CpioReader reports it.
-        remaining = size
-        padding = pad
-        expectedSum = checksum
+        remaining = header.size
+        padding = header.dataPadding
+        summed = header.takeIf { it.checksum != null }
         sum = 0
-        sumOffset = checksumOffset
         sumEntry = entry
-        sumSize = size
-        if (isDirectory && size > directoryBodyLimit) {
-            throw ArchiveUnsupportedException("cpio: directory '$name' has a body of $size bytes", nameStart, name)
+        if (header.isDirectory && header.size > directoryBodyLimit) {
+            throw ArchiveUnsupportedException("cpio: directory '${entry.name}' has a body of ${header.size} bytes", header.nameStart, entry.name)
         }
-        if (isDirectory || (checksum != null && size == 0L)) consume(size, null)
+        if (header.isDirectory || (summed != null && header.size == 0L)) consume(header.size, null)
+        current = entry
         return entry
     }
 
@@ -358,38 +263,23 @@ public class CpioStreamReader @JvmOverloads public constructor(
         while (left > 0) {
             if (!input.ensure(1)) throw ArchiveFormatException("cpio: '${current?.name}' is truncated", input.streamPosition, current?.name)
             val n = minOf(left, input.available.toLong()).toInt()
-            if (expectedSum != null) for (i in input.position until input.position + n) sum += input.buffer[i].toLong() and 0xFF
+            if (summed != null) for (i in input.position until input.position + n) sum += input.buffer[i].toLong() and 0xFF
             sink?.write(input.buffer, input.position, n)
             input.position += n
             left -= n
             remaining -= n
         }
-        val expected = expectedSum
-        if (remaining == 0L && expected != null) {
-            expectedSum = null
-            val actual = sum and 0xFFFFFFFFL
-            if (actual != expected) {
-                val mismatch = ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $expected, got $actual)", sumOffset, sumEntry?.name)
+        val header = summed
+        if (remaining == 0L && header != null) {
+            summed = null
+            try {
+                header.checkSum(sumEntry?.name, sum and 0xFFFFFFFFL)
+            } catch (mismatch: ArchiveFormatException) {
                 val deferred = onMismatch
-                if (deferred != null && sumSize > 0) deferred(sumEntry!!, mismatch) else throw mismatch
+                if (deferred != null && header.size > 0) deferred(sumEntry!!, mismatch) else throw mismatch
             }
         }
         return count
-    }
-
-    private fun header(size: Int): ByteArray {
-        val h = ByteArray(size)
-        input.readFully(h, 0, size, "cpio header")
-        return h
-    }
-
-    private fun name(offset: Long, length: Long): ByteArray {
-        if (length < 1) throw ArchiveFormatException("cpio: empty name field", offset)
-        if (length > 64 * 1024) throw ArchiveFormatException("cpio: name field of $length bytes is too long", offset)
-        val bytes = ByteArray(length.toInt())
-        input.readFully(bytes, 0, bytes.size, "cpio name")
-        if (bytes.last().toInt() != 0) throw ArchiveFormatException("cpio: missing name terminator", offset)
-        return bytes.copyOf(bytes.indexOf(0))
     }
 
     private fun skip(count: Long) {
@@ -401,8 +291,6 @@ public class CpioStreamReader @JvmOverloads public constructor(
             left -= n
         }
     }
-
-    private fun align4(v: Long): Long = (v + 3) and -4L
 
     /**
      * After a trailer, skip zero padding to the next archive of a sequence, as the kernel reads an
@@ -427,25 +315,6 @@ public class CpioStreamReader @JvmOverloads public constructor(
         true
     }
 
-    private fun number(b: ByteArray, off: Int, len: Int, radix: Int, headerOffset: Long): Long {
-        var v = 0L
-        for (i in off until off + len) {
-            val c = b[i].toInt() and 255
-            val d = when (c) {
-                in '0'.code..'9'.code -> c - '0'.code
-                in 'a'.code..'f'.code -> c - 'a'.code + 10
-                in 'A'.code..'F'.code -> c - 'A'.code + 10
-                else -> -1
-            }
-            if (d < 0 || d >= radix) throw ArchiveFormatException("cpio: invalid base-$radix digit", headerOffset + i)
-            v = v * radix + d
-        }
-        return v
-    }
-
-    private companion object {
-        val TRAILER = "TRAILER!!!".encodeToByteArray()
-    }
 }
 
 /** Hears about the entries a [CpioStreamSink] finds, and their data, as the bytes arrive. */
@@ -477,17 +346,19 @@ internal class Starved : Throwable()
  * sink is fail-stop: once [write] or [finish] throws, including for an exception from the
  * [visitor], every later [write] or [finish] rethrows that same exception.
  */
-public class CpioStreamSink @JvmOverloads public constructor(
+public class CpioStreamSink public constructor(
     private val visitor: CpioStreamVisitor,
-    limits: ArchiveLimits = ArchiveLimits.DEFAULT,
-    nameDecoder: ArchiveNameDecoder = ArchiveNameDecoder.UTF8,
+    options: ArchiveOpenOptions,
 ) : ByteSink {
+    /** Report to [visitor] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(visitor: CpioStreamVisitor) : this(visitor, ArchiveOpenOptions.DEFAULT)
+
     private var queue = ByteArray(LOOKAHEAD)
     private var head = 0
     private var tail = 0
     private var finishing = false
     private var resuming = false
-    private val reader = CpioStreamReader(ByteSource { into, offset, length -> take(into, offset, length) }, limits, nameDecoder)
+    private val reader = CpioStreamReader(ByteSource { into, offset, length -> take(into, offset, length) }, options)
         .also { it.directoryBodyLimit = 32L * 1024 }
     private var entry: ArchiveEntry? = null
     private var left = 0L

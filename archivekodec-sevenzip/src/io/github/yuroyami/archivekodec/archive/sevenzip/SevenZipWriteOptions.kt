@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec.archive.sevenzip
 
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecOptions
+import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.lzma.BranchArchitecture
 import io.github.yuroyami.archivekodec.codec.lzma.XzFilter
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
@@ -16,7 +17,7 @@ import kotlin.jvm.JvmStatic
  * [method] is the 7z coder id in lowercase hex, as `7z l -slt` prints it in `Method`'s place.
  *
  * Compression methods other than [COPY] and BCJ2 are encoded through the writer's codec registry
- * (`ArchiveWriteOptions.codecs`, else [SevenZipWriter.METHODS], which has LZMA, LZMA2, delta and
+ * ([SevenZipWriteOptions.codecs], else [SevenZipWriter.METHODS], which has LZMA, LZMA2, delta and
  * the branch filters): PPMd, bzip2, Deflate and Deflate64 need their modules' registrations, as
  * the umbrella's `Codecs.REGISTRY` has them.
  *
@@ -139,6 +140,7 @@ public class SevenZipCoder private constructor(
             CodecId.LZMA2 -> lzma2(options)
             CodecId.PPMD -> ppmd(options)
             CodecId.BZIP2 -> bzip2(options)
+            CodecId.ZSTD -> zstd(options)
             CodecId.DEFLATE -> deflate(options)
             CodecId.DEFLATE64 -> if (options == null) deflate64() else null
             else -> null
@@ -151,10 +153,13 @@ public class SevenZipCoder private constructor(
  * files share folders, and header compression and encryption. Create one with
  * `SevenZipWriteOptions { solid = false }`.
  *
+ * - [strict] false: an entry's metadata that 7z cannot hold is dropped; true refuses it.
+ * - [codecs] null: encoders come from [SevenZipWriter.METHODS]; a registry is searched first.
  * - [methods]: LZMA2 alone, 7-Zip's default. Filters first, then one compression method; BCJ2
  *   only first. An entry whose `EntrySpec.method` is set is written with that method alone.
  * - [solid] true: files share a folder (a solid block, `-ms=on`) until it holds [solidBlockFiles]
- *   files or another file would take it past [solidBlockSize] bytes (`-ms=Nf` and `-ms=Nb`).
+ *   files or another file would take it past [solidBlockSize] bytes (`-ms=Nf` and `-ms=Nb`), 64 MiB
+ *   by default.
  *   False gives each file its own folder (`-ms=off`). Consecutive files with different methods
  *   never share a folder.
  * - [compressHeaders] true: the header is LZMA-compressed (`-mhc=on`).
@@ -167,6 +172,12 @@ public class SevenZipCoder private constructor(
  * Instances are immutable; [password] returns a copy.
  */
 public class SevenZipWriteOptions private constructor(builder: Builder) {
+    /** Whether an entry with metadata 7z cannot hold is refused; [SevenZipWriter] lists what it drops. */
+    public val strict: Boolean = builder.strict
+
+    /** The registry where encoders are looked up before [SevenZipWriter.METHODS], or null. */
+    public val codecs: CodecRegistry? = builder.codecs
+
     /** The coders of each folder in encoding order; see the class description. */
     public val methods: List<SevenZipCoder> = builder.methods.toList()
 
@@ -205,14 +216,26 @@ public class SevenZipWriteOptions private constructor(builder: Builder) {
         require(keyDerivationPower in 0..24) { "7z: keyDerivationPower must be in 0..24, not $keyDerivationPower" }
     }
 
+    /**
+     * A copy with [configure] applied.
+     * @throws IllegalArgumentException as [Builder.build] throws it.
+     */
+    @Throws(IllegalArgumentException::class)
+    @JvmOverloads
+    public fun copy(configure: Builder.() -> Unit = {}): SevenZipWriteOptions = Builder(this).apply(configure).build()
+
     /** Mutable single-thread settings; [build] takes a snapshot. */
     public class Builder public constructor() {
+        /** See [SevenZipWriteOptions.strict]; initially false. */
+        public var strict: Boolean = false
+        /** See [SevenZipWriteOptions.codecs]; initially null. */
+        public var codecs: CodecRegistry? = null
         /** See [SevenZipWriteOptions.methods]; initially LZMA2 alone. */
         public var methods: List<SevenZipCoder> = listOf(SevenZipCoder.lzma2())
         /** See [SevenZipWriteOptions.solid]; initially true. */
         public var solid: Boolean = true
-        /** See [SevenZipWriteOptions.solidBlockSize]; initially unlimited. */
-        public var solidBlockSize: Long = Long.MAX_VALUE
+        /** See [SevenZipWriteOptions.solidBlockSize]; initially 64 MiB. */
+        public var solidBlockSize: Long = 64L shl 20
         /** See [SevenZipWriteOptions.solidBlockFiles]; initially unlimited. */
         public var solidBlockFiles: Int = Int.MAX_VALUE
         /** See [SevenZipWriteOptions.compressHeaders]; initially true. */
@@ -225,6 +248,20 @@ public class SevenZipWriteOptions private constructor(builder: Builder) {
         public var crypto: CryptoProvider? = null
         /** See [SevenZipWriteOptions.keyDerivationPower]; initially 19. */
         public var keyDerivationPower: Int = 19
+
+        internal constructor(source: SevenZipWriteOptions) : this() {
+            strict = source.strict
+            codecs = source.codecs
+            methods = source.methods
+            solid = source.solid
+            solidBlockSize = source.solidBlockSize
+            solidBlockFiles = source.solidBlockFiles
+            compressHeaders = source.compressHeaders
+            encryptHeaders = source.encryptHeaders
+            password = source.password
+            crypto = source.crypto
+            keyDerivationPower = source.keyDerivationPower
+        }
 
         /**
          * Snapshot the settings.

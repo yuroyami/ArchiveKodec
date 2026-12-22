@@ -1,7 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.cab
 
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -20,7 +21,6 @@ import io.github.yuroyami.archivekodec.codec.lzx.LzxEncoder
 import io.github.yuroyami.archivekodec.codec.lzx.LzxOptions
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.DosTime
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 import kotlin.text.CharacterCodingException
@@ -31,9 +31,9 @@ import kotlin.text.CharacterCodingException
  *
  * Consecutive entries with the same method and options share a folder, which is compressed as
  * one stream in 32 KiB data blocks; a folder also ends before an entry that would take it past
- * [Options.folderSize]. Smaller folders cost compression but let a reader reach a file without
+ * [CabWriteOptions.folderSize]. Smaller folders cost compression but let a reader reach a file without
  * decoding the files before it. The method is the entry's [EntrySpec.method] ([CodecId.STORE],
- * [CodecId.DEFLATE] for MSZIP, [CodecId.LZX]) or [Options.method]. MSZIP blocks are `CK` and a
+ * [CodecId.DEFLATE] for MSZIP, [CodecId.LZX]) or [CabWriteOptions.method]. MSZIP blocks are `CK` and a
  * DEFLATE stream primed with the previous block as its dictionary, as Microsoft's MSZIP writes
  * them, every Huffman code with two symbols or more as Microsoft's decoder needs (options:
  * `DeflateOptions` at levels 0 to 9 without a dictionary, or `LevelOptions`); LZX folders are one
@@ -52,7 +52,7 @@ import kotlin.text.CharacterCodingException
  * each data block is written in place as it is compressed and the folder records are filled in
  * at the end. Memory is one data block and the method's window (2 MiB at most, for LZX). A set
  * ([writeSet]) holds each cabinet's data in memory until the cabinet is full, since its headers
- * list only the folders that reach it: memory is one [Options.cabinetSize].
+ * list only the folders that reach it: memory is one [CabWriteOptions.cabinetSize].
  *
  * Output is a function of the entries and options alone (no clock, no random set id).
  * This object has no mutable state.
@@ -84,107 +84,14 @@ public object CabWriter {
         public fun open(index: Int, name: String): RandomAccessSink
     }
 
-    /** Cabinet settings. Instances are immutable. */
-    public class Options private constructor(builder: Builder) {
-        /** The method of entries without their own: [CodecId.STORE], [CodecId.DEFLATE] (MSZIP) or [CodecId.LZX]. */
-        public val method: CodecId = builder.method
-
-        /** The options of [method], or null for its defaults. */
-        public val methodOptions: CodecOptions? = builder.methodOptions
-
-        /**
-         * A folder ends before an entry that would take it past this many uncompressed bytes,
-         * unless the folder is empty, so a larger file has a folder of its own; 1 to [MAX_FOLDER_SIZE].
-         */
-        public val folderSize: Long = builder.folderSize
-
-        /**
-         * The most bytes of each cabinet of a set ([writeSet]), headers included, from
-         * [MIN_CABINET_SIZE] to [MAX_CABINET_SIZE]; 0 for no limit, one cabinet.
-         */
-        public val cabinetSize: Long = builder.cabinetSize
-
-        /** The set identifier every cabinet of a set records, 0 to 65535. */
-        public val setId: Int = builder.setId
-
-        /** The names of a set's cabinets; `disk1.cab`, `disk2.cab` and so on by default. */
-        public val cabinetNames: CabinetNames = builder.cabinetNames
-
-        init {
-            require(method == CodecId.STORE || method == CodecId.DEFLATE || method == CodecId.LZX) {
-                "CAB folders are STORE, DEFLATE (MSZIP) or LZX, not $method"
-            }
-            require(methodOptions == null || method != CodecId.STORE) { "STORE takes no options" }
-            require(folderSize in 1..MAX_FOLDER_SIZE) { "folderSize must be 1 to $MAX_FOLDER_SIZE, not $folderSize" }
-            require(cabinetSize == 0L || cabinetSize in MIN_CABINET_SIZE..MAX_CABINET_SIZE) {
-                "cabinetSize must be 0 or $MIN_CABINET_SIZE to $MAX_CABINET_SIZE, not $cabinetSize"
-            }
-            require(setId in 0..0xFFFF) { "setId must be 0 to 65535, not $setId" }
-        }
-
-        /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
-        public class Builder public constructor() {
-            /** See [Options.method]; initially [CodecId.DEFLATE] (MSZIP). */
-            public var method: CodecId = CodecId.DEFLATE
-
-            /** See [Options.methodOptions]; initially null. */
-            public var methodOptions: CodecOptions? = null
-
-            /** See [Options.folderSize]; initially [MAX_FOLDER_SIZE]. */
-            public var folderSize: Long = MAX_FOLDER_SIZE
-
-            /** See [Options.cabinetSize]; initially 0, one cabinet. */
-            public var cabinetSize: Long = 0
-
-            /** See [Options.setId]; initially 0. */
-            public var setId: Int = 0
-
-            /** See [Options.cabinetNames]; initially `disk1.cab`, `disk2.cab`, ... */
-            public var cabinetNames: CabinetNames = DEFAULT_NAMES
-
-            internal constructor(source: Options) : this() {
-                method = source.method
-                methodOptions = source.methodOptions
-                folderSize = source.folderSize
-                cabinetSize = source.cabinetSize
-                setId = source.setId
-                cabinetNames = source.cabinetNames
-            }
-
-            /**
-             * Snapshot the settings.
-             * @throws IllegalArgumentException if a setting is out of range.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * Configure an independent copy.
-         * @throws IllegalArgumentException if a setting is out of range.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        /** Describe the settings. */
-        override fun toString(): String =
-            "CabWriter.Options(method=$method, methodOptions=$methodOptions, folderSize=$folderSize, cabinetSize=$cabinetSize, setId=$setId)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** MSZIP at DEFLATE level 6, folders as large as the format allows, one cabinet. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `CabWriter.Options { method = CodecId.LZX }`.
-             * @throws IllegalArgumentException if a setting is out of range.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of a cabinet to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: RandomAccessSink, options: CabWriteOptions = CabWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
     /**
      * Write [entries] as one cabinet and return its bytes.
@@ -194,14 +101,14 @@ public object CabWriter {
      *   drops.
      * @throws ArchiveSizeException for more than 65,535 files, a file above [MAX_FOLDER_SIZE],
      *   or a cabinet above 2 GiB.
-     * @throws IllegalArgumentException for options a method does not take, or [Options.cabinetSize] set.
+     * @throws IllegalArgumentException for options a method does not take, or [CabWriteOptions.cabinetSize] set.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, cabOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun write(entries: List<EntrySpec>, options: CabWriteOptions = CabWriteOptions.DEFAULT): ByteArray {
         val sink = ByteArrayRandomAccessSink()
-        writeEntries(entries, sink, cabOptions, options)
+        write(entries, sink, options)
         return sink.toByteArray()
     }
 
@@ -209,32 +116,31 @@ public object CabWriter {
      * Write [entries] as one cabinet to [sink] from offset 0 and return its size. The sink is
      * left open.
      *
-     * @throws ArchiveFormatException as [writeEntries] throws it.
+     * @throws ArchiveFormatException as [write] throws it.
      * @throws ArchiveSizeException for more than 65,535 files, a file above [MAX_FOLDER_SIZE],
      *   or a cabinet above 4 GiB.
-     * @throws IllegalArgumentException for options a method does not take, or [Options.cabinetSize] set.
+     * @throws IllegalArgumentException for options a method does not take, or [CabWriteOptions.cabinetSize] set.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        entries: List<EntrySpec>, sink: RandomAccessSink, cabOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+    public fun write(
+        entries: List<EntrySpec>, sink: RandomAccessSink, options: CabWriteOptions = CabWriteOptions.DEFAULT,
     ): Long {
-        require(cabOptions.cabinetSize == 0L) { "cabinetSize splits the output into a set: use writeSet" }
-        val plan = plan(entries, cabOptions, options.strict)
+        require(options.cabinetSize == 0L) { "cabinetSize splits the output into a set: use writeSet" }
+        val plan = plan(entries, options)
         return Single(plan, sink).run()
     }
 
     /**
-     * Write [entries] as a cabinet set, each cabinet at most [Options.cabinetSize] bytes, to the
+     * Write [entries] as a cabinet set, each cabinet at most [CabWriteOptions.cabinetSize] bytes, to the
      * sinks [sinks] opens, and return the number of cabinets. Folders fill each cabinet in turn;
      * a folder that does not fit continues in the next cabinet, its data block split between the
      * two as Microsoft's makecab splits it, and every file of a continued folder is listed in each
-     * cabinet the folder reaches, flagged as continued. With [Options.cabinetSize] 0 the set is
+     * cabinet the folder reaches, flagged as continued. With [CabWriteOptions.cabinetSize] 0 the set is
      * one cabinet.
      *
-     * @throws ArchiveFormatException as [writeEntries] throws it, or when a folder's file list
+     * @throws ArchiveFormatException as [write] throws it, or when a folder's file list
      *   does not fit one cabinet.
      * @throws ArchiveSizeException for more than 65,535 files or cabinets, or a file above [MAX_FOLDER_SIZE].
      * @throws IllegalArgumentException for options a method does not take.
@@ -243,12 +149,11 @@ public object CabWriter {
     @JvmStatic
     @JvmOverloads
     public fun writeSet(
-        entries: List<EntrySpec>, sinks: CabinetSinks, cabOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        entries: List<EntrySpec>, sinks: CabinetSinks, options: CabWriteOptions = CabWriteOptions.DEFAULT,
     ): Int {
-        val plan = plan(entries, cabOptions, options.strict)
-        if (cabOptions.cabinetSize == 0L) {
-            val sink = sinks.open(0, cabOptions.cabinetNames.name(0))
+        val plan = plan(entries, options)
+        if (options.cabinetSize == 0L) {
+            val sink = sinks.open(0, options.cabinetNames.name(0))
             try {
                 Single(plan, sink).run()
             } finally {
@@ -256,7 +161,7 @@ public object CabWriter {
             }
             return 1
         }
-        return SetWriter(plan, cabOptions, sinks).run()
+        return SetWriter(plan, options, sinks).run()
     }
 
     /**
@@ -270,13 +175,13 @@ public object CabWriter {
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeSet(entries: List<EntrySpec>, cabOptions: Options, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): List<Pair<String, ByteArray>> {
+    public fun writeSet(entries: List<EntrySpec>, options: CabWriteOptions): List<Pair<String, ByteArray>> {
         val cabinets = ArrayList<Pair<String, ByteArrayRandomAccessSink>>()
-        writeSet(entries, { _, name -> ByteArrayRandomAccessSink().also { cabinets += name to it } }, cabOptions, options)
+        writeSet(entries, { _, name -> ByteArrayRandomAccessSink().also { cabinets += name to it } }, options)
         return cabinets.map { it.first to it.second.toByteArray() }
     }
 
-    private val DEFAULT_NAMES = CabinetNames { "disk${it + 1}.cab" }
+    internal val DEFAULT_NAMES = CabinetNames { "disk${it + 1}.cab" }
 
     // ---- Planning: files, folders and their header records ----
 
@@ -294,25 +199,26 @@ public object CabWriter {
 
     private class Plan(val folders: List<FolderPlan>, val fileCount: Int)
 
-    private fun plan(entries: List<EntrySpec>, cabOptions: Options, strict: Boolean): Plan {
+    private fun plan(entries: List<EntrySpec>, options: CabWriteOptions): Plan {
         val folders = ArrayList<FolderPlan>()
         var count = 0
         for (entry in entries) {
+            entry.knownSize("CAB")
             when (entry.type) {
                 EntryType.FILE -> Unit
-                EntryType.DIRECTORY -> if (strict) {
+                EntryType.DIRECTORY -> if (options.strict) {
                     throw ArchiveFormatException("CAB has no directory entries; strict writing refuses to drop '${entry.name}'", entryName = entry.name)
                 } else continue
                 else -> throw ArchiveFormatException("CAB holds regular files only, not a ${entry.type}", entryName = entry.name)
             }
-            if (strict) checkDropped(entry)
-            val method = entry.method ?: cabOptions.method
-            val given = if (entry.method != null) entry.options else cabOptions.methodOptions
-            val options = resolve(method, given, entry.name)
+            if (options.strict) checkDropped(entry)
+            val method = entry.method ?: options.method
+            val given = if (entry.method != null) entry.options else options.methodOptions
+            val codecOptions = resolve(method, given, entry.name)
             val type = when (method) {
                 CodecId.STORE -> METHOD_NONE
                 CodecId.DEFLATE -> METHOD_MSZIP
-                else -> METHOD_LZX or ((options as LzxOptions).windowBits shl 8)
+                else -> METHOD_LZX or ((codecOptions as LzxOptions).windowBits shl 8)
             }
             if (entry.size > MAX_FOLDER_SIZE) {
                 throw ArchiveSizeException("CAB: '${entry.name}' has ${entry.size} bytes, more than a folder holds ($MAX_FOLDER_SIZE)", entryName = entry.name)
@@ -320,9 +226,9 @@ public object CabWriter {
             if (++count > 0xFFFF) throw ArchiveSizeException("CAB holds at most 65535 files")
             val record = FileRecord(entry, encodeName(entry.name), dateTime(entry), attributes(entry))
             var folder = folders.lastOrNull()
-            if (folder == null || folder.method != method || folder.options != options ||
-                (folder.size > 0 && folder.size + entry.size > cabOptions.folderSize)) {
-                folder = FolderPlan(type, method, options).also { folders += it }
+            if (folder == null || folder.method != method || folder.options != codecOptions ||
+                (folder.size > 0 && folder.size + entry.size > options.folderSize)) {
+                folder = FolderPlan(type, method, codecOptions).also { folders += it }
             }
             record.folderOffset = folder.size
             folder.size += entry.size
@@ -561,7 +467,7 @@ public object CabWriter {
     }
 
     /** A set: each cabinet's data held until the cabinet is full, then written after its headers. */
-    private class SetWriter(plan: Plan, private val options: Options, private val sinks: CabinetSinks) : Placement(plan) {
+    private class SetWriter(plan: Plan, private val options: CabWriteOptions, private val sinks: CabinetSinks) : Placement(plan) {
         private val capacity = options.cabinetSize
         private var index = 0
         private var segments = ArrayList<Segment>()

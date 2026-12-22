@@ -6,13 +6,14 @@ import io.github.yuroyami.archivekodec.base.ArchiveAuthenticationException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchivePasswordException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.crypto.AesKey
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
-import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
-import io.github.yuroyami.archivekodec.crypto.builtin.ConstantTimeAes
-import io.github.yuroyami.archivekodec.crypto.builtin.HmacSha1
-import io.github.yuroyami.archivekodec.checksum.Sha1
+import io.github.yuroyami.archivekodec.crypto.Hasher
 import io.github.yuroyami.archivekodec.crypto.constantTimeEquals
 import io.github.yuroyami.archivekodec.crypto.utf8
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
  * PKWARE's traditional ZIP encryption: three 32-bit keys stirred with CRC-32 and a linear
@@ -59,6 +60,11 @@ import io.github.yuroyami.archivekodec.crypto.utf8
         return out
     }
 
+    /** Encrypt the next [length] payload bytes in place, after [encrypt] wrote the header. */
+    internal fun encryptInPlace(data: ByteArray, offset: Int, length: Int) {
+        for (i in offset until offset + length) data[i] = encryptByte(data[i].toInt() and 0xFF).toByte()
+    }
+
     /**
      * Decrypt [data]: a 12-byte header, then the payload. The header's last byte must match
      * [check] (the CRC's high byte) or, for streamed entries, [timeCheck] (the DOS time's
@@ -101,8 +107,9 @@ import io.github.yuroyami.archivekodec.crypto.utf8
  */
 internal object WinZipAes {
     private const val ITERATIONS = 1000
-    private const val MAC_SIZE = 10
-    private const val CHUNK_BLOCKS = 4096
+    private const val VERIFIER_SIZE = 2
+
+    const val TAG_SIZE: Int = 10
 
     fun keyBytes(strength: Int): Int = when (strength) {
         1 -> 16
@@ -111,157 +118,156 @@ internal object WinZipAes {
         else -> throw ArchiveUnsupportedException("ZIP: unknown WinZip AES strength $strength")
     }
 
-    fun overhead(strength: Int): Int = keyBytes(strength) / 2 + 2 + MAC_SIZE
+    fun saltLength(strength: Int): Int = keyBytes(strength) / 2
+
+    /** The bytes before the ciphertext: the salt and the password verifier. */
+    fun headSize(strength: Int): Int = saltLength(strength) + VERIFIER_SIZE
+
+    fun overhead(strength: Int): Int = headSize(strength) + TAG_SIZE
+
+    /** The two keys of one member: AES in counter mode, and the HMAC-SHA1 over its ciphertext. */
+    class Keys(private val aes: AesKey, private val mac: Hasher, val head: ByteArray) : AutoCloseable {
+        /** Feed ciphertext to the authentication code. */
+        fun authenticate(data: ByteArray, offset: Int, length: Int) = mac.update(data, offset, length)
+
+        /**
+         * XOR `data[offset, offset + length)` with the keystream from byte [position] of the member on.
+         * [position] and every piece but the last are whole blocks.
+         */
+        fun crypt(data: ByteArray, offset: Int, length: Int, position: Long) = aes.xorCounter(data, offset, length, 1 + position / 16)
+
+        /** The tag over what [authenticate] was given. The next call starts a new one. */
+        fun tag(): ByteArray = mac.finish().copyOf(TAG_SIZE)
+
+        /** Compare [tag], at [offset] in [data], with the ciphertext given. */
+        fun check(data: ByteArray, offset: Int = 0) {
+            if (!constantTimeEquals(tag(), 0, data, offset, TAG_SIZE)) {
+                throw ArchiveAuthenticationException("ZIP: WinZip AES authentication code does not match; the data was altered")
+            }
+        }
+
+        override fun close() {
+            try { aes.close() } finally { mac.close() }
+        }
+    }
+
+    /** The keys for the member whose data starts with [head], its salt and verifier. */
+    fun open(crypto: CryptoProvider, password: CharArray, strength: Int, head: ByteArray): Keys {
+        val saltLength = saltLength(strength)
+        val keys = derive(crypto, password, strength, head.copyOf(saltLength))
+        if (!constantTimeEquals(keys.head, saltLength, head, saltLength, VERIFIER_SIZE)) {
+            keys.close()
+            throw ArchivePasswordException("ZIP: wrong password")
+        }
+        return keys
+    }
+
+    /** Keys for a new member, under a fresh salt. [Keys.head] goes before its ciphertext. */
+    fun create(crypto: CryptoProvider, password: CharArray, strength: Int): Keys {
+        val salt = crypto.randomBytes(saltLength(strength))
+        check(salt.size == saltLength(strength)) { "crypto provider returned ${salt.size} random bytes, not ${saltLength(strength)}" }
+        return derive(crypto, password, strength, salt)
+    }
+
+    /** PBKDF2 gives the AES key, the HMAC key and the verifier, in that order. */
+    private fun derive(crypto: CryptoProvider, password: CharArray, strength: Int, salt: ByteArray): Keys {
+        val keyLength = keyBytes(strength)
+        val size = 2 * keyLength + VERIFIER_SIZE
+        val utf8 = password.utf8()
+        val material = try { crypto.pbkdf2(CryptoHash.SHA1, utf8, salt, ITERATIONS, size) } finally { utf8.fill(0) }
+        check(material.size == size) { "crypto provider returned ${material.size} PBKDF2 bytes, not $size" }
+        val aesKey = material.copyOf(keyLength)
+        val macKey = material.copyOfRange(keyLength, 2 * keyLength)
+        try {
+            return Keys(crypto.aes(aesKey), crypto.hmac(CryptoHash.SHA1, macKey), salt + material.copyOfRange(2 * keyLength, size))
+        } finally {
+            for (secret in arrayOf(material, aesKey, macKey)) secret.fill(0)
+        }
+    }
 
     /**
      * Check the password and the authentication code, then decrypt. Nothing is decrypted, let
      * alone decompressed, unless the HMAC over the ciphertext matches.
      */
     fun decrypt(crypto: CryptoProvider, password: CharArray, strength: Int, data: ByteArray): ByteArray {
-        val keyLength = keyBytes(strength)
-        val saltLength = keyLength / 2
-        if (data.size < saltLength + 2 + MAC_SIZE) throw ArchiveFormatException("ZIP: WinZip AES data is shorter than its salt and tag")
-        val salt = data.copyOfRange(0, saltLength)
-        val material = derive(crypto, password, salt, keyLength)
-        try {
-            if (!constantTimeEquals(material, 2 * keyLength, data, saltLength, 2)) throw ArchivePasswordException("ZIP: wrong password")
-            val cipher = data.copyOfRange(saltLength + 2, data.size - MAC_SIZE)
-            val mac = hmac(crypto, material, keyLength, cipher)
-            if (!constantTimeEquals(mac, 0, data, data.size - MAC_SIZE, MAC_SIZE)) {
-                throw ArchiveAuthenticationException("ZIP: WinZip AES authentication code does not match; the data was altered")
-            }
-            counterMode(crypto, material.copyOf(keyLength), cipher)
-            return cipher
-        } finally {
-            material.fill(0)
+        val head = headSize(strength)
+        if (data.size < head + TAG_SIZE) throw ArchiveFormatException("ZIP: WinZip AES data is shorter than its salt and tag")
+        return open(crypto, password, strength, data.copyOf(head)).use { keys ->
+            val cipher = data.copyOfRange(head, data.size - TAG_SIZE)
+            keys.authenticate(cipher, 0, cipher.size)
+            keys.check(data, data.size - TAG_SIZE)
+            keys.crypt(cipher, 0, cipher.size, 0)
+            cipher
+        }
+    }
+}
+
+/**
+ * Encrypts one member's compressed bytes on their way to [out], as [encryption] says: the salt and
+ * verifier (or ZipCrypto's header, whose last byte is [check]) first, then the data as it is
+ * written, and WinZip AES's tag in [finish].
+ */
+internal class MemberCipher(encryption: ZipEncryption, check: Int, private val out: ByteSink) : ByteSink, AutoCloseable {
+    private val aes: WinZipAes.Keys? =
+        if (encryption.zipCrypto) null else encryption.withPassword { WinZipAes.create(encryption.crypto, it, encryption.strength) }
+    private val legacy: ZipCrypto? = if (!encryption.zipCrypto) null else encryption.withPassword { password ->
+        val key = password.utf8()
+        try { ZipCrypto(key) } finally { key.fill(0) }
+    }
+    private val buffer = ByteArray(PIECE)
+    private var used = 0
+    private var position = 0L
+
+    init {
+        val head = aes?.head ?: legacy!!.encrypt(ByteArray(0), encryption.crypto.randomBytes(11), check)
+        out.write(head, 0, head.size)
+    }
+
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        var at = offset
+        val end = offset + length
+        while (at < end) {
+            val n = minOf(end - at, PIECE - used)
+            bytes.copyInto(buffer, used, at, at + n)
+            used += n
+            at += n
+            if (used == PIECE) flush()
         }
     }
 
-    fun saltLength(strength: Int): Int = keyBytes(strength) / 2
-
-    /**
-     * The key material for streaming: derived from [password] and the salt at the start of
-     * [head], with the verifier after it checked. The caller wipes it when done.
-     */
-    fun keys(crypto: CryptoProvider, password: CharArray, strength: Int, head: ByteArray): ByteArray {
-        val keyLength = keyBytes(strength)
-        val saltLength = keyLength / 2
-        val material = derive(crypto, password, head.copyOfRange(0, saltLength), keyLength)
-        if (!constantTimeEquals(material, 2 * keyLength, head, saltLength, 2)) {
-            material.fill(0)
-            throw ArchivePasswordException("ZIP: wrong password")
-        }
-        return material
+    private fun flush() {
+        if (used == 0) return
+        if (aes != null) {
+            aes.crypt(buffer, 0, used, position)
+            aes.authenticate(buffer, 0, used)
+        } else legacy!!.encryptInPlace(buffer, 0, used)
+        out.write(buffer, 0, used)
+        position += used
+        used = 0
     }
 
-    /**
-     * HMAC-SHA1 over ciphertext fed in pieces, with the HMAC key from [material]. Computed with
-     * the built-in SHA-1 whatever the provider: HMAC-SHA1 has one answer, and a provider's
-     * one-shot [CryptoProvider.hmacSha1] would need the whole ciphertext in memory.
-     */
-    class Mac(material: ByteArray, strength: Int) {
-        private val key = material.copyOfRange(keyBytes(strength), 2 * keyBytes(strength)).let { bytes ->
-            try { HmacSha1.Key(bytes) } finally { bytes.fill(0) }
-        }
-        private val inner = Sha1.resume(key.inner, 64)
-
-        fun update(data: ByteArray, offset: Int, length: Int) = inner.update(data, offset, length)
-
-        /** Wipe the key state, when [check] is not reached. */
-        fun clear() = key.clear()
-
-        /** Compare with the [MAC_SIZE]-byte [tag], and wipe the key state. */
-        fun check(tag: ByteArray) {
-            try {
-                val mac = Sha1.resume(key.outer, 64).apply { update(inner.digest()) }.digest()
-                if (!constantTimeEquals(mac, 0, tag, 0, MAC_SIZE)) {
-                    throw ArchiveAuthenticationException("ZIP: WinZip AES authentication code does not match; the data was altered")
-                }
-            } finally {
-                key.clear()
-            }
-        }
+    /** Write what is left and the tag. */
+    fun finish() {
+        flush()
+        aes?.tag()?.let { out.write(it, 0, it.size) }
     }
 
-    const val TAG_SIZE: Int = MAC_SIZE
-
-    /**
-     * XOR `data[offset, offset + length)` with the keystream from block [firstBlock] on, counted
-     * from 1 as the format does. [offset] and every piece but the last are whole blocks.
-     */
-    fun xorKeystream(crypto: CryptoProvider, material: ByteArray, strength: Int, data: ByteArray, offset: Int, length: Int, firstBlock: Long) {
-        val key = material.copyOf(keyBytes(strength))
-        val piece = data.copyOfRange(offset, offset + length)
-        counterMode(crypto, key, piece, firstBlock)
-        piece.copyInto(data, offset)
-        piece.fill(0)
+    override fun close() {
+        aes?.close()
     }
 
-    /** Encrypt [plain] with a fresh salt: salt, verifier, ciphertext and tag. */
-    fun encrypt(crypto: CryptoProvider, password: CharArray, strength: Int, plain: ByteArray): ByteArray {
-        val keyLength = keyBytes(strength)
-        val saltLength = keyLength / 2
-        val salt = crypto.randomBytes(saltLength)
-        require(salt.size == saltLength) { "crypto provider returned ${salt.size} random bytes, not $saltLength" }
-        val material = derive(crypto, password, salt, keyLength)
-        try {
-            val cipher = plain.copyOf()
-            counterMode(crypto, material.copyOf(keyLength), cipher)
-            val mac = hmac(crypto, material, keyLength, cipher)
-            return salt + material.copyOfRange(2 * keyLength, 2 * keyLength + 2) + cipher + mac.copyOf(MAC_SIZE)
-        } finally {
-            material.fill(0)
-        }
+    private companion object {
+        /** Whole AES blocks, as counter mode in pieces needs. */
+        const val PIECE = 64 * 1024
     }
+}
 
-    /** HMAC-SHA1 of [cipher] with the HMAC key from [material]. The key copy is wiped afterwards. */
-    private fun hmac(crypto: CryptoProvider, material: ByteArray, keyLength: Int, cipher: ByteArray): ByteArray {
-        val key = material.copyOfRange(keyLength, 2 * keyLength)
-        try {
-            return crypto.hmacSha1(key, cipher)
-        } finally {
-            key.fill(0)
-        }
+/** [plain] encrypted whole; [check] as in [MemberCipher]. */
+internal fun ZipEncryption.encrypt(plain: ByteArray, check: Int): ByteArray {
+    val out = ByteArrayBuilder(plain.size + 64)
+    MemberCipher(this, check) { b, o, n -> out.append(b, o, n) }.use { cipher ->
+        cipher.write(plain, 0, plain.size)
+        cipher.finish()
     }
-
-    /** The AES key, the HMAC key and the 2-byte verifier, in that order. */
-    private fun derive(crypto: CryptoProvider, password: CharArray, salt: ByteArray, keyLength: Int): ByteArray {
-        val utf8 = password.utf8()
-        try {
-            val material = crypto.pbkdf2HmacSha1(utf8, salt, ITERATIONS, 2 * keyLength + 2)
-            check(material.size == 2 * keyLength + 2) { "crypto provider returned ${material.size} PBKDF2 bytes, not ${2 * keyLength + 2}" }
-            return material
-        } finally {
-            utf8.fill(0)
-        }
-    }
-
-    /** XOR [data] in place with the keystream of counter blocks 1, 2, 3, ... (little-endian). */
-    private fun counterMode(crypto: CryptoProvider, key: ByteArray, data: ByteArray, first: Long = 1) {
-        // A 64-bit counter: an entry would need 2^64 blocks to wrap it, and its upper 8 bytes stay zero.
-        var counter = first
-        var position = 0
-        try {
-            // The built-in provider XORs the keystream in place, with no counter or keystream arrays.
-            if (crypto === BuiltInCryptoProvider) {
-                ConstantTimeAes(key).let { aes -> try { aes.xorCounterKeystream(data, counter) } finally { aes.clear() } }
-                return
-            }
-            while (position < data.size) {
-                val blocks = minOf(CHUNK_BLOCKS, (data.size - position + 15) / 16)
-                val counters = ByteArray(blocks * 16)
-                for (b in 0 until blocks) {
-                    for (i in 0 until 8) counters[16 * b + i] = (counter ushr (8 * i)).toByte()
-                    counter++
-                }
-                val stream = crypto.aesEcbEncrypt(key, counters)
-                if (stream.size != counters.size) throw IllegalStateException("crypto provider returned ${stream.size} bytes for ${counters.size}")
-                val n = minOf(stream.size, data.size - position)
-                for (i in 0 until n) data[position + i] = (data[position + i].toInt() xor stream[i].toInt()).toByte()
-                position += n
-            }
-        } finally {
-            key.fill(0)
-        }
-    }
+    return out.takeByteArray()
 }

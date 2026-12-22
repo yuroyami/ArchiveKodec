@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.lha
 
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -21,9 +22,9 @@ import kotlin.jvm.JvmStatic
  * LHA writer, for `.lzh` archives as LHa for UNIX writes them: one header per member, its data,
  * and a zero byte at the end. [LhaReader], Lhasa's `lha` and bsdtar read them.
  *
- * Headers are level 2 by default, or level 0 or 1 ([Options.headerLevel]), with OS type `U` and
+ * Headers are level 2 by default, or level 0 or 1 ([LhaWriteOptions.headerLevel]), with OS type `U` and
  * the Unix extensions: the mode, uid and gid, owner and group names (levels 1 and 2) and the
- * modification time. Member data is coded with [Options.method] or the entry's own
+ * modification time. Member data is coded with [LhaWriteOptions.method] or the entry's own
  * [EntrySpec.method]: `-lh5-` ([LH5], an 8 KiB window; the default, as `lha` uses), `-lh6-`
  * ([LH6], 32 KiB), `-lh7-` ([LH7], 64 KiB) or `-lh0-` ([CodecId.STORE]); as `lha` does, a member
  * the method does not shrink is stored. Each member carries the CRC-16 of its data, and a level 2
@@ -33,7 +34,7 @@ import kotlin.jvm.JvmStatic
  * writes them); the mode (0644, 0755 and 0777 when none is given), the uid and gid up to 65535,
  * the owner and group names, and the modification time to the second within 1970 to 2106 (and
  * the DOS time of a level 0 or 1 header, in UTC). Dropped, and refused when
- * [ArchiveWriteOptions.strict]: the access, change and creation times, a uid or gid above 65535
+ * [LhaWriteOptions.strict]: the access, change and creation times, a uid or gid above 65535
  * or a time outside that range, Windows attributes, extended attributes, comments, the archive
  * comment, and at level 0 the owner and group names. LHA has no hard links, devices, FIFOs or
  * sockets, so those are refused, as are names `lha` would read back differently.
@@ -52,64 +53,14 @@ public object LhaWriter {
     /** `-lh7-`: a 64 KiB window. */
     @JvmField public val LH7: CodecId = CodecId("lh7")
 
-    /** The writer's settings: the method and the header level. */
-    public class Options private constructor(builder: Builder) {
-        /** The method of members that name none: [LH5] (the default), [LH6], [LH7] or [CodecId.STORE]. */
-        public val method: CodecId = builder.method
-
-        /** The header level: 2 (the default), 1 or 0. */
-        public val headerLevel: Int = builder.headerLevel
-
-        init {
-            require(method in METHODS) { "LHA writes ${METHODS.keys.joinToString { it.name }}, not ${method.name}" }
-            require(headerLevel in 0..2) { "LHA header levels are 0, 1 and 2, not $headerLevel" }
-        }
-
-        /** Mutable settings for [Options]. */
-        public class Builder public constructor() {
-            /** See [Options.method]. */
-            public var method: CodecId = LH5
-
-            /** See [Options.headerLevel]. */
-            public var headerLevel: Int = 2
-
-            internal constructor(options: Options) : this() {
-                method = options.method
-                headerLevel = options.headerLevel
-            }
-
-            /**
-             * The settings as [Options].
-             * @throws IllegalArgumentException for a method or header level LHA does not write.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * A copy with [configure] applied.
-         * @throws IllegalArgumentException for a method or header level LHA does not write.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        override fun toString(): String = "LhaWriter.Options(method=$method, headerLevel=$headerLevel)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** `-lh5-` and level 2 headers, as `lha a` writes. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `LhaWriter.Options { method = LhaWriter.LH7 }`.
-             * @throws IllegalArgumentException for a method or header level LHA does not write.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of an LHA archive to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: ByteSink, options: LhaWriteOptions = LhaWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
     /**
      * Write [entries] as an LHA archive and return its bytes.
@@ -123,38 +74,37 @@ public object LhaWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, lhaOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun write(entries: List<EntrySpec>, options: LhaWriteOptions = LhaWriteOptions.DEFAULT): ByteArray {
         val out = ByteArrayBuilder(4096)
-        writeEntries(entries, { b, o, n ->
+        write(entries, { b, o, n ->
             if (out.size.toLong() + n > Int.MAX_VALUE - 8) throw ArchiveSizeException("LHA: the archive is larger than 2 GiB")
             out.append(b, o, n)
-        }, lhaOptions, options)
+        }, options)
         return out.takeByteArray()
     }
 
     /**
      * Write [entries] as an LHA archive to [sink] and return its size.
-     * @throws ArchiveFormatException as [writeEntries] throws it.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it.
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
      * @throws ArchiveSizeException for a member above 2 GiB.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        entries: List<EntrySpec>, sink: ByteSink, lhaOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+    public fun write(
+        entries: List<EntrySpec>, sink: ByteSink, options: LhaWriteOptions = LhaWriteOptions.DEFAULT,
     ): Long {
-        if (options.strict && options.comment != null) throw ArchiveFormatException("LHA has no archive comment; strict writing refuses to drop it")
         val names = HashSet<String>()
         for (spec in entries) {
-            check(spec, lhaOptions.headerLevel, options.strict)
+            spec.knownSize("LHA")
+            check(spec, options.headerLevel, options.strict)
             if (!names.add(spec.name.trimEnd('/'))) fail("\"${describeName(spec.name)}\" is written twice", spec.name)
         }
         val encoders = HashMap<CodecId, LhaEncoder>()
         var written = 0L
         for (spec in entries) {
-            val member = Member(spec, lhaOptions, encoders)
+            val member = Member(spec, options, encoders)
             val header = member.header()
             sink.write(header, 0, header.size)
             sink.write(member.data, 0, member.data.size)
@@ -192,7 +142,7 @@ public object LhaWriter {
         }
     }
 
-    private class Member(val spec: EntrySpec, options: Options, encoders: HashMap<CodecId, LhaEncoder>) {
+    private class Member(val spec: EntrySpec, options: LhaWriteOptions, encoders: HashMap<CodecId, LhaEncoder>) {
         val level = options.headerLevel
         var method = "-lhd-"
         var data = ByteArray(0)
@@ -381,7 +331,7 @@ public object LhaWriter {
     }
 
     /** The methods and their window bits, 0 for stored. */
-    private val METHODS = mapOf(CodecId.STORE to 0, LH5 to 13, LH6 to 15, LH7 to 16)
+    internal val METHODS = mapOf(CodecId.STORE to 0, LH5 to 13, LH6 to 15, LH7 to 16)
 
     private fun fail(message: String, name: String): Nothing = throw ArchiveFormatException("LHA: $message", entryName = name)
 }

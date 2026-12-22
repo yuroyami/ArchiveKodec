@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
+import io.github.yuroyami.archivekodec.archive.asByteSource
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.HeaderMatcher
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -33,7 +34,6 @@ import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.codec.ByteSource
-import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodModules
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
@@ -45,9 +45,7 @@ import io.github.yuroyami.archivekodec.codec.Store
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateDecoding
 import io.github.yuroyami.archivekodec.codec.deflate.Deflate64Decoding
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
-import io.github.yuroyami.archivekodec.codec.deflate.InflateError
 import io.github.yuroyami.archivekodec.codec.deflate.InflateException
-import io.github.yuroyami.archivekodec.codec.deflate.InflateOptions
 import io.github.yuroyami.archivekodec.crypto.ArchiveEncryption
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
@@ -60,14 +58,13 @@ import io.github.yuroyami.archivekodec.util.readI64Le
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
-import kotlin.text.CharacterCodingException
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /**
  * ZIP reader over a seekable [RandomAccessSource] (+ZIP64). Reads the central
- * directory at the tail (the authoritative record). [entries] also validates local
- * header names, methods, flags and declared payload extents; [read] rechecks the
- * local fields against the parsed directory before extracting one entry.
+ * directory at the tail (the authoritative record). [entries] reads that record only;
+ * [read] checks the entry's local header against it (name, method, encryption flags and
+ * extent), so a mismatch fails that entry and not the listing.
  * Prepended launchers and self-extracting prefixes are supported in ZIP and
  * ZIP64; stored relative offsets are reconciled with physical source positions.
  * Filename comparison uses exact stored bytes. Bit 11 selects strict UTF-8;
@@ -99,8 +96,8 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  *
  * An entry whose sizes and CRC-32 appear only in the data descriptor after its data (flag
  * bit 3 with zeros in the central directory) lists with a size and compressed size of -1 and
- * no CRC-32. A read finds its end from the data: a stored entry by a scan for the descriptor,
- * a DEFLATE entry by the end of its stream. Only stored, DEFLATE and Deflate64 entries that
+ * no CRC-32. The first read finds its end from the data: a stored entry by a scan for the
+ * descriptor, a DEFLATE entry by the end of its stream. Only stored, DEFLATE and Deflate64 entries that
  * are not encrypted can be read this way.
  *
  * Security: local-header and compressed-data extents must be disjoint and end
@@ -108,7 +105,7 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * method, flags and sizes, and each read of one counts as its own read;
  * [read] enforces [ArchiveLimits] (size + ratio) and verifies
  * the central-directory output size and stored CRC-32, as [ArchiveOpenOptions.crcPolicy] says. Listing refuses unsafe names
- * unless [ArchiveLimits.rejectUnsafeNames] is off; names keep their stored spelling, so
+ * when [ArchiveOpenOptions.rejectUnsafeNames] is on; names keep their stored spelling, so
  * join [io.github.yuroyami.archivekodec.security.PathGuard.sanitize]'s result when writing to disk.
  * [limits] caps the listing count and supplies the default policy for each read.
  *
@@ -117,48 +114,28 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * externally serialize all access, including [close]. The list from [entries]
  * must be treated as read-only; it may share the reader's cached metadata.
  */
-public class ZipReader(
+public class ZipReader public constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
-    /** Immutable decoder bindings for this reader; custom codecs must enforce the supplied limits. */
-    public val codecs: CodecRegistry,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) :
-        this(source, nameDecoder, limits, METHODS)
-    public constructor(source: RandomAccessSource, codecs: CodecRegistry) :
-        this(source, ArchiveNameDecoder.CP437, ArchiveLimits.DEFAULT, codecs)
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits, codecs: CodecRegistry) :
-        this(source, ArchiveNameDecoder.CP437, limits, codecs)
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, codecs: CodecRegistry) :
-        this(source, nameDecoder, ArchiveLimits.DEFAULT, codecs)
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder) : this(source, nameDecoder, ArchiveLimits.DEFAULT)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveNameDecoder.CP437)
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.CP437, limits)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /**
-     * Read with [options]: its name decoder (CP437 when null), limits and codecs, plus the
-     * [ArchiveOpenOptions.password] and [ArchiveOpenOptions.crypto] that encrypted members need.
-     */
-    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
-        this(source, options.nameDecoder ?: ArchiveNameDecoder.CP437, options.limits, options.codecs ?: METHODS) {
-        passwords = options.password
-        crypto = options.crypto ?: BuiltInCryptoProvider
-        crcPolicy = options.crcPolicy
-        crcListener = options.crcMismatchListener
-        volumes = options.volumes
-    }
+    override val limits: ArchiveLimits = options.limits
 
-    /** The other volumes of a split or byte-split archive, from [ArchiveOpenOptions.volumes]. */
-    private var volumes: VolumeResolver? = null
+    /** Decoder bindings of this reader; custom codecs must enforce the supplied limits. */
+    public val codecs: CodecRegistry = options.codecs ?: METHODS
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.CP437
+    private val passwords: ArchivePasswordProvider? = options.password
+    private val crypto: CryptoProvider = options.crypto ?: BuiltInCryptoProvider
+    private val crcPolicy: CrcPolicy = options.crcPolicy
+    private val crcListener: CrcMismatchListener? = options.crcMismatchListener
+
+    /** The other volumes of a split or byte-split archive. */
+    private val volumes: VolumeResolver? = options.volumes
 
     /** True once the disks of a split archive are joined, so a listing retried after a failure maps them again. */
     private var joinedDisks = false
-
-    private var passwords: ArchivePasswordProvider? = null
-    private var crypto: CryptoProvider = BuiltInCryptoProvider
-    private var crcPolicy: CrcPolicy = CrcPolicy.STRICT
-    private var crcListener: CrcMismatchListener? = null
 
     /** How one read treats a CRC-32 mismatch; [mismatch] records one that did not throw. */
     private class CrcCheck(val mode: CrcMode) {
@@ -174,16 +151,49 @@ public class ZipReader(
         val nameBytes: ByteArray,
         val method: Int,
         val flags: Int,
-        val localExtraLength: Int,
-        /** WinZip AES fields from the 0x9901 extra field; [aesStrength] is 0 without one. */
-        val aesVersion: Int = 0,
-        val aesStrength: Int = 0,
-        val aesMethod: Int = 0,
+        /** The valid Unicode Path name of the central directory, or null. */
+        val unicodeName: String?,
+        /** The WinZip AES extra field of a member with method 99, when it is valid. */
+        val aes: ZipExtra.Aes? = null,
         /** The name in the local header; another record's name when two records share one header. */
         val localNameBytes: ByteArray = nameBytes,
         /** True when only the data descriptor after the data gives the sizes and the CRC-32. */
         val sizedByDescriptor: Boolean = false,
-    )
+        // What the data must match: the values of [entry], or those of the descriptor.
+        val size: Long = entry.size,
+        val compressedSize: Long = entry.compressedSize,
+        val crc32: Long? = entry.crc32,
+    ) {
+        /** The method of the data itself, inside any WinZip AES layer. */
+        val dataMethod: Int get() = aes?.method ?: method
+
+        /** This member with the values its [descriptor] gives. */
+        fun with(descriptor: Descriptor) = Member(
+            entry, nameBytes, method, flags, unicodeName, aes, localNameBytes, sizedByDescriptor = false,
+            descriptor.size, descriptor.compressed, descriptor.crc,
+        )
+    }
+
+    /** A data descriptor's fields: the CRC-32, the compressed size and the size. */
+    private class Descriptor(val crc: Long, val compressed: Long, val size: Long)
+
+    /** The descriptors found so far, by local header offset, so each is looked for once. */
+    private val descriptors = HashMap<Long, Descriptor>()
+
+    /** A member ready to decode: its headers agree and its data is decrypted, or is as it is read. */
+    private class Opened(
+        val member: Member,
+        val dataStart: Long,
+        val binding: MethodDecoder?,
+        val codec: Decoder?,
+        /** The compressed data in memory, for a read to an array. */
+        val data: ByteArray?,
+        /** The compressed data as it is read, for the other reads. */
+        val source: ByteSource?,
+        private val keys: WinZipAes.Keys?,
+    ) : AutoCloseable {
+        override fun close() { keys?.close() }
+    }
 
     private class Directory(
         val entries: List<ArchiveEntry>,
@@ -197,15 +207,7 @@ public class ZipReader(
         fun memberOf(owner: Any, listed: ArchiveEntry): Member = members[listed.slotIn(owner)]
 
         /** Where the entry whose local header is at [localOffset] must end: the next local header or the directory. */
-        fun boundaryAfter(localOffset: Long): Long {
-            var lo = 0
-            var hi = headerOffsets.size
-            while (lo < hi) {
-                val mid = (lo + hi) ushr 1
-                if (headerOffsets[mid] <= localOffset) lo = mid + 1 else hi = mid
-            }
-            return if (lo < headerOffsets.size) headerOffsets[lo] else directoryStart
-        }
+        fun boundaryAfter(localOffset: Long): Long = boundaryAfter(headerOffsets, directoryStart, localOffset)
     }
 
     private val ownedSource = ReaderSource<Directory>(source)
@@ -242,7 +244,9 @@ public class ZipReader(
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "ZIP")
-        return readListed(directory.memberOf(this, listed), limits, crcCheck())
+        return withEntryContext(listed.name, listed.dataOffset) {
+            prepare(directory.memberOf(this, listed), limits, inMemory = true).use { decode(it, limits) }
+        }
     }
 
     @Throws(ArchiveException::class)
@@ -277,109 +281,112 @@ public class ZipReader(
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "ZIP")
         val member = directory.memberOf(this, listed)
-        val method = member.method
-        // The prefix reader below knows stored data and DEFLATE streams; other methods take the
-        // general route, which decodes the entry and keeps the start.
-        val builtIn = when (method) {
-            0 -> Store
-            8 -> DeflateDecoding
-            9 -> Deflate64Decoding
-            else -> null
-        }
-        if (listed.isEncrypted || member.flags and 0x20 != 0 || builtIn == null || codecs.decoderForZipMethod(method) !== builtIn || codecs.method("zip", method.toString()) != null) {
-            return super.readPrefix(entry, maxBytes, limits)
-        }
         // A prefix that covers the whole entry is the whole read, with all its checks.
-        if (!member.sizedByDescriptor && maxBytes >= listed.size) return readListed(member, limits, crcCheck())
+        if (member.sizedByDescriptor && !listed.isEncrypted) {
+            if (maxBytes == 0) return ByteArray(0)
+            return withEntryContext(listed.name, listed.dataOffset) { descriptorPrefix(member, maxBytes, limits) } ?: read(listed, limits)
+        }
+        if (maxBytes >= listed.size) return read(listed, limits)
         if (maxBytes == 0) return ByteArray(0)
-        return withEntryContext(listed.name, listed.dataOffset) { prefix(directory, member, maxBytes, limits) }
+        if (plainDecoder(codecs, member.dataMethod) == null) return super.readPrefix(listed, maxBytes, limits)
+        return open(listed, limits).use { it.readUpTo(maxBytes) }
     }
 
-    private fun prefix(directory: Directory, member: Member, maxBytes: Int, limits: ArchiveLimits): ByteArray {
-        val entry = member.entry
+    /**
+     * The first [maxBytes] of a member whose descriptor alone gives its size, without looking for
+     * that descriptor. Null when the member may end within them; the whole read then checks it.
+     */
+    private fun descriptorPrefix(member: Member, maxBytes: Int, limits: ArchiveLimits): ByteArray? {
         val source = ownedSource.source
-        val dataStart = validateLocalHeader(member, source.readFully(entry.dataOffset, 30), source)
-        val available = if (member.sizedByDescriptor) directory.boundaryAfter(entry.dataOffset) - dataStart else entry.compressedSize
-        if (member.method == 0) {
-            if (member.sizedByDescriptor) {
-                // A descriptor within reach ends a short entry; the prefix then checks it whole.
-                val span = source.readFullyChecked(dataStart, minOf(available, maxBytes.toLong() + DESCRIPTOR_MAX))
-                storedDescriptor(span, hasZip64Extra(member))?.let { found ->
-                    if (found.size <= maxBytes) {
-                        val data = span.copyOf(found.size.toInt())
-                        limits.checkOutputSize(data.size.toLong())
-                        checkCrc(crcCheck(), member, found.crc, Crc32.of(data), dataStart)
-                        return data
-                    }
-                }
-                val n = minOf(maxBytes.toLong(), available).toInt()
-                limits.checkOutputSize(n.toLong())
-                return span.copyOf(n)
-            }
-            val n = minOf(maxBytes.toLong(), available)
-            limits.checkOutputSize(n)
-            return source.readFullyChecked(dataStart, n)
+        val dataStart = locate(member)
+        val available = directory().boundaryAfter(member.entry.dataOffset) - dataStart
+        val decoder = descriptorDecoder(member)
+        limits.checkOutputSize(maxBytes.toLong())
+        if (decoder === Store) {
+            if (available <= maxBytes + DESCRIPTOR_MAX || storedDescriptor(member, dataStart, maxBytes + DESCRIPTOR_MAX) != null) return null
+            return source.readFullyChecked(dataStart, maxBytes.toLong())
         }
-        // DEFLATE and Deflate64: read the compressed data a span at a time, so a header costs little.
-        var span = minOf(available, 2L * maxBytes + 1024)
-        while (true) {
-            val comp = source.readFullyChecked(dataStart, span)
-            val options = InflateOptions {
-                this.limits = limits
-                allowTrailingData = true
-                stopAfterBytes = maxBytes.toLong()
-            }
-            val result = try {
-                Inflate.decodeRange(comp, 0, comp.size, options, "deflate") { output, listener ->
-                    Inflate.inflateInto(comp, 0, comp.size, output, deflate64 = member.method == 9, onBlock = listener)
-                }
-            } catch (error: InflateException) {
-                if (error.error == InflateError.DATA_DID_NOT_TERMINATE && span < available) {
-                    span = minOf(available, span * 2)
-                    continue
-                }
-                throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
-            } catch (error: ArchiveException) {
-                throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
-            }
-            if (!result.isStopped) {
-                // The whole stream fit in the prefix, so check it as a read would.
-                if (member.sizedByDescriptor) {
-                    checkDescriptorAfter(member, comp, result.inputConsumed, result.output, dataStart, crcCheck())
-                } else {
-                    throw ArchiveFormatException("ZIP: output size ${result.output.size} differs from declared size ${entry.size}", dataStart, entry.name)
-                }
-            }
-            return result.output
+        return try {
+            // One byte more shows that the member goes on.
+            decoder.source(source.asByteSource(dataStart, available), limits).use { it.readUpTo(maxBytes + 1) }
+                .takeIf { it.size > maxBytes }?.copyOf(maxBytes)
+        } catch (_: ArchiveException) {
+            null
         }
+    }
+
+    /** Up to [count] bytes, fewer only where the data ends. */
+    private fun ByteSource.readUpTo(count: Int): ByteArray {
+        var out = ByteArray(minOf(count, 1 shl 16))
+        var size = 0
+        while (size < count) {
+            if (size == out.size) out = out.copyOf(minOf(count.toLong(), size * 2L).toInt())
+            val n = read(out, size, out.size - size)
+            if (n < 0) break
+            size += n
+        }
+        return if (size == out.size) out else out.copyOf(size)
     }
 
     private fun readTo(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits, check: CrcCheck): Long {
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
         val directory = directory()
         val listed = directory.entries.resolveIssued(this, entry, "ZIP")
+        return withEntryContext(listed.name, listed.dataOffset) {
+            prepare(directory.memberOf(this, listed), limits, inMemory = false).use { decode(it, sink, limits, check) }
+        }
+    }
+
+    /**
+     * Open [entry] to read its data piece by piece. It is decrypted and decoded as the caller
+     * reads; its size and CRC-32 are checked by the read that reaches the end. A member whose
+     * method has a ZIP framing of its own, such as LZMA, is read whole first.
+     */
+    @Throws(ArchiveException::class)
+    override fun open(entry: ArchiveEntry, limits: ArchiveLimits): ByteSource {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "ZIP")
         val member = directory.memberOf(this, listed)
-        val method = if (member.aesStrength != 0) member.aesMethod else member.method
-        // A method binding owns ZIP's framing of its method. STORE and DEFLATE stream through the
-        // reader's own engines; a registry that replaces one decodes in memory, through it.
-        // Another method streams through the decoder registered for it.
-        val binding = binding(codecs, method)
-        val own = when (method) {
-            0 -> Store
-            8 -> DeflateDecoding
-            9 -> Deflate64Decoding
-            else -> null
+        val codec = plainDecoder(codecs, member.dataMethod) ?: return super.open(listed, limits)
+        return withEntryContext(listed.name, listed.dataOffset) {
+            val opened = prepare(member, limits, inMemory = false)
+            val plain = opened.source!!
+            MemberSource(opened, if (codec === Store) plain else codec.source(plain, unboundedRatio(limits)))
         }
-        val registered = codecs.decoderForZipMethod(method)
-        val codec = if (own != null) own.takeIf { registered === it } else registered
-        val cipher = !listed.isEncrypted || listed.encryption == ArchiveEncryption.ZIP_CRYPTO_INSECURE ||
-            (member.aesStrength != 0 && listed.encryption != null && listed.encryption != ArchiveEncryption.UNSUPPORTED)
-        if (member.flags and 0x20 != 0 || (binding == null && codec == null) || member.sizedByDescriptor || !cipher) {
-            val bytes = readListed(member, limits, check)
-            if (bytes.isNotEmpty()) sink.write(bytes, 0, bytes.size)
-            return bytes.size.toLong()
+    }
+
+    /** Output is held to the declared size, whose ratio [prepare] checks, so a decoder's running ratio check adds nothing. */
+    private fun unboundedRatio(limits: ArchiveLimits) = limits.copy { maxCompressionRatio = Int.MAX_VALUE }
+
+    /** The output of a member's decoder, held to the member's size and CRC-32. */
+    private inner class MemberSource(private val opened: Opened, private val decoded: ByteSource) : ByteSource {
+        private val crc = Crc32()
+        private var count = 0L
+        private var ended = false
+
+        override fun read(into: ByteArray, offset: Int, length: Int): Int {
+            if (ended) return -1
+            if (length == 0) return 0
+            return withPasswordHint(opened) {
+                val n = inData(opened) { decoded.read(into, offset, length) }
+                if (n > 0) {
+                    count += n
+                    checkGrowth(opened, count)
+                    crc.update(into, offset, n)
+                    n
+                } else {
+                    ended = true
+                    checkEnd(opened, count, crc.value(), crcCheck())
+                    -1
+                }
+            }
         }
-        return withEntryContext(listed.name, listed.dataOffset) { stream(member, method, binding, codec, sink, limits, check) }
+
+        override fun close() {
+            ended = true
+            opened.use { decoded.close() }
+        }
     }
 
     /**
@@ -396,99 +403,155 @@ public class ZipReader(
         if (check.mode == CrcMode.LENIENT) crcListener?.onMismatch(entry, expected, actual)
     }
 
-    /** A source over `source[from, to)`, which the caller has range-checked. */
-    private fun span(source: RandomAccessSource, from: Long, to: Long): ByteSource {
-        var position = from
-        return ByteSource { into, offset, length ->
-            if (position == to) -1 else {
-                val n = minOf(length.toLong(), to - position).toInt()
-                source.readFullyInto(position, into, n, offset)
-                position += n
-                n
-            }
-        }
+    /** Run a decoder; the offsets of its errors count from the start of the data. */
+    private inline fun <T> inData(opened: Opened, block: () -> T): T = try {
+        block()
+    } catch (error: ArchiveException) {
+        throw error.withEntryContext(opened.member.entry.name, opened.dataStart, relativeOffset = true)
     }
 
     /**
-     * Stream a member: its data is read as the decoder needs it, decrypted on the way for
-     * ZipCrypto and WinZip AES, and the output written as it is produced, so neither side is held
-     * whole. The size and CRC-32 are checked at the end, after the data was written. A WinZip AES
-     * member's authentication code is checked over the whole ciphertext first, in a pass of its
-     * own, so nothing is decrypted unless it matches, as in a whole read.
+     * ZipCrypto has no authentication, so a wrong password that passes its one-byte check
+     * surfaces as undecodable data or a CRC-32 mismatch: report that as a password problem.
      */
-    private fun stream(member: Member, method: Int, binding: MethodDecoder?, codec: Decoder?, sink: ByteSink, limits: ArchiveLimits, check: CrcCheck): Long {
-        val entry = member.entry
-        val source = ownedSource.source
-        val local = source.readFully(entry.dataOffset, 30)
-        val dataStart = validateLocalHeader(member, local, source)
-        limits.checkOutputSize(entry.size)
-        limits.checkRatio(entry.compressedSize, entry.size)
-        if (!entry.isEncrypted && method == 0 && entry.compressedSize != entry.size) {
-            throw ArchiveFormatException("ZIP: stored compressed size ${entry.compressedSize} differs from output size ${entry.size}", dataStart, entry.name)
-        }
-        // Ask for the password before reading any ciphertext.
-        val password = if (entry.isEncrypted) {
-            val field = entry.dataOffset + if (member.method == 99) 8 else 6
-            val password = passwords?.password(entry.name)?.copyOf() // wipe our copy, never the provider's array
-                ?: throw ArchivePasswordException("ZIP: entry is encrypted and no password was supplied", field, entry.name)
-            if (member.aesStrength != 0 && password.isEmpty()) {
-                throw ArchivePasswordException("ZIP: entry is encrypted with WinZip AES and the password is empty", field, entry.name)
-            }
-            password
-        } else null
-        source.requireRange(dataStart, entry.compressedSize)
-        val zipCrypto = password != null && member.aesStrength == 0
-        var material: ByteArray? = null
-        try {
-            val plain: ByteSource = when {
-                password == null -> span(source, dataStart, dataStart + entry.compressedSize)
-                zipCrypto -> zipCryptoSource(member, local, password, dataStart)
-                else -> {
-                    val strength = member.aesStrength
-                    val saltLength = WinZipAes.saltLength(strength)
-                    val cipherStart = dataStart + saltLength + 2
-                    val cipherLength = entry.compressedSize - (saltLength + 2 + WinZipAes.TAG_SIZE)
-                    if (cipherLength < 0) throw ArchiveFormatException("ZIP: WinZip AES data is shorter than its salt and tag", dataStart, entry.name)
-                    val keys = try {
-                        WinZipAes.keys(crypto, password, strength, source.readFullyChecked(dataStart, saltLength + 2L))
-                    } catch (error: ArchiveException) {
-                        throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
-                    }
-                    material = keys
-                    val tag = authenticate(keys, strength, cipherStart, cipherLength, dataStart, entry.name)
-                    aesSource(keys, strength, cipherStart, cipherLength, tag, dataStart, entry.name)
-                }
-            }
-            val written = decodeStream(member, method, binding, codec, plain, sink, limits, check, dataStart)
-            return written
-        } catch (error: ArchiveException) {
-            // ZipCrypto has no authentication, so a wrong password that passes its one-byte
-            // check surfaces as undecodable data or a CRC mismatch: a password problem.
-            if (zipCrypto && error !is DecompressionBombException && error !is ArchivePasswordException) {
-                throw ArchivePasswordException("ZIP: wrong password or corrupt data", dataStart, entry.name, error)
-            }
-            throw error
-        } finally {
-            password?.fill('\u0000')
-            material?.fill(0)
+    private inline fun <T> withPasswordHint(opened: Opened, block: () -> T): T = try {
+        block()
+    } catch (error: ArchiveException) {
+        val zipCrypto = opened.member.entry.encryption == ArchiveEncryption.ZIP_CRYPTO_INSECURE
+        if (!zipCrypto || error is DecompressionBombException || error is ArchivePasswordException) throw error
+        throw ArchivePasswordException("ZIP: wrong password or corrupt data", opened.dataStart, opened.member.entry.name, error)
+    }
+
+    private fun checkGrowth(opened: Opened, count: Long) {
+        if (count > opened.member.size) {
+            throw ArchiveFormatException("ZIP: output passes the declared size ${opened.member.size}", opened.dataStart, opened.member.entry.name)
         }
     }
 
-    /** ZipCrypto: test the password on the 12-byte header, then decrypt the payload as it is read. */
-    private fun zipCryptoSource(member: Member, local: ByteArray, password: CharArray, dataStart: Long): ByteSource {
+    /** Check the whole output's size and CRC-32. */
+    private fun checkEnd(opened: Opened, count: Long, crc: Long, check: CrcCheck) {
+        val member = opened.member
+        if (count != member.size) {
+            throw ArchiveFormatException("ZIP: output size $count differs from declared size ${member.size}", opened.dataStart, member.entry.name)
+        }
+        // WinZip AE-2 stores no CRC; its authentication code covers the data instead.
+        if (member.aes?.version != 2) member.crc32?.let { expected -> checkCrc(check, member, expected, crc, opened.dataStart) }
+    }
+
+    /** Check [member]'s local header and refuse what cannot be read; returns where its data starts. */
+    private fun locate(member: Member): Long {
         val entry = member.entry
-        if (entry.compressedSize < 12) throw ArchiveFormatException("ZIP: encrypted data is shorter than its 12-byte header", dataStart, entry.name)
+        val dataStart = validateLocalHeader(member, ownedSource.source.readFully(entry.dataOffset, 30), ownedSource.source)
+        if (entry.isEncrypted && (entry.encryption == null || entry.encryption == ArchiveEncryption.UNSUPPORTED)) {
+            throw ArchiveUnsupportedException("ZIP: this encryption scheme is not supported", encryptionField(member), entry.name)
+        }
+        if (member.flags and 0x20 != 0) {
+            throw ArchiveUnsupportedException("ZIP compressed patched data is not supported", entry.dataOffset + 6, entry.name)
+        }
+        return dataStart
+    }
+
+    /** The local header field that says how [member] is encrypted: the method for WinZip AES, else the flags. */
+    private fun encryptionField(member: Member): Long = member.entry.dataOffset + if (member.method == 99) 8 else 6
+
+    /**
+     * Check the headers and limits of [listed], find its descriptor if only that gives its size,
+     * and undo its encryption. With [inMemory] the compressed data is read whole. Otherwise it is
+     * read and decrypted as a decoder asks for it. A WinZip AES member's authentication code is
+     * then checked over the whole ciphertext first, in a pass of its own, so nothing is decrypted
+     * unless it matches.
+     */
+    private fun prepare(listed: Member, limits: ArchiveLimits, inMemory: Boolean): Opened {
+        val dataStart = locate(listed)
+        val member = if (listed.sizedByDescriptor) listed.with(descriptor(listed, dataStart, limits)) else listed
+        val entry = member.entry
         val source = ownedSource.source
-        val utf8 = password.utf8()
-        val cipher = try { ZipCrypto(utf8) } finally { utf8.fill(0) }
-        val check = ((entry.crc32 ?: 0L) ushr 24).toInt() and 0xFF
-        val timeCheck = if (member.flags and 0x08 != 0) readU16Le(local, 10) ushr 8 else null
+        limits.checkOutputSize(member.size)
+        limits.checkRatio(member.compressedSize, member.size)
+        val method = member.dataMethod
+        // A method binding knows ZIP's own framing of the method; a plain decoder reads the data as it is.
+        val binding = binding(codecs, method)
+        val codec = if (binding != null) null else plainDecoder(codecs, method)
+            ?: throw ArchiveUnsupportedException(missingMethod(method), entry.dataOffset + 8, entry.name)
+        fun checkStored(plainSize: Long) {
+            if (method == 0 && plainSize != member.size) {
+                throw ArchiveFormatException("ZIP: stored compressed size $plainSize differs from output size ${member.size}", dataStart, entry.name)
+            }
+        }
+        // Stored data is the result itself; too large for an array is a size error.
+        fun load() = if (method == 0) source.readEntryChecked(dataStart, member.compressedSize) else source.readFullyChecked(dataStart, member.compressedSize)
+        if (!entry.isEncrypted) {
+            checkStored(member.compressedSize)
+            return if (inMemory) Opened(member, dataStart, binding, codec, load(), null, null)
+            else Opened(member, dataStart, binding, codec, null, source.asByteSource(dataStart, member.compressedSize), null)
+        }
+        // Ask for the password before reading any ciphertext.
+        val password = passwords?.password(entry.name)?.copyOf() // wipe our copy, never the provider's array
+            ?: throw ArchivePasswordException("ZIP: entry is encrypted and no password was supplied", encryptionField(member), entry.name)
+        val aes = member.aes
+        var keys: WinZipAes.Keys? = null
         try {
-            cipher.header(source.readFullyChecked(dataStart, 12), check, timeCheck)
+            if (aes != null && password.isEmpty()) {
+                throw ArchivePasswordException("ZIP: entry is encrypted with WinZip AES and the password is empty", encryptionField(member), entry.name)
+            }
+            val overhead = if (aes != null) WinZipAes.overhead(aes.strength) else 12
+            val plainSize = member.compressedSize - overhead
+            if (inMemory) {
+                val stored = load()
+                val data = try {
+                    if (aes != null) WinZipAes.decrypt(crypto, password, aes.strength, stored)
+                    else zipCrypto(password).decrypt(stored, headerCheck(member), timeCheck(member))
+                } catch (error: ArchiveException) {
+                    throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
+                }
+                checkStored(plainSize)
+                return Opened(member, dataStart, binding, codec, data, null, null)
+            }
+            val plain = if (aes == null) zipCryptoSource(member, password, dataStart) else {
+                val head = WinZipAes.headSize(aes.strength)
+                val cipherStart = dataStart + head
+                if (plainSize < 0) throw ArchiveFormatException("ZIP: WinZip AES data is shorter than its salt and tag", dataStart, entry.name)
+                val opened = try {
+                    WinZipAes.open(crypto, password, aes.strength, source.readFullyChecked(dataStart, head.toLong()))
+                } catch (error: ArchiveException) {
+                    throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
+                }
+                keys = opened
+                val tag = authenticate(opened, cipherStart, plainSize, dataStart, entry.name)
+                aesSource(opened, cipherStart, plainSize, tag, dataStart, entry.name)
+            }
+            checkStored(plainSize)
+            return Opened(member, dataStart, binding, codec, null, plain, keys).also { keys = null }
+        } finally {
+            password.fill('\u0000')
+            keys?.close()
+        }
+    }
+
+    private fun zipCrypto(password: CharArray): ZipCrypto {
+        val utf8 = password.utf8()
+        return try { ZipCrypto(utf8) } finally { utf8.fill(0) }
+    }
+
+    /** What the last byte of a ZipCrypto header must be: the CRC-32's high byte. */
+    private fun headerCheck(member: Member): Int = ((member.crc32 ?: 0L) ushr 24).toInt() and 0xFF
+
+    /** What it may be instead when a descriptor follows the data: the high byte of the local header's time. */
+    private fun timeCheck(member: Member): Int? =
+        if (member.flags and 0x08 != 0) readU16Le(ownedSource.source.readFully(member.entry.dataOffset + 10, 2), 0) ushr 8 else null
+
+    /** ZipCrypto: test the password on the 12-byte header, then decrypt the payload as it is read. */
+    private fun zipCryptoSource(member: Member, password: CharArray, dataStart: Long): ByteSource {
+        val entry = member.entry
+        if (member.compressedSize < 12) throw ArchiveFormatException("ZIP: encrypted data is shorter than its 12-byte header", dataStart, entry.name)
+        val source = ownedSource.source
+        val cipher = zipCrypto(password)
+        try {
+            cipher.header(source.readFullyChecked(dataStart, 12), headerCheck(member), timeCheck(member))
         } catch (error: ArchiveException) {
             throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
         }
-        val payload = span(source, dataStart + 12, dataStart + entry.compressedSize)
+        val payload = source.asByteSource(dataStart + 12, member.compressedSize - 12)
         return ByteSource { into, offset, length ->
             val n = payload.read(into, offset, length)
             if (n > 0) cipher.decryptInPlace(into, offset, n)
@@ -500,25 +563,22 @@ public class ZipReader(
      * Check a WinZip AES member's authentication code over its ciphertext, read in pieces, and
      * return the tag, which [aesSource] checks again over the bytes it decrypts.
      */
-    private fun authenticate(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long, dataStart: Long, name: String): ByteArray {
+    private fun authenticate(keys: WinZipAes.Keys, cipherStart: Long, cipherLength: Long, dataStart: Long, name: String): ByteArray {
         val source = ownedSource.source
-        val mac = WinZipAes.Mac(material, strength)
         try {
             val piece = ByteArray(minOf(cipherLength, AES_PIECE.toLong()).toInt())
             var done = 0L
             while (done < cipherLength) {
                 val n = minOf(piece.size.toLong(), cipherLength - done).toInt()
                 source.readFullyInto(cipherStart + done, piece, n)
-                mac.update(piece, 0, n)
+                keys.authenticate(piece, 0, n)
                 done += n
             }
             val tag = source.readFullyChecked(cipherStart + cipherLength, WinZipAes.TAG_SIZE.toLong())
-            mac.check(tag)
+            keys.check(tag)
             return tag
         } catch (error: ArchiveException) {
             throw error.withEntryContext(name, dataStart, relativeOffset = true)
-        } finally {
-            mac.clear()
         }
     }
 
@@ -527,24 +587,20 @@ public class ZipReader(
      * The source may return other bytes than [authenticate] read, so the authentication code is
      * computed again over the bytes decrypted here and checked before the last piece is released.
      */
-    private fun aesSource(material: ByteArray, strength: Int, cipherStart: Long, cipherLength: Long, tag: ByteArray, dataStart: Long, name: String): ByteSource {
+    private fun aesSource(keys: WinZipAes.Keys, cipherStart: Long, cipherLength: Long, tag: ByteArray, dataStart: Long, name: String): ByteSource {
         val source = ownedSource.source
         val buffer = ByteArray(minOf(cipherLength, AES_PIECE.toLong()).toInt())
-        var mac: WinZipAes.Mac? = WinZipAes.Mac(material, strength)
         var decrypted = 0L
         var at = 0
         var end = 0
         return ByteSource { into, offset, length ->
             if (at == end) {
-                if (decrypted == cipherLength) {
-                    mac?.let { m -> mac = null; checkAgain(m, tag, dataStart, name) }
-                    return@ByteSource -1
-                }
+                if (decrypted == cipherLength) return@ByteSource -1
                 val n = minOf(buffer.size.toLong(), cipherLength - decrypted).toInt()
                 source.readFullyInto(cipherStart + decrypted, buffer, n)
-                mac?.update(buffer, 0, n)
-                if (decrypted + n == cipherLength) mac?.let { m -> mac = null; checkAgain(m, tag, dataStart, name) }
-                WinZipAes.xorKeystream(crypto, material, strength, buffer, 0, n, 1 + decrypted / 16)
+                keys.authenticate(buffer, 0, n)
+                if (decrypted + n == cipherLength) checkAgain(keys, tag, dataStart, name)
+                keys.crypt(buffer, 0, n, decrypted)
                 decrypted += n
                 at = 0
                 end = n
@@ -556,282 +612,187 @@ public class ZipReader(
         }
     }
 
-    private fun checkAgain(mac: WinZipAes.Mac, tag: ByteArray, dataStart: Long, name: String) {
+    private fun checkAgain(keys: WinZipAes.Keys, tag: ByteArray, dataStart: Long, name: String) {
         try {
-            mac.check(tag)
+            keys.check(tag)
         } catch (error: ArchiveException) {
             throw error.withEntryContext(name, dataStart, relativeOffset = true)
         }
     }
 
-    /** Decode [plain], the member's data after any decryption, to [sink], and check the size and CRC-32. */
-    private fun decodeStream(
-        member: Member, method: Int, binding: MethodDecoder?, codec: Decoder?, plain: ByteSource,
-        sink: ByteSink, limits: ArchiveLimits, check: CrcCheck, dataStart: Long,
-    ): Long {
-        val entry = member.entry
+    /** Decode [opened]'s data to [sink] as the decoder produces it, and check the size and CRC-32. */
+    private fun decode(opened: Opened, sink: ByteSink, limits: ArchiveLimits, check: CrcCheck): Long = withPasswordHint(opened) {
+        val member = opened.member
+        val plain = opened.source!!
         val crc = Crc32()
+        var count = 0L
         val checked = ByteSink { bytes, offset, length ->
+            count += length
+            // Relative to the data, like the decoder's own errors.
+            if (count > member.size) throw ArchiveFormatException("ZIP: output passes the declared size ${member.size}", 0)
             crc.update(bytes, offset, length)
             sink.write(bytes, offset, length)
         }
-        var count = 0L
-        val capped = ByteSink { bytes, offset, length ->
-            if (count + length > entry.size) {
-                // Relative to the data, like the decoder's own errors; the catch below adds dataStart.
-                throw ArchiveFormatException("ZIP: output passes the declared size ${entry.size}", 0)
-            }
-            count += length
-            checked.write(bytes, offset, length)
-        }
-        // Output is held to the declared size, whose ratio was checked before, so the decoder's
-        // running ratio check, against the bytes read so far, would add nothing.
-        val relaxed = limits.copy { maxCompressionRatio = Int.MAX_VALUE }
-        try {
+        val relaxed = unboundedRatio(limits)
+        inData(opened) {
+            val codec = opened.codec
             when {
-                binding != null -> binding.decode(MethodInput("zip", method.toString(), ZipLegacy.properties(method, member.flags), entry.size, relaxed, plain), capped)
+                codec == null -> opened.binding!!.decode(input(opened, relaxed, plain), checked)
                 codec === Store -> {
-                    val chunk = ByteArray(minOf(maxOf(entry.size, 1L), 1L shl 20).toInt())
+                    val chunk = ByteArray(member.size.coerceIn(1L, 1L shl 20).toInt())
                     while (true) {
                         val n = plain.read(chunk, 0, chunk.size)
                         if (n < 0) break
-                        if (count + n > entry.size) {
-                            throw ArchiveFormatException("ZIP: stored data is longer than the output size ${entry.size}", 0)
-                        }
-                        capped.write(chunk, 0, n)
+                        checked.write(chunk, 0, n)
                     }
                 }
                 codec === DeflateDecoding || codec === Deflate64Decoding -> {
+                    // The expected size keeps the buffer of a small member small.
                     val input = SourceBuffer(plain)
-                    val output = Inflate.Output(relaxed, Int.MAX_VALUE, expectedSize = entry.size, sink = capped, reserveInputSize = false)
+                    val output = Inflate.Output(relaxed, Int.MAX_VALUE, expectedSize = member.size, sink = checked, reserveInputSize = false)
                     Inflate.inflateFrom(input, output, deflate64 = codec === Deflate64Decoding)
                     if (!input.atEnd()) throw ArchiveFormatException("deflate: trailing bytes after stream", input.streamPosition)
                     output.finish()
                 }
-                else -> codec!!.decompress(plain, capped, relaxed)
+                else -> codec.decompress(plain, checked, relaxed)
             }
-        } catch (error: ArchiveException) {
-            throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
         }
-        if (count != entry.size) throw ArchiveFormatException("ZIP: output size $count differs from declared size ${entry.size}", dataStart, entry.name)
-        // WinZip AE-2 stores no CRC; its authentication code covers the data instead.
-        if (member.aesVersion != 2) entry.crc32?.let { expected -> checkCrc(check, member, expected, crc.value(), dataStart) }
-        return count
+        checkEnd(opened, count, crc.value(), check)
+        count
     }
 
-    private fun readListed(member: Member, limits: ArchiveLimits, check: CrcCheck): ByteArray = withEntryContext(member.entry.name, member.entry.dataOffset) {
+    /** Decode [opened]'s data to an array, and check the size and CRC-32. */
+    private fun decode(opened: Opened, limits: ArchiveLimits): ByteArray = withPasswordHint(opened) {
+        val member = opened.member
+        val data = opened.data!!
+        val out = inData(opened) {
+            val codec = opened.codec
+            when {
+                codec == null -> opened.binding!!.decodeToArray(input(opened, limits, ByteSource.of(data)))
+                codec === DeflateDecoding -> Inflate.inflateExact(data, limits, member.size)
+                codec === Deflate64Decoding -> Inflate.inflateExact(data, limits, member.size, deflate64 = true)
+                // The data was read for this call; no source storage is shared.
+                codec === Store -> data
+                else -> codec.decompress(data, limits)
+            }
+        }
+        limits.checkOutputSize(out.size.toLong())
+        limits.checkRatio(member.compressedSize, out.size.toLong())
+        checkEnd(opened, out.size.toLong(), if (member.crc32 == null) 0 else Crc32.of(out), crcCheck())
+        out
+    }
+
+    private fun input(opened: Opened, limits: ArchiveLimits, data: ByteSource): MethodInput {
+        val method = opened.member.dataMethod
+        return MethodInput("zip", method.toString(), ZipLegacy.properties(method, opened.member.flags), opened.member.size, limits, data)
+    }
+
+    /** The decoder of a [member] that its descriptor alone sizes: one that knows where the data ends. */
+    private fun descriptorDecoder(member: Member): Decoder {
         val entry = member.entry
-        val source = ownedSource.source
-        val lh = source.readFully(entry.dataOffset, 30)
-        val dataStart = validateLocalHeader(member, lh, source)
-        val encryption = entry.encryption
-        if (entry.isEncrypted && (encryption == null || encryption == ArchiveEncryption.UNSUPPORTED)) {
-            val field = if (member.method == 99) 8 else 6
-            throw ArchiveUnsupportedException("ZIP: this encryption scheme is not supported", entry.dataOffset + field, entry.name)
-        }
-        if (member.flags and 0x20 != 0) {
-            throw ArchiveUnsupportedException("ZIP compressed patched data is not supported", entry.dataOffset + 6, entry.name)
-        }
-        if (member.sizedByDescriptor) return@withEntryContext readByDescriptor(member, dataStart, limits, check)
-
-        limits.checkOutputSize(entry.size)
-        limits.checkRatio(entry.compressedSize, entry.size)
-
-        val method = if (member.aesStrength != 0) member.aesMethod else member.method
-        // A method binding knows ZIP's own framing of the method; a plain decoder reads the data as it is.
-        val binding = binding(codecs, method)
-        val codec = if (binding != null) null else {
-            val codecId = codecs.idForZipMethod(method)
-                ?: throw ArchiveUnsupportedException(missingMethod(method), entry.dataOffset + 8, entry.name)
-            codecs.decoderForZipMethod(method)
-                ?: throw ArchiveUnsupportedException("ZIP method $method ($codecId) not implemented yet", entry.dataOffset + 8, entry.name)
-        }
-        if (!entry.isEncrypted && method == 0 && entry.compressedSize != entry.size) {
-            throw ArchiveFormatException("ZIP: stored compressed size ${entry.compressedSize} differs from output size ${entry.size}", dataStart, entry.name)
-        }
-        // Ask for the password before reading any ciphertext.
-        val password = if (entry.isEncrypted) {
-            val field = entry.dataOffset + if (member.method == 99) 8 else 6
-            val password = passwords?.password(entry.name)?.copyOf()
-                ?: throw ArchivePasswordException("ZIP: entry is encrypted and no password was supplied", field, entry.name)
-            if (member.aesStrength != 0 && password.isEmpty()) {
-                throw ArchivePasswordException("ZIP: entry is encrypted with WinZip AES and the password is empty", field, entry.name)
-            }
-            password
-        } else null
-        // A stored entry's data is the result itself; too large for an array is a size error.
-        val stored = if (method == 0) source.readEntryChecked(dataStart, entry.compressedSize) else source.readFullyChecked(dataStart, entry.compressedSize)
-        val comp = if (password != null) decrypt(member, lh, stored, dataStart, password) else stored
-        if (method == 0 && comp.size.toLong() != entry.size) {
-            throw ArchiveFormatException("ZIP: stored compressed size ${comp.size} differs from output size ${entry.size}", dataStart, entry.name)
-        }
-        // ZipCrypto has no authentication, so a wrong password that passes its one-byte check
-        // surfaces as undecodable data or a CRC mismatch; report that as a password problem.
-        if (encryption == ArchiveEncryption.ZIP_CRYPTO_INSECURE) {
-            try {
-                return@withEntryContext decode(member, binding, codec, method, comp, dataStart, limits, check)
-            } catch (error: ArchiveException) {
-                if (error is DecompressionBombException) throw error
-                throw ArchivePasswordException("ZIP: wrong password or corrupt data", dataStart, entry.name, error)
-            }
-        }
-        return@withEntryContext decode(member, binding, codec, method, comp, dataStart, limits, check)
-    }
-
-    /** A data descriptor's fields: the CRC-32, the compressed size and the size. */
-    private class Descriptor(val crc: Long, val compressed: Long, val size: Long)
-
-    /** True when the entry's local header carries a ZIP64 extra field, so its descriptor has 8-byte sizes. */
-    private fun hasZip64Extra(member: Member): Boolean {
-        if (member.localExtraLength < 4) return false
-        val extra = ownedSource.source.readFully(member.entry.dataOffset + 30 + member.localNameBytes.size, member.localExtraLength)
-        var pos = 0
-        while (extra.size - pos >= 4) {
-            if (readU16Le(extra, pos) == 0x0001) return true
-            pos += 4 + readU16Le(extra, pos + 2)
-        }
-        return false
-    }
-
-    /**
-     * The stored entry's descriptor in [span]: the first place whose size fields equal the
-     * distance from the start and whose CRC-32 matches the bytes before it, with or without the
-     * signature. Failing that, the first signed descriptor whose sizes match, so a damaged entry
-     * reads as a CRC-32 mismatch. Null when neither exists.
-     */
-    private fun storedDescriptor(span: ByteArray, zip64: Boolean): Descriptor? {
-        val width = if (zip64) 8 else 4
-        fun size(at: Int): Long = if (zip64) readI64Le(span, at) else readU32Le(span, at)
-        val crc = Crc32()
-        var crcTo = 0
-        var damaged: Descriptor? = null
-        var p = 0
-        while (p + 4 + 2 * width <= span.size) {
-            val signed = p + 8 + 2 * width <= span.size && readU32Le(span, p) == ZipFormat.DATA_DESCRIPTOR &&
-                size(p + 8) == p.toLong() && size(p + 8 + width) == p.toLong()
-            val bare = p > 0 && size(p + 4) == p.toLong() && size(p + 4 + width) == p.toLong()
-            if (signed || bare) {
-                crc.update(span, crcTo, p - crcTo)
-                crcTo = p
-                val actual = crc.value()
-                if (signed && readU32Le(span, p + 4) == actual) return Descriptor(actual, p.toLong(), p.toLong())
-                if (bare && readU32Le(span, p) == actual) return Descriptor(actual, p.toLong(), p.toLong())
-                if (signed && damaged == null) damaged = Descriptor(readU32Le(span, p + 4), p.toLong(), p.toLong())
-            }
-            p++
-        }
-        return damaged
-    }
-
-    /** Check the descriptor at [at] in [comp] against a DEFLATE stream that took [at] bytes and gave [output]. */
-    private fun checkDescriptorAfter(member: Member, comp: ByteArray, at: Int, output: ByteArray, dataStart: Long, check: CrcCheck) {
-        val entry = member.entry
-        val width = if (hasZip64Extra(member)) 8 else 4
-        fun parse(base: Int): Descriptor? {
-            if (base + 4 + 2 * width > comp.size) return null
-            fun size(p: Int): Long = if (width == 8) readI64Le(comp, p) else readU32Le(comp, p)
-            return Descriptor(readU32Le(comp, base), size(base + 4), size(base + 4 + width))
-        }
-        val candidates = listOfNotNull(
-            if (at + 4 <= comp.size && readU32Le(comp, at) == ZipFormat.DATA_DESCRIPTOR) parse(at + 4) else null,
-            parse(at),
-        )
-        if (candidates.isEmpty()) throw ArchiveFormatException("ZIP: missing data descriptor after the data", dataStart + at, entry.name)
-        val found = candidates.firstOrNull { it.compressed == at.toLong() && it.size == output.size.toLong() }
-            ?: throw ArchiveFormatException("ZIP: data descriptor sizes differ from the data", dataStart + at, entry.name)
-        checkCrc(check, member, found.crc, Crc32.of(output), dataStart)
-    }
-
-    /** Read an entry that only its data descriptor sizes; see the class KDoc. */
-    private fun readByDescriptor(member: Member, dataStart: Long, limits: ArchiveLimits, check: CrcCheck): ByteArray {
-        val entry = member.entry
-        val source = ownedSource.source
         if (entry.isEncrypted) {
             throw ArchiveUnsupportedException("ZIP: an encrypted entry sized only by its data descriptor is not supported", entry.dataOffset + 6, entry.name)
         }
-        val method = member.method
-        val builtIn = when (method) {
+        val builtIn = when (member.method) {
             0 -> Store
             8 -> DeflateDecoding
             9 -> Deflate64Decoding
             else -> null
         }
-        if (builtIn == null || codecs.decoderForZipMethod(method) !== builtIn || codecs.method("zip", method.toString()) != null) {
-            throw ArchiveUnsupportedException("ZIP method $method cannot be read without its sizes", entry.dataOffset + 8, entry.name)
+        if (builtIn == null || plainDecoder(codecs, member.method) !== builtIn) {
+            throw ArchiveUnsupportedException("ZIP method ${member.method} cannot be read without its sizes", entry.dataOffset + 8, entry.name)
         }
-        val available = directory().boundaryAfter(entry.dataOffset) - dataStart
-        if (method == 0) {
-            val window = minOf(available, limits.maxUncompressedBytes + DESCRIPTOR_MAX, Int.MAX_VALUE - 8L)
-            val span = source.readFullyChecked(dataStart, window)
-            val found = storedDescriptor(span, hasZip64Extra(member))
-            if (found == null) {
-                if (window < available) limits.checkOutputSize(window)
-                throw ArchiveFormatException("ZIP: no data descriptor matches the stored data", dataStart, entry.name)
-            }
-            limits.checkOutputSize(found.size)
-            val data = span.copyOf(found.size.toInt())
-            checkCrc(check, member, found.crc, Crc32.of(data), dataStart)
-            return data
-        }
-        val comp = source.readFullyChecked(dataStart, available)
-        val options = InflateOptions {
-            this.limits = limits
-            allowTrailingData = true
-        }
-        val result = try {
-            Inflate.decodeRange(comp, 0, comp.size, options, "deflate") { output, listener ->
-                Inflate.inflateInto(comp, 0, comp.size, output, deflate64 = method == 9, onBlock = listener)
-            }
-        } catch (error: ArchiveException) {
-            throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
-        }
-        checkDescriptorAfter(member, comp, result.inputConsumed, result.output, dataStart, check)
-        return result.output
+        return builtIn
     }
 
-    private fun decrypt(member: Member, local: ByteArray, stored: ByteArray, dataStart: Long, password: CharArray): ByteArray {
+    /** The descriptor after [member]'s data: found by a scan of stored data, or where a DEFLATE stream ends. */
+    private fun descriptor(member: Member, dataStart: Long, limits: ArchiveLimits): Descriptor {
         val entry = member.entry
-        try {
-            return if (member.aesStrength != 0) {
-                WinZipAes.decrypt(crypto, password, member.aesStrength, stored)
+        return descriptors.getOrPut(entry.dataOffset) {
+            val available = directory().boundaryAfter(entry.dataOffset) - dataStart
+            if (descriptorDecoder(member) === Store) {
+                storedDescriptor(member, dataStart, available)
+                    ?: throw ArchiveFormatException("ZIP: no data descriptor matches the stored data", dataStart, entry.name)
             } else {
-                val check = ((entry.crc32 ?: 0L) ushr 24).toInt() and 0xFF
-                val timeCheck = if (member.flags and 0x08 != 0) readU16Le(local, 10) ushr 8 else null
-                password.utf8().let { utf8 -> try { ZipCrypto(utf8) } finally { utf8.fill(0) } }.decrypt(stored, check, timeCheck)
+                descriptorAfterStream(member, dataStart, available, limits)
             }
-        } catch (error: ArchiveException) {
-            throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
-        } finally {
-            password.fill('\u0000')
         }
     }
 
-    private fun decode(member: Member, binding: MethodDecoder?, codec: Decoder?, method: Int, comp: ByteArray, dataStart: Long, limits: ArchiveLimits, check: CrcCheck): ByteArray {
-        val entry = member.entry
-        val out = try {
-            when {
-                binding != null -> binding.decodeToArray(MethodInput("zip", method.toString(), ZipLegacy.properties(method, member.flags), entry.size, limits, ByteSource.of(comp)))
-                codec === DeflateDecoding -> Inflate.inflateExact(comp, limits, entry.size)
-                codec === Deflate64Decoding -> Inflate.inflateExact(comp, limits, entry.size, deflate64 = true)
-                // readFullyChecked allocated this result; no source storage is shared.
-                codec === Store -> comp
-                else -> codec!!.decompress(comp, limits)
+    /** True when the entry's local header carries a ZIP64 extra field, so its descriptor has 8-byte sizes. */
+    private fun hasZip64Extra(member: Member): Boolean {
+        val source = ownedSource.source
+        val length = readU16Le(source.readFully(member.entry.dataOffset + 28, 2), 0)
+        val extra = source.readFully(member.entry.dataOffset + 30 + member.localNameBytes.size, length)
+        return ZipExtra.find(extra, 0, extra.size, ZipExtra.ZIP64) != null
+    }
+
+    /**
+     * The descriptor of stored data within the [length] bytes at [dataStart]: the first place
+     * whose size fields equal the distance from the start and whose CRC-32 matches the bytes
+     * before it, with or without the signature. Failing that, the first signed descriptor whose
+     * sizes match, so a damaged entry reads as a CRC-32 mismatch. Null when neither exists.
+     */
+    private fun storedDescriptor(member: Member, dataStart: Long, length: Long): Descriptor? {
+        val width = if (hasZip64Extra(member)) 8 else 4
+        val input = SourceBuffer(ownedSource.source.asByteSource(dataStart, length))
+        fun size(at: Int): Long = if (width == 8) readI64Le(input.buffer, at) else readU32Le(input.buffer, at)
+        val crc = Crc32()
+        var damaged: Descriptor? = null
+        val bare = 4 + 2 * width
+        while (true) {
+            input.ensure(SCAN_PIECE)
+            // Without more input after this piece, a descriptor may end where the input does.
+            val last = input.available < SCAN_PIECE
+            val stop = input.end - if (last) bare else bare + 4
+            var checked = input.position
+            var at = input.position
+            while (at <= stop) {
+                val distance = input.streamPosition + (at - input.position)
+                val signed = at + 4 + bare <= input.end && size(at + 8) == distance && size(at + 8 + width) == distance &&
+                    readU32Le(input.buffer, at) == ZipFormat.DATA_DESCRIPTOR
+                val unsigned = distance > 0 && size(at + 4) == distance && size(at + 4 + width) == distance
+                if (signed || unsigned) {
+                    crc.update(input.buffer, checked, at - checked)
+                    checked = at
+                    val actual = crc.value()
+                    if (signed && readU32Le(input.buffer, at + 4) == actual) return Descriptor(actual, distance, distance)
+                    if (unsigned && readU32Le(input.buffer, at) == actual) return Descriptor(actual, distance, distance)
+                    if (signed && damaged == null) damaged = Descriptor(readU32Le(input.buffer, at + 4), distance, distance)
+                }
+                at++
             }
+            if (last) return damaged
+            crc.update(input.buffer, checked, at - checked)
+            input.position = at
+        }
+    }
+
+    /** Decode the DEFLATE stream at [dataStart] to find its end, and read the descriptor there. */
+    private fun descriptorAfterStream(member: Member, dataStart: Long, available: Long, limits: ArchiveLimits): Descriptor {
+        val entry = member.entry
+        val input = SourceBuffer(ownedSource.source.asByteSource(dataStart, available))
+        val size = try {
+            val output = Inflate.Output(limits, Int.MAX_VALUE, sink = ByteSink { _, _, _ -> }, reserveInputSize = false)
+            Inflate.inflateFrom(input, output, deflate64 = member.method == 9)
+            output.finish()
         } catch (error: ArchiveException) {
             throw error.withEntryContext(entry.name, dataStart, relativeOffset = true)
         }
-
-        limits.checkOutputSize(out.size.toLong())
-        limits.checkRatio(entry.compressedSize, out.size.toLong())
-        if (out.size.toLong() != entry.size) {
-            throw ArchiveFormatException("ZIP: output size ${out.size} differs from declared size ${entry.size}", dataStart, entry.name)
+        val at = input.streamPosition
+        val width = if (hasZip64Extra(member)) 8 else 4
+        input.ensure(DESCRIPTOR_MAX.toInt())
+        fun parse(skip: Int): Descriptor? {
+            if (skip + 4 + 2 * width > input.available) return null
+            val from = input.position + skip
+            fun field(p: Int): Long = if (width == 8) readI64Le(input.buffer, p) else readU32Le(input.buffer, p)
+            return Descriptor(readU32Le(input.buffer, from), field(from + 4), field(from + 4 + width))
         }
-
-        // WinZip AE-2 stores no CRC; its authentication code covers the data instead.
-        if (member.aesVersion != 2) {
-            entry.crc32?.let { expected -> checkCrc(check, member, expected, Crc32.of(out), dataStart) }
-        }
-        return out
+        val signed = input.available >= 4 && readU32Le(input.buffer, input.position) == ZipFormat.DATA_DESCRIPTOR
+        val candidates = listOfNotNull(if (signed) parse(4) else null, parse(0))
+        if (candidates.isEmpty()) throw ArchiveFormatException("ZIP: missing data descriptor after the data", dataStart + at, entry.name)
+        return candidates.firstOrNull { it.compressed == at && it.size == size }
+            ?: throw ArchiveFormatException("ZIP: data descriptor sizes differ from the data", dataStart + at, entry.name)
     }
 
     private fun validateLocalHeader(member: Member, local: ByteArray, source: RandomAccessSource): Long =
@@ -845,7 +806,9 @@ public class ZipReader(
             if ((flags or member.flags) and 0x2000 != 0) {
                 throw ArchiveUnsupportedException("ZIP masked local headers with central directory encryption are not supported", offset + 6, entry.name)
             }
-            if (flags != member.flags) {
+            // The other bits do not change how the data is read: bits 1 and 2 record the level,
+            // bit 3 a descriptor after the data, and bit 11 the encoding of a name checked below.
+            if ((flags xor member.flags) and DECODING_FLAGS != 0) {
                 throw ArchiveFormatException("ZIP: local flags differ from the central directory", offset + 6, entry.name)
             }
             if (readU16Le(local, 8) != member.method) {
@@ -856,18 +819,42 @@ public class ZipReader(
                 throw ArchiveFormatException("ZIP: local filename length differs from the central directory", offset + 26, entry.name)
             }
             val extraLength = readU16Le(local, 28)
-            if (extraLength != member.localExtraLength) {
-                throw ArchiveFormatException("ZIP: local extra length changed since directory validation", offset + 28, entry.name)
-            }
             source.requireRange(offset + 30, (nameLength + extraLength).toLong())
             if (!source.readFully(offset + 30, nameLength).contentEquals(member.localNameBytes)) {
                 throw ArchiveFormatException("ZIP: local filename differs from the central directory", offset + 30, entry.name)
             }
+            if (member.unicodeName != null && extraLength > 0) {
+                val extraOffset = offset + 30 + nameLength
+                val local = ZipExtra.unicodeName(source.readFully(extraOffset, extraLength), 0, extraLength, member.nameBytes, extraOffset, entry.name, lenient = true)
+                if (local != null && local != member.unicodeName) {
+                    throw ArchiveFormatException("ZIP: conflicting local and central Unicode Path names", extraOffset, entry.name)
+                }
+            }
             val dataStart = offset + 30 + nameLength + extraLength
-            // An entry sized by its descriptor ends at the next local header, which bounds it already.
-            if (!member.sizedByDescriptor) source.requireRange(dataStart, entry.compressedSize)
+            source.requireRange(dataStart, entry.compressedSize.coerceAtLeast(0))
+            // The listing could not know the local extra length, which moves the data.
+            val boundary = directory().boundaryAfter(offset)
+            if (dataStart + entry.compressedSize.coerceAtLeast(0) > boundary) {
+                throw ArchiveFormatException("ZIP: the entry's data overlaps the header at $boundary", boundary, entry.name)
+            }
             dataStart
         }
+
+    /**
+     * Whether a stored member with zeros for its sizes and CRC-32 is empty, not sized by its
+     * descriptor: writers that cannot seek set the descriptor bit on empty files too. Then
+     * nothing but a descriptor of zeros stands before [boundary].
+     */
+    private fun isEmptyMember(member: Member, boundary: Long): Boolean {
+        val offset = member.entry.dataOffset
+        val local = source.readFully(offset, 30)
+        val space = boundary - (offset + 30 + readU16Le(local, 26) + readU16Le(local, 28))
+        if (space == 0L) return true
+        if (space !in 12..DESCRIPTOR_MAX) return false
+        val rest = source.readFully(boundary - space, space.toInt())
+        val from = if (readU32Le(rest, 0) == ZipFormat.DATA_DESCRIPTOR) 4 else 0
+        return rest.size - from >= 12 && (from until rest.size).all { rest[it].toInt() == 0 }
+    }
 
     private fun validateMemberExtents(members: Collection<Member>, directoryOffset: Long) {
         val ordered = members.sortedBy { it.entry.dataOffset }
@@ -875,11 +862,9 @@ public class ZipReader(
             val member = ordered[index]
             val next = ordered.getOrNull(index + 1)
             val boundary = next?.entry?.dataOffset ?: directoryOffset
-            // validateLocalHeader bounded the fixed header, variable fields and
-            // compressed range against the source; their sum cannot overflow.
-            val end = member.entry.dataOffset + 30 + member.localNameBytes.size +
-                member.localExtraLength + member.entry.compressedSize.coerceAtLeast(0)
-            if (end > boundary) {
+            // The least the entry takes: the length of the local extra field is known only on a read.
+            val end = member.entry.dataOffset + 30 + member.localNameBytes.size + member.entry.compressedSize.coerceAtLeast(0)
+            if (end > boundary || end < 0) {
                 val target = if (next == null) "central directory" else "next local header"
                 throw ArchiveFormatException("ZIP: entry extent ending at $end overlaps $target at $boundary", boundary, member.entry.name)
             }
@@ -1084,11 +1069,13 @@ public class ZipReader(
             val nameOffset = cdOffset + p + 46
             val utf8 = flags and 0x0800 != 0
             var name = nameBytes.decodeToString() // diagnostics until decoding is resolved
+            val extraStart = p + 46 + nameLen
+            val extraEnd = extraStart + extraLen
             val centralUnicode = if (!utf8) {
-                unicodeName(cd, p + 46 + nameLen, p + 46 + nameLen + extraLen, nameBytes, cdOffset, name)
+                ZipExtra.unicodeName(cd, extraStart, extraEnd, nameBytes, cdOffset, name)
             } else null
 
-            val extras = ZipExtraMetadata.parse(cd, p + 46 + nameLen, p + 46 + nameLen + extraLen)
+            val extras = ZipExtra.metadata(cd, extraStart, extraEnd)
             val modified = extras.modified ?: DosTime.toEpochSeconds(readU16Le(cd, p + 14), readU16Le(cd, p + 12))?.let { ArchiveTime(it) }
             // Version-made-by host 3 is Unix; its st_mode sits in the high external-attribute bits.
             val host = readU16Le(cd, p + 4) shr 8
@@ -1106,22 +1093,15 @@ public class ZipReader(
             val zip64Offset = localOffset == 0xFFFFFFFFL
             val zip64Disk = startDisk == 0xFFFFL
             if (zip64Output || zip64Compressed || zip64Offset || zip64Disk) {
-                var ep = p + 46 + nameLen
-                val extraStart = ep
-                val extraEnd = ep + extraLen
                 var found = false
-                while (ep < extraEnd) {
-                    if (extraEnd - ep < 4) throw ArchiveFormatException("ZIP: truncated extra field header", cdOffset + ep, name)
-                    val id = readU16Le(cd, ep)
-                    val sz = readU16Le(cd, ep + 2)
-                    var dp = ep + 4
-                    if (sz > extraEnd - dp) throw ArchiveFormatException("ZIP: truncated extra field", cdOffset + ep, name)
-                    if (id == 0x0001) { // ZIP64 extended info: fields present in this order
-                        if (found) throw ArchiveFormatException("ZIP: duplicate required ZIP64 extra field", cdOffset + ep, name)
+                ZipExtra.forEach(cd, extraStart, extraEnd, broken = { at, what -> throw ArchiveFormatException("ZIP: $what", cdOffset + at, name) }) { id, data, length ->
+                    if (id == ZipExtra.ZIP64) { // the fields that the record leaves out, in this order
+                        if (found) throw ArchiveFormatException("ZIP: duplicate required ZIP64 extra field", cdOffset + data - 4, name)
                         found = true
+                        var dp = data
                         val needed = (if (zip64Output) 8 else 0) + (if (zip64Compressed) 8 else 0) +
                             (if (zip64Offset) 8 else 0) + (if (zip64Disk) 4 else 0)
-                        if (sz < needed) throw ArchiveFormatException("ZIP: truncated ZIP64 entry fields", cdOffset + dp, name)
+                        if (length < needed) throw ArchiveFormatException("ZIP: truncated ZIP64 entry fields", cdOffset + dp, name)
                         fun signedValue(field: String): Long {
                             val value = readI64Le(cd, dp)
                             if (value < 0) throw ArchiveFormatException("ZIP: ZIP64 $field exceeds Long", cdOffset + dp, name)
@@ -1139,7 +1119,6 @@ public class ZipReader(
                             startDisk = readU32Le(cd, dp)
                         }
                     }
-                    ep += 4 + sz
                 }
                 if (!found) throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", cdOffset + extraStart, name)
             }
@@ -1150,10 +1129,6 @@ public class ZipReader(
             if (localOffset > cdOffset || cdOffset - localOffset < 30) {
                 throw ArchiveFormatException("ZIP: local header overlaps the central directory", cdOffset, name)
             }
-            val local = source.readFully(localOffset, 30)
-            if (readU32Le(local, 0) != ZipFormat.LOC) {
-                throw ArchiveFormatException("ZIP: invalid local file header", localOffset, name)
-            }
             // Records that share one local header read the same bytes, so they must agree on how.
             val sharing = byOffset[localOffset]
             if (sharing != null && (sharing.method != method || sharing.flags != flags ||
@@ -1163,15 +1138,15 @@ public class ZipReader(
             }
             val sizedByDescriptor = flags and 0x08 != 0 && compSize == 0L && uncompSize == 0L && crc == 0L
 
-            val aes = if (method == 99) winZipAes(cd, p + 46 + nameLen, p + 46 + nameLen + extraLen, cdOffset, name) else null
-            val dataMethod = aes?.get(2) ?: method
+            val aes = if (method == 99) ZipExtra.aes(cd, extraStart, extraEnd) else null
+            val dataMethod = aes?.method ?: method
             val provisional = ArchiveEntry(name, if (sizedByDescriptor) -1 else uncompSize, false) {
                 compressedSize = if (sizedByDescriptor) -1 else compSize
-                codec = codecs.idForZipMethod(dataMethod) ?: binding(codecs, dataMethod)?.id
+                codec = codecs.methodCodec("zip", dataMethod.toString()) ?: binding(codecs, dataMethod)?.id
                     ?: BOUND_ELSEWHERE[dataMethod] ?: CodecId("zip-method-$dataMethod")
                 isEncrypted = flags and 0x41 != 0 || method == 99
                 encryption = when {
-                    method == 99 -> when (aes?.get(1)) {
+                    method == 99 -> when (aes?.strength) {
                         1 -> ArchiveEncryption.WINZIP_AES_128
                         2 -> ArchiveEncryption.WINZIP_AES_192
                         3 -> ArchiveEncryption.WINZIP_AES_256
@@ -1191,29 +1166,18 @@ public class ZipReader(
                 this.unixMode = unixMode
                 this.comment = comment
             }.withZipMethod(method).locatedAt(localOffset) // local header offset; resolved to data in read()
-            val localExtraLength = readU16Le(local, 28)
             val localNameBytes = sharing?.localNameBytes ?: nameBytes
-            validateLocalHeader(
-                Member(provisional, nameBytes, method, flags, localExtraLength, localNameBytes = localNameBytes, sizedByDescriptor = sizedByDescriptor),
-                local, source,
-            )
-            val localUnicode = if (!utf8 && localExtraLength > 0) {
-                val extraOffset = localOffset + 30 + nameLen
-                val extra = source.readFully(extraOffset, localExtraLength)
-                unicodeName(extra, 0, extra.size, nameBytes, extraOffset, name, lenient = true)
-            } else null
-            if (centralUnicode != null && localUnicode != null && centralUnicode != localUnicode) {
-                throw ArchiveFormatException("ZIP: conflicting local and central Unicode Path names", nameOffset, name)
-            }
             name = if (utf8) ArchiveNameDecoder.UTF8.decodeStoredName(nameBytes, nameOffset)
-                else centralUnicode ?: localUnicode ?: nameDecoder.decodeStoredName(nameBytes, nameOffset)
+                else centralUnicode ?: nameDecoder.decodeStoredName(nameBytes, nameOffset)
+            // Some Windows tools store `\` between folders, against the specification. Elsewhere it is part of a name.
+            if ((host == 0 || host == 10 || host == 14) && '/' !in name) name = name.replace('\\', '/')
             // An empty entry is also a directory when its attributes say so, as Info-ZIP and libarchive read it:
             // MS-DOS archivers set the directory attribute without always ending the name with "/".
             val attributeDirectory = uncompSize == 0L &&
                 ((windowsAttributes ?: 0) and 0x10 != 0 || (unixMode ?: 0) and 0xF000 == 0x4000)
             val entry = provisional.copy { this.name = name; isDirectory = name.endsWith("/") || attributeDirectory }.withNameBytes(nameBytes)
             val member = Member(
-                entry, nameBytes, method, flags, localExtraLength, aes?.get(0) ?: 0, aes?.get(1) ?: 0, aes?.get(2) ?: 0,
+                entry, nameBytes, method, flags, centralUnicode, aes,
                 localNameBytes = localNameBytes, sizedByDescriptor = sizedByDescriptor,
             )
             if (sharing == null) byOffset[localOffset] = member
@@ -1229,13 +1193,38 @@ public class ZipReader(
         }
         validateMemberExtents(byOffset.values, cdOffset)
         val offsets = byOffset.keys.toLongArray().also { it.sort() }
-        return Directory(entries.issuedBy(this, limits), members, byName, offsets, cdOffset)
+        for (i in members.indices) {
+            val member = members[i]
+            if (!member.sizedByDescriptor || member.method != 0 || !isEmptyMember(member, boundaryAfter(offsets, cdOffset, member.entry.dataOffset))) continue
+            val entry = member.entry.copy { size = 0; compressedSize = 0; crc32 = 0 }.withNameBytes(member.nameBytes)
+            if (byName[entry.name] === member.entry) byName[entry.name] = entry
+            entries[i] = entry
+            members[i] = Member(entry, member.nameBytes, 0, member.flags, member.unicodeName, localNameBytes = member.localNameBytes)
+        }
+        return Directory(entries.issuedBy(this, options), members, byName, offsets, cdOffset)
     }
 
     /** ZIP's own methods. */
     public companion object {
+        /** Flag bits that decide how data is decoded: encryption, patched data, strong encryption and masked headers. */
+        private const val DECODING_FLAGS = 0x2061
+
+        /** The first of the sorted [headerOffsets] after [localOffset], or [directoryStart]. */
+        private fun boundaryAfter(headerOffsets: LongArray, directoryStart: Long, localOffset: Long): Long {
+            var lo = 0
+            var hi = headerOffsets.size
+            while (lo < hi) {
+                val mid = (lo + hi) ushr 1
+                if (headerOffsets[mid] <= localOffset) lo = mid + 1 else hi = mid
+            }
+            return if (lo < headerOffsets.size) headerOffsets[lo] else directoryStart
+        }
+
         /** The longest data descriptor: signature, CRC-32 and two 8-byte sizes. */
         private const val DESCRIPTOR_MAX = 24L
+
+        /** How much stored data a scan for its descriptor holds at once. */
+        private const val SCAN_PIECE = 1 shl 16
 
         /** The most disks a split archive may name, whatever the limits: bounds the join's tables. */
         private const val MAX_DISKS = 1L shl 20
@@ -1278,166 +1267,23 @@ public class ZipReader(
          */
         @JvmField
         public val METHODS: CodecRegistry = CodecRegistry.EMPTY
-            .withDecoder(Store, 0).withDecoder(DeflateDecoding, 8).withDecoder(Deflate64Decoding, 9)
+            .withDecoder(Store).withDecoder(DeflateDecoding).withDecoder(Deflate64Decoding)
+            .withMethod("zip", "0", CodecId.STORE).withMethod("zip", "8", CodecId.DEFLATE).withMethod("zip", "9", CodecId.DEFLATE64)
 
         /** The names of the ZIP methods that the built-in registry binds and [METHODS] leaves out. */
         private val BOUND_ELSEWHERE = mapOf(12 to CodecId.BZIP2, 14 to CodecId.LZMA, 20 to CodecId.ZSTD, 93 to CodecId.ZSTD, 95 to CodecId.XZ, 98 to CodecId.PPMD)
 
         /**
          * The method decoder for ZIP [method]: the one [codecs] binds, else the built-in decoder of
-         * a legacy method (Shrink, Reduce, Implode) when [codecs] binds no codec to its number.
+         * a legacy method (Shrink, Reduce, Implode). Null when the method is a [plainDecoder]'s stream.
          */
         internal fun binding(codecs: CodecRegistry, method: Int): MethodDecoder? =
-            codecs.method("zip", method.toString()) ?: if (codecs.idForZipMethod(method) == null) ZipLegacy.decoder(method) else null
+            if (plainDecoder(codecs, method) != null) null else codecs.method("zip", method.toString()) ?: ZipLegacy.decoder(method)
+
+        /** The decoder [codecs] gives ZIP [method] when its data is a plain stream of one codec, else null. */
+        internal fun plainDecoder(codecs: CodecRegistry, method: Int): Decoder? = codecs.plainMethod("zip", method.toString())
 
         internal fun missingMethod(method: Int): String =
             BOUND_ELSEWHERE[method]?.let { MethodModules.missing("ZIP method $method", it) } ?: "ZIP method $method not supported"
-    }
-
-    /**
-     * The WinZip AES extra field (0x9901) between [start] and [end] as (vendor version,
-     * strength, actual method), or null when absent or malformed; reading then refuses it.
-     */
-    private fun winZipAes(bytes: ByteArray, start: Int, end: Int, base: Long, name: String): IntArray? {
-        var pos = start
-        while (end - pos >= 4) {
-            val id = readU16Le(bytes, pos)
-            val length = readU16Le(bytes, pos + 2)
-            val data = pos + 4
-            if (length > end - data) return null
-            if (id == 0x9901) {
-                if (length < 7 || bytes[data + 2] != 'A'.code.toByte() || bytes[data + 3] != 'E'.code.toByte()) return null
-                val version = readU16Le(bytes, data)
-                val strength = bytes[data + 4].toInt() and 0xFF
-                if (version !in 1..2 || strength !in 1..3) return null
-                return intArrayOf(version, strength, readU16Le(bytes, data + 5))
-            }
-            pos = data + length
-        }
-        return null
-    }
-
-    /** Optional Unicode payload failures fall back; broken framing and ambiguity do not. */
-    private fun unicodeName(
-        bytes: ByteArray, start: Int, end: Int, storedName: ByteArray, sourceOffset: Long, diagnosticName: String,
-        lenient: Boolean = false,
-    ): String? {
-        var pos = start
-        var result: String? = null
-        var nameCrc: Long? = null
-        while (pos < end) {
-            // A local extra field may end in padding, as zipalign writes it: it only cross-checks
-            // an optional name, so framing errors there end the scan instead of failing.
-            if (end - pos < 4) {
-                if (lenient) break
-                throw ArchiveFormatException("ZIP: truncated extra field header", sourceOffset + pos, diagnosticName)
-            }
-            val id = readU16Le(bytes, pos)
-            val length = readU16Le(bytes, pos + 2)
-            val data = pos + 4
-            if (length > end - data) {
-                if (lenient) break
-                throw ArchiveFormatException("ZIP: truncated extra field", sourceOffset + pos, diagnosticName)
-            }
-            if (id == 0x7075 && length >= 5 && bytes[data].toInt() == 1) {
-                val crc = nameCrc ?: Crc32.of(storedName).also { nameCrc = it }
-                if (readU32Le(bytes, data + 1) == crc) {
-                    val candidate = try {
-                        bytes.decodeToString(data + 5, data + length, throwOnInvalidSequence = true)
-                    } catch (_: CharacterCodingException) { null }
-                    if (candidate != null) {
-                        if (result != null && result != candidate) {
-                            throw ArchiveFormatException("ZIP: conflicting Unicode Path extra fields", sourceOffset + pos, diagnosticName)
-                        }
-                        result = candidate
-                    }
-                }
-            }
-            pos = data + length
-        }
-        return result
-    }
-}
-
-/**
- * Times and owners from a central record's extra fields: NTFS (0x000a) times at 100 ns, the
- * Info-ZIP extended timestamp (0x5455), whose central copy holds only the modification
- * time, and Info-ZIP Unix ids (0x7875). These optional fields never fail a listing:
- * malformed framing ends the scan, and a malformed field is ignored.
- */
-internal class ZipExtraMetadata private constructor() {
-    var modified: ArchiveTime? = null
-        private set
-    var accessed: ArchiveTime? = null
-        private set
-    var created: ArchiveTime? = null
-        private set
-    var uid: Long? = null
-        private set
-    var gid: Long? = null
-        private set
-
-    companion object {
-        fun parse(bytes: ByteArray, start: Int, end: Int): ZipExtraMetadata {
-            val out = ZipExtraMetadata()
-            var ntfs: Triple<ArchiveTime, ArchiveTime, ArchiveTime>? = null
-            var extended: ArchiveTime? = null
-            var pos = start
-            while (end - pos >= 4) {
-                val id = readU16Le(bytes, pos)
-                val length = readU16Le(bytes, pos + 2)
-                val data = pos + 4
-                if (length > end - data) break
-                when (id) {
-                    0x5455 -> if (length >= 5 && bytes[data].toInt() and 1 != 0) {
-                        extended = ArchiveTime(readU32Le(bytes, data + 1).toInt().toLong()) // signed 32-bit Unix time
-                    }
-                    // Reserved (4), then attributes; attribute 1 holds modified, accessed and created.
-                    0x000A -> {
-                        var at = data + 4
-                        while (data + length - at >= 4) {
-                            val tag = readU16Le(bytes, at)
-                            val size = readU16Le(bytes, at + 2)
-                            if (size > data + length - (at + 4)) break
-                            if (tag == 1 && size >= 24) {
-                                ntfs = Triple(
-                                    ArchiveTime.fromFileTime(readI64Le(bytes, at + 4)),
-                                    ArchiveTime.fromFileTime(readI64Le(bytes, at + 12)),
-                                    ArchiveTime.fromFileTime(readI64Le(bytes, at + 20)),
-                                )
-                            }
-                            at += 4 + size
-                        }
-                    }
-                    // Version 1, then a size-prefixed little-endian uid and gid.
-                    0x7875 -> if (length >= 3 && bytes[data].toInt() == 1) {
-                        val uidSize = bytes[data + 1].toInt() and 0xFF
-                        val gidAt = data + 2 + uidSize
-                        if (uidSize in 1..8 && gidAt < data + length) {
-                            val gidSize = bytes[gidAt].toInt() and 0xFF
-                            if (gidSize in 1..8 && gidAt + 1 + gidSize <= data + length) {
-                                out.uid = littleEndian(bytes, data + 2, uidSize)
-                                out.gid = littleEndian(bytes, gidAt + 1, gidSize)
-                            }
-                        }
-                    }
-                }
-                pos = data + length
-            }
-            val times = ntfs
-            out.modified = times?.first ?: extended
-            if (times != null) {
-                out.accessed = times.second
-                out.created = times.third
-            }
-            return out
-        }
-
-        private fun littleEndian(bytes: ByteArray, at: Int, size: Int): Long? {
-            var value = 0L
-            for (i in size - 1 downTo 0) value = (value shl 8) or (bytes[at + i].toLong() and 0xFF)
-            // An 8-byte id past Long.MAX_VALUE is not a real id; report none.
-            return value.takeIf { it >= 0 }
-        }
     }
 }

@@ -1,11 +1,11 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
+import io.github.yuroyami.archivekodec.archive.ExtentIndex
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyInto
-import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.ByteSink
@@ -16,7 +16,10 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 
 /** A fork of an HFS+ file: its logical size and the allocation-block extents that hold it. */
-internal class HfsFork(val size: Long, val extents: List<LongArray>)
+internal class HfsFork(val size: Long, val extents: List<LongArray>) {
+    /** The extents' places in the fork, in blocks. */
+    val index: ExtentIndex by lazy(LazyThreadSafetyMode.NONE) { ExtentIndex(LongArray(extents.size) { extents[it][1] }) }
+}
 
 /** How a listed HFS+ entry reads. */
 internal class HfsItem(
@@ -310,20 +313,18 @@ internal class HfsVolume(private val source: RandomAccessSource, private val lim
 
     /** Read [fork]'s bytes from [offset] into [into], which must lie within the fork. */
     private fun readFork(fork: HfsFork, offset: Long, into: ByteArray) {
-        var position = 0L
+        if (into.isEmpty()) return
         var done = 0
-        for (extent in fork.extents) {
-            val length = extent[1] * blockSize
-            if (offset + done < position + length) {
-                val within = offset + done - position
-                val n = minOf((length - within), (into.size - done).toLong()).toInt()
-                val at = start + extent[0] * blockSize + within
-                if (extent[0] + extent[1] > totalBlocks || at + n > source.size) fail("extent of ${extent[1]} blocks at block ${extent[0]} lies outside the volume")
-                source.readFullyInto(at, into, n, done)
-                done += n
-                if (done == into.size) return
-            }
-            position += length
+        var i = fork.index.find(offset / blockSize)
+        while (i in fork.extents.indices && done < into.size) {
+            val (first, count) = fork.extents[i]
+            val within = offset + done - fork.index.start(i) * blockSize
+            val n = minOf(count * blockSize - within, (into.size - done).toLong()).toInt()
+            val at = start + first * blockSize + within
+            if (first + count > totalBlocks || at + n > source.size) fail("extent of $count blocks at block $first lies outside the volume")
+            source.readFullyInto(at, into, n, done)
+            done += n
+            i++
         }
         if (done < into.size) fail("fork ends before its ${fork.size} bytes")
     }

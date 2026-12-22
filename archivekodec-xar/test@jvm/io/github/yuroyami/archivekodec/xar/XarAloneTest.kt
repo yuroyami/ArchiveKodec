@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.xar
 
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.archive.xar.XarXml
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
@@ -63,5 +65,15 @@ class XarAloneTest {
             ?: fail("no module-info.class for io.github.yuroyami.archivekodec.xar")
         assertEquals(setOf("io.github.yuroyami.archivekodec.archive.xar"), descriptor.exports().map { it.source() }.toSet())
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.lzfse" })
+    }
+
+    @Test
+    fun theParsedTableOfContentsCountsAgainstTheDecoderMemory() {
+        // 100,000 four-byte elements make a tree many times larger than their text.
+        val text = "<xar>" + "<a/>".repeat(100_000) + "</xar>"
+        assertEquals(100_000, XarXml(text).parse().children.size)
+        assertFailsWith<DecompressionBombException> {
+            XarXml(text, maxMemory = 4L shl 20).parse()
+        }
     }
 }

@@ -1,8 +1,9 @@
 package io.github.yuroyami.archivekodec.archive.wim
 
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -14,13 +15,11 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Sha1
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
-import io.github.yuroyami.archivekodec.codec.CodecOptions
 import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.codec.lzx.LzxEncoder
 import io.github.yuroyami.archivekodec.codec.xpress.XpressEncoder
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.describeName
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -31,9 +30,9 @@ import kotlin.jvm.JvmStatic
  * The layout is wimlib's: the header, each file's data (a blob) in entry order, one metadata
  * resource per image (its directory tree), the resource table and the XML data. Blobs are keyed
  * by their SHA-1, so identical files, streams and hard links share one. A compressed WIM stores
- * each blob in chunks of [Options.chunkSize] compressed alone, a chunk that does not shrink stored
+ * each blob in chunks of [WimWriteOptions.chunkSize] compressed alone, a chunk that does not shrink stored
  * whole; an entry whose [EntrySpec.method] is [CodecId.STORE] has its blob stored uncompressed.
- * The WIM's one compression is [Options.compression]; an entry cannot choose another.
+ * The WIM's one compression is [WimWriteOptions.compression]; an entry cannot choose another.
  *
  * Names split on `/` into a tree; missing parent directories are added, without times. An entry
  * whose last name component holds a `:` is an alternate data stream: `file:stream` adds the
@@ -54,13 +53,13 @@ import kotlin.jvm.JvmStatic
  * enough, the sink is truncated to the WIM's size, which [RandomAccessSink.truncate] must allow.
  *
  * Output is a function of the entries and options alone: no clock (an image without a creation
- * time records 0) and, unless [Options.guid] is given, a GUID taken from the SHA-1 of the
+ * time records 0) and, unless [WimWriteOptions.guid] is given, a GUID taken from the SHA-1 of the
  * metadata and XML. `wimlib-imagex verify` and `apply` read what this writes. No integrity
  * table, boot image, solid or LZMS resources, or split WIMs are written. This object has no
  * mutable state.
  */
 public object WimWriter {
-    /** The chunk size of a compressed WIM unless [Options.chunkSize] sets another: 32 KiB, as Windows uses. */
+    /** The chunk size of a compressed WIM unless [WimWriteOptions.chunkSize] sets another: 32 KiB, as Windows uses. */
     public const val DEFAULT_CHUNK_SIZE: Int = 32768
 
     /** One image: its [entries], and the [name], [description] and creation time the XML data records. */
@@ -82,95 +81,14 @@ public object WimWriter {
         override fun toString(): String = "WimWriter.Image(name=${name?.let { "\"${describeName(it)}\"" }}, entries=${entries.size})"
     }
 
-    /** WIM settings. Instances are immutable. */
-    public class Options private constructor(builder: Builder) {
-        /** The WIM's compression: [CodecId.STORE], [CodecId.XPRESS_HUFFMAN] or [CodecId.LZX]. */
-        public val compression: CodecId = builder.compression
-
-        /** The compression level of every chunk, 1 to 100 as wimlib counts it; ignored when [compression] is STORE. */
-        public val level: Int = builder.level
-
-        /**
-         * The uncompressed bytes of each chunk, a power of two: 2^12 to 2^16 for XPRESS, 2^15 to
-         * 2^21 for LZX. Larger chunks compress better and cost more to reach one file's middle.
-         */
-        public val chunkSize: Int = builder.chunkSize
-
-        private val guidBytes: ByteArray? = builder.guid?.copyOf()
-
-        /** The WIM's 16-byte GUID, or null to derive it from the WIM's metadata. */
-        public val guid: ByteArray? get() = guidBytes?.copyOf()
-
-        init {
-            require(compression == CodecId.STORE || compression == CodecId.XPRESS_HUFFMAN || compression == CodecId.LZX) {
-                "WIM compression is STORE, XPRESS_HUFFMAN or LZX, not $compression"
-            }
-            require(level in 1..100) { "level must be 1 to 100, not $level" }
-            require(chunkSize > 0 && chunkSize and (chunkSize - 1) == 0) { "chunkSize must be a power of two, not $chunkSize" }
-            when (compression) {
-                CodecId.XPRESS_HUFFMAN -> require(chunkSize in (1 shl 12)..(1 shl 16)) { "XPRESS chunks are 2^12 to 2^16 bytes, not $chunkSize" }
-                CodecId.LZX -> require(chunkSize in (1 shl 15)..(1 shl 21)) { "LZX chunks are 2^15 to 2^21 bytes, not $chunkSize" }
-                else -> Unit
-            }
-            require(guidBytes == null || guidBytes.size == 16) { "a GUID has 16 bytes, not ${guidBytes?.size}" }
-        }
-
-        internal fun guidOrNull(): ByteArray? = guidBytes
-
-        /** Mutable single-thread configuration; [build] takes an immutable snapshot. */
-        public class Builder public constructor() {
-            /** See [Options.compression]; initially [CodecId.LZX]. */
-            public var compression: CodecId = CodecId.LZX
-
-            /** See [Options.level]; initially 50. */
-            public var level: Int = 50
-
-            /** See [Options.chunkSize]; initially [DEFAULT_CHUNK_SIZE]. */
-            public var chunkSize: Int = DEFAULT_CHUNK_SIZE
-
-            /** See [Options.guid]; initially null. */
-            public var guid: ByteArray? = null
-
-            internal constructor(source: Options) : this() {
-                compression = source.compression
-                level = source.level
-                chunkSize = source.chunkSize
-                guid = source.guidBytes
-            }
-
-            /**
-             * Snapshot the settings.
-             * @throws IllegalArgumentException if a setting is out of range.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * Configure an independent copy.
-         * @throws IllegalArgumentException if a setting is out of range.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        /** Describe the settings. */
-        override fun toString(): String = "WimWriter.Options(compression=$compression, level=$level, chunkSize=$chunkSize, guid=${if (guidBytes == null) "derived" else "given"})"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** LZX at level 50 in 32 KiB chunks, as `wimlib-imagex capture` writes. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `WimWriter.Options { compression = CodecId.XPRESS_HUFFMAN }`.
-             * @throws IllegalArgumentException if a setting is out of range.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of a WIM to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: RandomAccessSink, options: WimWriteOptions = WimWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
     /**
      * Write [entries] as a WIM of one image and return its bytes.
@@ -184,40 +102,39 @@ public object WimWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, wimOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray =
-        writeImages(listOf(Image(entries)), wimOptions, options)
+    public fun write(entries: List<EntrySpec>, options: WimWriteOptions = WimWriteOptions.DEFAULT): ByteArray =
+        writeImages(listOf(Image(entries)), options)
 
     /**
      * Write [entries] as a WIM of one image to [sink] from offset 0 and return its size. The
      * sink is left open.
      *
-     * @throws ArchiveFormatException as [writeEntries] throws it.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it, or when the sink must be
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it, or when the sink must be
      *   truncated and cannot be.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        entries: List<EntrySpec>, sink: RandomAccessSink, wimOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-    ): Long = writeImages(listOf(Image(entries)), sink, wimOptions, options)
+    public fun write(
+        entries: List<EntrySpec>, sink: RandomAccessSink, options: WimWriteOptions = WimWriteOptions.DEFAULT,
+    ): Long = writeImages(listOf(Image(entries)), sink, options)
 
     /**
      * Write [images] as one WIM and return its bytes. Image `i` of the list is image `i + 1`
      * of the WIM, which [WimReader] lists under `i + 1/` when there are several.
      *
-     * @throws ArchiveFormatException as [writeEntries] throws it, for no images, or for two
+     * @throws ArchiveFormatException as [write] throws it, for no images, or for two
      *   images of one name.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
      * @throws ArchiveSizeException for a WIM above 2 GiB, which a ByteArray cannot hold.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeImages(images: List<Image>, wimOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun writeImages(images: List<Image>, options: WimWriteOptions = WimWriteOptions.DEFAULT): ByteArray {
         val sink = ByteArrayRandomAccessSink()
-        writeImages(images, sink, wimOptions, options)
+        writeImages(images, sink, options)
         return sink.toByteArray()
     }
 
@@ -226,14 +143,13 @@ public object WimWriter {
      * open.
      *
      * @throws ArchiveFormatException as [writeImages] throws it.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
     public fun writeImages(
-        images: List<Image>, sink: RandomAccessSink, wimOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        images: List<Image>, sink: RandomAccessSink, options: WimWriteOptions = WimWriteOptions.DEFAULT,
     ): Long {
         if (images.isEmpty()) throw ArchiveFormatException("WIM: there are no images to write")
         if (images.size > 0xFFFF) throw ArchiveSizeException("WIM: at most 65535 images, not ${images.size}")
@@ -242,9 +158,8 @@ public object WimWriter {
             val name = image.name ?: continue
             if (!names.add(name)) throw ArchiveFormatException("WIM: two images are named \"${describeName(name)}\"")
         }
-        if (options.strict && options.comment != null) throw ArchiveFormatException("WIM has no archive comment; strict writing refuses to drop it")
-        val trees = images.map { Tree(it, wimOptions, options.strict) }
-        return Writing(images, trees, wimOptions, sink).run()
+        val trees = images.map { Tree(it, options) }
+        return Writing(images, trees, options, sink).run()
     }
 
     // ---- Planning: each image's tree ----
@@ -271,7 +186,8 @@ public object WimWriter {
         val inode: Node get() = linkTo ?: this
     }
 
-    private class Tree(val image: Image, options: Options, private val strict: Boolean) {
+    private class Tree(val image: Image, options: WimWriteOptions) {
+        private val strict = options.strict
         val root = Node("", null, true)
         /** Data to write, in entry order: a node's unnamed stream (name null) or one of its named streams. */
         val data = ArrayList<Pair<Node, String?>>()
@@ -282,6 +198,7 @@ public object WimWriter {
             val pendingStreams = ArrayList<Triple<String, String, EntrySpec>>()
             val pendingLinks = ArrayList<Node>()
             for (spec in image.entries) {
+                spec.knownSize("WIM")
                 checkMethod(spec)
                 val name = spec.name
                 val parts = split(name, spec.type == EntryType.DIRECTORY)
@@ -409,7 +326,7 @@ public object WimWriter {
     private class Writing(
         private val images: List<Image>,
         private val trees: List<Tree>,
-        private val options: Options,
+        private val options: WimWriteOptions,
         private val sink: RandomAccessSink,
     ) {
         private val compression = options.compression

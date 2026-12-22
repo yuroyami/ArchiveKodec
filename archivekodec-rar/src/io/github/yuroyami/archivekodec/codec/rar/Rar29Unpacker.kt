@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
+import io.github.yuroyami.archivekodec.codec.MsbPrefixTable
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ppmd.RarPpmd
@@ -34,108 +35,25 @@ internal class Rar29Unpacker(
 
     // ---- Bit input, most significant bit first, over the member's data from its start ----
 
-    private var buffer = ByteArray(0)
-    private var bufferStart = 0L
-    private var bufferEnd = 0L
-    private var end = 0L
-    private var bit = 0L
-    private var pieces: () -> ByteArray? = { null }
+    private var input = rarBits({ null }, 0)
 
-    /** A byte position the buffer keeps while set, for a read that may step back to it. */
-    private var mark = Long.MAX_VALUE
+    private fun fail(message: String): Nothing = input.fail(message)
 
-    private fun fail(message: String): Nothing = throw ArchiveFormatException("RAR: $message", bit ushr 3)
+    private fun bits(count: Int): Int = input.read(count)
 
-    private fun inputLeft(): Long = end * 8 - bit
-
-    private fun byteAt(i: Long): Int {
-        if (i >= bufferEnd || i < bufferStart) load(i)
-        return buffer[(i - bufferStart).toInt()].toInt() and 0xFF
-    }
-
-    /** Bring byte [i] into the buffer, dropping what lies before the read position and [mark]. */
-    private fun load(i: Long) {
-        if (i < bufferStart) fail("data is read out of order")
-        val keep = minOf(bit ushr 3, i, mark).coerceIn(bufferStart, bufferEnd)
-        while (bufferEnd <= i) {
-            val piece = pieces() ?: fail("compressed data ends early")
-            if (piece.isEmpty()) continue
-            val kept = (bufferEnd - keep).toInt()
-            val next = if (buffer.size >= kept + piece.size) buffer else ByteArray(maxOf(kept + piece.size, 2 * kept))
-            buffer.copyInto(next, 0, (keep - bufferStart).toInt(), (bufferEnd - bufferStart).toInt())
-            piece.copyInto(next, kept)
-            buffer = next
-            bufferStart = keep
-            bufferEnd = keep + kept + piece.size
-        }
-    }
-
-    private fun bits(count: Int): Int {
-        if (count == 0) return 0
-        if (inputLeft() < count) fail("compressed data ends early")
-        var value = 0
-        var left = count
-        while (left > 0) {
-            val byte = byteAt(bit ushr 3)
-            val offset = (bit and 7).toInt()
-            val take = minOf(left, 8 - offset)
-            value = (value shl take) or ((byte ushr (8 - offset - take)) and ((1 shl take) - 1))
-            bit += take
-            left -= take
-        }
-        return value
-    }
-
-    private fun byte(): Int = bits(8)
-
-    private fun alignToByte() { bit = (bit + 7) and 7L.inv() }
-
-    // ---- Prefix codes: canonical, shortest code first, high bit first ----
-
-    private inner class Code(lengths: IntArray, offset: Int, symbols: Int, name: String) {
-        private val firstCode = IntArray(16)
-        private val count = IntArray(16)
-        private val firstIndex = IntArray(16)
-        private val sorted = IntArray(symbols)
-
-        init {
-            for (i in 0 until symbols) count[lengths[offset + i]]++
-            count[0] = 0
-            var code = 0
-            var index = 0
-            for (length in 1..15) {
-                firstCode[length] = code
-                firstIndex[length] = index
-                index += count[length]
-                code += count[length]
-                if (code > (1 shl length)) fail("$name code is oversubscribed")
-                code = code shl 1
-            }
-            val next = firstIndex.copyOf()
-            for (i in 0 until symbols) {
-                val length = lengths[offset + i]
-                if (length > 0) sorted[next[length]++] = i
-            }
-        }
-
-        fun decode(): Int {
-            var code = 0
-            for (length in 1..15) {
-                code = (code shl 1) or bits(1)
-                val relative = code - firstCode[length]
-                if (relative < count[length]) return sorted[firstIndex[length] + relative]
-            }
-            fail("invalid prefix code")
-        }
+    private fun code(lengths: IntArray, offset: Int, symbols: Int, name: String): MsbPrefixTable {
+        val code = MsbPrefixTable(symbols, 15)
+        if (code.build(lengths, offset, symbols) < 0) fail("$name code is oversubscribed")
+        return code
     }
 
     // ---- State ----
 
     private val lengthTable = IntArray(TABLE_SIZE)
-    private var mainCode: Code? = null
-    private var offsetCode: Code? = null
-    private var lowOffsetCode: Code? = null
-    private var lengthCode: Code? = null
+    private var mainCode: MsbPrefixTable? = null
+    private var offsetCode: MsbPrefixTable? = null
+    private var lowOffsetCode: MsbPrefixTable? = null
+    private var lengthCode: MsbPrefixTable? = null
     private var lastOffset = 0
     private var lastLength = 0
     private val oldOffsets = IntArray(4)
@@ -192,13 +110,7 @@ internal class Rar29Unpacker(
      * earlier member of a solid stream.
      */
     override fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?) {
-        pieces = input
-        buffer = ByteArray(0)
-        bufferStart = 0
-        bufferEnd = 0
-        mark = Long.MAX_VALUE
-        bit = 0
-        end = length
+        this.input = rarBits(input, length)
         this.size = size
         produced = 0
         this.sink = sink
@@ -208,8 +120,7 @@ internal class Rar29Unpacker(
         try {
             unpack()
         } finally {
-            pieces = { null }
-            buffer = ByteArray(0)
+            this.input = rarBits({ null }, 0)
             this.sink = null
         }
     }
@@ -247,19 +158,14 @@ internal class Rar29Unpacker(
      * marker means the member holds more than its declared size.
      */
     private fun readTrailingMarker() {
-        val savedBit = bit
-        mark = savedBit ushr 3
         try {
             val before = position
             expand(position + 1)
             if (position > before) fail("data exceeds the declared size $size")
         } catch (error: ArchiveFormatException) {
-            if (inputLeft() > 0 && error.message?.contains("exceeds the declared size") == true) throw error
+            if (input.has(1) && error.message?.contains("exceeds the declared size") == true) throw error
             // The data ended without a marker: nothing more to read.
-            if (!ppmBlock) bit = savedBit
             newTables = true
-        } finally {
-            mark = Long.MAX_VALUE
         }
     }
 
@@ -329,7 +235,7 @@ internal class Rar29Unpacker(
     }
 
     private fun parseFilter(bytes: ByteArray, flags: Int) {
-        val input = RarBits(bytes)
+        val input = rarBits(bytes)
         var number: Int
         var isNew = false
         if (flags and 0x80 != 0) {
@@ -363,14 +269,14 @@ internal class Rar29Unpacker(
         registers[5] = usageCount[number]
         registers[7] = VM_MEMORY_SIZE
         if (flags and 0x10 != 0) {
-            val mask = input.bits(7)
+            val mask = input.read(7)
             for (i in 0 until 7) if (mask and (1 shl i) != 0) registers[i] = input.vmNumber()
         }
 
         val program = if (isNew) {
             val codeLength = input.vmNumber()
             if (codeLength <= 0 || codeLength > 0x10000) fail("invalid filter code length")
-            val code = ByteArray(codeLength) { input.bits(8).toByte() }
+            val code = ByteArray(codeLength) { input.read(8).toByte() }
             (RarProgram.parse(code) ?: fail("invalid filter program")).also { programs.add(it) }
         } else programs[number]
 
@@ -379,7 +285,7 @@ internal class Rar29Unpacker(
             val dataLength = input.vmNumber()
             if (dataLength < 0 || dataLength > VM_USER_GLOBAL_SIZE) fail("filter data is too large")
             global = ByteArray(dataLength + VM_SYSTEM_GLOBAL_SIZE)
-            for (i in 0 until dataLength) global[i + VM_SYSTEM_GLOBAL_SIZE] = input.bits(8).toByte()
+            for (i in 0 until dataLength) global[i + VM_SYSTEM_GLOBAL_SIZE] = input.read(8).toByte()
         }
         val filter = RarFilter(program, start, length, registers, global)
         for (i in 0 until 7) filter.setGlobal(i * 4, registers[i])
@@ -395,13 +301,13 @@ internal class Rar29Unpacker(
 
     private fun readTables() {
         mainCode = null; offsetCode = null; lowOffsetCode = null; lengthCode = null
-        alignToByte()
+        input.alignToByte()
         ppmBlock = bits(1) == 1
         if (ppmBlock) {
             val flags = bits(7)
             var memory = 0
-            if (flags and 0x20 != 0) memory = byte()
-            if (flags and 0x40 != 0) ppmEscape = byte()
+            if (flags and 0x20 != 0) memory = bits(8)
+            if (flags and 0x40 != 0) ppmEscape = bits(8)
             if (flags and 0x20 != 0) {
                 var order = (flags and 0x1F) + 1
                 if (order > 16) order = 16 + (order - 16) * 3
@@ -416,7 +322,7 @@ internal class Rar29Unpacker(
                 ppmd = RarPpmd(bytes.toInt(), order)
                 ppmdMemory = bytes
             } else if (ppmd == null) fail("PPMd block continues a model that was never started")
-            ppmCoder = RarPpmdCoder { byte() }
+            ppmCoder = RarPpmdCoder { bits(8) }
             return
         }
         lastLowOffset = 0
@@ -432,10 +338,10 @@ internal class Rar29Unpacker(
                 else { var j = 0; while (j < count && i < 20) { preLengths[i++] = 0; j++ } }
             } else preLengths[i++] = length
         }
-        val preCode = Code(preLengths, 0, 20, "precode")
+        val preCode = code(preLengths, 0, 20, "precode")
         i = 0
         while (i < TABLE_SIZE) {
-            val value = preCode.decode()
+            val value = input.decode(preCode)
             when {
                 value < 16 -> { lengthTable[i] = (lengthTable[i] + value) and 15; i++ }
                 value < 18 -> {
@@ -451,10 +357,10 @@ internal class Rar29Unpacker(
                 }
             }
         }
-        mainCode = Code(lengthTable, 0, MAIN_SYMBOLS, "main")
-        offsetCode = Code(lengthTable, MAIN_SYMBOLS, OFFSET_SYMBOLS, "offset")
-        lowOffsetCode = Code(lengthTable, MAIN_SYMBOLS + OFFSET_SYMBOLS, LOW_OFFSET_SYMBOLS, "low offset")
-        lengthCode = Code(lengthTable, MAIN_SYMBOLS + OFFSET_SYMBOLS + LOW_OFFSET_SYMBOLS, LENGTH_SYMBOLS, "length")
+        mainCode = code(lengthTable, 0, MAIN_SYMBOLS, "main")
+        offsetCode = code(lengthTable, MAIN_SYMBOLS, OFFSET_SYMBOLS, "offset")
+        lowOffsetCode = code(lengthTable, MAIN_SYMBOLS + OFFSET_SYMBOLS, LOW_OFFSET_SYMBOLS, "low offset")
+        lengthCode = code(lengthTable, MAIN_SYMBOLS + OFFSET_SYMBOLS + LOW_OFFSET_SYMBOLS, LENGTH_SYMBOLS, "length")
     }
 
     // ---- Decoding ----
@@ -466,12 +372,15 @@ internal class Rar29Unpacker(
 
     private fun match(offset: Int, length: Int) {
         if (offset <= 0) fail("invalid match distance")
-        var from = position - offset
-        repeat(length) {
-            window[(position and MASK).toInt()] = window[(from and MASK).toInt()]
-            position++
-            from++
+        val to = (position and MASK).toInt()
+        val from = (to - offset) and MASK.toInt()
+        if (from + length <= WINDOW && to + length <= WINDOW) {
+            if (offset >= length) window.copyInto(window, to, from, from + length)
+            else for (k in 0 until length) window[to + k] = window[from + k]
+        } else {
+            for (k in 0 until length) window[(to + k) and MASK.toInt()] = window[(from + k) and MASK.toInt()]
         }
+        position += length
     }
 
     /**
@@ -506,7 +415,7 @@ internal class Rar29Unpacker(
                 continue
             }
             val main = mainCode ?: fail("no codes before the compressed data")
-            val symbol = main.decode()
+            val symbol = input.decode(main)
             var offset: Int
             var length: Int
             when {
@@ -529,7 +438,7 @@ internal class Rar29Unpacker(
                 symbol <= 262 -> {
                     val index = symbol - 259
                     offset = oldOffsets[index]
-                    val lengthSymbol = lengthCode!!.decode()
+                    val lengthSymbol = input.decode(lengthCode!!)
                     length = LENGTH_BASES[lengthSymbol] + 2 + bits(LENGTH_BITS[lengthSymbol])
                     for (i in index downTo 1) oldOffsets[i] = oldOffsets[i - 1]
                     oldOffsets[0] = offset
@@ -543,7 +452,7 @@ internal class Rar29Unpacker(
                 else -> {
                     if (symbol - 271 >= LENGTH_BASES.size) fail("invalid length symbol")
                     length = LENGTH_BASES[symbol - 271] + 3 + bits(LENGTH_BITS[symbol - 271])
-                    val offsetSymbol = offsetCode!!.decode()
+                    val offsetSymbol = input.decode(offsetCode!!)
                     offset = OFFSET_BASES[offsetSymbol] + 1
                     val extra = OFFSET_BITS[offsetSymbol]
                     if (extra > 0) {
@@ -553,7 +462,7 @@ internal class Rar29Unpacker(
                                 lowOffsetRepeats--
                                 offset += lastLowOffset
                             } else {
-                                val low = lowOffsetCode!!.decode()
+                                val low = input.decode(lowOffsetCode!!)
                                 if (low == 16) {
                                     lowOffsetRepeats = 15
                                     offset += lastLowOffset

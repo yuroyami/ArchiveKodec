@@ -1,6 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.rar
 
 import io.github.yuroyami.archivekodec.checksum.Sha256
+import io.github.yuroyami.archivekodec.crypto.AesKey
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 
 /**
@@ -137,20 +139,22 @@ internal class RarSha1 private constructor(
  * HMAC-SHA256 that tweaks checksums, and the value after 32 more rounds, its 32 bytes folded by
  * XOR into 8, is the check value, followed by the first 4 bytes of its SHA-256.
  */
-internal class Rar5Crypto private constructor(val key: ByteArray, val hashKey: ByteArray, val check: ByteArray) {
+internal class Rar5Crypto private constructor(
+    private val crypto: CryptoProvider, val key: ByteArray, private val hashKey: ByteArray, private val check: ByteArray,
+) {
     /** Whether [stored], a header's 12-byte check value or its first 8 bytes, matches this password. */
     fun matches(stored: ByteArray): Boolean = stored.size >= 8 && stored.copyOf(8).contentEquals(check)
 
     /** RAR's tweaked CRC-32 of data whose plain CRC-32 is [crc]: it depends on the key. */
     fun tweakCrc(crc: Long): Long {
-        val mac = hmacSha256(hashKey, ByteArray(4) { (crc ushr (8 * it)).toByte() })
+        val mac = hmacSha256(crypto, hashKey, ByteArray(4) { (crc ushr (8 * it)).toByte() })
         var result = 0L
         for (i in mac.indices) result = result xor ((mac[i].toLong() and 0xFF) shl (8 * (i and 3)))
         return result
     }
 
     /** RAR's tweaked BLAKE2sp digest of data whose plain digest is [digest]: its HMAC-SHA256 under the hash key. */
-    fun tweakHash(digest: ByteArray): ByteArray = hmacSha256(hashKey, digest)
+    fun tweakHash(digest: ByteArray): ByteArray = hmacSha256(crypto, hashKey, digest)
 
     fun clear() {
         key.fill(0); hashKey.fill(0)
@@ -160,39 +164,31 @@ internal class Rar5Crypto private constructor(val key: ByteArray, val hashKey: B
         /** The highest iteration logarithm accepted: 2^24 rounds, RAR's own ceiling. */
         const val MAX_COUNT = 24
 
-        fun derive(password: CharArray, salt: ByteArray, count: Int): Rar5Crypto {
+        fun derive(crypto: CryptoProvider, password: CharArray, salt: ByteArray, count: Int): Rar5Crypto {
             val utf8 = password.concatToString().encodeToByteArray()
             try {
                 val iterations = 1 shl count
-                val ipad = ByteArray(64)
-                val opad = ByteArray(64)
-                val keyBlock = if (utf8.size > 64) Sha256().apply { update(utf8) }.digest() else utf8
-                for (i in 0 until 64) {
-                    val k = if (i < keyBlock.size) keyBlock[i].toInt() else 0
-                    ipad[i] = (k xor 0x36).toByte()
-                    opad[i] = (k xor 0x5C).toByte()
-                }
-                fun mac(data: ByteArray): ByteArray {
-                    val inner = Sha256().apply { update(ipad); update(data) }.digest()
-                    return Sha256().apply { update(opad); update(inner) }.digest()
-                }
-                var u = mac(salt + byteArrayOf(0, 0, 0, 1))
-                val t = u.copyOf()
-                var key: ByteArray? = null
-                var hashKey: ByteArray? = null
-                for (round in 2..iterations + 32) {
-                    u = mac(u)
-                    for (i in 0 until 32) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
-                    when (round) {
-                        iterations -> key = t.copyOf()
-                        iterations + 16 -> hashKey = t.copyOf()
+                val u = ByteArray(32)
+                val t = ByteArray(32)
+                var key = t
+                var hashKey = t
+                // PBKDF2 for one block, run 32 rounds past the key: two values on the way are kept.
+                crypto.hmac(CryptoHash.SHA256, utf8).use { mac ->
+                    mac.update(salt)
+                    mac.update(byteArrayOf(0, 0, 0, 1))
+                    for (round in 1..iterations + 32) {
+                        if (round > 1) mac.update(u)
+                        mac.finishInto(u, 0)
+                        for (i in 0 until 32) t[i] = (t[i].toInt() xor u[i].toInt()).toByte()
+                        if (round == iterations) key = t.copyOf()
+                        if (round == iterations + 16) hashKey = t.copyOf()
                     }
                 }
-                if (iterations == 1) key = mac(salt + byteArrayOf(0, 0, 0, 1))
                 val check = ByteArray(8)
                 for (i in 0 until 32) check[i % 8] = (check[i % 8].toInt() xor t[i].toInt()).toByte()
-                ipad.fill(0); opad.fill(0)
-                return Rar5Crypto(key!!, hashKey!!, check)
+                u.fill(0)
+                t.fill(0)
+                return Rar5Crypto(crypto, key, hashKey, check)
             } finally {
                 utf8.fill(0)
             }
@@ -206,14 +202,19 @@ internal class Rar5Crypto private constructor(val key: ByteArray, val hashKey: B
             return true
         }
 
-        fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
-            val block = if (key.size > 64) Sha256().apply { update(key) }.digest() else key
-            val ipad = ByteArray(64) { ((if (it < block.size) block[it].toInt() else 0) xor 0x36).toByte() }
-            val opad = ByteArray(64) { ((if (it < block.size) block[it].toInt() else 0) xor 0x5C).toByte() }
-            val inner = Sha256().apply { update(ipad); update(data) }.digest()
-            return Sha256().apply { update(opad); update(inner) }.digest()
-        }
+        private fun hmacSha256(crypto: CryptoProvider, key: ByteArray, data: ByteArray): ByteArray =
+            crypto.hmac(CryptoHash.SHA256, key).use { mac ->
+                mac.update(data)
+                mac.finish()
+            }
     }
+}
+
+/** Decrypt [data], whole blocks, in AES-CBC mode under [key] and [iv]. The result is a new array. */
+internal fun decryptCbc(crypto: CryptoProvider, key: ByteArray, iv: ByteArray, data: ByteArray): ByteArray {
+    val out = data.copyOf()
+    crypto.aes(key).use { it.decryptCbc(iv.copyOf(), out, 0, out.size) }
+    return out
 }
 
 /**
@@ -222,29 +223,31 @@ internal class Rar5Crypto private constructor(val key: ByteArray, val hashKey: B
  * past the last whole block are dropped.
  */
 internal class CbcPieces(
-    private val crypto: CryptoProvider,
-    private val key: ByteArray,
+    private val key: AesKey,
     iv: ByteArray,
     private val raw: () -> ByteArray?,
 ) {
-    private var chain = iv.copyOf()
+    private val chain = iv.copyOf()
     private var pending = ByteArray(0)
 
     /** The next decrypted piece, or null at the end. */
     fun next(): ByteArray? {
         while (true) {
-            val piece = raw() ?: return null
+            val piece = raw()
+            if (piece == null) {
+                key.close()
+                return null
+            }
             val joined = if (pending.isEmpty()) piece else pending + piece
             val whole = joined.size and 15.inv()
             if (whole == 0) {
                 pending = joined
                 continue
             }
-            val cipher = if (whole == joined.size) joined else joined.copyOf(whole)
+            // The piece is the caller's no more, but it may be the archive's own array: decrypt a copy.
+            val plain = joined.copyOf(whole)
             pending = joined.copyOfRange(whole, joined.size)
-            val plain = crypto.aesCbcDecrypt(key, chain, cipher)
-            if (plain.size != whole) throw IllegalStateException("crypto provider returned ${plain.size} bytes for $whole")
-            chain = cipher.copyOfRange(whole - 16, whole)
+            key.decryptCbc(chain, plain, 0, whole)
             return plain
         }
     }

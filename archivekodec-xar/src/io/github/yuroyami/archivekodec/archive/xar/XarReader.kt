@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.xar
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
@@ -57,11 +58,14 @@ import kotlin.jvm.JvmField
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class XarReader(
+public class XarReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
 
     /** Where a member's bytes are, or its link text. [owner] is the item whose data a hard link reads. */
     private class Item(val data: Data?, val target: ByteArray?)
@@ -227,7 +231,7 @@ public class XarReader(
         val compressedToc = source.readFullyChecked(headerSize.toLong(), tocLength)
         val toc = FlateCodecs.ZLIB.decompress(compressedToc, limits.copy { maxUncompressedBytes = tocSize })
         if (toc.size.toLong() != tocSize) fail("table of contents is ${toc.size} B, not the declared $tocSize B", headerSize.toLong())
-        val root = XarXml(toc.decodeToString()).parse()
+        val root = XarXml(toc.decodeToString(), maxMemory = limits.maxDecoderMemory).parse()
         if (root.name != "xar") fail("table of contents root is <${root.name}>, not <xar>")
         val tocElement = root.child("toc") ?: fail("table of contents has no <toc>")
 
@@ -353,7 +357,7 @@ public class XarReader(
             entries.add(entry)
             items.add(Item(memberData, target))
         }
-        return Listing(entries.issuedBy(this, limits), items)
+        return Listing(entries.issuedBy(this, options), items)
     }
 
     private fun data(element: XmlElement, heap: Long): Data {
@@ -475,7 +479,7 @@ public class XarReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.XAR, { header, _ ->
             header.size >= HEADER && header.hasMagic() && u16(header, 4) >= HEADER
-        }) { source, options -> XarReader(source, options.limits) }
+        }) { source, options -> XarReader(source, options) }
 
         private const val HEADER = 28
         private const val MAX_ATTRIBUTE = 1L shl 20

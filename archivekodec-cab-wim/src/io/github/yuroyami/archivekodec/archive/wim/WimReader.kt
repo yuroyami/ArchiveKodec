@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.wim
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.archive.readSharing
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -19,6 +22,7 @@ import io.github.yuroyami.archivekodec.archive.ReaderSource
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
+import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.checksum.Sha1
@@ -64,19 +68,17 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class WimReader(
+public class WimReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
-) : ArchiveReader {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    private val options: ArchiveOpenOptions,
+) : ArchiveReader, DecodeGroups {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /** Read with [options]' limits, and the other parts of a split WIM from [ArchiveOpenOptions.volumes]. */
-    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options.limits) {
-        volumes = options.volumes
-    }
+    override val limits: ArchiveLimits = options.limits
 
-    /** The other parts of a split WIM, from [ArchiveOpenOptions.volumes]; null reads one part. */
-    private var volumes: VolumeResolver? = null
+    /** The other parts of a split WIM; null reads one part. */
+    private val volumes: VolumeResolver? = options.volumes
 
     /**
      * A stored resource: where it is, how big it is stored and expanded, and how. A file inside
@@ -97,7 +99,12 @@ public class WimReader(
     /** A listed file's data: its resource (null when empty) and its expected hash. */
     private class Item(val resource: Resource?, val hash: ByteArray?)
 
-    private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
+    private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>) {
+        /** A number for each solid resource that holds a listed file. */
+        val solids: Map<Solid, Int> by lazy {
+            HashMap<Solid, Int>().also { m -> for (item in items) item.resource?.solid?.let { m.getOrPut(it) { m.size } } }
+        }
+    }
 
     private val ownedSource = ReaderSource<Directory>(source)
     private val source: RandomAccessSource get() = ownedSource.source
@@ -158,10 +165,18 @@ public class WimReader(
                 { e -> directory.items[e.slotIn(this)].resource?.let { locationOf(it) } ?: -1L },
                 { e -> directory.items[e.slotIn(this)].resource?.takeIf { it.solid != null }?.offset ?: 0L }),
         )
-        for (entry in ordered) {
-            val sink = sinks.open(entry) ?: continue
-            sinks.done(entry, read(entry, sink, limits))
+        readSharing(ordered, limits, sinks) { a, b ->
+            directory.items[a.slotIn(this)].resource.let { it != null && it === directory.items[b.slotIn(this)].resource }
         }
+    }
+
+    /** The solid resource holding [entry]'s data, or -1 for an entry stored on its own. */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    override fun decodeGroup(entry: ArchiveEntry): Int {
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "WIM")
+        return directory.items[listed.slotIn(this)].resource?.solid?.let { directory.solids[it] } ?: -1
     }
 
     @Throws(ArchiveException::class)
@@ -202,15 +217,22 @@ public class WimReader(
     /** The solid chunk expanded last, kept since neighbouring files usually share it. */
     private var cachedSolid: Solid? = null
 
-    /** Bytes expanded to read link targets while listing, bounded by maxUncompressedBytes. */
+    /** Bytes expanded to read link targets while listing, bounded by maxUnaskedBytes. */
     private var linkExpansion = 0L
-    private val reparseCache = HashMap<String, ByteArray>()
+    private val reparseCache = HashMap<HashKey, ByteArray>()
     private var cachedChunk = -1
     private var cachedBytes: ByteArray? = null
 
     private fun fail(message: String, offset: Long? = null): Nothing = throw ArchiveFormatException("WIM: $message", offset)
 
     private fun parse(): Directory {
+        // A listing that failed may have left parts open and counts behind.
+        for (part in opened.values) part.close()
+        opened.clear()
+        recent.clear()
+        missing.clear()
+        reparseCache.clear()
+        linkExpansion = 0
         val header = header(source, partName(1))
         val flags = readU32Le(header, 16).toInt()
         compression = when {
@@ -266,7 +288,7 @@ public class WimReader(
             }
         }
 
-        val byHash = HashMap<String, Resource>()
+        val byHash = HashMap<HashKey, Resource>()
         val metadata = ArrayList<Resource>()
         for ((index, table) in tables.withIndex()) {
             // Only the first part's metadata are images; a later part's copies would repeat them.
@@ -285,7 +307,7 @@ public class WimReader(
             }
             Tree(resourceBytes(resource, limits), prefix, byHash, entries, items).walk()
         }
-        return Directory(entries.issuedBy(this, limits), items)
+        return Directory(entries.issuedBy(this, options), items)
     }
 
     /** The WIM header of [from], checked for its signature and size. */
@@ -310,7 +332,7 @@ public class WimReader(
      * Add the resources of one part's resource table to [byHash] (the first entry for a hash
      * wins) and its image metadata to [metadata], when given.
      */
-    private fun readTable(table: Resource, tableBytes: ByteArray, solidAllowed: Boolean, byHash: HashMap<String, Resource>, metadata: MutableList<Resource>?) {
+    private fun readTable(table: Resource, tableBytes: ByteArray, solidAllowed: Boolean, byHash: HashMap<HashKey, Resource>, metadata: MutableList<Resource>?) {
         // A run of consecutive solid entries lists solid resources (expanded size 2^32 in the
         // entry, the real one in the resource's own header) and the files in them, whose
         // offsets count through the run's resources in order.
@@ -331,7 +353,7 @@ public class WimReader(
             for (file in runFiles) {
                 if (runForeignPart != 0) {
                     // Its resources are in a part that is not read: reading it is refused.
-                    byHash.getOrPut(file.hash.toKey()) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
+                    byHash.getOrPut(HashKey(file.hash)) { Resource(file.offset, file.size, file.size, file.flags, runForeignPart, file.hash) }
                     continue
                 }
                 // The first solid the file's offset does not pass; then, as a walk would, past an
@@ -353,7 +375,7 @@ public class WimReader(
                     k = if (offset == 0L) nextFull[k + 1] else k + 1
                 }
                 home ?: fail("a file in a solid run lies outside its resources", table.offset)
-                byHash.getOrPut(file.hash.toKey()) { Resource(offset, file.size, file.size, file.flags, home.part, file.hash, home) }
+                byHash.getOrPut(HashKey(file.hash)) { Resource(offset, file.size, file.size, file.flags, home.part, file.hash, home) }
             }
             runSolids.clear()
             runFiles.clear()
@@ -374,7 +396,7 @@ public class WimReader(
                 continue
             }
             if (runSolids.isNotEmpty() || runFiles.isNotEmpty()) endRun()
-            if (resource.flags and FLAG_METADATA != 0) metadata?.add(resource) else byHash.getOrPut(hash.toKey()) { resource }
+            if (resource.flags and FLAG_METADATA != 0) metadata?.add(resource) else byHash.getOrPut(HashKey(hash)) { resource }
         }
         endRun()
     }
@@ -386,7 +408,8 @@ public class WimReader(
     private fun partName(part: Int): String = if (part == partNumber) "the WIM" else volumes?.name(part - 1) ?: "part $part"
 
     private fun keepOpen(part: Int, from: RandomAccessSource) {
-        opened[part] = from
+        opened.put(part, from)?.close()
+        recent.remove(part)
         recent += part
         while (recent.size > MAX_OPEN) {
             val oldest = recent.removeAt(0)
@@ -450,8 +473,8 @@ public class WimReader(
 
     /** Expand a resource, checking its SHA-1 when [verify] and it has one. */
     private fun resourceBytes(resource: Resource, limits: ArchiveLimits, verify: Boolean = true): ByteArray {
-        if (resource.size > Int.MAX_VALUE) fail("resource of ${resource.size} bytes cannot fit in a ByteArray", resource.offset)
         checkResource(resource, limits)
+        requireByteArraySize(resource.size, resource.offset)
         // Allocated at the first output, once the chunks have been checked against the resource.
         var out: ByteArray? = null
         var at = 0
@@ -658,7 +681,7 @@ public class WimReader(
     private inner class Tree(
         private val data: ByteArray,
         private val prefix: String,
-        private val byHash: Map<String, Resource>,
+        private val byHash: Map<HashKey, Resource>,
         private val entries: MutableList<ArchiveEntry>,
         private val items: MutableList<Item>,
     ) {
@@ -710,7 +733,7 @@ public class WimReader(
                 val fullName = run.path + dentry.name + if (isDirectory) "/" else ""
                 limits.checkEntryCount(entries.size + 1)
                 val hash = if (isLink) null else dentry.dataHash
-                val resource = hash?.let { byHash[it.toKey()] }
+                val resource = hash?.let { byHash[HashKey(it)] }
                 if (hash != null && resource == null && !isDirectory) noResource("'$fullName'")
                 val target = if (isLink) linkTarget(dentry, fullName) else null
                 val size = if (isDirectory) 0 else resource?.size ?: 0
@@ -729,7 +752,7 @@ public class WimReader(
                 items.add(Item(if (isDirectory) null else resource, hash))
                 for ((streamName, streamHash) in dentry.named) {
                     limits.checkEntryCount(entries.size + 1)
-                    val streamResource = streamHash?.let { byHash[it.toKey()] ?: noResource("stream '$streamName' of '$fullName'") }
+                    val streamResource = streamHash?.let { byHash[HashKey(it)] ?: noResource("stream '$streamName' of '$fullName'") }
                     entries.add(ArchiveEntry(fullName.removeSuffix("/") + ":" + streamName, streamResource?.size ?: 0, false) {
                         lastModified = dentry.modified
                         lastAccessed = dentry.accessed
@@ -753,14 +776,14 @@ public class WimReader(
          */
         private fun linkTarget(dentry: Dentry, fullName: String): String {
             val hash = dentry.reparseHash ?: fail("link '$fullName' has no reparse data")
-            val resource = byHash[hash.toKey()] ?: noResource("reparse data of '$fullName'")
+            val resource = byHash[HashKey(hash)] ?: noResource("reparse data of '$fullName'")
             if (resource.size > MAX_REPARSE) fail("reparse data of '$fullName' is ${resource.size} bytes, over $MAX_REPARSE")
             // Links that share reparse data read it once. Each read of data in a solid resource
-            // expands up to two whole chunks, so the listing charges that to maxUncompressedBytes.
-            val bytes = reparseCache.getOrPut(hash.toKey()) {
+            // expands up to two whole chunks, so the listing charges that to maxUnaskedBytes.
+            val bytes = reparseCache.getOrPut(HashKey(hash)) {
                 linkExpansion += resource.solid?.let { 2L * it.chunkSize } ?: resource.stored
-                if (linkExpansion > limits.maxUncompressedBytes) {
-                    throw DecompressionBombException("WIM: link targets expand more than ${limits.maxUncompressedBytes} B while listing", resource.offset, null, null)
+                if (linkExpansion > limits.maxUnaskedBytes) {
+                    throw DecompressionBombException("WIM: link targets expand more than ${limits.maxUnaskedBytes} B while listing", resource.offset, null, null)
                 }
                 resourceBytes(resource, limits)
             }
@@ -895,7 +918,11 @@ public class WimReader(
         private fun align8(value: Long): Long = (value + 7) and 7L.inv()
 
         private fun ByteArray.isZero(): Boolean = all { it.toInt() == 0 }
-
-        private fun ByteArray.toKey(): String = joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
     }
+}
+
+/** A SHA-1 as a map key. */
+private class HashKey(private val hash: ByteArray) {
+    override fun equals(other: Any?) = other is HashKey && hash.contentEquals(other.hash)
+    override fun hashCode() = hash.contentHashCode()
 }

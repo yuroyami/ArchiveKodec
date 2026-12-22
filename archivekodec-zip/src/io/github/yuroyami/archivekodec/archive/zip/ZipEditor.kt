@@ -1,9 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
-import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.EntrySpec
@@ -53,7 +51,7 @@ import kotlin.jvm.JvmStatic
  *
  * Both write ZIP64 end records when the entry count passes 65535 or the directory's size or
  * offset reaches 4 GiB, whether or not the archive had them. The archive comment is kept
- * byte for byte (an [append] with [ArchiveWriteOptions.comment] set replaces it). A prefix
+ * byte for byte (an [append] with [ZipWriteOptions.comment] set replaces it). A prefix
  * before the archive, such as a self-extracting program, stays, and offsets keep the
  * convention the archive uses (relative to the prefix or to the file). A central directory
  * digital signature (`PK\x05\x05`) is dropped, since it no longer signs the directory, and so
@@ -64,7 +62,7 @@ import kotlin.jvm.JvmStatic
  * spanned set), an encrypted central directory (bit 13, or a ZIP64 end record with an
  * extensible data sector), and an [append] of a name the archive already holds: delete it
  * first. Entries are written as [ZipWriter] writes [EntrySpec]s, with the strictness, codecs
- * and methods of the [ArchiveWriteOptions] given.
+ * and methods of the [ZipWriteOptions] given.
  *
  * Failure: when [append], or a [delete] without compaction, fails after writing, the old
  * central directory and end records are written back where they were and the sink is cut to
@@ -85,12 +83,10 @@ public object ZipEditor {
      * already there. Entry data given as a source is streamed, as [ZipStreamWriter.put] does.
      * The archive comment stays, unless [options] sets one.
      *
-     * @param reading how to list the archive: its name decoder and limits. Turn
-     *   [io.github.yuroyami.archivekodec.security.ArchiveLimits.rejectUnsafeNames] off to edit an
-     *   archive whose names the default limits refuse.
+     * @param reading how to list the archive: its name decoder, limits and codecs.
      * @return the archive's new size in bytes.
      * @throws ArchiveFormatException if the archive is damaged, a name is already in it or
-     *   repeats, or an entry breaks the rules [ZipWriter.writeEntries] states.
+     *   repeats, or an entry breaks the rules [ZipWriter.write] states.
      * @throws ArchiveUnsupportedException for a split, spanned or directory-encrypted archive, or
      *   an entry method the registry cannot encode.
      * @throws IllegalArgumentException if [source] and [sink] differ in size; nothing is written.
@@ -103,7 +99,7 @@ public object ZipEditor {
         source: RandomAccessSource,
         sink: RandomAccessSink,
         entries: List<EntrySpec>,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        options: ZipWriteOptions = ZipWriteOptions.DEFAULT,
         reading: ArchiveOpenOptions = ArchiveOpenOptions.DEFAULT,
     ): Long {
         val layout = open(source, sink, reading)
@@ -181,7 +177,7 @@ public object ZipEditor {
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun append(archive: ByteArray, entries: List<EntrySpec>, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun append(archive: ByteArray, entries: List<EntrySpec>, options: ZipWriteOptions = ZipWriteOptions.DEFAULT): ByteArray {
         val sink = copyOf(archive)
         append(ByteArrayRandomAccessSource(archive), sink, entries, options)
         return sink.toByteArray()
@@ -279,7 +275,7 @@ public object ZipEditor {
     }
 
     private fun writeDirectory(sink: RandomAccessSink, layout: Layout, start: Long, records: List<ByteArray>) {
-        val writer = ZipStreamWriter(sink.sinkAt(start), ArchiveWriteOptions.DEFAULT, start - layout.prefix, records)
+        val writer = ZipStreamWriter(sink.sinkAt(start), ZipWriteOptions.DEFAULT, start - layout.prefix, records)
         writer.finishRaw(layout.comment)
         end(sink, writer.offset + layout.prefix)
     }
@@ -343,7 +339,7 @@ public object ZipEditor {
         }
         // The reader checks the whole directory and every local header; it is not closed, since
         // closing it would close the caller's source.
-        val reader = ZipReader(source, reading.nameDecoder ?: ArchiveNameDecoder.CP437, reading.limits, reading.codecs ?: ZipReader.METHODS)
+        val reader = ZipReader(source, reading)
         val entries = reader.entries()
         val end = ZipEndRecord.find(source) ?: throw ArchiveFormatException("ZIP: no end of central directory record", source.size)
         val tail = end.bytes
@@ -401,31 +397,21 @@ public object ZipEditor {
             var offsetWidth = 4
             if (size == MAX_32 || compressed == MAX_32 || offset == MAX_32) {
                 // The ZIP64 field holds the values whose classic fields are full, in this order.
-                var e = p + 46 + nameLength
-                val extraEnd = e + extraLength
-                var found = false
-                while (!found && extraEnd - e >= 4) {
-                    val id = readU16Le(cd, e)
-                    val fieldSize = readU16Le(cd, e + 2)
-                    if (id == 0x0001) {
-                        found = true
-                        var at = e + 4
-                        val stop = minOf(extraEnd, at + fieldSize)
-                        fun next(): Long {
-                            if (stop - at < 8) throw ArchiveFormatException("ZIP: truncated ZIP64 entry fields", directoryStart + at)
-                            return readI64Le(cd, at).also { at += 8 }
-                        }
-                        if (size == MAX_32) size = next()
-                        if (compressed == MAX_32) compressed = next()
-                        if (offset == MAX_32) {
-                            offsetAt = at - p
-                            offsetWidth = 8
-                            offset = next()
-                        }
-                    }
-                    e += 4 + fieldSize
+                val start = p + 46 + nameLength
+                val zip64 = ZipExtra.find(cd, start, start + extraLength, ZipExtra.ZIP64)
+                    ?: throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", directoryStart + p)
+                var at = zip64.first
+                fun next(): Long {
+                    if (zip64.last + 1 - at < 8) throw ArchiveFormatException("ZIP: truncated ZIP64 entry fields", directoryStart + at)
+                    return readI64Le(cd, at).also { at += 8 }
                 }
-                if (!found) throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", directoryStart + p)
+                if (size == MAX_32) size = next()
+                if (compressed == MAX_32) compressed = next()
+                if (offset == MAX_32) {
+                    offsetAt = at - p
+                    offsetWidth = 8
+                    offset = next()
+                }
             }
             records += Record(
                 cd.copyOfRange(p, p + length), offset + prefix, offsetAt, offsetWidth, flags, crc, compressed, size,

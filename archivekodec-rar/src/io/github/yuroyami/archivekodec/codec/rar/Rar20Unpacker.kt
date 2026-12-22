@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
+import io.github.yuroyami.archivekodec.codec.MsbBits
+import io.github.yuroyami.archivekodec.codec.MsbPrefixTable
 import io.github.yuroyami.archivekodec.codec.ByteSink
 
 /**
@@ -16,13 +18,13 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
  */
 internal class Rar20Unpacker : RarDecoder {
     private val out = RarLzWindow(WINDOW)
-    private lateinit var input: RarBitInput
+    private lateinit var input: MsbBits
     private var started = false
 
-    private var mainCode: RarPrefixCode? = null
-    private var offsetCode: RarPrefixCode? = null
-    private var lengthCode: RarPrefixCode? = null
-    private val audioCodes = arrayOfNulls<RarPrefixCode>(4)
+    private var mainCode: MsbPrefixTable? = null
+    private var offsetCode: MsbPrefixTable? = null
+    private var lengthCode: MsbPrefixTable? = null
+    private val audioCodes = arrayOfNulls<MsbPrefixTable>(4)
     private var audioBlock = false
     private var channels = 1
     private var channel = 0
@@ -36,7 +38,7 @@ internal class Rar20Unpacker : RarDecoder {
     private var oldOffsetIndex = 0
 
     override fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?) {
-        this.input = RarBitInput(input, length)
+        this.input = rarBits(input, length)
         out.sink = sink
         out.end += size
         try {
@@ -53,7 +55,7 @@ internal class Rar20Unpacker : RarDecoder {
 
     private fun step() {
         if (audioBlock) {
-            val symbol = audioCodes[channel]!!.decode(input)
+            val symbol = input.decode(audioCodes[channel]!!)
             if (symbol == 256) {
                 readCodes()
                 return
@@ -63,7 +65,7 @@ internal class Rar20Unpacker : RarDecoder {
             out.literal(value)
             return
         }
-        val symbol = mainCode!!.decode(input)
+        val symbol = input.decode(mainCode!!)
         val offset: Int
         var length: Int
         when {
@@ -77,14 +79,14 @@ internal class Rar20Unpacker : RarDecoder {
             }
             symbol <= 260 -> {
                 offset = oldOffsets[(oldOffsetIndex - (symbol - 256)) and 3]
-                val lengthSymbol = lengthCode!!.decode(input)
-                length = LENGTH_BASES[lengthSymbol] + 2 + input.bits(LENGTH_BITS[lengthSymbol])
+                val lengthSymbol = input.decode(lengthCode!!)
+                length = LENGTH_BASES[lengthSymbol] + 2 + input.read(LENGTH_BITS[lengthSymbol])
                 if (offset >= 0x40000) length++
                 if (offset >= 0x2000) length++
                 if (offset >= 0x101) length++
             }
             symbol <= 268 -> {
-                offset = SHORT_BASES[symbol - 261] + 1 + input.bits(SHORT_BITS[symbol - 261])
+                offset = SHORT_BASES[symbol - 261] + 1 + input.read(SHORT_BITS[symbol - 261])
                 length = 2
             }
             symbol == 269 -> {
@@ -93,9 +95,9 @@ internal class Rar20Unpacker : RarDecoder {
             }
             else -> {
                 if (symbol - 270 >= LENGTH_BASES.size) input.fail("invalid RAR 2.0 length code")
-                length = LENGTH_BASES[symbol - 270] + 3 + input.bits(LENGTH_BITS[symbol - 270])
-                val offsetSymbol = offsetCode!!.decode(input)
-                offset = OFFSET_BASES[offsetSymbol] + 1 + input.bits(OFFSET_BITS[offsetSymbol])
+                length = LENGTH_BASES[symbol - 270] + 3 + input.read(LENGTH_BITS[symbol - 270])
+                val offsetSymbol = input.decode(offsetCode!!)
+                offset = OFFSET_BASES[offsetSymbol] + 1 + input.read(OFFSET_BITS[offsetSymbol])
                 if (offset >= 0x40000) length++
                 if (offset >= 0x2000) length++
             }
@@ -115,17 +117,17 @@ internal class Rar20Unpacker : RarDecoder {
         if (input.bit() == 0) lengthTable.fill(0)
         val count: Int
         if (audioBlock) {
-            channels = input.bits(2) + 1
+            channels = input.read(2) + 1
             count = channels * 257
             if (channel >= channels) channel = 0
         } else {
             count = 298 + 48 + 28
         }
-        val preLengths = IntArray(19) { input.bits(4) }
-        val preCode = RarPrefixCode.ofLengths(preLengths)
+        val preLengths = IntArray(19) { input.read(4) }
+        val preCode = rarCode(preLengths)
         var i = 0
         while (i < count) {
-            val value = preCode.decode(input)
+            val value = input.decode(preCode)
             when {
                 value < 16 -> {
                     lengthTable[i] = (lengthTable[i] + value) and 0x0F
@@ -133,7 +135,7 @@ internal class Rar20Unpacker : RarDecoder {
                 }
                 value == 16 -> {
                     if (i == 0) input.fail("RAR 2.0 code lengths repeat before the first")
-                    val n = input.bits(2) + 3
+                    val n = input.read(2) + 3
                     var j = 0
                     while (j < n && i < count) {
                         lengthTable[i] = lengthTable[i - 1]
@@ -142,7 +144,7 @@ internal class Rar20Unpacker : RarDecoder {
                     }
                 }
                 else -> {
-                    val n = if (value == 17) input.bits(3) + 3 else input.bits(7) + 11
+                    val n = if (value == 17) input.read(3) + 3 else input.read(7) + 11
                     var j = 0
                     while (j < n && i < count) {
                         lengthTable[i++] = 0
@@ -152,11 +154,11 @@ internal class Rar20Unpacker : RarDecoder {
             }
         }
         if (audioBlock) {
-            for (c in 0 until channels) audioCodes[c] = RarPrefixCode.ofLengths(lengthTable, c * 257, 257)
+            for (c in 0 until channels) audioCodes[c] = rarCode(lengthTable, c * 257, 257)
         } else {
-            mainCode = RarPrefixCode.ofLengths(lengthTable, 0, 298)
-            offsetCode = RarPrefixCode.ofLengths(lengthTable, 298, 48)
-            lengthCode = RarPrefixCode.ofLengths(lengthTable, 298 + 48, 28)
+            mainCode = rarCode(lengthTable, 0, 298)
+            offsetCode = rarCode(lengthTable, 298, 48)
+            lengthCode = rarCode(lengthTable, 298 + 48, 28)
         }
     }
 

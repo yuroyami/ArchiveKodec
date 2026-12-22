@@ -1,5 +1,13 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
+import io.github.yuroyami.archivekodec.codec.Decoder
+import io.github.yuroyami.archivekodec.archive.readSharing
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.EntryCursors
+import io.github.yuroyami.archivekodec.archive.EntryCursor
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.asByteSource
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.archive.hasPrefix
@@ -14,7 +22,6 @@ import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
-import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.ReaderSource
@@ -27,7 +34,6 @@ import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import kotlin.jvm.JvmSynthetic
-import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.MemberDecoder
@@ -52,23 +58,22 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  */
 public class CpioReader private constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
+    /** Read a buffer of several archives, decoding compressed ones with the options' codecs. */
     private val initramfs: Boolean,
-    /** For an initramfs, the decoders of its compressed segments; null refuses them. */
-    private val decoders: CodecRegistry? = null,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) :
-        this(source, nameDecoder, limits, false)
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder) : this(source, nameDecoder, ArchiveLimits.DEFAULT)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveNameDecoder.UTF8)
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
+    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options, false)
 
-    private data class LinkKey(val odc: Boolean, val major: Long, val minor: Long, val inode: Long)
-    private data class Record(
-        val entry: ArchiveEntry, val storedSize: Long, val type: Long, val modeOffset: Long,
-        val checksum: Long?, val checksumOffset: Long,
-    )
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
+    private val decoders: CodecRegistry? = options.codecs.takeIf { initramfs }
+
+
+    /** A listed record. [header] is null for one of a compressed segment, which the forward reader checks. */
+    private class Record(val entry: ArchiveEntry, val storedSize: Long, val header: CpioHeader?)
     private class Group(val first: Record) {
         val records = arrayListOf(first)
         var payload = first
@@ -81,14 +86,30 @@ public class CpioReader private constructor(
         val entries: List<ArchiveEntry>, val groups: List<Group>, val segments: List<InitramfsSegment>,
         /** For an entry of a compressed initramfs segment, where to decode it from; null for a stored one. */
         val compressed: List<Compressed?>,
-    )
+    ) {
+        /** The index of the segment that holds entry [slot]. */
+        fun segmentOf(slot: Int): Int {
+            var low = 0
+            var high = starts.size - 1
+            while (low < high) {
+                val middle = (low + high + 1) / 2
+                if (starts[middle] <= slot) low = middle else high = middle - 1
+            }
+            return low
+        }
+
+        /** The index of each segment's first entry. */
+        private val starts = IntArray(segments.size).also { starts ->
+            for (i in 1 until starts.size) starts[i] = starts[i - 1] + segments[i - 1].entries.size
+        }
+    }
     private data class ParsedRecord(val endOffset: Long, val trailer: Boolean)
     private data class SegmentBounds(
         val start: Long, val end: Long, val first: Int, val last: Int, val trailer: Boolean, val codec: CodecId? = null,
     )
 
     /** A compressed initramfs segment: one stream of [codec] from [start] to [end]. */
-    private class CompressedSegment(val start: Long, val end: Long, val codec: CodecId, val decoder: MemberDecoder)
+    private class CompressedSegment(val start: Long, val end: Long, val codec: CodecId, val decoder: Decoder)
 
     /** An entry of [segment]: it reads the data of the entry at [payload] there, unless [refusal] refuses it. */
     private class Compressed(val segment: CompressedSegment, val payload: Int, val refusal: ArchiveException?)
@@ -110,7 +131,11 @@ public class CpioReader private constructor(
     private fun directory(): Directory = ownedSource.metadata { parse() }
 
     @Throws(ArchiveException::class)
-    override fun close(): Unit = ownedSource.close()
+    override fun close() {
+        cursors?.close()
+        cursors = null
+        ownedSource.close()
+    }
 
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, limits: ArchiveLimits): ByteArray {
@@ -128,41 +153,58 @@ public class CpioReader private constructor(
         return readListed(listed, directory.groups[listed.slotIn(this)], limits)
     }
 
-    /**
-     * Decode the entry's segment again, from its start up to the entry whose data it reads, and
-     * pass that data to [sink]: memory stays near the decoder's window and one header.
-     */
+    /** Pass the data of a compressed segment's entry to [sink]: memory stays near the decoder's window and one header. */
     private fun readCompressed(listed: ArchiveEntry, compressed: Compressed, sink: ByteSink, limits: ArchiveLimits): Long {
         compressed.refusal?.let { throw it }
         limits.checkOutputSize(listed.size)
         if (listed.isDirectory || listed.size == 0L) return 0L
-        var written = 0L
-        val out = ByteSink { bytes, offset, length ->
-            limits.checkOutputSize(written + length)
-            sink.write(bytes, offset, length)
-            written += length
-        }
-        val segment = compressed.segment
-        val pass = CpioForwardRead(compressed.payload, out, this.limits, nameDecoder, sequence = true)
-        try {
-            segment.decoder.decodeMember(range(segment.start, segment.end), pass.sink, this.limits)
-            pass.sink.finish()
-        } catch (error: ArchiveException) {
-            if (!pass.stopped(error)) throw error
-        }
-        return written
+        return passes(compressed.segment).visit(compressed.payload) { it.reader.read(sink, limits) }
     }
 
-    /** The source's bytes from [start] to [end], read forward. */
-    private fun range(start: Long, end: Long): ByteSource {
-        var position = start
-        return ByteSource { into, offset, length ->
-            if (position >= end) return@ByteSource -1
-            val n = source.read(position, into, offset, minOf(length.toLong(), end - position).toInt())
-            if (n <= 0) throw ArchiveFormatException("initramfs: source returned $n bytes", position)
-            position += n
-            n
+    /** The passes over the compressed segment read last. */
+    private var cursors: EntryCursors<SegmentCursor>? = null
+    private var cursorSegment: CompressedSegment? = null
+
+    private fun passes(segment: CompressedSegment): EntryCursors<SegmentCursor> {
+        cursors?.let { if (cursorSegment === segment) return it }
+        cursors?.close()
+        cursorSegment = segment
+        return EntryCursors { SegmentCursor(segment) }.also { cursors = it }
+    }
+
+    /** A forward pass over the archives in one compressed segment. */
+    private inner class SegmentCursor(segment: CompressedSegment) : EntryCursor {
+        private val layer = segment.decoder.source(source.asByteSource(segment.start, segment.end - segment.start), limits)
+
+        // Each read has checked its entry's size against its own limits, and the listing its sums.
+        val reader = CpioStreamReader(layer, options.copy { limits = limits.copy { maxUncompressedBytes = Long.MAX_VALUE } })
+            .also { it.onMismatch = { _, _ -> } }
+        override var index = -1
+            private set
+
+        override fun next(): Boolean {
+            while (reader.next() == null) if (reader.atInputEnd || reader.resumeAfterTrailer() != true) return false
+            index++
+            return true
         }
+
+        override fun close(): Unit = layer.close()
+    }
+
+    /** Read [entries] in archive order; a compressed segment is decoded once for all of its entries. */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
+        val directory = directory()
+        val ordered = directory.entries.inArchiveOrder(entries)
+        if (directory.compressed.all { it == null }) {
+            readSharing(ordered, limits, sinks) { _, _ -> false }
+            return
+        }
+        fun segment(entry: ArchiveEntry) = directory.compressed[entry.slotIn(this)]?.segment
+        fun payload(entry: ArchiveEntry) = directory.compressed[entry.slotIn(this)]?.payload ?: 0
+        // The sort is stable, so segments, and entries of stored ones, keep their order.
+        val sorted = ordered.sortedWith(compareBy({ directory.segmentOf(it.slotIn(this)) }, { payload(it) }))
+        readSharing(sorted, limits, sinks) { a, b -> segment(a) != null && segment(a) === segment(b) && payload(a) == payload(b) }
     }
 
     /**
@@ -184,10 +226,10 @@ public class CpioReader private constructor(
             limits.checkRatio(listed.size, listed.size)
             var buffer: ByteArray? = null
             for (record in group.records) {
-                if (record.checksum == null) continue
+                if (record.header?.checksum == null) continue
                 val sum = if (record.storedSize == 0L) 0L
                     else storedSum(source, record, buffer ?: ByteArray(8192).also { buffer = it })
-                checkSum(record.entry.name, record.checksumOffset, record.checksum, sum)
+                record.header.checkSum(record.entry.name, sum)
             }
             if (listed.isDirectory || listed.size == 0L) 0L
             else source.copyRangeTo(group.payload.entry.dataOffset, group.payload.storedSize, sink, null)
@@ -204,7 +246,7 @@ public class CpioReader private constructor(
             else source.readEntryChecked(payload.entry.dataOffset, payload.storedSize)
         var buffer: ByteArray? = null
         for (record in group.records) {
-            if (record.checksum == null) continue
+            if (record.header?.checksum == null) continue
             val sum = if (record === payload && record.storedSize == bytes.size.toLong()) {
                 byteSum(bytes, bytes.size)
             } else if (record.storedSize == 0L) {
@@ -213,14 +255,14 @@ public class CpioReader private constructor(
                 val scratch = buffer ?: ByteArray(8192).also { buffer = it }
                 storedSum(source, record, scratch)
             }
-            checkSum(record.entry.name, record.checksumOffset, record.checksum, sum)
+            record.header.checkSum(record.entry.name, sum)
         }
         bytes
     }
 
     private fun parse(): Directory {
         val records = ArrayList<Pair<Record, Group>>()
-        val links = HashMap<LinkKey, Group>()
+        val links = HashMap<CpioLinkKey, Group>()
         val bounds = ArrayList<SegmentBounds>()
         val compressed = HashMap<Int, Compressed>()
         val paddingBuffer = if (initramfs) ByteArray(110) else null
@@ -249,9 +291,9 @@ public class CpioReader private constructor(
                     throw DecompressionBombException("initramfs: segment count exceeds limit ${limits.maxSegments}", pos, null, null)
                 }
                 val decoder = memberDecoder(pos, compression)
-                val listing = CpioForwardListing(limits, nameDecoder, sequence = true)
+                val listing = CpioForwardListing(options, sequence = true)
                 val end = pos + withEntryContext("${compression.second} segment", pos) {
-                    decoder.decodeMember(range(pos, total), listing.sink, limits)
+                    (decoder as MemberDecoder).decodeMember(source.asByteSource(pos, total - pos), listing.sink, limits)
                 }
                 val result = withEntryContext("${compression.second} segment", pos) { listing.finish() }
                 val first = records.size
@@ -259,7 +301,7 @@ public class CpioReader private constructor(
                 val stored = CompressedSegment(pos, end, compression.first, decoder)
                 for ((index, entry) in result.entries.withIndex()) {
                     // Entries of a compressed segment are located at the segment's start.
-                    val record = Record(entry.locatedAt(pos), entry.size, (entry.unixMode ?: 0).toLong() and 0xF000L, pos, null, pos)
+                    val record = Record(entry.locatedAt(pos), entry.size, null)
                     records.add(record to Group(record))
                     compressed[first + index] = Compressed(stored, result.payloads[index], result.refusals[index])
                 }
@@ -268,21 +310,11 @@ public class CpioReader private constructor(
                 recordEnd = pos
                 continue
             }
-            if (isBinaryCpioMagic(prefix)) {
-                if (initramfs) throw ArchiveUnsupportedException("initramfs: old binary cpio is not supported; expected newc/crc", pos)
-                val parsed = parseBinary(pos, littleEndian = prefix[0] == 0xc7.toByte(), records, links)
-                pos = parsed.endOffset
-                recordEnd = pos
-                if (parsed.trailer) break
-                continue
-            }
-            if (prefix.size < 6) throw ArchiveFormatException("cpio: truncated header magic", pos)
-            val magic = prefix.decodeToString()
+            if (initramfs && isBinaryCpioMagic(prefix)) throw ArchiveUnsupportedException("initramfs: old binary cpio is not supported; expected newc/crc", pos)
+            val headerSize = CpioHeader.sizeAt(prefix, pos)
             if (initramfs) {
-                if (magic == "070707") throw ArchiveUnsupportedException("initramfs: odc cpio is not supported; expected newc/crc", pos)
-                if ((magic == "070701" || magic == "070702") && pos and 3L != 0L) {
-                    throw ArchiveFormatException("initramfs: cpio header is not four-byte aligned", pos)
-                }
+                if (headerSize != 110) throw ArchiveUnsupportedException("initramfs: odc cpio is not supported; expected newc/crc", pos)
+                if (pos and 3L != 0L) throw ArchiveFormatException("initramfs: cpio header is not four-byte aligned", pos)
                 if (segmentStart == null) {
                     if (bounds.size >= limits.maxSegments) {
                         throw DecompressionBombException("initramfs: segment count exceeds limit ${limits.maxSegments}", pos, null, null)
@@ -291,11 +323,7 @@ public class CpioReader private constructor(
                     segmentFirst = records.size
                 }
             }
-            val parsed = when (magic) {
-                "070701", "070702" -> parseNewc(pos, magic == "070702", records, links)
-                "070707" -> parseOdc(pos, records, links)
-                else -> throw ArchiveFormatException("cpio: unrecognized header magic", pos)
-            }
+            val parsed = record(CpioHeader.parse(source.readFully(pos, headerSize), pos), records, links)
             pos = parsed.endOffset
             recordEnd = pos
             if (parsed.trailer) {
@@ -313,7 +341,7 @@ public class CpioReader private constructor(
             entries.add(record.entry.copy { this.size = size; compressedSize = size }.locatedAt(group.payload.entry.dataOffset))
             groups.add(group)
         }
-        val issued = entries.issuedBy(this, limits)
+        val issued = entries.issuedBy(this, options)
         val segments = bounds.map { b ->
             InitramfsSegment(b.start, b.end, b.trailer, ReadOnlyList(issued.subList(b.first, b.last)), b.codec)
         }
@@ -352,141 +380,52 @@ public class CpioReader private constructor(
     }
 
     /** The decoder for a compressed segment at [offset], or a refusal naming what is missing. */
-    private fun memberDecoder(offset: Long, compression: Pair<CodecId, String>): MemberDecoder {
+    private fun memberDecoder(offset: Long, compression: Pair<CodecId, String>): Decoder {
         val (codec, name) = compression
         val registry = decoders ?: throw ArchiveUnsupportedException(
             "initramfs: $name compressed segments need decoders; open with a CodecRegistry such as Codecs.REGISTRY", offset)
-        return registry.decoder(codec) as? MemberDecoder
+        return registry.decoder(codec)?.takeIf { it is MemberDecoder }
             ?: throw ArchiveUnsupportedException("initramfs: no $name decoder that can read one segment is registered", offset)
     }
 
-    /** newc/crc: 6-byte magic + 13 × 8 hex fields = 110-byte header; 4-byte padding. */
-    private fun parseNewc(pos: Long, crc: Boolean, out: ArrayList<Pair<Record, Group>>, links: MutableMap<LinkKey, Group>): ParsedRecord {
-        val h = source.readFully(pos, 110)
-        fun field(i: Int): Long = number(h, 6 + i * 8, 8, 16, pos)
-        val inode = field(0)
-        val mode = field(1)
-        val nlink = field(4)
-        val mtime = field(5)
-        val fileSize = field(6)
-        val major = field(7)
-        val minor = field(8)
-        val nameSize = field(11)
-        val checksum = if (crc) field(12) else null
-        val owner = CpioOwner.lenient { CpioOwner(field(2), field(3), field(9), field(10)) }
-        val nameStart = pos + 110
-        val nameBytes = readName(nameStart, nameSize)
-        val dataStart = align4(nameStart + nameSize)
-        source.requireRange(dataStart, fileSize)
-        if (nameBytes.contentEquals(TRAILER_BYTES)) {
-            checkTrailer(fileSize, pos + 54, checksum, pos + 102)
-            return ParsedRecord(dataStart, true)
-        }
-        addEntry(out, links, nameBytes, nameStart, fileSize, mode, mtime, pos + 14, dataStart,
-            if (nlink > 1) LinkKey(false, major, minor, inode) else null, checksum, pos + 102, owner)
-        return ParsedRecord(align4(dataStart + fileSize), false)
-    }
-
-    /** odc: 6-byte magic + octal fields (76-byte header); no padding. */
-    private fun parseOdc(pos: Long, out: ArrayList<Pair<Record, Group>>, links: MutableMap<LinkKey, Group>): ParsedRecord {
-        val h = source.readFully(pos, 76)
-        fun field(offset: Int, width: Int = 6) = number(h, offset, width, 8, pos)
-        val device = field(6)
-        val inode = field(12)
-        val mode = field(18)
-        val nlink = field(36)
-        val mtime = field(48, 11)
-        val nameSize = field(59)
-        val fileSize = field(65, 11)
-        val owner = CpioOwner.lenient { field(42).let { rdev -> CpioOwner(field(24), field(30), rdev / 256, rdev % 256) } }
-        val nameStart = pos + 76
-        val nameBytes = readName(nameStart, nameSize)
-        val dataStart = nameStart + nameSize
-        source.requireRange(dataStart, fileSize)
-        if (nameBytes.contentEquals(TRAILER_BYTES)) {
-            checkTrailer(fileSize, pos + 65, null, pos)
-            return ParsedRecord(dataStart, true)
-        }
-        addEntry(out, links, nameBytes, nameStart, fileSize, mode, mtime, pos + 18, dataStart,
-            if (nlink > 1) LinkKey(true, device, 0, inode) else null, null, pos, owner)
-        return ParsedRecord(dataStart + fileSize, false)
-    }
-
-    /**
-     * Old binary cpio: thirteen 16-bit words in the byte order of the magic (26 bytes), with the
-     * modification time and file size as two words each, most significant first. The name and
-     * the data are each padded to an even length.
-     */
-    private fun parseBinary(pos: Long, littleEndian: Boolean, out: ArrayList<Pair<Record, Group>>, links: MutableMap<LinkKey, Group>): ParsedRecord {
-        val h = source.readFully(pos, 26)
-        fun word(i: Int): Long {
-            val a = h[2 * i].toInt() and 0xFF
-            val b = h[2 * i + 1].toInt() and 0xFF
-            return (if (littleEndian) (b shl 8) or a else (a shl 8) or b).toLong()
-        }
-        val device = word(1)
-        val inode = word(2)
-        val mode = word(3)
-        val nlink = word(6)
-        val mtime = (word(8) shl 16) or word(9)
-        val nameSize = word(10)
-        val fileSize = (word(11) shl 16) or word(12)
-        val owner = CpioOwner(word(4), word(5), word(7) / 256, word(7) % 256)
-        val nameStart = pos + 26
-        val nameBytes = readName(nameStart, nameSize)
-        val dataStart = nameStart + nameSize + (nameSize and 1)
-        source.requireRange(dataStart, fileSize)
-        if (nameBytes.contentEquals(TRAILER_BYTES)) {
-            checkTrailer(fileSize, pos + 22, null, pos)
-            return ParsedRecord(dataStart, true)
-        }
-        addEntry(out, links, nameBytes, nameStart, fileSize, mode, mtime, pos + 6, dataStart,
-            if (nlink > 1) LinkKey(true, device, 0, inode) else null, null, pos, owner)
-        return ParsedRecord(dataStart + fileSize + (fileSize and 1), false)
+    /** Add the record of [header] to [out], unless it is a trailer, and return where it ends. */
+    private fun record(header: CpioHeader, out: ArrayList<Pair<Record, Group>>, links: MutableMap<CpioLinkKey, Group>): ParsedRecord {
+        val nameBytes = header.name(source.readFullyChecked(header.nameStart, header.nameSize))
+        val nameEnd = header.nameStart + header.nameSize
+        source.requireRange(nameEnd, header.namePadding)
+        val dataStart = nameEnd + header.namePadding
+        source.requireRange(dataStart, header.size)
+        if (header.isTrailer(nameBytes)) return ParsedRecord(dataStart, true)
+        addEntry(header, nameBytes, dataStart, out, links)
+        source.requireRange(dataStart + header.size, header.dataPadding)
+        return ParsedRecord(dataStart + header.size + header.dataPadding, false)
     }
 
     private fun addEntry(
-        out: ArrayList<Pair<Record, Group>>, links: MutableMap<LinkKey, Group>, nameBytes: ByteArray,
-        nameStart: Long, size: Long, mode: Long, mtime: Long, modeOffset: Long, dataStart: Long,
-        key: LinkKey?, checksum: Long?, checksumOffset: Long, owner: CpioOwner,
+        header: CpioHeader, nameBytes: ByteArray, dataStart: Long,
+        out: ArrayList<Pair<Record, Group>>, links: MutableMap<CpioLinkKey, Group>,
     ) {
         try {
             limits.checkEntryCount(out.size + 1)
         } catch (error: DecompressionBombException) {
-            throw error.withEntryContext(nameBytes.decodeToString(), nameStart)
+            throw error.withEntryContext(nameBytes.decodeToString(), header.nameStart)
         }
-        val name = nameDecoder.decodeStoredName(nameBytes, nameStart)
-        val isDir = (mode and 0xF000L) == 0x4000L // S_IFDIR
-        val entry = ArchiveEntry(name, if (isDir) 0L else size, isDir) {
-            lastModifiedEpochSeconds = mtime
-            unixMode = mode.toInt()
-            owner.applyTo(this, mode)
-        }.withNameBytes(nameBytes).locatedAt(dataStart)
-        if (size == 0L && checksum != null) checkSum(name, checksumOffset, checksum, 0)
-        val record = Record(entry, size, mode and 0xF000L, modeOffset, checksum, checksumOffset)
-        val linkKey = if (isDir) null else key
+        val record = Record(header.entry(nameBytes, nameDecoder, dataStart), header.size, header)
+        if (header.size == 0L) header.checkSum(record.entry.name, 0)
+        val linkKey = if (header.isDirectory) null else header.link
         val group = linkKey?.let { links[it] }
         if (group == null) {
             val fresh = Group(record)
             if (linkKey != null) links[linkKey] = fresh
             out.add(record to fresh)
         } else {
-            if (group.first.type != record.type) {
-                throw ArchiveFormatException("cpio: conflicting hard-link file types", record.modeOffset, name)
+            if ((group.first.header!!.mode xor header.mode) and 0xF000L != 0L) {
+                throw ArchiveFormatException("cpio: conflicting hard-link file types", header.modeOffset, record.entry.name)
             }
             group.records.add(record)
-            if (size > 0) group.payload = record
+            if (header.size > 0) group.payload = record
             out.add(record to group)
         }
-    }
-
-    private fun checkTrailer(size: Long, sizeOffset: Long, checksum: Long?, checksumOffset: Long) {
-        if (size != 0L) throw ArchiveFormatException("cpio: trailer has a data body", sizeOffset, "TRAILER!!!")
-        if (checksum != null) checkSum("TRAILER!!!", checksumOffset, checksum, 0)
-    }
-
-    private fun checkSum(name: String, offset: Long, expected: Long, actual: Long) {
-        if (actual != expected) throw ArchiveFormatException("cpio: byte-sum checksum mismatch (expected $expected, got $actual)", offset, name)
     }
 
     private fun byteSum(bytes: ByteArray, length: Int): Long {
@@ -513,35 +452,6 @@ public class CpioReader private constructor(
             sum
         }
 
-    private fun readName(offset: Long, length: Long): ByteArray {
-        if (length < 1) throw ArchiveFormatException("cpio: empty name field", offset)
-        val bytes = source.readFullyChecked(offset, length)
-        if (bytes.last().toInt() != 0) throw ArchiveFormatException("cpio: missing name terminator", offset)
-        return bytes.copyOf(bytes.indexOf(0))
-    }
-
-    private fun align4(v: Long): Long {
-        val padding = (4 - (v and 3L)) and 3L
-        source.requireRange(v, padding)
-        return v + padding
-    }
-
-    private fun number(b: ByteArray, off: Int, len: Int, radix: Int, headerOffset: Long): Long {
-        var v = 0L
-        for (i in off until off + len) {
-            val c = b[i].toInt() and 255
-            val d = when (c) {
-                in '0'.code..'9'.code -> c - '0'.code
-                in 'a'.code..'f'.code -> c - 'a'.code + 10
-                in 'A'.code..'F'.code -> c - 'A'.code + 10
-                else -> -1
-            }
-            if (d < 0 || d >= radix) throw ArchiveFormatException("cpio: invalid base-$radix digit", headerOffset + i)
-            v = v * radix + d
-        }
-        return v
-    }
-
     /** The format descriptor, and the reader's internal format constants. */
     public companion object {
         /** cpio's descriptor: the newc, crc and odc magic numbers, and the old binary one in either byte order. */
@@ -549,30 +459,9 @@ public class CpioReader private constructor(
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.CPIO, { header, _ ->
             (header.hasPrefix(0x30, 0x37, 0x30, 0x37, 0x30) && header.u8(5).let { it == 0x31 || it == 0x32 || it == 0x37 }) ||
                 isBinaryCpioMagic(header)
-        }) { source, options -> CpioReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
-        private val TRAILER_BYTES = "TRAILER!!!".encodeToByteArray()
+        }) { source, options -> CpioReader(source, options) }
 
         @JvmSynthetic
-        internal fun initramfs(
-            source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits, decoders: CodecRegistry?,
-        ): CpioReader = CpioReader(source, nameDecoder, limits, true, decoders)
-    }
-}
-
-/** The owner ids and device number of a cpio record; the device applies to device nodes only. */
-internal class CpioOwner(val uid: Long?, val gid: Long?, val rdevMajor: Long?, val rdevMinor: Long?) {
-    companion object {
-        /** Owner fields are informational: a malformed one reads as absent instead of failing the listing. */
-        fun lenient(read: () -> CpioOwner): CpioOwner = try { read() } catch (_: ArchiveException) { CpioOwner(null, null, null, null) }
-    }
-
-    fun applyTo(builder: ArchiveEntry.Builder, mode: Long) {
-        builder.uid = uid
-        builder.gid = gid
-        val type = mode and 0xF000L
-        if (type == 0x2000L || type == 0x6000L) {
-            builder.deviceMajor = rdevMajor
-            builder.deviceMinor = rdevMinor
-        }
+        internal fun initramfs(source: RandomAccessSource, options: ArchiveOpenOptions): CpioReader = CpioReader(source, options, true)
     }
 }

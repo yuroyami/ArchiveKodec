@@ -1,9 +1,10 @@
 package io.github.yuroyami.archivekodec.archive.zip
 
+import io.github.yuroyami.archivekodec.archive.NameChecks
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.DuplicateNames
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.FailStop
 import io.github.yuroyami.archivekodec.archive.withEntryContext
@@ -22,7 +23,6 @@ import io.github.yuroyami.archivekodec.codec.deflate.Deflate64Decoding
 import io.github.yuroyami.archivekodec.codec.deflate.DeflateDecoding
 import io.github.yuroyami.archivekodec.codec.deflate.Inflate
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.security.PathGuard
 import io.github.yuroyami.archivekodec.util.DosTime
 import io.github.yuroyami.archivekodec.util.readI64Le
 import io.github.yuroyami.archivekodec.util.readU16Le
@@ -54,7 +54,7 @@ import kotlin.jvm.JvmOverloads
  * - A prefix before the first local header (a self-extracting stub) or a split archive is a
  *   damaged header.
  *
- * Names are checked as [ArchiveLimits.rejectUnsafeNames] and [ArchiveLimits.rejectDuplicateNames]
+ * Names are checked as [ArchiveOpenOptions.rejectUnsafeNames] and [ArchiveOpenOptions.rejectDuplicateNames]
  * say, and entries count against [ArchiveLimits.maxEntries]. The reader is fail-stop like
  * [io.github.yuroyami.archivekodec.archive.tar.TarStreamReader] (in `archivekodec-unix`): after
  * an exception from [next] or [read], later calls rethrow it, except a size refusal by [read],
@@ -62,16 +62,20 @@ import kotlin.jvm.JvmOverloads
  *
  * Threads: not thread-safe, and single use. It does not close the source it was given (docs/threads.md).
  */
-public class ZipStreamReader @JvmOverloads public constructor(
+public class ZipStreamReader public constructor(
     source: ByteSource,
-    private val limits: ArchiveLimits = ArchiveLimits.DEFAULT,
-    private val nameDecoder: ArchiveNameDecoder = ArchiveNameDecoder.CP437,
-    /** Decoder bindings by ZIP method; custom codecs must enforce the supplied limits. */
-    public val codecs: CodecRegistry = ZipReader.METHODS,
+    options: ArchiveOpenOptions,
 ) {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: ByteSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    private val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.CP437
+    /** Decoder bindings by ZIP method; custom codecs must enforce the supplied limits. */
+    public val codecs: CodecRegistry = options.codecs ?: ZipReader.METHODS
     private val input = SourceBuffer(source)
     private val failure = FailStop()
-    private val duplicates = if (limits.rejectDuplicateNames) DuplicateNames() else null
+    private val names = NameChecks(options)
     private var count = 0
     private var ended = false
     private var pending: Local? = null
@@ -102,7 +106,7 @@ public class ZipStreamReader @JvmOverloads public constructor(
      * @throws ArchiveUnsupportedException when the entry not read before cannot be skipped
      *   (encrypted, or sized by a descriptor that cannot be found).
      * @throws io.github.yuroyami.archivekodec.security.ArchivePathException for an unsafe or
-     *   repeated name, when the limits reject them.
+     *   repeated name, when the options refuse them.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException past
      *   [ArchiveLimits.maxEntries].
      */
@@ -159,10 +163,10 @@ public class ZipStreamReader @JvmOverloads public constructor(
         val diagnostic = nameBytes.decodeToString()
 
         if (compressed == 0xFFFFFFFFL || size == 0xFFFFFFFFL) {
-            val zip64 = field(extra, 0x0001) ?: throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", extraAt, diagnostic)
+            val zip64 = ZipExtra.find(extra, 0, extra.size, ZipExtra.ZIP64) ?: throw ArchiveFormatException("ZIP: missing required ZIP64 extra field", extraAt, diagnostic)
             var p = zip64.first
             fun value(what: String): Long {
-                if (zip64.second - p < 8) throw ArchiveFormatException("ZIP: truncated ZIP64 extra field", extraAt + p, diagnostic)
+                if (zip64.last + 1 - p < 8) throw ArchiveFormatException("ZIP: truncated ZIP64 extra field", extraAt + p, diagnostic)
                 val v = readI64Le(extra, p)
                 if (v < 0) throw ArchiveFormatException("ZIP: ZIP64 $what exceeds Long", extraAt + p, diagnostic)
                 p += 8
@@ -179,13 +183,13 @@ public class ZipStreamReader @JvmOverloads public constructor(
         val known = !descriptor || compressed != 0L
         val utf8 = flags and 0x0800 != 0
         val name = if (utf8) ArchiveNameDecoder.UTF8.decodeStoredName(nameBytes, at + 30)
-            else unicodePath(extra, nameBytes) ?: nameDecoder.decodeStoredName(nameBytes, at + 30)
-        val metadata = ZipExtraMetadata.parse(extra, 0, extra.size)
-        val aes = if (method == 99) field(extra, 0x9901)?.takeIf { it.second - it.first >= 7 }?.let { readU16Le(extra, it.first + 5) } else null
-        val dataMethod = aes ?: method
+            else ZipExtra.unicodeName(extra, 0, extra.size, nameBytes, extraAt, diagnostic, lenient = true) ?: nameDecoder.decodeStoredName(nameBytes, at + 30)
+        val metadata = ZipExtra.metadata(extra, 0, extra.size)
+        val aes = if (method == 99) ZipExtra.aes(extra, 0, extra.size) else null
+        val dataMethod = aes?.method ?: method
         val entry = ArchiveEntry(name, if (known) size else -1, name.endsWith("/")) {
             compressedSize = if (known) compressed else -1
-            codec = codecs.idForZipMethod(dataMethod) ?: ZipReader.binding(codecs, dataMethod)?.id ?: CodecId("zip-method-$dataMethod")
+            codec = codecs.methodCodec("zip", dataMethod.toString()) ?: ZipReader.binding(codecs, dataMethod)?.id ?: CodecId("zip-method-$dataMethod")
             isEncrypted = flags and 0x41 != 0 || method == 99
             crc32 = if (known && !descriptor) crc else null
             lastModified = metadata.modified ?: DosTime.toEpochSeconds(dosDate, dosTime)?.let { ArchiveTime(it) }
@@ -194,8 +198,7 @@ public class ZipStreamReader @JvmOverloads public constructor(
             uid = metadata.uid
             gid = metadata.gid
         }.withZipMethod(method).withNameBytes(nameBytes).locatedAt(at)
-        if (limits.rejectUnsafeNames && !PathGuard.isRootDirectory(name, entry.isDirectory)) PathGuard.sanitize(name)
-        duplicates?.add(entry)
+        names.check(entry)
         limits.checkEntryCount(++count)
         val local = Local(entry, method, flags, crc, if (known) compressed else -1, if (known) size else -1, input.streamPosition)
         pending = local
@@ -282,7 +285,7 @@ public class ZipStreamReader @JvmOverloads public constructor(
         }
         val relaxed = limits.copy { maxCompressionRatio = Int.MAX_VALUE }
         val binding = ZipReader.binding(codecs, local.method)
-        val codec = codecs.decoderForZipMethod(local.method)
+        val codec = ZipReader.plainDecoder(codecs, local.method)
         when {
             binding != null -> binding.decode(MethodInput("zip", local.method.toString(), ZipLegacy.properties(local.method, local.flags), local.size, relaxed, view), capped)
             codec === Store -> {
@@ -408,26 +411,5 @@ public class ZipStreamReader @JvmOverloads public constructor(
             throw ArchiveFormatException("ZIP: local and descriptor sizes disagree", at, local.entry.name)
         }
         return described to size
-    }
-
-    private companion object {
-        /** The data range of extra field [id] in [extra], or null. */
-        fun field(extra: ByteArray, id: Int): Pair<Int, Int>? {
-            var p = 0
-            while (extra.size - p >= 4) {
-                val length = readU16Le(extra, p + 2)
-                if (length > extra.size - p - 4) return null
-                if (readU16Le(extra, p) == id) return (p + 4) to (p + 4 + length)
-                p += 4 + length
-            }
-            return null
-        }
-
-        /** The Info-ZIP Unicode Path (0x7075) name, when its CRC-32 matches the stored name. */
-        fun unicodePath(extra: ByteArray, stored: ByteArray): String? {
-            val (start, end) = field(extra, 0x7075) ?: return null
-            if (end - start < 5 || extra[start].toInt() != 1 || readU32Le(extra, start + 1) != Crc32.of(stored)) return null
-            return try { extra.decodeToString(start + 5, end, throwOnInvalidSequence = true) } catch (_: CharacterCodingException) { null }
-        }
     }
 }

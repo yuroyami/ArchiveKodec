@@ -1,5 +1,10 @@
 package io.github.yuroyami.archivekodec.archive.rar
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.archive.readSharing
+import io.github.yuroyami.archivekodec.archive.inArchiveOrder
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
@@ -16,6 +21,7 @@ import io.github.yuroyami.archivekodec.archive.hasPrefix
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
@@ -77,28 +83,18 @@ import kotlin.jvm.JvmField
  * Owns the supplied source, and the volumes it opens; close this reader to release them,
  * including after a failed operation. This reader is not thread-safe.
  */
-public class RarReader(
+public class RarReader public constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
-) : ArchiveReader {
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    private val options: ArchiveOpenOptions,
+) : ArchiveReader, DecodeGroups {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /**
-     * Read with [options]: its limits and name decoder, the other volumes of a multi-volume set,
-     * and the password and crypto provider encrypted members and headers need.
-     */
-    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
-        this(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) {
-        volumes = options.volumes
-        passwords = options.password
-        crypto = options.crypto ?: BuiltInCryptoProvider
-    }
-
-    private var volumes: VolumeResolver? = null
-    private var passwords: ArchivePasswordProvider? = null
-    private var crypto: CryptoProvider = BuiltInCryptoProvider
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
+    private val volumes: VolumeResolver? = options.volumes
+    private val passwords: ArchivePasswordProvider? = options.password
+    private val crypto: CryptoProvider = options.crypto ?: BuiltInCryptoProvider
 
     /** How a member's data is encrypted: RAR4's AES-128 from a salt, or RAR5's AES-256. */
     private class Cipher(
@@ -132,6 +128,16 @@ public class RarReader(
     )
 
     private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>) {
+        /** For each compressed member, the first member of its solid stream (itself when alone); -1 for the others. */
+        val streams: IntArray by lazy {
+            var start = -1
+            IntArray(items.size) { i ->
+                if (items[i].compression < 0) return@IntArray -1
+                if (start < 0 || items[i].compression and SOLID_FLAG == 0L) start = i
+                start
+            }
+        }
+
         /** Each item's index, and the first member of each name that is not a link: built once, not searched per read. */
         val slots: Map<Item, Int> by lazy { HashMap<Item, Int>(items.size * 2).also { m -> items.forEachIndexed { i, item -> m[item] = i } } }
         val byName: Map<String, Int> by lazy {
@@ -183,13 +189,11 @@ public class RarReader(
                     // A member without data has no bytes to measure against: count one.
                     limits.checkRatio(maxOf(item.packed, 1L), item.size)
                     requireByteArraySize(item.size, item.dataOffset)
-                    val data = ByteArray(item.size.toInt())
-                    var at = 0
-                    stream(directory, item, limits) { bytes, offset, length ->
-                        bytes.copyInto(data, at, offset, offset + length)
-                        at += length
-                    }
-                    data
+                    // The declared size is reserved only when the packed data makes it plausible.
+                    val reserve = if (item.size <= (1L shl 20) || item.size / 1024 <= item.packed) item.size else 1L shl 20
+                    val data = ByteArrayBuilder(reserve.toInt())
+                    stream(directory, item, limits) { bytes, offset, length -> data.append(bytes, offset, length) }
+                    data.takeByteArray()
                 }
             }
         }
@@ -217,6 +221,31 @@ public class RarReader(
             stream(directory, item, limits, sink)
             item.size
         }
+    }
+
+    /**
+     * Read [entries] in archive order. A solid stream is decoded once for all of its members, and a
+     * hard link or file copy is written together with the member it names.
+     */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
+        val directory = directory()
+        val ordered = directory.entries.inArchiveOrder(entries).sortedBy { payload(directory, it) }
+        readSharing(ordered, limits, sinks) { a, b -> payload(directory, a) == payload(directory, b) }
+    }
+
+    /** The first member of the solid stream that holds [entry]'s data, or -1 when the data is stored. */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    override fun decodeGroup(entry: ArchiveEntry): Int {
+        val directory = directory()
+        return directory.streams[payload(directory, directory.entries.resolveIssued(this, entry, "RAR"))]
+    }
+
+    /** The index of the member whose data [entry] reads, or its own when it names none that exists. */
+    private fun payload(directory: Directory, entry: ArchiveEntry): Int {
+        val index = entry.slotIn(this)
+        return directory.items[index].linkTo?.let { directory.byName[it] } ?: index
     }
 
     /** The item [listed] reads: itself, or for a hard link or file copy, its target. */
@@ -311,10 +340,10 @@ public class RarReader(
         val cipher = item.cipher!!
         return if (cipher.rar5) {
             val key = rar5Key(cipher, item.name)
-            CbcPieces(crypto, key.key, cipher.ivs.getOrElse(part) { cipher.ivs.last() }, raw)::next
+            CbcPieces(crypto.aes(key.key), cipher.ivs.getOrElse(part) { cipher.ivs.last() }, raw)::next
         } else {
             val keyAndIv = rar4Key(cipher, item.name)
-            CbcPieces(crypto, keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), raw)::next
+            CbcPieces(crypto.aes(keyAndIv.copyOfRange(16, 32)), keyAndIv.copyOf(16), raw)::next
         }
     }
 
@@ -390,7 +419,7 @@ public class RarReader(
         }
         val password = password(name, offset)
         val key = keys.find(password, cipher.salt, cipher.count, true)?.rar5
-            ?: Rar5Crypto.derive(password, cipher.salt!!, cipher.count).also { keys.add(Key(password.copyOf(), cipher.salt, cipher.count, it, null)) }
+            ?: Rar5Crypto.derive(crypto, password, cipher.salt!!, cipher.count).also { keys.add(Key(password.copyOf(), cipher.salt, cipher.count, it, null)) }
         password.fill('\u0000')
         val check = cipher.check
         if (check != null && Rar5Crypto.checkIsIntact(check) && !key.matches(check)) {
@@ -497,15 +526,19 @@ public class RarReader(
         // failure part way leaves it out of step with the stream, so it is dropped.
         unpackerLast = first - 1
         try {
-            // Predecessors in a solid stream are decoded without a sink: the caller's limits
-            // bound them too, each by its ratio and all of this call's decoding by its output.
-            var decoded = 0L
+            // Predecessors in a solid stream are decoded without a sink and not returned, so the
+            // output limit covers the requested member and the skipped-data check covers them.
+            var skipped = 0L
+            var skippedPacked = 0L
             for (j in first..index) {
                 val item = items[j]
                 if (item.compression < 0) continue
-                decoded += item.size
-                limits.checkOutputSize(decoded)
-                if (j != index) limits.checkRatio(maxOf(item.packed, 1L), item.size)
+                if (j != index) {
+                    limits.checkRatio(maxOf(item.packed, 1L), item.size)
+                    skipped = if (item.size > Long.MAX_VALUE - skipped) Long.MAX_VALUE else skipped + item.size
+                    skippedPacked += item.packed
+                    limits.checkSkipped(skippedPacked, skipped)
+                }
                 // An empty RAR4 member has no data and leaves the stream untouched, as RAR writes it.
                 if (item.version != 0 && item.size == 0L) {
                     unpackerLast = j
@@ -646,7 +679,7 @@ public class RarReader(
             if (!matches) fail("${resolver.name(volume)} is not a volume of this RAR archive", begin)
         }
         listing.flushPending("the member continues in a volume that is missing")
-        return Directory(listing.entries.issuedBy(this, limits), listing.items)
+        return Directory(listing.entries.issuedBy(this, options), listing.items)
     }
 
     // ---- RAR 1.5 to 4.x ----
@@ -673,12 +706,12 @@ public class RarReader(
                     if (position + 8 + 16 > end) break
                     val salt = source.readFully(position, 8)
                     val keyAndIv = rar4Key(Cipher(false, salt, brokenHash = encryptVersion < 36), null)
-                    val first = crypto.aesCbcDecrypt(keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, 16))
+                    val first = decryptCbc(crypto, keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, 16))
                     val headerSize = readU16Le(first, 5)
                     if (headerSize < 7) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
                     val padded = (headerSize + 15) and 15.inv()
                     if (position + 8 + padded > end) throw ArchivePasswordException("RAR: wrong password or damaged headers", position)
-                    header = crypto.aesCbcDecrypt(keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, padded)).copyOf(headerSize)
+                    header = decryptCbc(crypto, keyAndIv.copyOfRange(16, 32), keyAndIv.copyOf(16), source.readFully(position + 8, padded)).copyOf(headerSize)
                     stored = 8L + padded
                 } else {
                     val base = source.readFully(position, 7)
@@ -878,7 +911,7 @@ public class RarReader(
             if (position + 32 > end) fail("encrypted block header at $position is truncated", position)
             val key = rar5Key(cipher, null, position)
             val iv = source.readFully(position, 16)
-            val first = crypto.aesCbcDecrypt(key.key, iv, source.readFully(position + 16, 16))
+            val first = decryptCbc(crypto, key.key, iv, source.readFully(position + 16, 16))
             h = first; p = 4
             val headerSize = vint()
             val sizeBytes = p - 4
@@ -887,7 +920,7 @@ public class RarReader(
             if (headerSize < 2 || headerSize > MAX_HEADER || position + 16 + padded > end) {
                 fail("block header at $position has size $headerSize", position)
             }
-            h = crypto.aesCbcDecrypt(key.key, iv, source.readFully(position + 16, padded.toInt())).copyOf(total.toInt())
+            h = decryptCbc(crypto, key.key, iv, source.readFully(position + 16, padded.toInt())).copyOf(total.toInt())
             if (Crc32().apply { update(h, 4, h.size - 4) }.value() != readU32Le(h, 0)) {
                 // A check value caught a wrong password already; without one this is how it shows.
                 throw ArchivePasswordException("RAR: wrong password or damaged headers", position)

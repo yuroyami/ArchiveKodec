@@ -1,7 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -12,7 +13,6 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.describeName
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -22,7 +22,7 @@ import kotlin.jvm.JvmStatic
  * file, an empty extents overflow B-tree (every fork is one extent), and the attributes B-tree for
  * extended attributes. [HfsReader], [DmgWriter], `fsck.hfsplus` and 7-Zip read the volumes.
  *
- * Names are decomposed as HFS+ stores them ([Options.caseSensitive] picks HFSX's binary order
+ * Names are decomposed as HFS+ stores them ([HfsWriteOptions.caseSensitive] picks HFSX's binary order
  * over HFS+'s folded one), a `:` in a name is stored as the `/` macOS shows as `:`, and missing
  * parent folders are added. Kept: folders and files; an entry named `path:rsrc` after the file
  * `path` becomes that file's resource fork, as [HfsReader] lists it; symbolic links (`slnk`
@@ -30,7 +30,7 @@ import kotlin.jvm.JvmStatic
  * folder as macOS makes them; character and block devices, FIFOs and sockets; the mode, uid and
  * gid, the creation, modification, change and access times to the second (1904 to 2040), and
  * extended attributes up to [MAX_INLINE_ATTRIBUTE] bytes, stored inline. Dropped, and refused
- * when [ArchiveWriteOptions.strict]: owner and group names, Windows attributes, comments, the
+ * when [HfsWriteOptions.strict]: owner and group names, Windows attributes, comments, the
  * archive comment, times outside 1904 to 2040 and larger attributes. No clock is read: the
  * volume's dates are the latest time among the entries.
  *
@@ -42,96 +42,29 @@ public object HfsWriter {
     /** The largest extended attribute stored, in bytes: what fits one attributes B-tree node. */
     public const val MAX_INLINE_ATTRIBUTE: Int = 3802
 
-    /** The writer's settings. */
-    public class Options private constructor(builder: Builder) {
-        /** HFSX, with names in binary order, rather than HFS+ (the default), with case folded. */
-        public val caseSensitive: Boolean = builder.caseSensitive
-
-        /** The volume name, the root folder's (default `Untitled`); up to 255 UTF-16 units. */
-        public val volumeName: String = builder.volumeName
-
-        /** The allocation block size: 4096 (the default) or another power of two from 512 to 65536. */
-        public val blockSize: Int = builder.blockSize
-
-        /** The volume size in bytes (whole blocks of it), or null for the least that holds the entries. */
-        public val size: Long? = builder.size
-
-        init {
-            require(volumeName.isNotEmpty() && volumeName.length <= 255 && ':' !in volumeName && volumeName.none { it.code == 0 }) {
-                "HFS+: the volume name is empty, longer than 255, or holds : or NUL"
-            }
-            require(blockSize in 512..65536 && blockSize and (blockSize - 1) == 0) { "HFS+: the block size is a power of two from 512 to 65536, not $blockSize" }
-            require(size == null || size > 0) { "HFS+: the size is not positive" }
-        }
-
-        /** Mutable settings for [Options]. */
-        public class Builder public constructor() {
-            /** See [Options.caseSensitive]. */
-            public var caseSensitive: Boolean = false
-
-            /** See [Options.volumeName]. */
-            public var volumeName: String = "Untitled"
-
-            /** See [Options.blockSize]. */
-            public var blockSize: Int = 4096
-
-            /** See [Options.size]. */
-            public var size: Long? = null
-
-            internal constructor(options: Options) : this() {
-                caseSensitive = options.caseSensitive
-                volumeName = options.volumeName
-                blockSize = options.blockSize
-                size = options.size
-            }
-
-            /**
-             * The settings as [Options].
-             * @throws IllegalArgumentException for a volume name, block size or size HFS+ does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * A copy with [configure] applied.
-         * @throws IllegalArgumentException as [Builder.build] throws it.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        override fun toString(): String = "HfsWriter.Options(caseSensitive=$caseSensitive, volumeName=\"${describeName(volumeName)}\", blockSize=$blockSize, size=$size)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** HFS+ (case folded), 4 KiB blocks, `Untitled`, as small as the entries allow. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `HfsWriter.Options { caseSensitive = true }`.
-             * @throws IllegalArgumentException as [Builder.build] throws it.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of an HFS+ volume to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: ByteSink, options: HfsWriteOptions = HfsWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
     /**
      * Write [entries] as an HFS+ volume and return its bytes.
      *
      * @throws ArchiveFormatException for an invalid or repeated name, a name over 255 UTF-16
      *   units, a hard link whose target is not an earlier file, data that ends before or runs
-     *   past its size, a [Options.size] too small for the entries, or, when strict, metadata HFS+
+     *   past its size, a [HfsWriteOptions.size] too small for the entries, or, when strict, metadata HFS+
      *   drops.
      * @throws ArchiveSizeException for a volume above 2 GiB, which a ByteArray cannot hold.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, hfsOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
-        val volume = Volume(entries, hfsOptions, options)
+    public fun write(entries: List<EntrySpec>, options: HfsWriteOptions = HfsWriteOptions.DEFAULT): ByteArray {
+        val volume = Volume(entries, options)
         if (volume.size > Int.MAX_VALUE - 8) throw ArchiveSizeException("HFS+: a volume of ${volume.size} B does not fit a ByteArray")
         val out = ByteArrayBuilder(volume.size.toInt())
         volume.write { b, o, n -> out.append(b, o, n) }
@@ -140,20 +73,20 @@ public object HfsWriter {
 
     /**
      * Write [entries] as an HFS+ volume to [sink] and return its size.
-     * @throws ArchiveFormatException as [writeEntries] throws it.
+     * @throws ArchiveFormatException as [write] throws it.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, sink: ByteSink, hfsOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): Long {
-        val volume = Volume(entries, hfsOptions, options)
+    public fun write(entries: List<EntrySpec>, sink: ByteSink, options: HfsWriteOptions = HfsWriteOptions.DEFAULT): Long {
+        val volume = Volume(entries, options)
         volume.write(sink)
         return volume.size
     }
 
     /** A planned volume, for [DmgWriter]: its size, and how to write it, which reads the entries' data. */
-    internal fun volume(entries: List<EntrySpec>, hfsOptions: Options, options: ArchiveWriteOptions): Pair<Long, (ByteSink) -> Unit> {
-        val volume = Volume(entries, hfsOptions, options)
+    internal fun volume(entries: List<EntrySpec>, options: HfsWriteOptions): Pair<Long, (ByteSink) -> Unit> {
+        val volume = Volume(entries, options)
         return volume.size to { sink -> volume.write(sink) }
     }
 
@@ -183,8 +116,8 @@ public object HfsWriter {
         val path: String get() = if (parent == null || parent.parent == null) name else "${parent.path}/$name"
     }
 
-    private class Volume(entries: List<EntrySpec>, val options: Options, write: ArchiveWriteOptions) {
-        val strict = write.strict
+    private class Volume(entries: List<EntrySpec>, val options: HfsWriteOptions) {
+        val strict = options.strict
         val blockSize = options.blockSize
         val root = Node(HfsNames.decompose(options.volumeName), null, true, null)
         val nodes = ArrayList<Node>()
@@ -216,7 +149,6 @@ public object HfsWriter {
         var attributesStart = 0L
 
         init {
-            if (strict && write.comment != null) fail("there is no archive comment; strict writing refuses to drop it")
             root.id = 2
             plan(entries)
             layout()
@@ -227,6 +159,7 @@ public object HfsWriter {
         private fun plan(entries: List<EntrySpec>) {
             val links = ArrayList<Pair<Node, Node>>()
             for (spec in entries) {
+                spec.knownSize("HFS+")
                 if (strict) checkDropped(spec)
                 val directory = spec.type == EntryType.DIRECTORY
                 val trimmed = if (directory) spec.name.removeSuffix("/") else spec.name

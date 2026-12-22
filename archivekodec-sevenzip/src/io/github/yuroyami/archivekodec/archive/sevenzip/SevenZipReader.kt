@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.sevenzip
 
+import io.github.yuroyami.archivekodec.archive.asByteSource
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.FormatSpec
@@ -36,8 +37,9 @@ import io.github.yuroyami.archivekodec.codec.lzma.FilterSink
 import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.RangeSplitter
 import io.github.yuroyami.archivekodec.archive.inArchiveOrder
-import io.github.yuroyami.archivekodec.archive.readFullyInto
 import io.github.yuroyami.archivekodec.archive.requireRange
+import io.github.yuroyami.archivekodec.archive.requireByteArraySize
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
 import io.github.yuroyami.archivekodec.codec.MethodInput
@@ -75,28 +77,23 @@ import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class SevenZipReader(
+public class SevenZipReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader, DecodeGroups {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /** Read with [options]' limits, plus the password and crypto provider encrypted archives need. */
-    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options.limits) {
-        passwords = options.password
-        crypto = options.crypto ?: BuiltInCryptoProvider
-        codecs = options.codecs ?: METHODS
-        volumes = options.volumes
-    }
-
-    /** The other volumes of a `.7z.001` set, from [ArchiveOpenOptions.volumes]. */
-    private var volumes: VolumeResolver? = null
+    override val limits: ArchiveLimits = options.limits
+    private val passwords: ArchivePasswordProvider? = options.password
+    private val crypto: CryptoProvider = options.crypto ?: BuiltInCryptoProvider
 
     /** The coders this reader decodes: [METHODS] unless the options give a registry. */
-    private var codecs: CodecRegistry = METHODS
+    private val codecs: CodecRegistry = options.codecs ?: METHODS
 
-    private var passwords: ArchivePasswordProvider? = null
-    private var crypto: CryptoProvider = BuiltInCryptoProvider
+    /** The other volumes of a `.7z.001` set. */
+    private val volumes: VolumeResolver? = options.volumes
+
     private val keys = SevenZipAes.KeyCache()
 
     private class Coder(val method: String, val inputs: Int, val outputs: Int, val properties: ByteArray)
@@ -109,7 +106,7 @@ public class SevenZipReader(
         var crc: Long? = null,
     ) {
         var firstPackStream = 0
-        val mainOutput: Int = unpackSizes.indices.first { out -> bindPairs.none { it[1] == out } }
+        val mainOutput: Int = BooleanArray(unpackSizes.size).also { bound -> for (pair in bindPairs) bound[pair[1]] = true }.indexOf(false)
         val size: Long get() = unpackSizes[mainOutput]
     }
 
@@ -188,11 +185,20 @@ public class SevenZipReader(
             if (location == null || listed.size == 0L) return@withEntryContext ByteArray(0)
             val streams = directory.streams!!
             val folder = streams.folders[location.folder]
-            limits.checkOutputSize(folder.size)
             // A cached folder skips its decode, not this call's ratio limit.
             limits.checkRatio(folder.packedStreams.indices.sumOf { streams.packSizes[folder.firstPackStream + it] }, folder.size)
+            // A folder that is too large to keep is decoded up to this file, and only the file is held.
+            if (cachedFolder != location.folder && folder.size > minOf(KEEP_FOLDER, limits.maxUncompressedBytes) && chain(folder) != null) {
+                // The declared size is not trusted with memory before the data backs it.
+                val out = ByteArrayBuilder(minOf(listed.size, 1L shl 20).toInt())
+                requireByteArraySize(listed.size, contextOffset)
+                streamFolder(streams, location.folder, listOf(listed to location), limits, { ByteSink { b, o, n -> out.append(b, o, n) } }) { _, _ -> }
+                return@withEntryContext out.takeByteArray()
+            }
             val bytes = if (cachedFolder == location.folder) cachedBytes!! else {
                 folderDecodes++
+                cachedFolder = -1
+                cachedBytes = null // the old folder goes before the new one is made
                 decodeFolder(streams, location.folder, limits, listed.name).also { cachedFolder = location.folder; cachedBytes = it }
             }
             val out = bytes.copyOfRange(location.offset.toInt(), (location.offset + listed.size).toInt())
@@ -312,8 +318,10 @@ public class SevenZipReader(
                 limits.checkOutputSize(entry.size)
                 if (location.offset + entry.size > folder.size) throw ArchiveFormatException("7z: file extends past its folder")
             }
-            limits.checkOutputSize(folder.size)
+            // The output limit covers the files asked for. The rest is decoded only to reach them.
+            val last = files.last().let { (entry, location) -> location.offset + entry.size }
             limits.checkRatio(packedSize, folder.size)
+            limits.checkSkipped(packedSize, last - files.sumOf { it.first.size })
             source.requireRange(packStart, packedSize)
             val coders = folder.coders
             val encrypted = coders[order.last()].method == AES
@@ -324,12 +332,13 @@ public class SevenZipReader(
                 password
             } else null
             var decrypting: SevenZipAes.Decrypting? = null
+            val stop = StopFolder()
             try {
-                var input: ByteSource = rangeSource(packStart, packedSize)
+                var input: ByteSource = source.asByteSource(packStart, packedSize)
                 if (password != null) {
                     val aes = order.last()
-                    val (key, iv) = SevenZipAes.keyAndIv(password, coders[aes].properties, keys)
-                    val cipher = SevenZipAes.Decrypting(crypto, key, iv, input, packedSize).also { decrypting = it }
+                    val (key, iv) = SevenZipAes.keyAndIv(crypto, password, coders[aes].properties, keys)
+                    val cipher = SevenZipAes.Decrypting(key, iv, input, packedSize).also { decrypting = it }
                     // The cipher works in 16-byte blocks; the coder's size drops the padding.
                     input = limited(cipher, folder.unpackSizes[aes])
                 }
@@ -353,6 +362,8 @@ public class SevenZipReader(
                     folderCrc.update(bytes, offset, length)
                     count += length
                     splitter.write(bytes, offset, length)
+                    // What follows the last file asked for is not decoded.
+                    if (count < size && splitter.complete) throw stop
                 }
                 // Filters wrap the output from the outside in, so the decoder writes to the innermost.
                 val filters = ArrayList<FilterSink>()
@@ -377,7 +388,9 @@ public class SevenZipReader(
                         capped.write(chunk, 0, n)
                     }
                 } else {
-                    codecs.method("7z", coder.method)!!.decode(MethodInput("7z", coder.method, coder.properties, decoded, limits, input), capped)
+                    codecs.method("7z", coder.method)!!.decode(
+                        MethodInput("7z", coder.method, coder.properties, decoded, limits.forCoder(decoded), input), capped,
+                    )
                 }
                 if (produced != decoded) throw ArchiveFormatException("7z: coder produced $produced bytes, expected $decoded")
                 for (filter in filters.asReversed()) filter.finish()
@@ -386,6 +399,10 @@ public class SevenZipReader(
                 if (!splitter.complete) throw ArchiveFormatException("7z: folder data ends before its files do")
                 folderDecodes++
             } catch (error: ArchiveException) {
+                if (stop.ended(error)) {
+                    folderDecodes++
+                    return@withEntryContext
+                }
                 // 7z AES has no authentication code: a wrong password yields data that fails to decode.
                 if (password == null || error is DecompressionBombException || error is ArchiveUnsupportedException || error is ArchivePasswordException) throw error
                 throw ArchivePasswordException("7z: wrong password or corrupt data", entryName = name, cause = error)
@@ -396,17 +413,14 @@ public class SevenZipReader(
         }
     }
 
-    /** `source[start, start + length)` as a stream, which the caller has range-checked. */
-    private fun rangeSource(start: Long, length: Long): ByteSource {
-        var position = 0L
-        return ByteSource { into, offset, count ->
-            if (position == length) -1 else {
-                val n = minOf(count.toLong(), length - position).toInt()
-                source.readFullyInto(start + position, into, n, offset)
-                position += n
-                n
-            }
-        }
+    /** These limits for a coder that gives [size] bytes, which [streamFolder] has checked already. */
+    private fun ArchiveLimits.forCoder(size: Long): ArchiveLimits =
+        if (size <= maxUncompressedBytes) this else copy { maxUncompressedBytes = size }
+
+    /** Ends a folder's decode after the last file asked for. */
+    private class StopFolder : ArchiveException("7z folder pass stopped") {
+        /** Whether [error] is this, or a decoder's wrapper around it. */
+        fun ended(error: Throwable): Boolean = generateSequence(error) { it.cause }.take(16).any { it === this }
     }
 
     /** The first [limit] bytes of [input]. */
@@ -433,7 +447,7 @@ public class SevenZipReader(
         val nextOffset = readI64Le(start, 12)
         val nextSize = readI64Le(start, 20)
         val nextCrc = readU32Le(start, 28)
-        if (nextSize == 0L) return Directory(emptyList<ArchiveEntry>().issuedBy(this, limits), emptyList(), null)
+        if (nextSize == 0L) return Directory(emptyList<ArchiveEntry>().issuedBy(this, options), emptyList(), null)
         if (nextOffset < 0 || nextSize < 0 || nextOffset > Long.MAX_VALUE - SIGNATURE_SIZE - nextSize) {
             throw ArchiveFormatException("7z: next header lies outside the file", 12)
         }
@@ -479,7 +493,7 @@ public class SevenZipReader(
             if (id != END) throw ArchiveFormatException("7z: unexpected header property $id")
             Pair(emptyList(), emptyList())
         }
-        return Directory(entries.issuedBy(this, limits), locations, streams)
+        return Directory(entries.issuedBy(this, options), locations, streams)
     }
 
     /**
@@ -792,6 +806,8 @@ public class SevenZipReader(
             }
             val totalOutputs = coders.sumOf { it.outputs }
             val totalInputs = coders.sumOf { it.inputs }
+            // 7-Zip's own bound. Real folders stay far below it: BCJ2 has 4 inputs.
+            if (totalInputs > MAX_STREAMS || totalOutputs > MAX_STREAMS) fail("folder has $totalInputs inputs and $totalOutputs outputs, above $MAX_STREAMS")
             val bindPairs = List(totalOutputs - 1) {
                 val input = count(); val output = count()
                 if (input >= totalInputs || output >= totalOutputs) fail("bind pair out of range")
@@ -981,6 +997,12 @@ public class SevenZipReader(
 
         /** The folder size above which one file's read streams its folder rather than decoding it whole. */
         private const val STREAM_FOLDER = 8L shl 20
+
+        /** The largest folder an array read decodes whole and keeps for the files after it. */
+        private const val KEEP_FOLDER = 256L shl 20
+
+        /** The most inputs, and the most outputs, the coders of one folder may have together. */
+        private const val MAX_STREAMS = 64
         /** Branch filters by 7z method id, in the old 03 03 xx xx form and the new one-byte form. */
         private val BRANCH_FILTERS = mapOf(
             "03030205" to "ppc", "05" to "ppc", "03030401" to "ia64", "06" to "ia64",

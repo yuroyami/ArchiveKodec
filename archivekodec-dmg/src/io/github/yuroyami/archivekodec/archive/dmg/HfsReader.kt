@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
@@ -34,11 +35,14 @@ import kotlin.jvm.JvmField
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class HfsReader(
+public class HfsReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
 
     private class Listing(val entries: List<ArchiveEntry>, val volume: HfsVolume)
 
@@ -54,7 +58,7 @@ public class HfsReader(
 
     private fun listing(): Listing = ownedSource.metadata {
         val volume = HfsVolume(ownedSource.source, limits)
-        Listing(volume.entries.issuedBy(this, limits), volume)
+        Listing(volume.entries.issuedBy(this, options), volume)
     }
 
     @Throws(ArchiveException::class)
@@ -92,7 +96,7 @@ public class HfsReader(
             (header.size >= 1536 || header.size == 512 && (header.all { it.toInt() == 0 } || header[0] == 'L'.code.toByte() && header[1] == 'K'.code.toByte())) &&
                 HfsVolume.detect(source)
         }) { source, options ->
-            HfsReader(source, options.limits)
+            HfsReader(source, options)
         }
     }
 }

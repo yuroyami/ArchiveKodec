@@ -1,12 +1,10 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
-import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
-import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
 /**
  * Lists cpio records read forward through a [CpioStreamSink] as [CpioReader] lists them: every link
@@ -14,7 +12,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
  * A crc record whose body fails its sum refuses reads of its group, not the listing, as
  * [CpioReader] refuses them. Feed it with [sink], then call [finish].
  */
-@ArchiveKodecSpi public class CpioForwardListing(limits: ArchiveLimits, nameDecoder: ArchiveNameDecoder, sequence: Boolean = false) {
+@ArchiveKodecSpi public class CpioForwardListing(options: ArchiveOpenOptions, sequence: Boolean = false) {
     private val entries = ArrayList<ArchiveEntry>()
     private val payloads = HashMap<String, Int>()
     private val members = HashMap<String, MutableList<Int>>()
@@ -44,7 +42,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
             }
 
             override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {}
-        }, limits, nameDecoder)
+        }, options)
         // A directory's body is summed before the sink reports the directory, so it is the next index.
         parser.onChecksumMismatch = { entry, error ->
             val index = if (entries.lastOrNull() === entry) entries.size - 1 else entries.size
@@ -85,47 +83,3 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
         return Result(entries, from, refusals)
     }
 }
-
-/**
- * Decode passes over a cpio read forward: write the archive to [sink] and the data of the entry
- * at [target] (counted from 0 in archive order) goes to [out]; the pass ends with [StopRead] once
- * the entry after it begins.
- */
-@ArchiveKodecSpi public class CpioForwardRead(
-    private val target: Int, private val out: ByteSink,
-    limits: ArchiveLimits, nameDecoder: ArchiveNameDecoder, sequence: Boolean = false,
-) {
-    private var index = -1
-
-    /** Thrown to end the pass; [stopped] recognizes it, wrapped or not. */
-    public val stop: StopRead = StopRead()
-
-    /** The sink to write the archive to. */
-    public val sink: CpioStreamSink = CpioStreamSink(object : CpioStreamVisitor {
-        override fun onEntry(entry: ArchiveEntry) {
-            if (++index > target) throw stop
-        }
-
-        override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) {
-            if (index == target) out.write(bytes, offset, length)
-        }
-    }, limits, nameDecoder).also {
-        it.sequence = sequence
-        // A pass never refuses what the listing pass accepted.
-        it.onChecksumMismatch = { _, _ -> }
-    }
-
-    /** True if [error] is this pass's [stop], or wraps it. */
-    public fun stopped(error: Throwable): Boolean {
-        var current: Throwable? = error
-        var depth = 0
-        while (current != null && depth++ < 16) {
-            if (current === stop) return true
-            current = current.cause
-        }
-        return false
-    }
-}
-
-/** Ends a forward read pass early; see [CpioForwardRead]. */
-@ArchiveKodecSpi public class StopRead : ArchiveException("read pass stopped")

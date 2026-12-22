@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.text.CharacterCodingException
@@ -41,6 +42,7 @@ internal object TarEntryWriter {
      */
     fun plan(entry: EntrySpec, strict: Boolean): TarPlan {
         if (entry.type == EntryType.SOCKET) throw ArchiveFormatException("TAR cannot hold a socket", entryName = entry.name)
+        if (entry.type == EntryType.FILE) entry.knownSize("TAR")
         if (strict) {
             val dropped = listOfNotNull(
                 "windowsAttributes".takeIf { entry.windowsAttributes != null },
@@ -181,12 +183,18 @@ internal object TarEntryWriter {
     }
 
     /**
-     * Copy [plan]'s data from [source] to [out]: the sparse map, then the stored regions, the
+     * Write [entry]'s records and data: the header, the sparse map, then the stored regions, the
      * holes between checked to be zero, then the padding to a 512-byte record.
-     * @throws ArchiveFormatException when [source] ends early or runs past the size, or a hole holds a nonzero byte.
+     * @throws ArchiveFormatException when the data ends early or runs past the size, or a hole holds a nonzero byte.
      */
-    fun copyData(name: String, plan: TarPlan, source: ByteSource, buffer: ByteArray, out: (ByteArray, Int, Int) -> Unit) {
-        if (plan.sparseMap.isNotEmpty()) out(plan.sparseMap, 0, plan.sparseMap.size)
+    fun write(entry: EntrySpec, plan: TarPlan, buffer: ByteArray, sink: ByteSink) {
+        val source = entry.openData()
+        sink.write(plan.header, 0, plan.header.size)
+        copyData(entry.name, plan, source, buffer, sink)
+    }
+
+    private fun copyData(name: String, plan: TarPlan, source: ByteSource, buffer: ByteArray, sink: ByteSink) {
+        if (plan.sparseMap.isNotEmpty()) sink.write(plan.sparseMap, 0, plan.sparseMap.size)
         val regions = plan.regions
         var region = 0
         var position = 0L
@@ -196,7 +204,7 @@ internal object TarEntryWriter {
             if (n < 0) throw ArchiveFormatException("TAR: '$name' ended after $position of ${plan.size} bytes", entryName = name)
             FailStop.checkRead(n, asked, "TAR", name)
             if (regions == null) {
-                out(buffer, 0, n)
+                sink.write(buffer, 0, n)
             } else {
                 // Each byte is in a stored region or in a hole.
                 var at = 0
@@ -206,7 +214,7 @@ internal object TarEntryWriter {
                     val start = if (region < regions.size / 2) regions[2 * region] else Long.MAX_VALUE
                     if (here >= start) {
                         val take = minOf((start + regions[2 * region + 1] - here), (n - at).toLong()).toInt()
-                        out(buffer, at, take)
+                        sink.write(buffer, at, take)
                         at += take
                     } else {
                         val take = minOf(start - here, (n - at).toLong()).toInt()
@@ -225,7 +233,7 @@ internal object TarEntryWriter {
             throw ArchiveFormatException("TAR: '$name' has more data than its size ${plan.size}", entryName = name)
         }
         val padding = ((512 - (plan.storedSize and 511)) and 511).toInt()
-        if (padding > 0) out(ByteArray(padding), 0, padding)
+        if (padding > 0) sink.write(ByteArray(padding), 0, padding)
     }
 
     /** The ustar split of [encoded] into prefix and name, or null when it fits neither way. */

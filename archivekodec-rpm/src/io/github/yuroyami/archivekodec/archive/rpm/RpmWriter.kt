@@ -1,9 +1,11 @@
 package io.github.yuroyami.archivekodec.archive.rpm
 
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.RandomAccessSink
+import io.github.yuroyami.archivekodec.checksum.Md5
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
-import io.github.yuroyami.archivekodec.archive.FailStop
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveSizeException
@@ -20,7 +22,6 @@ import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.describeName
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -29,22 +30,25 @@ import kotlin.jvm.JvmStatic
  * the signature header (the main header's SHA-1 and SHA-256, the MD5 of the header and payload,
  * their size and the payload's), the main header with the [Package]'s fields and the file list,
  * then the payload, a cpio `newc` archive of `./`-prefixed paths compressed with
- * [Options.compression]. [RpmReader], `rpm -qlvp`, `rpm -K` and `rpm2cpio` read it.
+ * [RpmWriteOptions.compression]. [RpmReader], `rpm -qlvp`, `rpm -K` and `rpm2cpio` read it.
  *
  * Entry names are paths under `/`, sorted as rpm sorts them. Kept: files with their SHA-256
  * digests, directories, symbolic links, hard links (sharing their target's inode, the data with
  * the last of the set, as rpm writes them), character and block devices (numbers up to 255),
  * FIFOs and sockets; the mode (0644, or 0755 for a directory and 0777 for a link, when none is
  * given), the owner and group names (`root` when none), and the modification time to the second
- * (0 when none). Dropped, and refused when [ArchiveWriteOptions.strict]: the numeric uid and gid
+ * (0 when none). Dropped, and refused when [RpmWriteOptions.strict]: the numeric uid and gid
  * (RPM keeps names), the access, change and creation times, a time outside 1970 to 2106, Windows
  * and extended attributes, comments and the archive comment. Nothing is signed, and no
  * scriptlets or triggers are written. The package's requirements gain the `rpmlib()` features
  * its layout needs, and it provides itself, as `rpmbuild` adds them; no clock is read, so the
  * build time and host are written only when given.
  *
- * The headers before the payload give its digest and size, so the payload is built and
- * compressed in memory before anything is written.
+ * The headers before the payload give its digest and size. To a [ByteSink], the writer therefore
+ * keeps the compressed payload in memory. To a [RandomAccessSink], it leaves room for the headers,
+ * writes the payload as it is compressed, and fills the headers in last, so memory does not grow with
+ * the data. Those headers have no MD5, which would need the finished header before the payload; rpm 4.14 and
+ * newer check the SHA-256 digests instead. Data is read in the order of the sorted paths.
  */
 public object RpmWriter {
     /** How a dependency's version is compared, as RPM's sense flags. */
@@ -208,64 +212,23 @@ public object RpmWriter {
         }
     }
 
-    /** The writer's settings: the payload's compression and its level. */
-    public class Options private constructor(builder: Builder) {
-        /** The payload compression: [CodecId.GZIP] (the default), [CodecId.BZIP2], [CodecId.XZ], [CodecId.ZSTD] or [CodecId.STORE]. */
-        public val compression: CodecId = builder.compression
+    /**
+     * An [ArchiveWriter] of an RPM package to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(pkg: Package, sink: ByteSink, options: RpmWriteOptions = RpmWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(pkg, entries, sink, options) }
 
-        /** The level, or null for rpmbuild's: 9 for gzip and bzip2, 6 for xz, 19 for zstd. */
-        public val level: Int? = builder.level
-
-        init {
-            require(compression in COMPRESSORS) { "RPM compresses the payload with ${COMPRESSORS.keys.joinToString { it.name }}, not ${compression.name}" }
-            require(level == null || compression != CodecId.STORE) { "RPM: a stored payload has no level" }
-        }
-
-        /** Mutable settings for [Options]. */
-        public class Builder public constructor() {
-            /** See [Options.compression]. */
-            public var compression: CodecId = CodecId.GZIP
-
-            /** See [Options.level]. */
-            public var level: Int? = null
-
-            internal constructor(options: Options) : this() {
-                compression = options.compression
-                level = options.level
-            }
-
-            /**
-             * The settings as [Options].
-             * @throws IllegalArgumentException for a compression RPM does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * A copy with [configure] applied.
-         * @throws IllegalArgumentException for a compression RPM does not take.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        override fun toString(): String = "RpmWriter.Options(compression=$compression, level=$level)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** A gzip payload at level 9. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `RpmWriter.Options { compression = CodecId.XZ }`.
-             * @throws IllegalArgumentException for a compression RPM does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of an RPM package to [output]: it keeps the entries, and
+     * [ArchiveWriter.finish] writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(pkg: Package, output: RandomAccessSink, options: RpmWriteOptions = RpmWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(pkg, entries, output, options) }
 
     /**
      * Write [entries] as the files of [pkg] and return the package's bytes.
@@ -274,60 +237,97 @@ public object RpmWriter {
      *   not a file, device numbers above 255, data that ends before or runs past its size, or,
      *   when strict, metadata RPM drops.
      * @throws ArchiveUnsupportedException for an entry method other than the payload's.
-     * @throws ArchiveSizeException for a payload above 2 GiB, which the writer builds in memory.
+     * @throws ArchiveSizeException for a compressed payload above 2 GiB, or data above 4 GiB.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        pkg: Package, entries: List<EntrySpec>, rpmOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+    public fun write(
+        pkg: Package, entries: List<EntrySpec>, options: RpmWriteOptions = RpmWriteOptions.DEFAULT,
     ): ByteArray {
         val out = ByteArrayBuilder(4096)
-        writeEntries(pkg, entries, { b, o, n -> out.append(b, o, n) }, rpmOptions, options)
+        write(pkg, entries, { b, o, n -> out.append(b, o, n) }, options)
         return out.takeByteArray()
     }
 
     /**
      * Write [entries] as the files of [pkg] to [sink] and return the package's size.
-     * @throws ArchiveFormatException as [writeEntries] throws it.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it.
-     * @throws ArchiveSizeException as [writeEntries] throws it.
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
+     * @throws ArchiveSizeException as [write] throws it.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        pkg: Package, entries: List<EntrySpec>, sink: ByteSink, rpmOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+    public fun write(
+        pkg: Package, entries: List<EntrySpec>, sink: ByteSink, options: RpmWriteOptions = RpmWriteOptions.DEFAULT,
     ): Long {
-        if (options.strict && options.comment != null) throw ArchiveFormatException("RPM has no archive comment; strict writing refuses to drop it")
-        val files = plan(entries, rpmOptions, options.strict)
-        val payload = payload(files)
-        val compressed = compress(payload, rpmOptions, options)
-        val main = header(mainTags(pkg, files, rpmOptions, payload, compressed), REGION_MAIN)
-        val md5 = Md5().apply { update(main, 0, main.size); update(compressed, 0, compressed.size) }.digest()
-        val signature = header(
-            listOf(
+        val files = plan(entries, options)
+        val compressed = ByteArrayBuilder(64 * 1024)
+        val payload = payload(files, options) { b, o, n ->
+            if (compressed.size.toLong() + n > Int.MAX_VALUE - 8) throw ArchiveSizeException("RPM: the compressed payload is larger than 2 GiB")
+            compressed.append(b, o, n)
+        }
+        val bytes = compressed.takeByteArray()
+        val main = header(mainTags(pkg, files, options, payload), REGION_MAIN)
+        val md5 = Md5().apply { update(main, 0, main.size); update(bytes, 0, bytes.size) }.digest()
+        val front = lead(pkg) + signature(main, payload, md5)
+        for (part in listOf(front, main, bytes)) sink.write(part, 0, part.size)
+        return front.size.toLong() + main.size + bytes.size
+    }
+
+    /**
+     * Write [entries] as the files of [pkg] to [output], from its start, and return the package's
+     * size. Nothing is readable before this returns.
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
+     * @throws ArchiveSizeException for data above 4 GiB.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun write(
+        pkg: Package, entries: List<EntrySpec>, output: RandomAccessSink, options: RpmWriteOptions = RpmWriteOptions.DEFAULT,
+    ): Long {
+        val files = plan(entries, options)
+        for (file in files) if (file.type == EntryType.FILE) file.digest = "0".repeat(64)
+        // Every number and digest has a fixed width, so the headers are as long now as at the end.
+        val none = Payload(0, 0, ByteArray(32), ByteArray(32))
+        val main = header(mainTags(pkg, files, options, none), REGION_MAIN).size
+        val front = lead(pkg)
+        val start = front.size.toLong() + signature(ByteArray(main), none, null).size
+        var at = start + main
+        val payload = payload(files, options) { b, o, n -> output.write(at, b, o, n); at += n }
+        val header = header(mainTags(pkg, files, options, payload), REGION_MAIN)
+        check(header.size == main) { "the header took ${header.size} B, not $main B" }
+        output.write(0, front)
+        output.write(front.size.toLong(), signature(header, payload, null))
+        output.write(start, header)
+        return at
+    }
+
+    /** What the headers tell of the payload: its sizes and the SHA-256 of both its forms. */
+    private class Payload(val size: Long, val compressedSize: Long, val digest: ByteArray, val compressedDigest: ByteArray)
+
+    /** The signature header over [main], padded to the eight bytes the main header starts at. */
+    private fun signature(main: ByteArray, payload: Payload, md5: ByteArray?): ByteArray {
+        val header = header(
+            listOfNotNull(
                 SIG_SHA1 to string(hex(Sha1().apply { update(main) }.digest())),
                 SIG_SHA256 to string(hex(Sha256().apply { update(main) }.digest())),
-                SIG_SIZE to int32(listOf(size32(main.size.toLong() + compressed.size))),
-                SIG_MD5 to Value(BIN, md5, md5.size),
-                SIG_PAYLOADSIZE to int32(listOf(size32(payload.size.toLong()))),
+                SIG_SIZE to int32(listOf(size32(main.size + payload.compressedSize))),
+                md5?.let { SIG_MD5 to Value(BIN, it, it.size) },
+                SIG_PAYLOADSIZE to int32(listOf(size32(payload.size))),
             ),
             REGION_SIGNATURE,
         )
-        val lead = lead(pkg)
-        val padding = ByteArray((8 - signature.size % 8) % 8)
-        for (part in listOf(lead, signature, padding, main, compressed)) sink.write(part, 0, part.size)
-        return lead.size.toLong() + signature.size + padding.size + main.size + compressed.size
+        return header.copyOf(header.size + (8 - header.size % 8) % 8)
     }
 
     // ---- Files ----
 
     private class File(val spec: EntrySpec, val path: String) {
         var type = spec.type
-        var data = ByteArray(0)
         var digest = ""
         var inode = 0
         var mode = 0
@@ -345,12 +345,13 @@ public object RpmWriter {
         var position = 0
     }
 
-    private fun plan(entries: List<EntrySpec>, rpmOptions: Options, strict: Boolean): List<File> {
+    private fun plan(entries: List<EntrySpec>, options: RpmWriteOptions): List<File> {
         val byPath = HashMap<String, File>()
         val files = ArrayList<File>()
         for (spec in entries) {
-            spec.method?.let { if (it != rpmOptions.compression) throw ArchiveUnsupportedException("RPM: the payload is ${rpmOptions.compression.name}, so an entry cannot choose ${it.name}", entryName = spec.name) }
-            if (strict) checkDropped(spec)
+            spec.knownSize("RPM")
+            spec.method?.let { if (it != options.compression) throw ArchiveUnsupportedException("RPM: the payload is ${options.compression.name}, so an entry cannot choose ${it.name}", entryName = spec.name) }
+            if (options.strict) checkDropped(spec)
             val path = path(spec)
             val file = File(spec, path)
             if (byPath.put(path, file) != null) fail("\"${describeName(spec.name)}\" is written twice", spec.name)
@@ -369,9 +370,8 @@ public object RpmWriter {
             for (name in listOf(file.user, file.group)) if (name.isEmpty() || name.any { it.code == 0 }) fail("an owner or group name is empty or holds NUL", spec.name)
             when (spec.type) {
                 EntryType.FILE -> {
-                    file.data = read(spec)
-                    file.size = file.data.size.toLong()
-                    file.digest = hex(Sha256().apply { update(file.data) }.digest())
+                    file.size = spec.size
+                    size32(file.size)
                 }
                 EntryType.SYMBOLIC_LINK -> {
                     file.link = spec.linkTarget!!
@@ -401,7 +401,6 @@ public object RpmWriter {
             file.user = target.user
             file.group = target.group
             file.size = target.size
-            file.digest = target.digest
             val set = target.set ?: mutableListOf(target).also { target.set = it }
             set += file
             file.set = set
@@ -434,73 +433,60 @@ public object RpmWriter {
         if (dropped.isNotEmpty()) throw ArchiveFormatException("RPM cannot store ${dropped.joinToString()}; strict writing refuses to drop them", entryName = spec.name)
     }
 
-    private fun read(spec: EntrySpec): ByteArray {
-        if (spec.size > Int.MAX_VALUE - 8) throw ArchiveSizeException("RPM: '${spec.name}' is larger than 2 GiB, which the writer holds in memory", entryName = spec.name)
-        val bytes = ByteArray(spec.size.toInt())
-        val source = spec.openData()
-        var filled = 0
-        while (filled < bytes.size) {
-            val n = source.read(bytes, filled, bytes.size - filled)
-            if (n < 0) fail("'${spec.name}' ended after $filled of ${spec.size} bytes", spec.name)
-            FailStop.checkRead(n, bytes.size - filled, "RPM", spec.name)
-            filled += n
-        }
-        if (source.read(ByteArray(1), 0, 1) >= 0) fail("'${spec.name}' has more data than its size ${spec.size}", spec.name)
-        return bytes
-    }
-
     // ---- Payload ----
 
-    /** The cpio `newc` payload, as rpm writes it: `./` paths, owners 0, a hard-link set's data with its last member. */
-    private fun payload(files: List<File>): ByteArray {
-        val out = ByteArrayBuilder(64 * 1024)
-        fun check() {
-            if (out.size > Int.MAX_VALUE - 64 * 1024) throw ArchiveSizeException("RPM: the payload is larger than 2 GiB, which the writer holds in memory")
+    /**
+     * Write the compressed cpio `newc` payload to [sink], as rpm writes it: `./` paths, owners 0, a
+     * hard-link set's data with its last member. Each file gets its digest on the way.
+     */
+    private fun payload(files: List<File>, options: RpmWriteOptions, sink: ByteSink): Payload {
+        val plain = Sha256()
+        val packed = Sha256()
+        var size = 0L
+        var packedSize = 0L
+        val into = ByteSink { b, o, n -> packed.update(b, o, n); packedSize += n; sink.write(b, o, n) }
+        val session = when (val id = options.compression) {
+            CodecId.STORE -> null
+            else -> (options.codecs?.encoder(id) ?: COMPRESSORS.getValue(id)!!).encoder(into, LevelOptions(level(options)))
         }
+        val out = ByteSink { b, o, n ->
+            plain.update(b, o, n)
+            size += n
+            if (session == null) into.write(b, o, n) else session.write(b, o, n)
+        }
+        fun put(bytes: ByteArray) = out.write(bytes, 0, bytes.size)
+        fun pad() = put(ByteArray(((4 - size % 4) % 4).toInt()))
+        val buffer = ByteArray(64 * 1024)
         for (file in files) {
             val set = file.set
             val owner = file.target ?: file
-            val body = when {
-                file.type == EntryType.SYMBOLIC_LINK -> file.link.encodeToByteArray()
-                file.type != EntryType.FILE -> ByteArray(0)
-                set != null && set.maxBy { it.position } !== file -> ByteArray(0)
-                else -> owner.data
+            val link = if (file.type == EntryType.SYMBOLIC_LINK) file.link.encodeToByteArray() else null
+            val carries = file.type == EntryType.FILE && (set == null || set.maxBy { it.position } === file)
+            val length = link?.size?.toLong() ?: if (carries) owner.size else 0L
+            put(newc(file.inode, file.mode, set?.size ?: 1, file.mtime, length, file.rdev, ".${file.path}"))
+            pad()
+            link?.let { put(it) }
+            if (carries) {
+                val sum = Sha256()
+                owner.spec.copyData("RPM", buffer) { b, o, n -> sum.update(b, o, n); out.write(b, o, n) }
+                val digest = hex(sum.digest())
+                for (member in set ?: listOf(file)) member.digest = digest
             }
-            newc(out, file.inode, file.mode, set?.size ?: 1, file.mtime, body.size, file.rdev, ".${file.path}")
-            out.append(body)
-            pad(out)
-            check()
+            pad()
         }
-        newc(out, 0, 0, 1, 0, 0, 0, "TRAILER!!!")
-        return out.takeByteArray()
+        put(newc(0, 0, 1, 0, 0, 0, "TRAILER!!!"))
+        pad()
+        session?.finish()
+        return Payload(size, packedSize, plain.digest(), packed.digest())
     }
 
-    private fun newc(out: ByteArrayBuilder, inode: Int, mode: Int, links: Int, mtime: Long, size: Int, rdev: Int, name: String) {
-        val nameBytes = name.encodeToByteArray()
-        val fields = longArrayOf(inode.toLong(), mode.toLong(), 0, 0, links.toLong(), mtime, size.toLong(), 0, 0, (rdev ushr 8).toLong(), (rdev and 0xFF).toLong(), nameBytes.size + 1L, 0)
-        out.append("070701".encodeToByteArray())
-        for (v in fields) out.append(v.toString(16).padStart(8, '0').encodeToByteArray())
-        out.append(nameBytes)
-        out.append(0)
-        pad(out)
+    private fun newc(inode: Int, mode: Int, links: Int, mtime: Long, size: Long, rdev: Int, name: String): ByteArray {
+        val length = name.encodeToByteArray().size + 1L
+        val fields = longArrayOf(inode.toLong(), mode.toLong(), 0, 0, links.toLong(), mtime, size, 0, 0, (rdev ushr 8).toLong(), (rdev and 0xFF).toLong(), length, 0)
+        return (fields.joinToString("", "070701") { it.toString(16).padStart(8, '0') } + name + "\u0000").encodeToByteArray()
     }
 
-    private fun pad(out: ByteArrayBuilder) {
-        while (out.size % 4 != 0) out.append(0)
-    }
-
-    private fun compress(payload: ByteArray, rpmOptions: Options, options: ArchiveWriteOptions): ByteArray {
-        val id = rpmOptions.compression
-        if (id == CodecId.STORE) return payload
-        val encoder: Encoder = options.codecs?.encoder(id) ?: COMPRESSORS.getValue(id)!!
-        val out = ByteArrayBuilder(payload.size / 3 + 64)
-        val session = encoder.encoder({ b, o, n -> out.append(b, o, n) }, LevelOptions(level(rpmOptions)))
-        session.write(payload, 0, payload.size)
-        session.finish()
-        return out.takeByteArray()
-    }
-
-    private fun level(options: Options): Int = options.level ?: when (options.compression) {
+    private fun level(options: RpmWriteOptions): Int = options.level ?: when (options.compression) {
         CodecId.XZ -> 6
         CodecId.ZSTD -> 19
         else -> 9
@@ -525,7 +511,7 @@ public object RpmWriter {
         return size
     }
 
-    private fun mainTags(pkg: Package, files: List<File>, rpmOptions: Options, payload: ByteArray, compressed: ByteArray): List<Pair<Int, Value>> {
+    private fun mainTags(pkg: Package, files: List<File>, options: RpmWriteOptions, payload: Payload): List<Pair<Int, Value>> {
         val tags = ArrayList<Pair<Int, Value>>()
         tags += 100 to strings(listOf("C"))
         tags += 1000 to string(pkg.name)
@@ -559,7 +545,7 @@ public object RpmWriter {
         if (n > 0) tags += 1045 to int32(files.map { 0xFFFFFFFFL })
 
         val provides = (pkg.provides + Dependency(pkg.name, Relation.EQUAL, pkg.evr)).distinct().sortedWith(DEPENDENCY_ORDER)
-        val requires = (pkg.requires + rpmlib(n > 0, rpmOptions.compression)).distinct().sortedWith(DEPENDENCY_ORDER)
+        val requires = (pkg.requires + rpmlib(n > 0, options.compression)).distinct().sortedWith(DEPENDENCY_ORDER)
         val conflicts = pkg.conflicts.distinct().sortedWith(DEPENDENCY_ORDER)
         tags += 1047 to strings(provides.map { it.name })
         tags += 1048 to int32(requires.map { it.flags() })
@@ -589,13 +575,13 @@ public object RpmWriter {
             tags += 1118 to strings(dirs)
         }
         tags += 1124 to string("cpio")
-        COMPRESSOR_NAMES[rpmOptions.compression]?.let { tags += 1125 to string(it) }
-        tags += 1126 to string(if (rpmOptions.compression == CodecId.STORE) "" else level(rpmOptions).toString())
+        COMPRESSOR_NAMES[options.compression]?.let { tags += 1125 to string(it) }
+        tags += 1126 to string(if (options.compression == CodecId.STORE) "" else level(options).toString())
         if (n > 0) tags += 5011 to int32(listOf(8L))
         tags += 5062 to string("utf-8")
-        tags += 5092 to strings(listOf(hex(Sha256().apply { update(compressed) }.digest())))
+        tags += 5092 to strings(listOf(hex(payload.compressedDigest)))
         tags += 5093 to int32(listOf(8L))
-        tags += 5097 to strings(listOf(hex(Sha256().apply { update(payload) }.digest())))
+        tags += 5097 to strings(listOf(hex(payload.digest)))
         return tags
     }
 
@@ -675,7 +661,7 @@ public object RpmWriter {
 
     private fun fail(message: String, name: String): Nothing = throw ArchiveFormatException("RPM: $message", entryName = name)
 
-    private val COMPRESSORS: Map<CodecId, Encoder?> by lazy {
+    internal val COMPRESSORS: Map<CodecId, Encoder?> by lazy {
         mapOf(
             CodecId.GZIP to FlateCodecs.GZIP, CodecId.BZIP2 to Bzip2Codecs.BZIP2, CodecId.XZ to LzmaCodecs.XZ,
             CodecId.ZSTD to ZstdCodecs.ZSTD, CodecId.STORE to null,

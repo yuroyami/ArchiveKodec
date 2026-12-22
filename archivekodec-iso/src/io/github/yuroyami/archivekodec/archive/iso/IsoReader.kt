@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.iso
 
+import kotlin.jvm.JvmStatic
+import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -15,7 +18,6 @@ import io.github.yuroyami.archivekodec.archive.ReaderSource
 import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readFully
-import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.requireRange
 import io.github.yuroyami.archivekodec.archive.resolveIssued
@@ -25,6 +27,7 @@ import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecId
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
@@ -37,7 +40,7 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * Windows, DVD-Video and Blu-ray images keep their full Unicode names and large files there,
  * while their ISO 9660 tree may be a stub. Rock Ridge wins on a bridge image that has it,
  * because only POSIX tools write it, and their UDF trees lose what it keeps (genisoimage
- * mangles non-ASCII UDF names and leaves symbolic links out). Pass `udf = false` to ignore
+ * mangles non-ASCII UDF names and leaves symbolic links out). Use [iso9660] to ignore
  * UDF. UDF reads file entries and extended file entries; short, long and extended
  * allocation descriptors, with continuation extents; data embedded in the entry; unrecorded
  * extents as zeros; physical, sparable, virtual (VAT) and metadata (UDF 2.50 and later)
@@ -65,16 +68,19 @@ import io.github.yuroyami.archivekodec.util.readU32Le
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class IsoReader(
+public class IsoReader private constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
     /** List the UDF tree of an image that has one and no Rock Ridge; false lists the ISO 9660 tree of a bridge image. */
     private val udf: Boolean,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) : this(source, nameDecoder, limits, true)
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) : this(source, options, true)
+
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
 
     private class Directory(val entries: List<ArchiveEntry>, val items: List<Item>)
 
@@ -279,8 +285,8 @@ public class IsoReader(
             else -> Names.PLAIN
         }
         val (extent, length) = if (names == Names.JOLIET) rootOf(joliet!!) else rootExtent to rootLength
-        walk(extent, length, "", 0)
-        val directory = Directory(entries.issuedBy(this, limits), items.toList())
+        walk(extent, length, "", if (names == Names.JOLIET) null else ByteArray(0), 0)
+        val directory = Directory(entries.issuedBy(this, options), items.toList())
         entries.clear()
         items.clear()
         visited.clear()
@@ -289,7 +295,7 @@ public class IsoReader(
 
     private fun udfDirectory(volume: Udf): Directory {
         val (listed, data) = volume.list()
-        return Directory(listed.issuedBy(this, limits), data)
+        return Directory(listed.issuedBy(this, options), data)
     }
 
     private fun rootOf(descriptor: ByteArray): Pair<Long, Long> =
@@ -325,17 +331,18 @@ public class IsoReader(
         val identifier: ByteArray, val modified: Long?, val sua: ByteArray,
     )
 
-    private fun walk(extent: Long, length: Long, prefix: String, depth: Int) {
+    /** [prefixBytes] is [prefix] as the image stores it, or null for Joliet, whose names are UTF-16. */
+    private fun walk(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?, depth: Int) {
         if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", extent)
         if (!visited.add(extent)) fail("directory at $extent is reached twice", extent)
         try {
-            walkRecords(extent, length, prefix, depth)
+            walkRecords(extent, length, prefix, prefixBytes, depth)
         } finally {
             retained -= length // held only while its children are walked
         }
     }
 
-    private fun walkRecords(extent: Long, length: Long, prefix: String, depth: Int) {
+    private fun walkRecords(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?, depth: Int) {
         val data = readDirectory(extent, length)
         val records = ArrayList<Record>()
         var p = 0
@@ -350,7 +357,8 @@ public class IsoReader(
             if (33 + nameLength > recordLength) fail("directory record name overruns its record", extent + p)
             val suaStart = 33 + nameLength + (if (nameLength % 2 == 0) 1 else 0)
             records.add(Record(
-                extent = readU32Le(data, p + 2) * blockSize,
+                // The extended attribute blocks, when there are any, stand before the data.
+                extent = (readU32Le(data, p + 2) + (data[p + 1].toInt() and 0xFF)) * blockSize,
                 length = readU32Le(data, p + 10),
                 flags = data[p + 25].toInt() and 0xFF,
                 unit = data[p + 26].toInt() and 0xFF,
@@ -380,15 +388,17 @@ public class IsoReader(
             if (record.flags and 0x04 != 0) continue // associated file
             val rock = if (names == Names.ROCK_RIDGE) RockRidge.parse(record.sua) { block, offset, size -> continuation(block, offset, size) } else null
             if (rock?.relocated == true) continue // shown where its "CL" entry points
-            val name = rock?.name ?: plainName(id, record.flags and 0x02 != 0, extent)
+            val storedName = if (names == Names.JOLIET) null else rock?.name ?: plainNameBytes(id, record.flags and 0x02 != 0)
+            val name = if (storedName == null) jolietName(id, record.flags and 0x02 != 0) else nameDecoder.decodeStoredName(storedName, extent)
             if (name.isEmpty() || name == "." || name == "..") continue
             val childLink = rock?.childLink
             val isDirectory = record.flags and 0x02 != 0 || childLink != null
-            charge(4L * (prefix.length + name.length))
+            charge(4L * (prefix.length + name.length) + (prefixBytes?.size ?: 0) + (storedName?.size ?: 0))
             val path = prefix + name
+            val pathBytes = if (prefixBytes == null || storedName == null) null else prefixBytes + storedName
             limits.checkEntryCount(entries.size + 1)
             val total = (0 until extents.size step 2).sumOf { extents[it + 1] }
-            val target = rock?.symlinkTarget?.encodeToByteArray()
+            val target = rock?.symlinkTarget
             // A zisofs file is listed with the size it decompresses to; ZF and Z2 only mark files.
             val zisofs = rock?.zisofs?.takeIf { !isDirectory && target == null }
             val size = zisofs?.size ?: total
@@ -409,18 +419,20 @@ public class IsoReader(
                 }
                 if (target != null) {
                     isSymbolicLink = true
-                    linkTarget = rock?.symlinkTarget
+                    linkTarget = nameDecoder.decodeStoredName(target, extent)
                 }
             }.locatedAt(record.extent)
+            pathBytes?.let { entry.withNameBytes(if (isDirectory) it + '/'.code.toByte() else it) }
             entries.add(entry)
             val interleaved = (1 until interleave.size step 2).any { interleave[it] != 0 }
             items.add(Item(extents.toLongArray(), target, if (interleaved) interleave.toIntArray() else null, zisofs = zisofs, unsupported = zisofs?.unsupported))
             if (isDirectory && target == null) {
+                val childBytes = pathBytes?.plus('/'.code.toByte())
                 if (childLink != null) {
                     val relocated = childLink * blockSize
-                    walk(relocated, dotLength(relocated), "$path/", depth + 1)
+                    walk(relocated, dotLength(relocated), "$path/", childBytes, depth + 1)
                 } else {
-                    walk(record.extent, record.length, "$path/", depth + 1)
+                    walk(record.extent, record.length, "$path/", childBytes, depth + 1)
                 }
             }
         }
@@ -438,21 +450,26 @@ public class IsoReader(
         return source.readFully(start, size.toInt())
     }
 
-    private fun plainName(id: ByteArray, directory: Boolean, offset: Long): String {
-        if (names == Names.JOLIET) {
-            var text = CharArray(id.size / 2) { (((id[2 * it].toInt() and 0xFF) shl 8) or (id[2 * it + 1].toInt() and 0xFF)).toChar() }.concatToString()
-            if (!directory) text = text.substringBefore(';')
-            return text
-        }
-        var text = nameDecoder.decodeStoredName(id, offset)
-        if (!directory) {
-            text = text.substringBefore(';')
-            if (text.endsWith('.')) text = text.dropLast(1)
-        }
-        return text
+    private fun jolietName(id: ByteArray, directory: Boolean): String {
+        val text = CharArray(id.size / 2) { (((id[2 * it].toInt() and 0xFF) shl 8) or (id[2 * it + 1].toInt() and 0xFF)).toChar() }.concatToString()
+        return if (directory) text else text.substringBefore(';')
+    }
+
+    /** The identifier of a file without its version and the dot of an empty extension. */
+    private fun plainNameBytes(id: ByteArray, directory: Boolean): ByteArray {
+        if (directory) return id
+        var end = id.indexOf(';'.code.toByte()).let { if (it < 0) id.size else it }
+        if (end > 0 && id[end - 1] == '.'.code.toByte()) end--
+        return id.copyOf(end)
     }
 
     public companion object {
+        /** Read the ISO 9660 tree of a bridge image that also has a UDF one, which the constructor would list. */
+        @JvmStatic
+        @JvmOverloads
+        public fun iso9660(source: RandomAccessSource, options: ArchiveOpenOptions = ArchiveOpenOptions.DEFAULT): IsoReader =
+            IsoReader(source, options, false)
+
         /**
          * ISO 9660's descriptor: `CD001` in the first volume descriptor, at byte 32769, or the
          * `BEA01` a UDF-only image has there. It is read only when the first 512 bytes are zeros
@@ -464,7 +481,7 @@ public class IsoReader(
             header.size >= SIGNATURE + 5 && hasVolumeId(header, SIGNATURE) || header.size == 512 &&
                 (header.all { it.toInt() == 0 } || (header[510] == 0x55.toByte() && header[511] == 0xAA.toByte())) &&
                 source.size >= SIGNATURE + 5 && hasVolumeId(source.readFully(SIGNATURE.toLong(), 5), 0)
-        }) { source, options -> IsoReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) }
+        }) { source, options -> IsoReader(source, options) }
 
         /** "CD001", or the "BEA01" that opens the volume recognition sequence of a UDF-only image. */
         private fun hasVolumeId(bytes: ByteArray, at: Int): Boolean = hasStandardId(bytes, at) ||
@@ -507,7 +524,8 @@ internal fun isoTime(year: Int, month: Int, day: Int, hour: Int, minute: Int, se
 
 /** The Rock Ridge facts of one directory record, from its SUSP entries. */
 internal class RockRidge private constructor() {
-    var name: String? = null
+    /** The stored bytes: a name may be split in the middle of a character. */
+    var name: ByteArray? = null
     var mode: Int? = null
     var modified: Long? = null
     var created: Long? = null
@@ -517,7 +535,7 @@ internal class RockRidge private constructor() {
     var gid: Long? = null
     var deviceMajor: Long? = null
     var deviceMinor: Long? = null
-    var symlinkTarget: String? = null
+    var symlinkTarget: ByteArray? = null
     var childLink: Long? = null
     var relocated = false
     var zisofs: ZisofsInfo? = null
@@ -525,15 +543,17 @@ internal class RockRidge private constructor() {
     companion object {
         private const val MAX_CONTINUATIONS = 32
 
-        /** The longest NM name or SL target read, in characters; Linux takes 255 and 4095. */
+        /** The longest NM name or SL target read, in bytes; Linux takes 255 and 4095. */
         internal const val MAX_TEXT = 4096
 
         /** Parse [area], following "CE" continuation areas that [read] fetches (block, offset, length). */
         fun parse(area: ByteArray, read: (Long, Long, Long) -> ByteArray): RockRidge {
             val result = RockRidge()
-            val name = StringBuilder()
+            val name = ByteArrayBuilder(64)
             var hasName = false
-            val link = StringBuilder()
+            val link = ByteArrayBuilder(16)
+            val slash = '/'.code.toByte()
+            val dot = '.'.code.toByte()
             var linkComponentOpen = false
             var hasLink = false
             var pending: ByteArray? = area
@@ -551,8 +571,8 @@ internal class RockRidge private constructor() {
                         "NM" -> if (length >= 5) {
                             val flags = data[p + 4].toInt()
                             if (flags and 0x06 == 0) {
-                                name.append(data.copyOfRange(p + 5, p + length).decodeToString())
-                                if (name.length > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge name is longer than $MAX_TEXT characters")
+                                name.append(data, p + 5, length - 5)
+                                if (name.size > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge name is longer than $MAX_TEXT bytes")
                                 hasName = true
                             }
                         }
@@ -583,14 +603,14 @@ internal class RockRidge private constructor() {
                                 val flags = data[c].toInt() and 0xFF
                                 val size = data[c + 1].toInt() and 0xFF
                                 if (c + 2 + size > p + length) break
-                                if (!linkComponentOpen && link.isNotEmpty() && link.last() != '/') link.append('/')
+                                if (!linkComponentOpen && link.size > 0 && link.last() != slash) link.append(slash)
                                 when {
-                                    flags and 0x02 != 0 -> link.append('.')
-                                    flags and 0x04 != 0 -> link.append("..")
-                                    flags and 0x08 != 0 -> link.append('/')
-                                    else -> link.append(data.copyOfRange(c + 2, c + 2 + size).decodeToString())
+                                    flags and 0x02 != 0 -> link.append(dot)
+                                    flags and 0x04 != 0 -> { link.append(dot); link.append(dot) }
+                                    flags and 0x08 != 0 -> link.append(slash)
+                                    else -> link.append(data, c + 2, size)
                                 }
-                                if (link.length > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge link target is longer than $MAX_TEXT characters")
+                                if (link.size > MAX_TEXT) throw ArchiveFormatException("ISO 9660: a Rock Ridge link target is longer than $MAX_TEXT bytes")
                                 linkComponentOpen = flags and 0x01 != 0
                                 c += 2 + size
                             }
@@ -641,8 +661,8 @@ internal class RockRidge private constructor() {
                     p += length
                 }
             }
-            if (hasName) result.name = name.toString()
-            if (hasLink) result.symlinkTarget = link.toString()
+            if (hasName) result.name = name.toByteArray()
+            if (hasLink) result.symlinkTarget = link.toByteArray()
             return result
         }
 

@@ -83,14 +83,14 @@ class SevenZipAloneTest {
             encryptHeaders = true
             keyDerivationPower = 4
         }
-        val archive = SevenZipWriter.writeEntries(listOf(EntrySpec.directory("d"), EntrySpec.file("d/a", data)), sevenZip = options)
+        val archive = SevenZipWriter.write(listOf(EntrySpec.directory("d"), EntrySpec.file("d/a", data)), options)
         SevenZipReader(ByteArrayRandomAccessSource(archive), ArchiveOpenOptions { password = ArchivePasswordProvider.of("pw") }).use { reader ->
             assertEquals(listOf("d", "d/a"), reader.entries().map { it.name })
             assertContentEquals(data, reader.read(reader.entries()[1]))
         }
         // PPMd lives in another module, which the message names.
         val missing = assertFailsWith<ArchiveUnsupportedException> {
-            SevenZipWriter.writeEntries(listOf(EntrySpec.file("a", data)), sevenZip = SevenZipWriteOptions { methods = listOf(SevenZipCoder.ppmd()) })
+            SevenZipWriter.write(listOf(EntrySpec.file("a", data)), SevenZipWriteOptions { methods = listOf(SevenZipCoder.ppmd()) })
         }
         assertTrue("archivekodec-ppmd" in missing.message!!, missing.message)
     }

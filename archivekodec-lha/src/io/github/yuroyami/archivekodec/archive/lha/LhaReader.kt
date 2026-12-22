@@ -5,6 +5,8 @@
  */
 package io.github.yuroyami.archivekodec.archive.lha
 
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.asByteSource
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
@@ -25,7 +27,6 @@ import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
@@ -63,13 +64,15 @@ import kotlin.jvm.JvmField
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class LhaReader(
+public class LhaReader public constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
+    private val options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8_OR_CP437, limits)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8_OR_CP437
 
     private class Item(val method: String, val offset: Long, val length: Long, val crc: Int, val target: ByteArray?)
 
@@ -129,7 +132,7 @@ public class LhaReader(
     private fun decode(item: Item, size: Long, sink: ByteSink, limits: ArchiveLimits): Long {
         source.requireRange(item.offset, item.length)
         limits.checkRatio(item.length, size)
-        val input = RangeSource(source, item.offset, item.offset + item.length)
+        val input = source.asByteSource(item.offset, item.length)
         val stored = item.method == "-lh0-" || item.method == "-lz4-" || item.method == "-pm0-"
         val method: LhaMethod? = when (item.method) {
             "-lh0-", "-lz4-", "-pm0-" -> null
@@ -213,7 +216,7 @@ public class LhaReader(
             // A truncated last member is listed; reading it fails.
             at = header.dataOffset + header.compressedLength
         }
-        return Listing(entries.issuedBy(this, limits), items)
+        return Listing(entries.issuedBy(this, options), items)
     }
 
     /**
@@ -509,18 +512,6 @@ public class LhaReader(
         }
     }
 
-    /** The bytes `[position, end)` of the archive as a stream. */
-    private class RangeSource(private val source: RandomAccessSource, private var position: Long, private val end: Long) : ByteSource {
-        override fun read(into: ByteArray, offset: Int, length: Int): Int {
-            if (position >= end) return -1
-            if (length == 0) return 0
-            val n = minOf(length.toLong(), end - position).toInt()
-            source.readFullyInto(position, into, n, offset)
-            position += n
-            return n
-        }
-    }
-
     public companion object {
         /**
          * LHA's descriptor: a method `-lh?-`, `-lz?-` or `-pm?-` at byte 2 and a header level of
@@ -528,7 +519,7 @@ public class LhaReader(
          */
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.LHA, { header, _ -> looksLikeHeader(header) }) { source, options ->
-            LhaReader(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8_OR_CP437, options.limits)
+            LhaReader(source, options)
         }
 
         private const val COMMON = 22

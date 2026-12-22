@@ -21,6 +21,9 @@ package io.github.yuroyami.archivekodec.archive.lha
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.MsbBits
+import io.github.yuroyami.archivekodec.codec.MsbPrefixTable
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
 
 private fun corrupt(message: String): Nothing = throw ArchiveFormatException("LHA: $message")
 
@@ -45,57 +48,30 @@ internal object LhaCrc16 {
  * [endless], as PMarc's `-pm1-` needs (some archives read past their data), zero bytes never end,
  * and the member's size bounds the decode.
  */
-internal class LhaInput(private val source: ByteSource, private val endless: Boolean = false) {
-    private val buffer = ByteArray(16 * 1024)
-    private var position = 0
-    private var end = 0
-    private var padding = 0
-
-    fun byte(): Int {
-        if (position == end) {
-            val n = source.read(buffer, 0, buffer.size)
-            if (n <= 0) {
-                if (!endless && ++padding > SLACK) corrupt("compressed data is truncated")
-                return 0
-            }
-            position = 0
-            end = n
-        }
-        return buffer[position++].toInt() and 0xFF
-    }
+internal class LhaInput(source: ByteSource, endless: Boolean = false) {
+    private val buffer = SourceBuffer(source, 16 * 1024)
+    private val bits = MsbBits(buffer, "LHA", if (endless) Int.MAX_VALUE else SLACK)
 
     /** A byte, or -1 at the end of the data, for the byte-oriented LArc decoder. */
-    fun byteOrEnd(): Int {
-        if (position == end) {
-            val n = source.read(buffer, 0, buffer.size)
-            if (n <= 0) return -1
-            position = 0
-            end = n
+    fun byteOrEnd(): Int = buffer.read()
+
+    /** The next [n] bits, 1 to 25, without using them. */
+    fun peek(n: Int): Int = bits.window() ushr (32 - n)
+
+    fun read(n: Int): Int = bits.read(n)
+
+    fun bit(): Int = bits.bit()
+
+    /** Read a symbol of [code]; bits that no code has count as symbol 0 of [longest] bits, as in Lhasa. */
+    fun symbol(code: MsbPrefixTable, longest: Int): Int {
+        val entry = code.find(bits.window())
+        if (entry < 0) {
+            bits.drop(longest)
+            return 0
         }
-        return buffer[position++].toInt() and 0xFF
+        bits.drop(entry and MsbPrefixTable.LENGTH_MASK)
+        return entry ushr MsbPrefixTable.LENGTH_BITS
     }
-
-    // Most significant bit first, as every LHA bit stream is.
-    private var bits = 0L
-    private var count = 0
-
-    fun peek(n: Int): Int {
-        while (count < n) {
-            bits = (bits shl 8) or byte().toLong()
-            count += 8
-        }
-        return ((bits ushr (count - n)) and ((1L shl n) - 1)).toInt()
-    }
-
-    fun read(n: Int): Int {
-        if (n == 0) return 0
-        val v = peek(n)
-        count -= n
-        bits = bits and ((1L shl count) - 1)
-        return v
-    }
-
-    fun bit(): Int = read(1)
 
     private companion object {
         const val SLACK = 8
@@ -147,56 +123,25 @@ internal class LhaOutput(ringSize: Int, private val sink: ByteSink, private val 
     }
 }
 
-/** A tree of codes in an array, as Lhasa builds it: a node holds a child index, or a leaf flag and a code. */
+/** A code of up to [size] symbols: shorter codes first, each length in symbol order. */
 internal class LhaTree(size: Int) {
-    val tree = IntArray(size) { LEAF }
+    private val table = MsbPrefixTable(size, MAX_LENGTH).also { it.single(0) }
+    private var longest = 0
 
-    fun single(code: Int) {
-        tree.fill(LEAF)
-        tree[0] = code or LEAF
-    }
+    fun single(code: Int): Unit = table.single(code)
 
-    /** Build from [lengths] (0 for unused), shortest codes first, each length in code order. */
+    /** Build from the first [count] of [lengths], 0 for an unused symbol. */
     fun build(lengths: IntArray, count: Int) {
-        tree.fill(LEAF)
-        var allocated = 1
-        var next = 0
-        var length = 0
-        do {
-            // One level deeper: every queued slot becomes a node with two child slots.
-            val newNodes = (allocated - next) * 2
-            if (allocated + newNodes <= tree.size) {
-                val end = allocated
-                while (next < end) {
-                    tree[next] = allocated
-                    allocated += 2
-                    next++
-                }
-            }
-            length++
-            var remaining = false
-            for (i in 0 until count) {
-                if (lengths[i] == length) {
-                    if (next < allocated) tree[next++] = i or LEAF
-                } else if (lengths[i] > length) {
-                    remaining = true
-                }
-            }
-        } while (remaining)
+        longest = 1
+        for (i in 0 until count) longest = maxOf(longest, lengths[i])
+        if (longest > MAX_LENGTH) corrupt("code length is too long")
+        if (table.build(lengths, 0, count) < 0) corrupt("code lengths ask for too many codes")
     }
 
-    fun read(input: LhaInput): Int {
-        var code = tree[0]
-        while (code and LEAF == 0) {
-            val index = code + input.bit()
-            if (index >= tree.size) corrupt("code tree is malformed")
-            code = tree[index]
-        }
-        return code and LEAF.inv()
-    }
+    fun read(input: LhaInput): Int = input.symbol(table, longest)
 
-    companion object {
-        const val LEAF = 1 shl 30
+    private companion object {
+        const val MAX_LENGTH = 25
     }
 }
 
@@ -212,9 +157,9 @@ internal interface LhaMethod {
 internal class LhNew(private val offsetBits: Int, private val numCodes: Int, private val lhark: Boolean) : LhaMethod {
     private val maxTemp = (1 shl TEMP_BITS) - 1
     private val maxOffset = (1 shl offsetBits) - 1
-    private val temp = LhaTree(maxTemp * 2)
-    private val codes = LhaTree(numCodes * 2)
-    private val offsets = LhaTree(maxOffset * 2)
+    private val temp = LhaTree(maxTemp)
+    private val codes = LhaTree(numCodes)
+    private val offsets = LhaTree(maxOffset)
     private val lengths = IntArray(maxOf(numCodes, maxTemp, maxOffset) + 4)
 
     private fun lengthValue(input: LhaInput): Int {

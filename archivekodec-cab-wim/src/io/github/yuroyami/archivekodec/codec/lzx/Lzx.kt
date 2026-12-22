@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
+import io.github.yuroyami.archivekodec.util.copyMatch
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 
@@ -185,8 +186,8 @@ internal class Lzx private constructor(
             }
             if (offset <= 0 || offset > base + at || offset > windowSize) fail("match offset $offset reaches before the stream")
             if (matchLength > out.size - at) fail("match runs past the end of the output")
-            var from = at - offset
-            repeat(matchLength) { out[at++] = out[from++] }
+            copyMatch(out, at, offset, matchLength)
+            at += matchLength
         }
         return at
     }
@@ -268,7 +269,7 @@ internal class Lzx private constructor(
         /**
          * Decode a cabinet folder's stream of [total] bytes to [sink], a frame at a time, stopping
          * after the frame that reaches [wanted] bytes. [next] gives the folder's data blocks in
-         * order, then null. Memory is the 2^[windowBits] window, a frame and a block or two.
+         * order, then null. Memory is twice the 2^[windowBits] window, a frame and a block or two.
          */
         fun decodeCabinet(windowBits: Int, total: Long, wanted: Long, next: () -> ByteArray?, sink: ByteSink) {
             val lzx = Lzx(ByteArray(0), 0, 0, windowBits, wim = false)
@@ -277,10 +278,10 @@ internal class Lzx private constructor(
             val length = minOf(total, (wanted + FRAME - 1) / FRAME * FRAME)
             val window = 1 shl windowBits
             // A folder that fits beside its window is decoded in place; a longer one slides,
-            // keeping the window behind the frame being decoded. The slack lets an overlong
+            // keeping the window behind the frame being decoded, once for each window of output. The slack lets an overlong
             // match fail as crossing its frame, as it does in place.
-            val sliding = length > window + FRAME
-            val capacity = if (sliding) window + FRAME else length.toInt()
+            val sliding = length > 2 * window
+            val capacity = if (sliding) 2 * window else length.toInt()
             val out = ByteArray(if (sliding) capacity + MATCH_SLACK else capacity)
             val translated = if (e8Size != 0) ByteArray(FRAME) else null
             var at = 0
@@ -308,7 +309,7 @@ internal class Lzx private constructor(
         }
 
         /** The memory [decodeStream] needs for a 2^[windowBits] window. */
-        fun streamMemory(windowBits: Int): Long = (1L shl windowBits) + 2L * FRAME + MATCH_SLACK
+        fun streamMemory(windowBits: Int): Long = (2L shl windowBits) + FRAME + MATCH_SLACK
 
         /**
          * Decode a whole cabinet-form stream whose size is not stored (the codec form): frames
@@ -329,7 +330,7 @@ internal class Lzx private constructor(
             if (!lzx.refill()) return 0
             val e8Size = if (lzx.bits(1) == 1) (lzx.bits(16) shl 16) or lzx.bits(16) else 0
             val window = 1 shl windowBits
-            val capacity = window + FRAME
+            val capacity = 2 * window
             val out = ByteArray(capacity + MATCH_SLACK)
             val translated = if (e8Size != 0) ByteArray(FRAME) else null
             var at = 0
@@ -345,7 +346,7 @@ internal class Lzx private constructor(
                 lzx.realign()
                 val frame = reached - at
                 limits.checkOutputSize(produced + frame)
-                limits.checkRatio(maxOf(1L, consumed()), produced + frame)
+                limits.checkStreamRatio(maxOf(1L, consumed()), produced + frame)
                 if (translated != null && produced / FRAME < 32768) {
                     out.copyInto(translated, 0, at, reached)
                     undoE8(translated, 0, frame, e8Size, produced.toInt())

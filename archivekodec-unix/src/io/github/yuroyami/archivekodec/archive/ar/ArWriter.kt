@@ -1,37 +1,36 @@
 package io.github.yuroyami.archivekodec.archive.ar
 
-import kotlin.jvm.JvmOverloads
-import kotlin.jvm.JvmStatic
-
-import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ArchiveFormatException
-import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
-import io.github.yuroyami.archivekodec.util.checkedArraySize
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
-import io.github.yuroyami.archivekodec.archive.FailStop
-import kotlin.jvm.JvmSynthetic
+import io.github.yuroyami.archivekodec.base.ArchiveException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.util.checkedArraySize
+import io.github.yuroyami.archivekodec.util.le32
+import kotlin.jvm.JvmOverloads
+import kotlin.jvm.JvmStatic
 import kotlin.text.CharacterCodingException
 
 /**
- * Buffered ar writer for ordinary `.a` and `.deb` member containers. Writes 60-byte ASCII
- * headers and even-byte padding, with long names in a GNU `//` table or, with
- * [NameStyle.BSD], inline as BSD and macOS `ar` write them.
- * Names are UTF-8 basenames: no empty/dot names, slashes, backslashes, colons,
- * ASCII controls or reserved symbol-index names. Accepted spelling is preserved.
- * The complete archive must fit in one ByteArray.
+ * Writes ar archives, the container of `.a` libraries and `.deb` packages: 60-byte ASCII headers
+ * and even-byte padding, with long names in a GNU `//` table or, with [NameStyle.BSD], inline as
+ * BSD and macOS `ar` write them.
  *
- * Metadata defaults are reproducible: Unix time zero, uid/gid zero and mode 0100644.
+ * ar holds regular files only, by basename: other types are refused, and so are empty and dot
+ * names, slashes, backslashes, colons, ASCII controls and the reserved symbol-index names. The
+ * spelling of an accepted name is preserved. It keeps the modification time in seconds (0 when
+ * missing), the uid and gid (0) and the mode (0644). It drops the owner and group names, the
+ * access, change and creation times, extended attributes, Windows attributes, the comment and the
+ * method, which a strict writer refuses instead. A sparse file's holes are stored as zeros.
  *
- * A symbol index is written when any member lists [FileSpec.symbols] (the caller names them,
- * since reading object files is out of scope): a GNU `/` member, big-endian 32-bit offsets of
- * the members' headers and the names, before the `//` table, as GNU `ar` writes it; or, with
- * [NameStyle.BSD], a `__.SYMDEF SORTED` member (`#1/20`) with little-endian 32-bit ranlib
- * entries sorted by name, as macOS `ranlib` writes it. [writeThin] writes a GNU thin archive.
- * Debian member ordering and the contents of control/data archives are the caller's
+ * With [ArWriteOptions.symbols] the archive starts with a symbol index: a GNU `/` member,
+ * big-endian 32-bit offsets of the members' headers and the names, before the `//` table, as GNU
+ * `ar` writes it; or, with [NameStyle.BSD], a `__.SYMDEF SORTED` member (`#1/20`) with
+ * little-endian 32-bit ranlib entries sorted by name, as macOS `ranlib` writes it.
+ *
+ * Debian's member order and the contents of its control and data archives are the caller's
  * responsibility.
- * This object has no mutable state. File descriptions own their payload snapshots.
  */
 public object ArWriter {
     /** How names that do not fit the 16-byte header field are stored. */
@@ -45,178 +44,57 @@ public object ArWriter {
         BSD,
     }
 
-    /** Immutable member settings and an owned payload snapshot. */
-    public class FileSpec private constructor(builder: Builder) {
-        /** Exact UTF-8 basename, validated by [write]. */
-        public val name: String = builder.name
-        /** Independent payload copy; changing it cannot modify this description. */
-        public val data: ByteArray get() = content.copyOf()
-        /** Seconds since the Unix epoch, represented by a 12-character decimal field. */
-        public val modificationTime: Long = builder.modificationTime
-        /** Numeric owner ID, represented by a six-character decimal field. */
-        public val uid: Int = builder.uid
-        /** Numeric group ID, represented by a six-character decimal field. */
-        public val gid: Int = builder.gid
-        /** Unix mode bits, represented by an eight-character octal field. */
-        public val mode: Int = builder.mode
-
-        /**
-         * The symbols this member defines, for the archive's symbol index, in order; empty for
-         * none. An archive gets an index when any member lists symbols.
-         */
-        public val symbols: List<String> = builder.symbols.toList()
-
-        init {
-            require(modificationTime in 0..999_999_999_999L) { "ar: modificationTime must fit 12 decimal digits" }
-            require(uid in 0..999_999 && gid in 0..999_999) { "ar: uid and gid must fit six decimal digits" }
-            require(mode in 0..0xFFFFFF) { "ar: mode must fit eight octal digits" }
-            require(symbols.all { it.isNotEmpty() && '\u0000' !in it }) { "ar: a symbol is empty or contains NUL" }
-        }
-
-        private val content: ByteArray = builder.data.copyOf()
-
-        @get:JvmSynthetic
-        public val payload: ByteArray get() = content
-
-        /** Snapshot [data] with reproducible default metadata. */
-        @Throws(IllegalArgumentException::class)
-        public constructor(name: String, data: ByteArray) : this(Builder(name, data))
-
-        /** Mutable single-thread settings; [build] takes an independent snapshot. */
-        public class Builder public constructor(
-            /** Exact member basename; [write] validates its spelling. */
-            public var name: String,
-            /** Mutable bytes copied by [build]. */
-            public var data: ByteArray,
-        ) {
-            /** Unix timestamp in seconds, from zero through 999999999999; default zero. */
-            public var modificationTime: Long = 0
-            /** Owner ID, from zero through 999999; default zero. */
-            public var uid: Int = 0
-            /** Group ID, from zero through 999999; default zero. */
-            public var gid: Int = 0
-            /** Mode bits, from zero through octal 77777777; default octal 0100644. */
-            public var mode: Int = 0x81A4
-            /** Symbols for the index; default none. Each must be nonempty and without NUL. */
-            public var symbols: List<String> = emptyList()
-
-            internal constructor(source: FileSpec) : this(source.name, source.content.copyOf()) {
-                modificationTime = source.modificationTime
-                uid = source.uid
-                gid = source.gid
-                mode = source.mode
-                symbols = source.symbols
-            }
-
-            /**
-             * Snapshot settings and payload.
-             * @throws IllegalArgumentException if numeric metadata cannot fit its header field.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): FileSpec = FileSpec(this)
-        }
-
-        /**
-         * Configure an independent copy, including independently mutable payload bytes.
-         * @throws IllegalArgumentException if numeric metadata cannot fit its header field.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): FileSpec = Builder(this).apply(configure).build()
-
-        /** Compare names, numeric metadata and payload contents. */
-        override fun equals(other: Any?): Boolean = this === other || other is FileSpec &&
-            name == other.name && modificationTime == other.modificationTime && uid == other.uid &&
-            gid == other.gid && mode == other.mode && content.contentEquals(other.content) && symbols == other.symbols
-
-        /** Hash names, numeric metadata and payload contents. */
-        override fun hashCode(): Int {
-            var result = name.hashCode()
-            result = 31 * result + modificationTime.hashCode()
-            result = 31 * result + uid
-            result = 31 * result + gid
-            result = 31 * result + mode
-            result = 31 * result + symbols.hashCode()
-            return 31 * result + content.contentHashCode()
-        }
-
-        /** Bounded description of sizes and metadata, without dumping names or payloads. */
-        override fun toString(): String = "FileSpec(nameLength=${name.length}, bytes=${content.size}, " +
-            "modificationTime=$modificationTime, uid=$uid, gid=$gid, mode=${mode.toString(8)}" +
-            (if (symbols.isEmpty()) ")" else ", symbols=${symbols.size})")
-
-        /** Construct member settings with a builder action. */
-        public companion object {
-            /**
-             * Configure metadata before taking a snapshot, for example `FileSpec("x", bytes) { uid = 1000 }`.
-             * @throws IllegalArgumentException if numeric metadata cannot fit its header field.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(name: String, data: ByteArray, configure: Builder.() -> Unit): FileSpec =
-                Builder(name, data).apply(configure).build()
-        }
-    }
-
-    private class Prepared(val spec: FileSpec, val field: ByteArray)
-
     /**
-     * Assemble members in the supplied order, preserving duplicate names.
-     * Validates every name and the complete size before allocating archive storage.
-     * Empty input produces the eight-byte ar magic alone. No compression is applied.
+     * Write [entries] in memory and return the archive.
      *
-     * @throws ArchiveFormatException for an invalid or reserved basename or malformed Unicode.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
-     */
-    @Throws(ArchiveException::class)
-    @JvmStatic
-    public fun write(files: List<FileSpec>): ByteArray = write(files, NameStyle.GNU)
-
-    /**
-     * Assemble members as [write] does, storing names in [style].
-     *
-     * @throws ArchiveFormatException for an invalid or reserved basename or malformed Unicode.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
-     */
-    @Throws(ArchiveException::class)
-    @JvmStatic
-    public fun write(files: List<FileSpec>, style: NameStyle): ByteArray =
-        if (style == NameStyle.BSD) writeBsd(files) else writeGnu(files, thin = false)
-
-    /**
-     * Write a GNU thin archive (`!<thin>`): member headers that name files outside the archive,
-     * every name in the `//` table, and no member data; each header's size is its [FileSpec.data]
-     * size, the file's size. Names are relative paths, `/`-separated, without `.` or `..`
-     * components; a symbol index is written as [write] writes it.
-     *
-     * @throws ArchiveFormatException for an invalid path or malformed Unicode.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
-     */
-    @Throws(ArchiveException::class)
-    @JvmStatic
-    public fun writeThin(files: List<FileSpec>): ByteArray = writeGnu(files, thin = true)
-
-    /**
-     * Write [entries] as members, storing names in [style]. ar holds regular files only, by
-     * basename, with their modification time in seconds, uid, gid and mode; data given as a
-     * source is read whole. Other types are refused. It drops the owner and group names, the
-     * access, change and creation times, extended attributes, Windows attributes, the comment and
-     * the method, which a strict writer refuses instead; a sparse file's holes are stored as zeros.
-     *
-     * @throws ArchiveFormatException for an invalid name, a type other than FILE, data that ends
+     * @throws ArchiveFormatException for an invalid or reserved name, a type other than FILE, a time, id
+     *   or size that does not fit its field, symbols of a member that is not there, data that ends
      *   before or runs past its size, or, when strict, metadata ar drops.
-     * @throws IllegalArgumentException for a time, uid, gid or mode that does not fit its field.
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the archive cannot fit in one ByteArray.
      */
-    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, style: NameStyle = NameStyle.GNU, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray =
-        write(entries.map { fileSpec(it, options.strict) }, style)
+    public fun write(entries: List<EntrySpec>, options: ArWriteOptions = ArWriteOptions.DEFAULT): ByteArray {
+        checkedArraySize(8 + 60L * entries.size) // Before a list that cannot fit is walked.
+        val plan = Plan(entries, options)
+        val out = ByteArrayBuilder(checkedArraySize(plan.size))
+        plan.writeTo { bytes, offset, length -> out.append(bytes, offset, length) }
+        return out.takeByteArray()
+    }
 
-    private fun fileSpec(entry: EntrySpec, strict: Boolean): FileSpec {
+    /**
+     * Write [entries] to [sink], reading each entry's data as it goes, and return the archive's
+     * size. Every entry is checked before a byte is written. Throws as the in-memory [write] does,
+     * and for a failure of the data or the sink, which leaves the archive incomplete.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun write(entries: List<EntrySpec>, sink: ByteSink, options: ArWriteOptions = ArWriteOptions.DEFAULT): Long {
+        val plan = Plan(entries, options)
+        plan.writeTo(sink)
+        return plan.size
+    }
+
+    /** A checked member: its [encoded] name and the numbers of its header. */
+    internal class Member(val entry: EntrySpec, val encoded: ByteArray, val size: Long, val time: Long, val uid: Int, val gid: Int, val mode: Int) {
+        /** Whether BSD `ar` stores the name at the start of the data. */
+        val inlineName: Boolean = encoded.size > 16 || ' ' in entry.name || entry.name.startsWith("#1/")
+
+        /** The stored bytes with an inline name in them, before padding. */
+        val bsdSize: Long get() = size + if (inlineName) encoded.size else 0
+
+        /** The BSD header and, when it is inline, the name. */
+        fun bsdHead(): ByteArray =
+            if (inlineName) header("#1/${encoded.size}".encodeToByteArray(), bsdSize) + encoded else header(encoded, size)
+
+        fun header(field: ByteArray, stored: Long): ByteArray = header(field, stored, time, uid, gid, mode)
+    }
+
+    internal fun member(entry: EntrySpec, options: ArWriteOptions): Member {
         if (entry.type != EntryType.FILE) throw ArchiveFormatException("ar holds regular files only, not a ${entry.type}", entryName = entry.name)
-        if (strict) {
+        if (options.strict) {
             val dropped = listOfNotNull(
                 "ownerName".takeIf { entry.ownerName != null }, "groupName".takeIf { entry.groupName != null },
                 "lastAccessed".takeIf { entry.lastAccessed != null }, "statusChanged".takeIf { entry.statusChanged != null },
@@ -228,154 +106,143 @@ public object ArWriter {
                 throw ArchiveFormatException("ar cannot store ${dropped.joinToString()}; strict writing refuses to drop them", entryName = entry.name)
             }
         }
-        val data = entry.data ?: run {
-            val size = checkedArraySize(entry.size)
-            val bytes = ByteArray(size)
-            val source = entry.openData()
-            var at = 0
-            while (at < size) {
-                val n = source.read(bytes, at, size - at)
-                if (n < 0) throw ArchiveFormatException("ar: '${entry.name}' ended after $at of $size bytes", entryName = entry.name)
-                FailStop.checkRead(n, size - at, "ar", entry.name)
-                at += n
-            }
-            if (source.read(ByteArray(1), 0, 1) >= 0) throw ArchiveFormatException("ar: '${entry.name}' has more data than its size $size", entryName = entry.name)
-            bytes
+        val size = entry.knownSize("ar")
+        val time = entry.lastModified?.epochSeconds ?: 0
+        val uid = entry.uid ?: 0
+        val gid = entry.gid ?: 0
+        fun fits(value: Long, max: Long, what: String) {
+            if (value !in 0..max) throw ArchiveFormatException("ar: the $what $value does not fit its field, which ends at $max", entryName = entry.name)
         }
-        return FileSpec(entry.name, data) {
-            modificationTime = entry.lastModified?.epochSeconds ?: 0
-            uid = (entry.uid ?: 0).let { require(it <= 999_999) { "ar: uid and gid must fit six decimal digits" }; it.toInt() }
-            gid = (entry.gid ?: 0).let { require(it <= 999_999) { "ar: uid and gid must fit six decimal digits" }; it.toInt() }
-            mode = 0x8000 or (entry.mode ?: 0x1A4)
-        }
+        fits(time, 999_999_999_999L, "modification time")
+        fits(uid, 999_999, "uid")
+        fits(gid, 999_999, "gid")
+        val name = if (options.thin) encodeThinName(entry.name) else encodeName(entry.name)
+        val member = Member(entry, name, size, time, uid.toInt(), gid.toInt(), 0x8000 or (entry.mode ?: 0x1A4))
+        fits(member.bsdSize, 9_999_999_999L, "size")
+        return member
     }
 
-    private fun writeGnu(files: List<FileSpec>, thin: Boolean): ByteArray {
-        var total = 8L + 60L * files.size
-        checkedArraySize(total) // Reject impossible synthetic lists before reading their elements.
-        val prepared = ArrayList<Prepared>()
-        val tableNames = LinkedHashMap<String, Pair<Int, ByteArray>>()
-        var tableSize = 0
-        for (spec in files) {
-            val name = if (thin) encodeThinName(spec.name) else encodeName(spec.name)
-            val field = if (!thin && name.size <= 15 && ' ' !in spec.name && spec.name != "#1") {
-                name + byteArrayOf(47)
+    /** The archive's parts: [start], the magic with any index and name table, then a head and the data of each member. */
+    private class Plan(entries: List<EntrySpec>, private val options: ArWriteOptions) {
+        private val members = entries.map { member(it, options) }
+        private val heads: List<ByteArray>
+        private val start: ByteArray
+        val size: Long
+
+        init {
+            val symbols = memberSymbols()
+            if (options.nameStyle == NameStyle.BSD) {
+                heads = members.map { it.bsdHead() }
+                start = bsdStart(symbols)
             } else {
-                val entry = tableNames[spec.name] ?: (tableSize to name).also {
-                    tableSize = checkedArraySize(tableSize.toLong() + name.size + 2)
-                    tableNames[spec.name] = it
+                val table = ByteArrayBuilder(64)
+                val offsets = HashMap<String, Int>()
+                heads = members.map { member ->
+                    val name = member.entry.name
+                    val field = if (!options.thin && member.encoded.size <= 15 && ' ' !in name && name != "#1") {
+                        member.encoded + byteArrayOf(47)
+                    } else {
+                        val at = offsets.getOrPut(name) {
+                            table.size.also {
+                                checkedArraySize(table.size.toLong() + member.encoded.size + 2)
+                                table.append(member.encoded); table.append(47); table.append(10)
+                            }
+                        }
+                        "/$at".encodeToByteArray()
+                    }
+                    member.header(field, member.size)
                 }
-                "/${entry.first}".encodeToByteArray()
+                start = gnuStart(symbols, table.takeByteArray())
             }
-            if (!thin) total += spec.payload.size.toLong() + (spec.payload.size and 1)
-            checkedArraySize(total + if (tableSize > 0) 60L + tableSize + (tableSize and 1) else 0)
-            prepared.add(Prepared(spec, field))
+            size = start.size + members.indices.sumOf { length(it) }
         }
-        if (tableSize > 0) total += 60L + tableSize + (tableSize and 1)
-        // The index: a count, each symbol's member offset, then the names, all before the members.
-        val symbolCount = files.sumOf { it.symbols.size }
-        val names = ByteArrayBuilder(64)
-        for (spec in files) for (symbol in spec.symbols) { names.append(encodeSymbol(symbol)); names.append(0) }
-        val indexSize = if (symbolCount == 0) 0L else 4L + 4L * symbolCount + names.size
-        if (symbolCount > 0) total += 60 + indexSize + (indexSize and 1)
-        checkedArraySize(total)
-        val out = ByteArrayBuilder(checkedArraySize(total))
-        out.append((if (thin) "!<thin>\n" else "!<arch>\n").encodeToByteArray())
-        if (symbolCount > 0) {
-            var offset = 8L + 60 + indexSize + (indexSize and 1) + if (tableSize > 0) 60L + tableSize + (tableSize and 1) else 0L
-            out.append(header("/".encodeToByteArray(), indexSize, 0, 0, 0, 0))
-            out.be32(symbolCount.toLong())
-            for (file in prepared) {
-                if (offset > 0xFFFFFFFFL) throw ArchiveFormatException("ar: a member starts past 4 GiB, beyond the 32-bit symbol index", entryName = file.spec.name)
-                repeat(file.spec.symbols.size) { out.be32(offset) }
-                offset += 60 + if (thin) 0 else file.spec.payload.size + (file.spec.payload.size and 1)
-            }
-            out.append(names.takeByteArray())
-            if (indexSize and 1 != 0L) out.append(10)
-        }
-        if (tableSize > 0) {
-            out.append(header("//".encodeToByteArray(), tableSize.toLong(), 0, 0, 0, 0))
-            for ((_, entry) in tableNames) {
-                out.append(entry.second)
-                out.append(47)
-                out.append(10)
-            }
-            if (tableSize and 1 != 0) out.append(10)
-        }
-        for (file in prepared) {
-            val spec = file.spec
-            val field = file.field
-            out.append(header(field, spec.payload.size.toLong(), spec.modificationTime, spec.uid, spec.gid, spec.mode))
-            if (thin) continue
-            out.append(spec.payload)
-            if (spec.payload.size and 1 != 0) out.append(10)
-        }
-        return out.takeByteArray()
-    }
 
-    private fun writeBsd(files: List<FileSpec>): ByteArray {
-        var total = 8L + 60L * files.size
-        checkedArraySize(total)
-        val prepared = ArrayList<Pair<FileSpec, ByteArray>>()
-        for (spec in files) {
-            val name = encodeName(spec.name)
-            val inline = name.size > 16 || ' ' in spec.name || spec.name.startsWith("#1/")
-            val stored = (if (inline) name.size.toLong() else 0L) + spec.payload.size
-            total += stored + (stored and 1)
-            checkedArraySize(total)
-            prepared.add(spec to name)
+        /** Each member's symbols; a name in several members gives them to the first. */
+        private fun memberSymbols(): List<List<ByteArray>> {
+            val left = HashMap(options.symbols)
+            val found = members.map { member -> left.remove(member.entry.name).orEmpty().map { encodeSymbol(it) } }
+            left.keys.firstOrNull()?.let { throw ArchiveFormatException("ar: symbols are given for '$it', which is no member", entryName = it) }
+            return found
         }
-        // __.SYMDEF SORTED: its name inline, then the ranlib array's size, the entries (string
-        // offset, member header offset), the string table's size and the strings, little-endian.
-        val symbols = ArrayList<Pair<ByteArray, Int>>()
-        for ((index, spec) in files.withIndex()) for (symbol in spec.symbols) symbols += encodeSymbol(symbol) to index
-        val sorted = symbols.sortedWith { a, b -> compareBytes(a.first, b.first) }
-        val strings = ByteArrayBuilder(64)
-        val stringOffsets = IntArray(sorted.size)
-        for ((i, symbol) in sorted.withIndex()) {
-            stringOffsets[i] = strings.size
-            strings.append(symbol.first)
-            strings.append(0)
+
+        /** The bytes of member [index]: head, data and padding. */
+        private fun length(index: Int): Long {
+            if (options.thin) return heads[index].size.toLong()
+            val bytes = heads[index].size + members[index].size
+            return bytes + (bytes and 1)
         }
-        while (strings.size % 4 != 0) strings.append(0)
-        val indexSize = if (sorted.isEmpty()) 0L else SYMDEF_NAME.size + 4L + 8L * sorted.size + 4 + strings.size
-        if (indexSize > 0) total += 60 + indexSize
-        checkedArraySize(total)
-        val out = ByteArrayBuilder(checkedArraySize(total))
-        out.append("!<arch>\n".encodeToByteArray())
-        if (indexSize > 0) {
-            val memberOffsets = LongArray(files.size)
-            var offset = 8L + 60 + indexSize
-            for ((index, pair) in prepared.withIndex()) {
-                val (spec, name) = pair
-                memberOffsets[index] = offset
-                val inline = name.size > 16 || ' ' in spec.name || spec.name.startsWith("#1/")
-                val stored = (if (inline) name.size.toLong() else 0L) + spec.payload.size
-                offset += 60 + stored + (stored and 1)
+
+        /** The header offset of each member after [from] bytes, checked to fit the index's 32 bits. */
+        private fun offsets(from: Long): LongArray {
+            var at = from
+            return LongArray(members.size) { index ->
+                if (at > 0xFFFFFFFFL) throw ArchiveFormatException("ar: a member starts past 4 GiB, beyond the 32-bit symbol index", entryName = members[index].entry.name)
+                at.also { at += length(index) }
             }
-            out.append(header("#1/${SYMDEF_NAME.size}".encodeToByteArray(), indexSize, 0, 0, 0, 0x81A4))
+        }
+
+        private fun gnuStart(symbols: List<List<ByteArray>>, table: ByteArray): ByteArray {
+            val out = ByteArrayBuilder(128 + table.size)
+            out.append((if (options.thin) "!<thin>\n" else "!<arch>\n").encodeToByteArray())
+            val tableSize = if (table.isEmpty()) 0L else 60L + table.size + (table.size and 1)
+            if (symbols.any { it.isNotEmpty() }) {
+                // A count, the member offset of each symbol, then the names.
+                val count = symbols.sumOf { it.size }
+                val size = 4 + 4L * count + symbols.sumOf { list -> list.sumOf { it.size + 1L } }
+                val offsets = offsets(8 + 60 + size + (size and 1) + tableSize)
+                out.append(header("/".encodeToByteArray(), size, 0, 0, 0, 0))
+                out.be32(count.toLong())
+                for ((index, list) in symbols.withIndex()) repeat(list.size) { out.be32(offsets[index]) }
+                for (list in symbols) for (symbol in list) { out.append(symbol); out.append(0) }
+                if (size and 1 != 0L) out.append(10)
+            }
+            if (table.isNotEmpty()) {
+                out.append(header("//".encodeToByteArray(), table.size.toLong(), 0, 0, 0, 0))
+                out.append(table)
+                if (table.size and 1 != 0) out.append(10)
+            }
+            return out.takeByteArray()
+        }
+
+        private fun bsdStart(symbols: List<List<ByteArray>>): ByteArray {
+            val out = ByteArrayBuilder(128)
+            out.append("!<arch>\n".encodeToByteArray())
+            // __.SYMDEF SORTED: its name inline, then the ranlib array's size, the entries (string
+            // offset, member header offset), the string table's size and the strings, little-endian.
+            val sorted = symbols.flatMapIndexed { index, list -> list.map { it to index } }.sortedWith { a, b -> compareBytes(a.first, b.first) }
+            if (sorted.isEmpty()) return out.takeByteArray()
+            val strings = ByteArrayBuilder(64)
+            val stringOffsets = sorted.map { (symbol, _) -> strings.size.also { strings.append(symbol); strings.append(0) } }
+            while (strings.size % 4 != 0) strings.append(0)
+            val size = SYMDEF_NAME.size + 4L + 8L * sorted.size + 4 + strings.size
+            val offsets = offsets(8 + 60 + size)
+            out.append(header("#1/${SYMDEF_NAME.size}".encodeToByteArray(), size, 0, 0, 0, 0x81A4))
             out.append(SYMDEF_NAME)
             out.le32(8L * sorted.size)
             for ((i, symbol) in sorted.withIndex()) {
-                val member = memberOffsets[symbol.second]
-                if (member > 0xFFFFFFFFL) throw ArchiveFormatException("ar: a member starts past 4 GiB, beyond the 32-bit symbol index", entryName = files[symbol.second].name)
                 out.le32(stringOffsets[i].toLong())
-                out.le32(member)
+                out.le32(offsets[symbol.second])
             }
             out.le32(strings.size.toLong())
             out.append(strings.takeByteArray())
+            return out.takeByteArray()
         }
-        for ((spec, name) in prepared) {
-            val inline = name.size > 16 || ' ' in spec.name || spec.name.startsWith("#1/")
-            val field = if (inline) "#1/${name.size}".encodeToByteArray() else name
-            val size = (if (inline) name.size else 0) + spec.payload.size
-            out.append(header(field, size.toLong(), spec.modificationTime, spec.uid, spec.gid, spec.mode))
-            if (inline) out.append(name)
-            out.append(spec.payload)
-            if (size and 1 != 0) out.append(10)
+
+        fun writeTo(sink: ByteSink) {
+            sink.write(start, 0, start.size)
+            val buffer = ByteArray(64 * 1024)
+            for ((index, member) in members.withIndex()) {
+                val head = heads[index]
+                sink.write(head, 0, head.size)
+                if (options.thin) continue
+                member.entry.copyData("ar", buffer, sink)
+                if ((head.size + member.size) and 1 != 0L) sink.write(PADDING, 0, 1)
+            }
         }
-        return out.takeByteArray()
     }
+
+    /** The newline after a member of odd size. */
+    internal val PADDING = byteArrayOf(10)
 
     /** `__.SYMDEF SORTED` padded with NULs to 20 bytes, as macOS `ranlib` names its index. */
     private val SYMDEF_NAME = "__.SYMDEF SORTED".encodeToByteArray().copyOf(20)
@@ -396,10 +263,6 @@ public object ArWriter {
 
     private fun ByteArrayBuilder.be32(value: Long) {
         append((value ushr 24).toByte()); append((value ushr 16).toByte()); append((value ushr 8).toByte()); append(value.toByte())
-    }
-
-    private fun ByteArrayBuilder.le32(value: Long) {
-        append(value.toByte()); append((value ushr 8).toByte()); append((value ushr 16).toByte()); append((value ushr 24).toByte())
     }
 
     /** A thin archive's member path: relative, `/`-separated, without empty, `.` or `..` components. */

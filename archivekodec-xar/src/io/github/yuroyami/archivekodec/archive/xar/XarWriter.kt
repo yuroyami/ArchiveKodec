@@ -1,7 +1,10 @@
 package io.github.yuroyami.archivekodec.archive.xar
 
+import io.github.yuroyami.archivekodec.archive.RandomAccessSink
+import io.github.yuroyami.archivekodec.codec.LevelOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.FailStop
@@ -20,7 +23,6 @@ import io.github.yuroyami.archivekodec.codec.lzfse.LzfseCodecs
 import io.github.yuroyami.archivekodec.codec.lzma.LzmaCodecs
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.describeName
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
@@ -29,84 +31,45 @@ import kotlin.jvm.JvmStatic
  * zlib-compressed XML table of contents, then the heap: the table's checksum, then each member's
  * data in entry order, then the extended attributes'. [XarReader], bsdtar and 7-Zip read it.
  *
- * Member data is encoded with [Options.compression] or the entry's own [EntrySpec.method]:
+ * Member data is encoded with [XarWriteOptions.compression] or the entry's own [EntrySpec.method]:
  * [CodecId.STORE] (`application/octet-stream`), [CodecId.ZLIB] (`application/x-gzip`, a zlib
  * stream, as `xar` writes it; the default), [CodecId.BZIP2], [CodecId.XZ] (`application/x-xz`)
  * or LZFSE ([Lzfse.ID], `application/x-lzfse`, which bsdtar does not read). Each member and
- * attribute carries archived (encoded) and extracted checksums of [Options.checksum], and the
+ * attribute carries archived (encoded) and extracted checksums of [XarWriteOptions.checksum], and the
  * table of contents its own checksum in the heap.
  *
  * Kept: directories (missing parents are added), files, symbolic and hard links (the first of a
  * set carries the data, as `xar` writes it), character and block devices with their numbers,
  * FIFOs and sockets; the mode, uid, gid, owner and group names, the modification, access and
  * change times (to the second, in UTC), and extended attributes as `<ea>` entries. Dropped, and
- * refused when [ArchiveWriteOptions.strict]: the creation time, Windows attributes, comments and
+ * refused when [XarWriteOptions.strict]: the creation time, Windows attributes, comments and
  * the archive comment. No signatures are written, and without a clock (no `<creation-time>`)
  * the output depends on the entries alone.
  *
- * The table of contents gives every member's offset in the heap and precedes it, so the heap is
- * built in memory, encoded, before anything is written: memory is the encoded size of the
- * members, as libarchive's writer spends a temporary file on the same.
+ * The table of contents precedes the members and gives their encoded sizes. To a [ByteSink], the
+ * writer therefore keeps the encoded members in memory. To a [RandomAccessSink], it leaves room for
+ * the table, writes the members as it encodes them, and fills the table in last, so memory does not
+ * grow with the data. That table is stored in zlib form but not compressed, since its size has to be known.
  */
 public object XarWriter {
-    /** The writer's settings: the default encoding and the checksum algorithm. */
-    public class Options private constructor(builder: Builder) {
-        /** The encoding of member data that names none: STORE, ZLIB (the default), BZIP2, XZ or LZFSE. */
-        public val compression: CodecId = builder.compression
 
-        /** The checksum of the table and the data: `sha1` (the default, as `xar`), `sha256`, `sha512` or `md5`. */
-        public val checksum: String = builder.checksum
+    /**
+     * An [ArchiveWriter] of a XAR archive to [sink]: it keeps the entries, and [ArchiveWriter.finish]
+     * writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(sink: ByteSink, options: XarWriteOptions = XarWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, sink, options) }
 
-        init {
-            checkEncoding(compression)
-            require(checksum in CHECKSUMS) { "XAR checksums are ${CHECKSUMS.joinToString()}, not $checksum" }
-        }
-
-        /** Mutable settings for [Options]. */
-        public class Builder public constructor() {
-            /** See [Options.compression]. */
-            public var compression: CodecId = CodecId.ZLIB
-
-            /** See [Options.checksum]. */
-            public var checksum: String = "sha1"
-
-            internal constructor(options: Options) : this() {
-                compression = options.compression
-                checksum = options.checksum
-            }
-
-            /**
-             * The settings as [Options].
-             * @throws IllegalArgumentException for an encoding or checksum XAR does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * A copy with [configure] applied.
-         * @throws IllegalArgumentException for an encoding or checksum XAR does not take.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        override fun toString(): String = "XarWriter.Options(compression=$compression, checksum=$checksum)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** zlib data and SHA-1 checksums, as `xar -c` writes. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `XarWriter.Options { compression = CodecId.XZ }`.
-             * @throws IllegalArgumentException for an encoding or checksum XAR does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of a XAR archive to [output]: it keeps the entries, and
+     * [ArchiveWriter.finish] writes them all as [write] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(output: RandomAccessSink, options: XarWriteOptions = XarWriteOptions.DEFAULT): ArchiveWriter =
+        CollectingArchiveWriter { entries -> write(entries, output, options) }
 
     /**
      * Write [entries] as a XAR archive and return its bytes.
@@ -120,28 +83,68 @@ public object XarWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(entries: List<EntrySpec>, xarOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT): ByteArray {
+    public fun write(entries: List<EntrySpec>, options: XarWriteOptions = XarWriteOptions.DEFAULT): ByteArray {
         val out = ByteArrayBuilder(4096)
-        writeEntries(entries, { b, o, n -> out.append(b, o, n) }, xarOptions, options)
+        write(entries, { b, o, n -> out.append(b, o, n) }, options)
         return out.takeByteArray()
     }
 
     /**
      * Write [entries] as a XAR archive to [sink] and return its size.
-     * @throws ArchiveFormatException as [writeEntries] throws it.
-     * @throws ArchiveUnsupportedException as [writeEntries] throws it.
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
      * @throws ArchiveSizeException for a heap above 2 GiB.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
-        entries: List<EntrySpec>, sink: ByteSink, xarOptions: Options = Options.DEFAULT,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+    public fun write(
+        entries: List<EntrySpec>, sink: ByteSink, options: XarWriteOptions = XarWriteOptions.DEFAULT,
     ): Long {
-        if (options.strict && options.comment != null) throw ArchiveFormatException("XAR has no archive comment; strict writing refuses to drop it")
-        val tree = Tree(entries, options.strict)
-        return Writing(tree, xarOptions, options, sink).run()
+        val heap = ByteArrayBuilder(64 * 1024)
+        val writing = Writing(Tree(entries, options.strict), options) { b, o, n ->
+            if (heap.size.toLong() + n > Int.MAX_VALUE - 8) throw ArchiveSizeException("XAR: the heap is larger than 2 GiB")
+            heap.append(b, o, n)
+        }
+        writing.members()
+        val toc = writing.toc().encodeToByteArray()
+        val compressed = writing.encoder(CodecId.ZLIB).compress(toc)
+        val bytes = heap.takeByteArray()
+        writing.checksum(compressed).copyInto(bytes, 0)
+        val header = writing.header(compressed.size, toc.size)
+        for (part in listOf(header, compressed, bytes)) sink.write(part, 0, part.size)
+        return header.size.toLong() + compressed.size + bytes.size
+    }
+
+    /**
+     * Write [entries] as a XAR archive to [output], from its start, and return the archive's size.
+     * Nothing is readable before this returns.
+     * @throws ArchiveFormatException as [write] throws it.
+     * @throws ArchiveUnsupportedException as [write] throws it.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun write(
+        entries: List<EntrySpec>, output: RandomAccessSink, options: XarWriteOptions = XarWriteOptions.DEFAULT,
+    ): Long {
+        var at = 0L
+        val writing = Writing(Tree(entries, options.strict), options) { b, o, n -> output.write(at, b, o, n); at += n }
+        // The table is as long as with the largest numbers, and stored, so its place is known now.
+        val length = writing.longestToc()
+        val stored = FlateCodecs.ZLIB.compress(ByteArray(length), LevelOptions(0)).size
+        val heap = HEADER.toLong() + stored
+        at = heap
+        writing.members()
+        val text = writing.toc().encodeToByteArray()
+        val toc = text.copyOf(length)
+        toc.fill(' '.code.toByte(), text.size, length)
+        val compressed = FlateCodecs.ZLIB.compress(toc, LevelOptions(0))
+        check(compressed.size == stored) { "the table of contents took ${compressed.size} B, not $stored B" }
+        output.write(0, writing.header(stored, length))
+        output.write(HEADER.toLong(), compressed)
+        output.write(heap, writing.checksum(compressed))
+        return at
     }
 
     // ---- Planning ----
@@ -168,6 +171,7 @@ public object XarWriter {
 
         init {
             for (spec in entries) {
+                spec.knownSize("XAR")
                 if (strict) checkDropped(spec)
                 checkMethod(spec)
                 val directory = spec.type == EntryType.DIRECTORY
@@ -254,13 +258,15 @@ public object XarWriter {
 
     // ---- Writing ----
 
-    private class Writing(private val tree: Tree, private val xarOptions: Options, private val options: ArchiveWriteOptions, private val sink: ByteSink) {
-        private val heap = ByteArrayBuilder(64 * 1024)
-        private val checksumSize = digestSize(xarOptions.checksum)
-        private var eaId = 0
+    /** The archive's parts: [members] goes first, [heap] taking its bytes, since [toc] tells where they went. */
+    private class Writing(private val tree: Tree, private val options: XarWriteOptions, private val heap: ByteSink) {
+        private val checksumSize = digestSize(options.checksum)
+        private var heapSize = 0L
 
-        fun run(): Long {
-            heap.append(ByteArray(checksumSize), 0, checksumSize)
+        /** Write the heap: room for the table's checksum, then every member's data. */
+        fun members() {
+            heap.write(ByteArray(checksumSize), 0, checksumSize)
+            heapSize = checksumSize.toLong()
             for (node in tree.order) {
                 val spec = node.spec ?: continue
                 if (node.type == EntryType.FILE) {
@@ -268,49 +274,56 @@ public object XarWriter {
                     if (spec.size > 0) node.data = encode(spec.openData(), spec.size, spec, spec.name)
                     else if (spec.openData().read(ByteArray(1), 0, 1) >= 0) throw ArchiveFormatException("XAR: '${spec.name}' has more data than its size 0", entryName = spec.name)
                 }
+                node.attributes.clear()
                 for ((name, value) in spec.xattrs) {
                     node.attributes += name to encode(ByteSource.of(value), value.size.toLong(), spec, spec.name)
                 }
             }
-            val toc = toc().encodeToByteArray()
-            val compressed = encoder(CodecId.ZLIB).compress(toc)
-            val tocDigest = digest(xarOptions.checksum)
-            tocDigest.update(compressed, 0, compressed.size)
-            val sum = tocDigest.digest()
-            val bytes = heap.takeByteArray()
-            sum.copyInto(bytes, 0)
+        }
 
-            val algorithm = when (xarOptions.checksum) {
+        /** The length of [toc] when every number takes the most digits. */
+        fun longestToc(): Int {
+            fun largest(size: Long, spec: EntrySpec) =
+                Data(Long.MAX_VALUE, Long.MAX_VALUE, size, ENCODINGS.getValue(spec.method ?: options.compression), ByteArray(checksumSize), ByteArray(checksumSize))
+            for (node in tree.order) {
+                val spec = node.spec ?: continue
+                if (node.type == EntryType.FILE && spec.size > 0) node.data = largest(spec.size, spec)
+                for ((name, value) in spec.xattrs) node.attributes += name to largest(value.size.toLong(), spec)
+            }
+            return toc().encodeToByteArray().size
+        }
+
+        fun checksum(toc: ByteArray): ByteArray = digest(options.checksum).apply { update(toc, 0, toc.size) }.digest()
+
+        fun header(compressed: Int, toc: Int): ByteArray {
+            // SHA-256 is algorithm 3 and SHA-512 algorithm 4 in the plain header, as Apple's xar
+            // numbers them today and 7-Zip reads them; xar 1.6's form, 3 with the name after a longer header, 7-Zip refuses.
+            val algorithm = when (options.checksum) {
                 "sha1" -> 1
                 "md5" -> 2
                 "sha512" -> 4
                 else -> 3
             }
-            // SHA-256 is algorithm 3 and SHA-512 algorithm 4 in the plain header, as Apple's xar
-            // numbers them today and 7-Zip reads them; xar 1.6's form, 3 with the name after a longer header, 7-Zip refuses.
             val header = ByteArray(HEADER)
             put32(header, 0, 0x78617221)
             put16(header, 4, HEADER)
             put16(header, 6, 1)
-            put64(header, 8, compressed.size.toLong())
-            put64(header, 16, toc.size.toLong())
+            put64(header, 8, compressed.toLong())
+            put64(header, 16, toc.toLong())
             put32(header, 24, algorithm)
-            sink.write(header, 0, header.size)
-            sink.write(compressed, 0, compressed.size)
-            sink.write(bytes, 0, bytes.size)
-            return header.size.toLong() + compressed.size + bytes.size
+            return header
         }
 
         /** Read [size] bytes from [source], encode them into the heap and return where they went. */
         private fun encode(source: ByteSource, size: Long, spec: EntrySpec, name: String): Data {
-            val method = spec.method ?: xarOptions.compression
-            val start = heap.size.toLong()
-            val archived = digest(xarOptions.checksum)
-            val extracted = digest(xarOptions.checksum)
+            val method = spec.method ?: options.compression
+            val start = heapSize
+            val archived = digest(options.checksum)
+            val extracted = digest(options.checksum)
             val into = ByteSink { b, o, n ->
-                if (heap.size.toLong() + n > Int.MAX_VALUE - 8) throw ArchiveSizeException("XAR: the heap is larger than 2 GiB", entryName = name)
                 archived.update(b, o, n)
-                heap.append(b, o, n)
+                heap.write(b, o, n)
+                heapSize += n
             }
             val session = if (method == CodecId.STORE) null else {
                 val encoder = encoder(method)
@@ -333,24 +346,27 @@ public object XarWriter {
             }
             if (source.read(ByteArray(1), 0, 1) >= 0) throw ArchiveFormatException("XAR: '$name' has more data than its size $size", entryName = name)
             session?.finish()
-            return Data(start, heap.size - start, size, ENCODINGS.getValue(method), archived.digest(), extracted.digest())
+            return Data(start, heapSize - start, size, ENCODINGS.getValue(method), archived.digest(), extracted.digest())
         }
 
-        private fun encoder(id: CodecId): Encoder = options.codecs?.encoder(id) ?: when (id) {
+        fun encoder(id: CodecId): Encoder = options.codecs?.encoder(id) ?: when (id) {
             CodecId.ZLIB -> FlateCodecs.ZLIB
             CodecId.BZIP2 -> Bzip2Codecs.BZIP2
             CodecId.XZ -> LzmaCodecs.XZ
             else -> LzfseCodecs.LZFSE
         }
 
-        private fun toc(): String = buildString {
-            val style = xarOptions.checksum
+        fun toc(): String = buildString {
+            val style = options.checksum
+            eaId = 0
             append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xar>\n <toc>\n")
             append("  <checksum style=\"").append(style).append("\">\n")
             append("   <offset>0</offset>\n   <size>").append(checksumSize).append("</size>\n  </checksum>\n")
             for (child in tree.root.children.values) file(child, "  ")
             append(" </toc>\n</xar>\n")
         }
+
+        private var eaId = 0
 
         private fun StringBuilder.file(node: Node, indent: String) {
             val spec = node.spec
@@ -401,7 +417,7 @@ public object XarWriter {
         }
 
         private fun StringBuilder.fields(data: Data, indent: String) {
-            val style = xarOptions.checksum
+            val style = options.checksum
             text(indent, "length", data.length.toString())
             append(indent).append("<encoding style=\"").append(data.style).append("\"/>\n")
             text(indent, "offset", data.offset.toString())
@@ -440,7 +456,7 @@ public object XarWriter {
     }
 
     private const val HEADER = 28
-    private val CHECKSUMS = listOf("sha1", "sha256", "sha512", "md5")
+    internal val CHECKSUMS = listOf("sha1", "sha256", "sha512", "md5")
     private val ENCODINGS = mapOf(
         CodecId.STORE to "application/octet-stream",
         CodecId.ZLIB to "application/x-gzip",
@@ -454,7 +470,7 @@ public object XarWriter {
         EntryType.FIFO to "fifo", EntryType.SOCKET to "socket",
     )
 
-    private fun checkEncoding(id: CodecId) {
+    internal fun checkEncoding(id: CodecId) {
         require(id in ENCODINGS) { "XAR encodes data as ${ENCODINGS.keys.joinToString { it.name }}, not ${id.name}" }
     }
 

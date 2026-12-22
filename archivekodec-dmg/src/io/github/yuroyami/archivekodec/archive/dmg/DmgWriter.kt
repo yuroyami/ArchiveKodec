@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.archive.dmg
 
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CollectingArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.FailStop
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -19,14 +20,13 @@ import io.github.yuroyami.archivekodec.codec.lzfse.LzfseCodecs
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
-import kotlin.jvm.JvmField
 import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
  * Apple disk image (UDIF `.dmg`) writer, laid out as `hdiutil create` writes a compressed
- * image: the disk's sectors cut into chunks of [Options.chunkSize], each compressed with
- * [Options.compression] (zlib, as `UDZO`, by default; bzip2 as `UDBZ`, LZFSE as `ULFO`, or none
+ * image: the disk's sectors cut into chunks of [DmgWriteOptions.chunkSize], each compressed with
+ * [DmgWriteOptions.compression] (zlib, as `UDZO`, by default; bzip2 as `UDBZ`, LZFSE as `ULFO`, or none
  * as `UDRO`; not LZMA, whose `ULMO` stream no reference describes), stored raw when that does not shrink it and as zero fill when it is
  * all zeros; one `mish` block per partition with its CRC-32 in the XML property list's `blkx`
  * array; and the `koly` trailer with the data fork's and the master CRC-32. [DmgReader],
@@ -49,110 +49,46 @@ public object DmgWriter {
         NONE,
     }
 
-    /** The writer's settings. */
-    public class Options private constructor(builder: Builder) {
-        /** The chunks' compression: [CodecId.ZLIB] (the default), [CodecId.BZIP2], [Lzfse.ID] or [CodecId.STORE]. */
-        public val compression: CodecId = builder.compression
-
-        /** The compression level, or null for the codec's default (LZFSE has none). */
-        public val level: Int? = builder.level
-
-        /** The bytes in a chunk: a multiple of 512 from 512 B to 16 MiB; 1 MiB by default, as `hdiutil`. */
-        public val chunkSize: Int = builder.chunkSize
-
-        /** The partition layout of [writeVolume]. */
-        public val layout: Layout = builder.layout
-
-        init {
-            require(compression in COMPRESSIONS) { "DMG: compression is zlib, bzip2, LZFSE or STORE, not $compression" }
-            require(chunkSize in 512..(16 shl 20) && chunkSize % 512 == 0) { "DMG: the chunk size is a multiple of 512 from 512 to 16 MiB, not $chunkSize" }
-            require(level == null || compression != Lzfse.ID && compression != CodecId.STORE) { "DMG: $compression takes no level" }
-        }
-
-        /** Mutable settings for [Options]. */
-        public class Builder public constructor() {
-            /** See [Options.compression]. */
-            public var compression: CodecId = CodecId.ZLIB
-
-            /** See [Options.level]. */
-            public var level: Int? = null
-
-            /** See [Options.chunkSize]. */
-            public var chunkSize: Int = 1 shl 20
-
-            /** See [Options.layout]. */
-            public var layout: Layout = Layout.GPT
-
-            internal constructor(options: Options) : this() {
-                compression = options.compression
-                level = options.level
-                chunkSize = options.chunkSize
-                layout = options.layout
-            }
-
-            /**
-             * The settings as [Options].
-             * @throws IllegalArgumentException for a compression, level or chunk size DMG does not take.
-             */
-            @Throws(IllegalArgumentException::class)
-            public fun build(): Options = Options(this)
-        }
-
-        /**
-         * A copy with [configure] applied.
-         * @throws IllegalArgumentException as [Builder.build] throws it.
-         */
-        @Throws(IllegalArgumentException::class)
-        @JvmOverloads
-        public fun copy(configure: Builder.() -> Unit = {}): Options = Builder(this).apply(configure).build()
-
-        override fun toString(): String = "DmgWriter.Options(compression=${compression.name}, level=$level, chunkSize=$chunkSize, layout=$layout)"
-
-        /** The defaults, and a factory with a builder action. */
-        public companion object {
-            /** zlib chunks of 1 MiB in a GUID partition table, as `hdiutil create -format UDZO`. */
-            @JvmField public val DEFAULT: Options = Builder().build()
-
-            /**
-             * Configure settings, for example `DmgWriter.Options { compression = CodecId.BZIP2 }`.
-             * @throws IllegalArgumentException as [Builder.build] throws it.
-             */
-            @Throws(IllegalArgumentException::class)
-            @JvmStatic
-            public operator fun invoke(configure: Builder.() -> Unit): Options = Builder().apply(configure).build()
-        }
-    }
+    /**
+     * An [ArchiveWriter] of a disk image to [sink]: it keeps the entries, and
+     * [ArchiveWriter.finish] writes them all as [writeVolume] does.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun writer(
+        sink: ByteSink, hfsOptions: HfsWriteOptions = HfsWriteOptions.DEFAULT, options: DmgWriteOptions = DmgWriteOptions.DEFAULT,
+    ): ArchiveWriter = CollectingArchiveWriter { entries -> writeVolume(entries, sink, hfsOptions, options) }
 
     /**
      * Write [entries] as an HFS+ volume ([HfsWriter], with [hfsOptions]) in a disk image, and
      * return its bytes.
-     * @throws ArchiveFormatException as [HfsWriter.writeEntries] throws it.
+     * @throws ArchiveFormatException as [HfsWriter.write] throws it.
      * @throws ArchiveSizeException for an image above 2 GiB, which a ByteArray cannot hold.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
     public fun writeVolume(
-        entries: List<EntrySpec>, hfsOptions: HfsWriter.Options = HfsWriter.Options.DEFAULT,
-        dmgOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-    ): ByteArray = collect { writeVolume(entries, it, hfsOptions, dmgOptions, options) }
+        entries: List<EntrySpec>, hfsOptions: HfsWriteOptions = HfsWriteOptions.DEFAULT,
+        options: DmgWriteOptions = DmgWriteOptions.DEFAULT,
+    ): ByteArray = collect { writeVolume(entries, it, hfsOptions, options) }
 
     /**
      * Write [entries] as an HFS+ volume in a disk image to [sink], and return the image's size.
-     * @throws ArchiveFormatException as [HfsWriter.writeEntries] throws it.
+     * @throws ArchiveFormatException as [HfsWriter.write] throws it.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
     public fun writeVolume(
-        entries: List<EntrySpec>, sink: ByteSink, hfsOptions: HfsWriter.Options = HfsWriter.Options.DEFAULT,
-        dmgOptions: Options = Options.DEFAULT, options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
+        entries: List<EntrySpec>, sink: ByteSink, hfsOptions: HfsWriteOptions = HfsWriteOptions.DEFAULT,
+        options: DmgWriteOptions = DmgWriteOptions.DEFAULT,
     ): Long {
-        val (size, write) = HfsWriter.volume(entries, hfsOptions, options)
+        val (size, write) = HfsWriter.volume(entries, hfsOptions)
         val type = if (hfsOptions.caseSensitive) "Apple_HFSX" else "Apple_HFS"
-        val image = Image(sink, dmgOptions, options)
+        val image = Image(sink, options)
         val sectors = size / SECTOR
-        if (dmgOptions.layout == Layout.NONE) {
+        if (options.layout == Layout.NONE) {
             image.partition("disk image ($type : 0)", sectors, zero = TYPE_ZERO) { write(it) }
         } else {
             val seed = Crc32().apply { update(hfsOptions.volumeName.encodeToByteArray()); update(longBytes(size)); update(longBytes(entries.size.toLong())) }.value()
@@ -177,8 +113,8 @@ public object DmgWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeImage(data: ByteArray, dmgOptions: Options = Options.DEFAULT, partitionName: String = "disk image"): ByteArray =
-        collect { writeImage(ByteSource.of(data), data.size.toLong(), it, dmgOptions, partitionName) }
+    public fun writeImage(data: ByteArray, options: DmgWriteOptions = DmgWriteOptions.DEFAULT, partitionName: String = "disk image"): ByteArray =
+        collect { writeImage(ByteSource.of(data), data.size.toLong(), it, options, partitionName) }
 
     /**
      * Wrap the [size] bytes of [source] as a disk image of one partition named [partitionName],
@@ -188,9 +124,9 @@ public object DmgWriter {
     @Throws(ArchiveException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeImage(source: ByteSource, size: Long, sink: ByteSink, dmgOptions: Options = Options.DEFAULT, partitionName: String = "disk image"): Long {
+    public fun writeImage(source: ByteSource, size: Long, sink: ByteSink, options: DmgWriteOptions = DmgWriteOptions.DEFAULT, partitionName: String = "disk image"): Long {
         require(size >= 0) { "DMG: negative size $size" }
-        val image = Image(sink, dmgOptions, ArchiveWriteOptions.DEFAULT)
+        val image = Image(sink, options)
         val sectors = (size + SECTOR - 1) / SECTOR
         image.partition(partitionName, sectors, TYPE_ZERO) { out ->
             val piece = ByteArray(64 * 1024)
@@ -236,13 +172,13 @@ public object DmgWriter {
     private class Block(val name: String, val firstSector: Long, val sectors: Long, val crc: Long, val chunks: List<LongArray>)
 
     /** The data fork as it is written, chunk by chunk, then the property list and the trailer. */
-    private class Image(val sink: ByteSink, val options: Options, val write: ArchiveWriteOptions) {
+    private class Image(val sink: ByteSink, val options: DmgWriteOptions) {
         val blocks = ArrayList<Block>()
         var fork = 0L
         val forkCrc = Crc32()
         var sector = 0L
         val chunk = ByteArray(options.chunkSize)
-        val encoder: Encoder? = if (options.compression == CodecId.STORE) null else write.codecs?.encoder(options.compression) ?: when (options.compression) {
+        val encoder: Encoder? = if (options.compression == CodecId.STORE) null else options.codecs?.encoder(options.compression) ?: when (options.compression) {
             CodecId.ZLIB -> FlateCodecs.ZLIB
             CodecId.BZIP2 -> Bzip2Codecs.BZIP2
             else -> LzfseCodecs.LZFSE
@@ -480,5 +416,5 @@ public object DmgWriter {
     private const val TYPE_BZIP2 = 0x80000006L
     private const val TYPE_LZFSE = 0x80000007L
     private const val TYPE_END = 0xFFFFFFFFL
-    private val COMPRESSIONS = setOf(CodecId.ZLIB, CodecId.BZIP2, Lzfse.ID, CodecId.STORE)
+    internal val COMPRESSIONS = setOf(CodecId.ZLIB, CodecId.BZIP2, Lzfse.ID, CodecId.STORE)
 }

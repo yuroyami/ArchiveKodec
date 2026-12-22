@@ -1,10 +1,17 @@
 package io.github.yuroyami.archivekodec.archive.rpm
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
+import io.github.yuroyami.archivekodec.archive.asByteSource
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.decodeStoredName
 import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.MAX_SHARED_SINKS
+import io.github.yuroyami.archivekodec.archive.sharedSink
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.archive.ReaderSource
@@ -14,7 +21,6 @@ import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.readFully
 import io.github.yuroyami.archivekodec.archive.readFullyChecked
-import io.github.yuroyami.archivekodec.archive.readFullyInto
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.withEntryContext
@@ -24,7 +30,6 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.checksum.Sha1
 import io.github.yuroyami.archivekodec.checksum.Sha256
 import io.github.yuroyami.archivekodec.codec.ByteSink
-import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.Decoder
 import io.github.yuroyami.archivekodec.codec.bzip2.Bzip2Codecs
@@ -63,17 +68,24 @@ import kotlin.jvm.JvmField
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class RpmReader(
+public class RpmReader public constructor(
     source: RandomAccessSource,
-    override val limits: ArchiveLimits,
-) : ArchiveReader {
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    private val options: ArchiveOpenOptions,
+) : ArchiveReader, DecodeGroups {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
+
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
 
     /** One file of the header, by its index there. */
     private class FileRecord(
         val index: Int, val path: String, val pathKey: String, val size: Long, val mode: Int, val flags: Int,
-        val digest: ByteArray?, val link: String?, val group: Int,
-    )
+        val digest: ByteArray?, val link: ByteArray?, val group: Int,
+    ) {
+        /** The same for every name of the same data. */
+        val key: Int get() = if (group >= 0) -1 - group else index
+    }
 
     private class Listing(
         val entries: List<ArchiveEntry>,
@@ -142,10 +154,9 @@ public class RpmReader(
     override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks) {
         val listing = listing()
         val wanted = listing.entries.inArchiveOrder(entries)
-        // Members with no payload data go first; then one decode reads the rest in payload order.
-        // A second member of a hard-link group wanted in the same call is read on its own after.
-        val byGroupOrIndex = HashMap<Int, ArchiveEntry>()
-        val later = ArrayList<ArchiveEntry>()
+        // Members with no payload data go first; then a decode reads the rest in payload order, the
+        // names of a hard-link group together. Only a group past MAX_SHARED_SINKS needs another one.
+        val pending = HashMap<Int, ArrayDeque<ArchiveEntry>>()
         for (entry in wanted) {
             val record = listing.records[entry.slotIn(this)]
             if (directData(record) != null) {
@@ -153,46 +164,52 @@ public class RpmReader(
                 sinks.done(entry, read(entry, sink, limits))
                 continue
             }
-            val key = if (record.group >= 0) -1 - record.group else record.index
-            if (key in byGroupOrIndex) later += entry else byGroupOrIndex[key] = entry
+            pending.getOrPut(record.key) { ArrayDeque() } += entry
         }
-        if (byGroupOrIndex.isNotEmpty()) {
-            var open: Pair<ArchiveEntry, Member>? = null
+        while (pending.isNotEmpty()) {
+            val now = pending.mapValues { (_, names) -> List(minOf(names.size, MAX_SHARED_SINKS)) { names.removeFirst() } }.toMutableMap()
+            pending.values.removeAll { it.isEmpty() }
+            var open: Pair<List<ArchiveEntry>, Member>? = null
             fun done() {
-                val (entry, member) = open ?: return
+                val (names, member) = open ?: return
                 open = null
-                withEntryContext(entry.name, entry.dataOffset) { sinks.done(entry, member.finish()) }
+                val written = withEntryContext(names[0].name, names[0].dataOffset) { member.finish() }
+                for (entry in names) sinks.done(entry, written)
             }
             withEntryContext(wanted.first().name, wanted.first().dataOffset) {
                 pass(listing, { index, hasData ->
                     done()
-                    val file = listing.files[index]
-                    val key = if (file.group >= 0) -1 - file.group else file.index
-                    val entry = byGroupOrIndex[key]
-                    val record = entry?.let { listing.records[it.slotIn(this)] }
-                    if (entry == null || record == null || !carries(listing, record, index, hasData)) return@pass null
-                    byGroupOrIndex.remove(key)
-                    val sink = sinks.open(entry) ?: return@pass null
-                    limits.checkOutputSize(entry.size)
-                    Member(record, sink, limits, listing.digestAlgorithm).also { open = entry to it }
-                }, { byGroupOrIndex.isEmpty() && open?.second?.done != false })
+                    val names = now[listing.files[index].key] ?: return@pass null
+                    val record = listing.records[names[0].slotIn(this)]
+                    if (!carries(listing, record, index, hasData)) return@pass null
+                    now.remove(record.key)
+                    limits.checkOutputSize(names[0].size)
+                    val opened = names.mapNotNull { entry -> sinks.open(entry)?.let { entry to it } }
+                    if (opened.isEmpty()) return@pass null
+                    Member(record, sharedSink(opened.map { it.second }), limits, listing.digestAlgorithm).also { open = opened.map { it.first } to it }
+                }, { now.isEmpty() && open?.second?.done != false })
                 done()
             }
             // Wanted members the payload did not carry: report them as a single read would.
-            for (entry in byGroupOrIndex.values) {
+            for (entry in now.values.flatten()) {
                 val sink = sinks.open(entry) ?: continue
                 sinks.done(entry, read(entry, sink, limits))
             }
         }
-        for (entry in later) {
-            val sink = sinks.open(entry) ?: continue
-            sinks.done(entry, read(entry, sink, limits))
-        }
+    }
+
+    /** 0 for an entry in the compressed payload, or -1 for one that the header describes whole. */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    override fun decodeGroup(entry: ArchiveEntry): Int {
+        val listing = listing()
+        val listed = listing.entries.resolveIssued(this, entry, "RPM")
+        return if (listing.decoder == null || directData(listing.records[listed.slotIn(this)]) != null) -1 else 0
     }
 
     /** The data of a member that needs no payload: a link's target, or nothing. Null for a regular file with data. */
     private fun directData(record: FileRecord): ByteArray? = when {
-        record.mode and 0xF000 == 0xA000 -> (record.link ?: "").encodeToByteArray()
+        record.mode and 0xF000 == 0xA000 -> record.link ?: ByteArray(0)
         record.mode and 0xF000 != 0x8000 && record.mode and 0xF000 != 0 -> ByteArray(0)
         record.size == 0L -> ByteArray(0)
         else -> null
@@ -248,7 +265,7 @@ public class RpmReader(
         if (payloadLength < 0) fail("payload starts past the end of the package", listing.payloadOffset)
         val decodeLimits = limits.copy { maxUncompressedBytes = listing.payloadBound }
         try {
-            val input = RangeSource(source, listing.payloadOffset, source.size)
+            val input = source.asByteSource(listing.payloadOffset)
             if (decoder == null) {
                 val piece = ByteArray(minOf(payloadLength, 64L * 1024).toInt().coerceAtLeast(1))
                 var total = 0L
@@ -315,7 +332,10 @@ public class RpmReader(
                     }
 
                     override fun onData(entry: ArchiveEntry, bytes: ByteArray, offset: Int, length: Int) = data.write(bytes, offset, length)
-                }, limits.copy { rejectUnsafeNames = false; rejectDuplicateNames = false; maxEntries = maxOf(maxEntries, listing.files.size + 1) }, LATIN1)
+                }, ArchiveOpenOptions {
+                    limits = this@RpmReader.limits.copy { maxEntries = maxOf(maxEntries, listing.files.size + 1) }
+                    nameDecoder = LATIN1
+                })
                 cpio = sink
                 target = sink
             } else {
@@ -387,7 +407,7 @@ public class RpmReader(
                 val file = listing.files[index]
                 val type = file.mode and 0xF000
                 val size = when {
-                    type == 0xA000 -> (file.link ?: "").encodeToByteArray().size.toLong()
+                    type == 0xA000 -> (file.link?.size ?: 0).toLong()
                     type == 0x8000 || type == 0 -> if (file.group >= 0 && ++seen[file.group] < listing.groups[file.group].size) 0L else file.size
                     else -> 0L
                 }
@@ -542,6 +562,8 @@ public class RpmReader(
         // directory name shared by every file would otherwise cost its length per file.
         limits.checkEntryCount(main.countOf(TAG_BASENAMES) ?: main.countOf(TAG_OLDFILENAMES) ?: 0)
         val paths: List<ByteArray> = main.stringBytes(TAG_BASENAMES)?.let { bases ->
+            // Each name costs one byte in the header and an array here, so their count is bounded first.
+            main.countOf(TAG_DIRNAMES)?.let { if (it > bases.size) fail("header has $it DIRNAMES for ${bases.size} files") }
             val dirs = main.stringBytes(TAG_DIRNAMES) ?: fail("header has BASENAMES but no DIRNAMES")
             val indexes = main.numbers(TAG_DIRINDEXES) ?: fail("header has BASENAMES but no DIRINDEXES")
             if (indexes.size != bases.size) fail("DIRINDEXES has ${indexes.size} values for ${bases.size} names")
@@ -568,13 +590,17 @@ public class RpmReader(
             main.countOf(tag)?.let { if (it != n) fail("tag $tag has $it values for $n files") }
             return main.numbers(tag)
         }
-        fun strings(tag: Int): List<String>? = main.strings(tag)?.also { if (it.size != n) fail("tag $tag has ${it.size} values for $n files") }
+        fun stringBytes(tag: Int): List<ByteArray>? {
+            main.countOf(tag)?.let { if (it != n) fail("tag $tag has $it values for $n files") }
+            return main.stringBytes(tag)?.also { if (it.size != n) fail("tag $tag has ${it.size} values for $n files") }
+        }
+        fun strings(tag: Int): List<String>? = stringBytes(tag)?.map { it.decodeToString() }
         val sizes = numbers(TAG_LONGFILESIZES) ?: numbers(TAG_FILESIZES) ?: LongArray(n)
         val modes = numbers(TAG_FILEMODES) ?: LongArray(n) { 0x81A4 }
         val rdevs = numbers(TAG_FILERDEVS)
         val mtimes = numbers(TAG_FILEMTIMES)
         val digests = strings(TAG_FILEDIGESTS)
-        val links = strings(TAG_FILELINKTOS)
+        val links = stringBytes(TAG_FILELINKTOS)
         val flags = numbers(TAG_FILEFLAGS) ?: LongArray(n)
         val users = strings(TAG_FILEUSERNAME)
         val groupNames = strings(TAG_FILEGROUPNAME)
@@ -617,13 +643,14 @@ public class RpmReader(
         val codec = codecId(decoder)
         for (record in files) {
             if (record.flags and FLAG_GHOST != 0) continue
-            val name = record.pathKey.let { latin -> ByteArray(latin.length) { latin[it].code.toByte() }.decodeToString() }
+            val nameBytes = record.pathKey.let { latin -> ByteArray(latin.length) { latin[it].code.toByte() } }
+            val name = nameDecoder.decodeStoredName(nameBytes, mainStart)
             if (name.isEmpty()) continue
             val type = record.mode and 0xF000
             val directory = type == 0x4000
-            val link = if (type == 0xA000) record.link ?: "" else null
+            val link = if (type == 0xA000) record.link ?: ByteArray(0) else null
             val size = when {
-                link != null -> link.encodeToByteArray().size.toLong()
+                link != null -> link.size.toLong()
                 type == 0x8000 || type == 0 -> record.size
                 else -> 0L
             }
@@ -642,13 +669,13 @@ public class RpmReader(
                 }
                 if (link != null) {
                     isSymbolicLink = true
-                    linkTarget = link
+                    linkTarget = nameDecoder.decodeStoredName(link, mainStart)
                 }
-            }.locatedAt(payloadOffset)
+            }.withNameBytes(if (directory) nameBytes + '/'.code.toByte() else nameBytes).locatedAt(payloadOffset)
             entries += entry
             records += record
         }
-        return Listing(entries.issuedBy(this, limits), records, files, byPath, groups, payloadOffset, decoder, algorithm, bound)
+        return Listing(entries.issuedBy(this, options), records, files, byPath, groups, payloadOffset, decoder, algorithm, bound)
     }
 
     /** The payload decoder: from the payload's own magic, else from `PAYLOADCOMPRESSOR`; null when stored. */
@@ -686,18 +713,6 @@ public class RpmReader(
         return out
     }
 
-    /** The bytes `[position, end)` of the package. */
-    private class RangeSource(private val source: RandomAccessSource, private var position: Long, private val end: Long) : ByteSource {
-        override fun read(into: ByteArray, offset: Int, length: Int): Int {
-            if (position >= end) return -1
-            if (length == 0) return 0
-            val n = minOf(length.toLong(), end - position).toInt()
-            source.readFullyInto(position, into, n, offset)
-            position += n
-            return n
-        }
-    }
-
     /** Ends a decode pass early. An [ArchiveException], so decoders pass it on; [stoppedBy] finds it wrapped or not. */
     private class StopPass : ArchiveException("RPM payload pass stopped")
 
@@ -716,7 +731,7 @@ public class RpmReader(
         @JvmField
         public val FORMAT: FormatSpec = FormatSpec.byHeader(ArchiveFormat.RPM, { header, _ ->
             header.size >= LEAD && header.hasMagic() && (header[4].toInt() == 3 || header[4].toInt() == 4)
-        }) { source, options -> RpmReader(source, options.limits) }
+        }) { source, options -> RpmReader(source, options) }
 
         private const val LEAD = 96
         private const val NEWC = 110

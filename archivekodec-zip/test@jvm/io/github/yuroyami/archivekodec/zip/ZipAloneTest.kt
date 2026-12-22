@@ -1,13 +1,15 @@
 package io.github.yuroyami.archivekodec.zip
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
-import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipReader
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import kotlin.test.Test
@@ -54,7 +56,7 @@ class ZipAloneTest {
     @Test
     fun anEncryptedZipRoundTripsThroughItsOwnRegistry() {
         val data = "hello from zip ".repeat(1000).encodeToByteArray()
-        val zip = ZipWriter.write(listOf(ZipWriter.FileSpec("dir/hello.txt", data)), ZipEncryption("secret".toCharArray()))
+        val zip = ZipWriter.write(listOf(EntrySpec.file("dir/hello.txt", data)), ZipWriteOptions { encryption = ZipEncryption("secret".toCharArray()) })
         val source = ByteArrayRandomAccessSource(zip)
         val spec = FormatRegistry.of(ZipReader.FORMAT).detect(source) ?: fail("ZIP not detected")
         val reader = spec.open(source, ArchiveOpenOptions { password = ArchivePasswordProvider.of("secret") })
@@ -74,10 +76,10 @@ class ZipAloneTest {
     @Test
     fun eachMethodOfAnotherModuleNamesThatModule() {
         val data = "abc".repeat(100).encodeToByteArray()
-        val stored = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, ZipMethod.STORED)))
-        val deflated = ZipWriter.write(listOf(ZipWriter.FileSpec("a.txt", data, ZipMethod.DEFLATED)))
+        val stored = ZipWriter.write(listOf(EntrySpec.file("a.txt", data) { method = CodecId.STORE }))
+        val deflated = ZipWriter.write(listOf(EntrySpec.file("a.txt", data)))
         for (zip in listOf(stored, deflated)) {
-            ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS).use { assertContentEquals(data, it.read(it.entries().single())) }
+            ZipReader(ByteArrayRandomAccessSource(zip), ArchiveOpenOptions { codecs = ZipReader.METHODS }).use { assertContentEquals(data, it.read(it.entries().single())) }
         }
         val missing = mapOf(
             12 to ("archivekodec-bzip2" to "Bzip2Codecs"), 14 to ("archivekodec-lzma" to "LzmaCodecs"),
@@ -90,7 +92,7 @@ class ZipAloneTest {
             fun mark(at: Int) { zip[at] = method.toByte(); zip[at + 1] = 0 }
             mark(8)
             mark((0 until zip.size - 4).first { zip[it] == 0x50.toByte() && zip[it + 1] == 0x4b.toByte() && zip[it + 2] == 1.toByte() && zip[it + 3] == 2.toByte() } + 10)
-            val error = ZipReader(ByteArrayRandomAccessSource(zip), ZipReader.METHODS).use { reader ->
+            val error = ZipReader(ByteArrayRandomAccessSource(zip), ArchiveOpenOptions { codecs = ZipReader.METHODS }).use { reader ->
                 assertFailsWith<ArchiveUnsupportedException>("method $method") { reader.read(reader.entries().single()) }
             }
             val message = error.message!!

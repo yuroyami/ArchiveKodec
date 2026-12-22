@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
+import io.github.yuroyami.archivekodec.util.commonLength
 import io.github.yuroyami.archivekodec.codec.huffman.HuffmanCode
 
 /**
@@ -71,8 +72,7 @@ internal class MatchChains(capacity: Int, private val hashBits: Int = 16) {
             val offset = p - candidate
             if (offset > maxOffset) break
             if (d[candidate + best] == d[p + best] && d[candidate] == d[p] && d[candidate + 1] == d[p + 1]) {
-                var l = 2
-                while (l < limit && d[candidate + l] == d[p + l]) l++
+                val l = commonLength(d, candidate, p, limit)
                 if (l > best) {
                     best = l
                     lengths[count] = l
@@ -100,8 +100,7 @@ internal class MatchChains(capacity: Int, private val hashBits: Int = 16) {
             val offset = p - candidate
             if (offset > maxOffset) break
             if (d[candidate + best] == d[p + best] && d[candidate] == d[p] && d[candidate + 1] == d[p + 1]) {
-                var l = 2
-                while (l < limit && d[candidate + l] == d[p + l]) l++
+                val l = commonLength(d, candidate, p, limit)
                 if (l > best) {
                     best = l
                     bestOffset = offset

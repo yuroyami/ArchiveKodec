@@ -4,8 +4,6 @@ import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
-import io.github.yuroyami.archivekodec.archive.RandomAccessSource
-import io.github.yuroyami.archivekodec.archive.readFullyChecked
 import kotlin.text.CharacterCodingException
 
 /**
@@ -51,11 +49,8 @@ internal class PaxRecords(
         /** Most keywords the global headers may set together; real archives set a few. */
         const val MAX_GLOBAL_KEYWORDS = 1024
 
-        fun parse(source: RandomAccessSource, offset: Long, length: Long): PaxRecords {
-            if (length > MAX_BYTES) {
-                throw ArchiveUnsupportedException("TAR: pax extended header of $length bytes exceeds $MAX_BYTES bytes", offset)
-            }
-            val bytes = source.readFullyChecked(offset, length)
+        /** Parse the records in [bytes], which start at [offset] of the archive. */
+        fun parse(bytes: ByteArray, offset: Long): PaxRecords {
             val values = LinkedHashMap<String, ByteArray>()
             val offsets = ArrayList<String>()
             val sizes = ArrayList<String>()
@@ -201,5 +196,26 @@ internal class SparseMap(val realSize: Long, val offsets: LongArray, val lengths
             }
             return SparseMap(realSize, offsets.toLongArray(), lengths.toLongArray())
         }
+    }
+}
+
+/** A position in the expanded content of a sparse member: at a [hole], or at a [run] of stored bytes. */
+internal class SparseCursor(private val map: SparseMap) {
+    private var position = 0L
+    private var region = 0
+
+    init {
+        advance(0)
+    }
+
+    /** Zeros from here to the next stored region or the end; 0 at stored data. */
+    val hole: Long get() = (if (region < map.offsets.size) map.offsets[region] else map.realSize) - position
+
+    /** Stored bytes from here to the end of their region, when [hole] is 0. */
+    val run: Long get() = if (region < map.offsets.size) map.offsets[region] + map.lengths[region] - position else 0L
+
+    fun advance(count: Int) {
+        position += count
+        while (region < map.offsets.size && position >= map.offsets[region] + map.lengths[region]) region++
     }
 }

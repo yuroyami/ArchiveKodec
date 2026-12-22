@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzx
 
+import io.github.yuroyami.archivekodec.util.commonLength
 import io.github.yuroyami.archivekodec.codec.huffman.HuffmanCode
 
 /**
@@ -39,11 +40,11 @@ internal class LzxEncoder(private val windowBits: Int, level: Int, private val w
     private var r2 = 1
     private var started = false
 
-    // History and the piece being coded; buffer[0] is stream position [base].
-    private var buffer = ByteArray(if (wim) 0 else windowSize + FRAME)
+    // History and the piece being coded, with room for a window of input before it slides; buffer[0] is stream position [base].
+    private var buffer = ByteArray(if (wim) 0 else 2 * windowSize)
     private var held = 0
     private var base = 0L
-    private val chains = MatchChains(if (wim) 0 else windowSize + FRAME)
+    private val chains = MatchChains(if (wim) 0 else 2 * windowSize)
 
     private val out = Bytes(FRAME + 1024)
     private val bits = BitWriter(out)
@@ -109,13 +110,7 @@ internal class LzxEncoder(private val windowBits: Int, level: Int, private val w
         itemCount++
     }
 
-    private fun matchLength(p: Int, offset: Int, limit: Int): Int {
-        val d = buffer
-        var l = 0
-        val q = p - offset
-        while (l < limit && d[q + l] == d[p + l]) l++
-        return l
-    }
+    private fun matchLength(p: Int, offset: Int, limit: Int): Int = commonLength(buffer, p - offset, p, limit)
 
     /** A lazy parse of `[start, end)` from the current queue, which it advances. */
     private fun lazyParse(start: Int, end: Int) {

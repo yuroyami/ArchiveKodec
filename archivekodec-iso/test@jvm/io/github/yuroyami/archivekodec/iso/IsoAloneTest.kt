@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.iso
 
+import kotlin.test.assertContentEquals
+import io.github.yuroyami.archivekodec.archive.iso.RockRidge
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
@@ -75,5 +77,13 @@ class IsoAloneTest {
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.archive.api" })
         // zisofs files are zlib streams.
         assertTrue(descriptor.requires().any { it.name() == "io.github.yuroyami.archivekodec.flate" })
+    }
+
+    @Test
+    fun aCharacterMayBeSplitBetweenTwoNameRecords() {
+        val name = "é".encodeToByteArray()
+        fun nm(flags: Int, part: ByteArray) = byteArrayOf('N'.code.toByte(), 'M'.code.toByte(), (5 + part.size).toByte(), 1, flags.toByte()) + part
+        val parsed = RockRidge.parse(nm(1, name.copyOf(1)) + nm(0, name.copyOfRange(1, 2))) { _, _, _ -> error("no continuation") }
+        assertContentEquals(name, parsed.name)
     }
 }

@@ -1,9 +1,10 @@
 package io.github.yuroyami.archivekodec.archive.cpio
 
+import io.github.yuroyami.archivekodec.archive.EntrySinks
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveFormat
-import io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
 import io.github.yuroyami.archivekodec.archive.RandomAccessSource
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
@@ -41,25 +42,15 @@ import io.github.yuroyami.archivekodec.codec.CodecRegistry
  * duplicate names remain in source order. The format sniffer and general open
  * factory still select the single-archive [CpioReader]; select this reader explicitly.
  */
-public class InitramfsReader private constructor(
-    decoders: CodecRegistry?,
+public class InitramfsReader public constructor(
     source: RandomAccessSource,
-    nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
+    options: ArchiveOpenOptions,
 ) : ArchiveReader {
-    /** A reader that refuses compressed segments. */
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits) :
-        this(null, source, nameDecoder, limits)
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /** A reader that decodes compressed segments with the stream decoders of [decoders]. */
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder, limits: ArchiveLimits, decoders: CodecRegistry) :
-        this(decoders, source, nameDecoder, limits)
-
-    public constructor(source: RandomAccessSource, nameDecoder: ArchiveNameDecoder) : this(source, nameDecoder, ArchiveLimits.DEFAULT)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveNameDecoder.UTF8)
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
-
-    private val delegate = CpioReader.initramfs(source, nameDecoder, limits, decoders)
+    override val limits: ArchiveLimits = options.limits
+    private val delegate = CpioReader.initramfs(source, options)
 
     override val format: ArchiveFormat = ArchiveFormat.CPIO
 
@@ -89,6 +80,10 @@ public class InitramfsReader private constructor(
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, sink: ByteSink, limits: ArchiveLimits): Long = delegate.read(entry, sink, limits)
 
+    /** Read [entries] in archive order, decoding each compressed segment once for all of its entries. */
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun readEach(entries: Collection<ArchiveEntry>, limits: ArchiveLimits, sinks: EntrySinks): Unit = delegate.readEach(entries, limits, sinks)
+
     @Throws(ArchiveException::class)
     override fun close(): Unit = delegate.close()
 
@@ -111,5 +106,5 @@ public class InitramfsSegment internal constructor(
 ) {
     /** Bounded description of offsets and count, without listing names or payloads. */
     override fun toString(): String = "InitramfsSegment(startOffset=$startOffset, endOffset=$endOffset, " +
-        "hasTrailer=$hasTrailer, entries=${entries.size}${codec?.let { ", codec=${it.displayName}" } ?: ""})"
+        "hasTrailer=$hasTrailer, entries=${entries.size}${codec?.let { ", codec=${it.name}" } ?: ""})"
 }

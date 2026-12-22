@@ -1,6 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
-import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.MsbBits
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.checksum.Crc32
 
@@ -21,37 +23,19 @@ internal const val VM_SYSTEM_GLOBAL_SIZE = 64
 internal const val VM_USER_GLOBAL_ADDRESS = VM_SYSTEM_GLOBAL_ADDRESS + VM_SYSTEM_GLOBAL_SIZE
 internal const val VM_USER_GLOBAL_SIZE = VM_GLOBAL_SIZE - VM_SYSTEM_GLOBAL_SIZE
 
-/** A bit reader over filter bytes, most significant bit first, failing past the end. */
-internal class RarBits(private val bytes: ByteArray, private val from: Int = 0, private val to: Int = bytes.size) {
-    var position = from.toLong() * 8
-        private set
+/** The bits of a filter's bytes, `bytes[from, to)`. */
+internal fun rarBits(bytes: ByteArray, from: Int = 0, to: Int = bytes.size): MsbBits =
+    MsbBits(SourceBuffer(ByteSource.of(bytes, from, to - from), maxOf(1, to - from)), "RAR filter")
 
-    val bitsLeft: Long get() = to.toLong() * 8 - position
-
-    fun bits(count: Int): Int {
-        if (count == 0) return 0
-        if (position + count > to.toLong() * 8) throw ArchiveFormatException("RAR: filter data ends early")
-        var value = 0
-        for (i in 0 until count) {
-            val p = position + i
-            value = (value shl 1) or ((bytes[(p ushr 3).toInt()].toInt() ushr (7 - (p and 7).toInt())) and 1)
-        }
-        position += count
-        return value
+/** A RAR VM number: 2 bits select 4, 8 (or a negative 12-bit), 16 or 32 bits. */
+internal fun MsbBits.vmNumber(): Int = when (read(2)) {
+    0 -> read(4)
+    1 -> {
+        val value = read(8)
+        if (value >= 16) value else (0xFFFFFF00.toInt() or (value shl 4) or read(4))
     }
-
-    fun bit(): Int = bits(1)
-
-    /** A RAR VM number: 2 bits select 4, 8 (or a negative 12-bit), 16 or 32 bits. */
-    fun vmNumber(): Int = when (bits(2)) {
-        0 -> bits(4)
-        1 -> {
-            val value = bits(8)
-            if (value >= 16) value else (0xFFFFFF00.toInt() or (value shl 4) or bits(4))
-        }
-        2 -> bits(16)
-        else -> (bits(16) shl 16) or bits(16)
-    }
+    2 -> read(16)
+    else -> read(32)
 }
 
 /** One decoded instruction: opcode, byte mode and two operands as addressing mode and value. */
@@ -76,17 +60,17 @@ internal class RarProgram private constructor(
             for (i in 1 until code.size) xor = xor xor (code[i].toInt() and 0xFF)
             if (xor != (code[0].toInt() and 0xFF)) return null
             val fingerprint = Crc32.of(code) or (code.size.toLong() shl 32)
-            val input = RarBits(code, 1)
+            val input = rarBits(code, 1)
             var staticData: ByteArray? = null
             if (input.bit() == 1) {
                 val length = input.vmNumber() + 1
                 if (length <= 0 || length > VM_MEMORY_SIZE) return null
-                staticData = ByteArray(length) { input.bits(8).toByte() }
+                staticData = ByteArray(length) { input.read(8).toByte() }
             }
             val opcodes = ArrayList<RarOpcode>()
-            while (input.bitsLeft >= 8) {
-                var instruction = input.bits(4)
-                if (instruction and 8 != 0) instruction = ((instruction shl 2) or input.bits(2)) - 24
+            while (input.has(8)) {
+                var instruction = input.read(4)
+                if (instruction and 8 != 0) instruction = ((instruction shl 2) or input.read(2)) - 24
                 if (instruction !in 0 until INSTRUCTIONS) return null
                 val byteMode = hasByteMode(instruction) && input.bit() == 1
                 val opcode = RarOpcode(instruction, byteMode)
@@ -117,19 +101,19 @@ internal class RarProgram private constructor(
             return RarProgram(opcodes.toTypedArray(), staticData, fingerprint)
         }
 
-        private fun operand(input: RarBits, byteMode: Boolean, relative: Boolean, offset: Int): Pair<Int, Int> {
-            if (input.bit() == 1) return input.bits(3) to 0 // register
+        private fun operand(input: MsbBits, byteMode: Boolean, relative: Boolean, offset: Int): Pair<Int, Int> {
+            if (input.bit() == 1) return input.read(3) to 0 // register
             if (input.bit() == 1) {
                 if (input.bit() == 1) {
                     return if (input.bit() == 1) ABSOLUTE to input.vmNumber()
                     else {
-                        val register = input.bits(3)
+                        val register = input.read(3)
                         (16 + register) to input.vmNumber() // indexed absolute
                     }
                 }
-                return (8 + input.bits(3)) to 0 // register indirect
+                return (8 + input.read(3)) to 0 // register indirect
             }
-            var value = if (byteMode) input.bits(8) else input.vmNumber()
+            var value = if (byteMode) input.read(8) else input.vmNumber()
             if (relative) {
                 // Values from 256 up are absolute; smaller ones are relative to this instruction.
                 val unsigned = value.toLong() and 0xFFFFFFFFL
@@ -502,12 +486,3 @@ private fun isUnconditionalJump(instruction: Int) = FLAGS[instruction] and 8 != 
 private fun isRelativeJump(instruction: Int) = FLAGS[instruction] and 16 != 0
 private fun writesFirst(instruction: Int) = FLAGS[instruction] and 32 != 0
 private fun writesSecond(instruction: Int) = FLAGS[instruction] and 64 != 0
-
-/** Test switches of the RAR VM. */
-@io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
-public object RarVmTesting {
-    /** Runs the standard filters (delta, audio, E8, E8E9) in the VM instead of natively, so tests can compare the two. */
-    public var interpretStandardFilters: Boolean
-        get() = RarFilter.interpretStandardFilters
-        set(value) { RarFilter.interpretStandardFilters = value }
-}

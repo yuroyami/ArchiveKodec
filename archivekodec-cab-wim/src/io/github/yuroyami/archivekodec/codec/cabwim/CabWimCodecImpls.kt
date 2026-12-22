@@ -63,6 +63,8 @@ internal object LzxEncoding : Encoder {
 
     override fun compress(data: ByteArray): ByteArray = compress(data, LzxOptions.DEFAULT)
 
+    override fun check(options: CodecOptions) { options(options) }
+
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val out = io.github.yuroyami.archivekodec.util.ByteArrayBuilder(maxOf(64, data.size / 2))
         encoder(ByteSink { b, o, n -> out.append(b, o, n) }, options).apply { write(data); finish() }
@@ -133,6 +135,7 @@ internal object XpressHuffmanEncoding : Encoder {
     private fun level(options: CodecOptions): Int =
         if (options is LevelOptions) checkedLevel(options) else throw IllegalArgumentException("$id takes LevelOptions, not ${options::class.simpleName}")
     override fun compress(data: ByteArray): ByteArray = XpressEncoder.compress(data, DEFAULT_LEVEL)
+    override fun check(options: CodecOptions) { level(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = XpressEncoder.compress(data, level(options))
     override fun encoder(sink: ByteSink): EncoderSession = XpressEncoder.Session(DEFAULT_LEVEL, sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = XpressEncoder.Session(level(options), sink)

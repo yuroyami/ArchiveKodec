@@ -1,7 +1,7 @@
 package io.github.yuroyami.archivekodec.codec.rar
 
-import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.MsbPrefixTable
 
 /**
  * RAR 5.0 decompressor (all methods; they differ only in how hard the encoder searched).
@@ -28,122 +28,43 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
     private val lowDistance = Code(LOW_DISTANCE_SYMBOLS)
     private val repeat = Code(REPEAT_SYMBOLS)
     private var tablesRead = false
+    private var end = 0L
     private val distances = LongArray(4)
     private var lastLength = 0
 
     // ---- Bits: most significant first, over the member's data from its start ----
 
-    private var buffer = ByteArray(0)
-    private var bufferStart = 0L
-    private var bufferEnd = 0L
-    private var end = 0L
-    private var bit = 0L
-    private var pieces: () -> ByteArray? = { null }
+    private var input = rarBits({ null }, 0)
 
-    private fun fail(message: String): Nothing = throw ArchiveFormatException("RAR5: $message", bit ushr 3)
+    private fun fail(message: String): Nothing = input.fail(message)
 
-    private fun byteAt(i: Long): Int {
-        if (i >= end) return 0
-        if (i >= bufferEnd || i < bufferStart) load(i)
-        return buffer[(i - bufferStart).toInt()].toInt() and 0xFF
-    }
+    private fun bits(count: Int): Int = input.read(count)
 
-    /** Bring byte [i] into the buffer, dropping what lies before the read position. */
-    private fun load(i: Long) {
-        if (i < bufferStart) fail("data is read out of order")
-        val keep = minOf(bit ushr 3, i).coerceIn(bufferStart, bufferEnd)
-        while (bufferEnd <= i) {
-            val piece = pieces() ?: fail("compressed data ends early")
-            if (piece.isEmpty()) continue
-            val kept = (bufferEnd - keep).toInt()
-            val next = if (buffer.size >= kept + piece.size) buffer else ByteArray(maxOf(kept + piece.size, 2 * kept))
-            buffer.copyInto(next, 0, (keep - bufferStart).toInt(), (bufferEnd - bufferStart).toInt())
-            piece.copyInto(next, kept)
-            buffer = next
-            bufferStart = keep
-            bufferEnd = keep + kept + piece.size
-        }
-    }
-
-    /** The next 32 bits, without consuming them; zeros past the end. */
-    private fun peek32(): Long {
-        val at = bit ushr 3
-        val shift = (bit and 7).toInt()
-        var v = 0L
-        for (k in 0 until 5) v = (v shl 8) or byteAt(at + k).toLong()
-        return (v ushr (8 - shift)) and 0xFFFFFFFFL
-    }
-
-    private fun bits(count: Int): Int {
-        if (count == 0) return 0
-        if (bit + count > end * 8 + 64) fail("compressed data ends early")
-        val value = (peek32() ushr (32 - count)).toInt()
-        bit += count
-        return value
-    }
-
-    // ---- Prefix codes, decoded the way RAR does, which accepts incomplete codes ----
-
+    /** A prefix code decoded the way RAR does: bits that no code has count as symbol 0 of 15 bits. */
     private inner class Code(private val size: Int) {
         val lengths = IntArray(size)
-        private val decodeLen = IntArray(16)
-        private val decodePos = IntArray(16)
-        private val decodeNum = IntArray(size)
-        private val quickBits = if (size == MAIN_SYMBOLS) 10 else 7
-        private val quickLen = IntArray(1 shl quickBits)
-        private val quickNum = IntArray(1 shl quickBits)
+        private val table = MsbPrefixTable(size, 15, if (size == MAIN_SYMBOLS) 10 else 7)
 
         fun build(name: String) {
-            val counts = IntArray(16)
-            for (i in 0 until size) counts[lengths[i] and 15]++
-            counts[0] = 0
-            var upper = 0
-            for (i in 1 until 16) {
-                upper += counts[i]
-                decodeLen[i] = upper shl (16 - i)
-                decodePos[i] = decodePos[i - 1] + counts[i - 1]
-                upper = upper shl 1
-            }
-            if (upper > 65536) fail("$name code is oversubscribed")
-            val next = decodePos.copyOf()
-            decodeNum.fill(0)
-            for (i in 0 until size) {
-                val l = lengths[i] and 15
-                if (l > 0) decodeNum[next[l]++] = i
-            }
-            var length = 1
-            for (code in 0 until (1 shl quickBits)) {
-                val field = code shl (16 - quickBits)
-                while (length < 16 && field >= decodeLen[length]) length++
-                quickLen[code] = length
-                val pos = if (length < 16) decodePos[length] + ((field - decodeLen[length - 1]) ushr (16 - length)) else size
-                quickNum[code] = if (pos < size) decodeNum[pos] else 0
-            }
+            if (table.build(lengths) < 0) fail("$name code is oversubscribed")
         }
 
         fun decode(): Int {
-            if (bit >= end * 8 + 64) fail("compressed data ends early")
-            val field = (peek32() ushr 16).toInt() and 0xFFFE
-            if (field < decodeLen[quickBits]) {
-                val code = field ushr (16 - quickBits)
-                bit += quickLen[code]
-                return quickNum[code]
+            val entry = table.find(input.window())
+            if (entry < 0) {
+                input.drop(15)
+                return 0
             }
-            var length = 15
-            for (i in quickBits + 1 until 15) {
-                if (field < decodeLen[i]) { length = i; break }
-            }
-            bit += length
-            val pos = decodePos[length] + ((field - decodeLen[length - 1]) ushr (16 - length))
-            return if (pos < size) decodeNum[pos] else 0
+            input.drop(entry and MsbPrefixTable.LENGTH_MASK)
+            return entry ushr MsbPrefixTable.LENGTH_BITS
         }
     }
 
-    private fun readTables(blockEnd: Long) {
+    private fun readTables(start: Int, blockBits: Int) {
         val levels = Code(LEVEL_SYMBOLS)
         var w = 0
         while (w < LEVEL_SYMBOLS) {
-            if (bit >= blockEnd) fail("prefix code lengths run past their block")
+            if (input.consumed - start >= blockBits) fail("prefix code lengths run past their block")
             val value = bits(4)
             if (value == 15) {
                 val zeros = bits(4)
@@ -157,7 +78,7 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
         val table = IntArray(TABLE_SIZE)
         var i = 0
         while (i < TABLE_SIZE) {
-            if (bit >= blockEnd) fail("prefix code lengths run past their block")
+            if (input.consumed - start >= blockBits) fail("prefix code lengths run past their block")
             val number = levels.decode()
             when {
                 number < 16 -> table[i++] = number
@@ -207,12 +128,8 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
      * file of a solid stream.
      */
     override fun unpack(input: () -> ByteArray?, length: Long, size: Long, sink: ByteSink?) {
-        pieces = input
-        buffer = ByteArray(0)
-        bufferStart = 0
-        bufferEnd = 0
+        this.input = rarBits(input, length, "RAR5", SLACK)
         end = length
-        bit = 0
         fileStart = written
         flushed = written
         this.size = size
@@ -221,8 +138,7 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
         try {
             decode()
         } finally {
-            pieces = { null }
-            buffer = ByteArray(0)
+            this.input = rarBits({ null }, 0)
             this.sink = null
             filters.clear()
         }
@@ -245,12 +161,15 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
             if (distance <= 0 || distance > written || distance > windowSize) fail("match distance $distance reaches before the window")
             if (length > size - position()) fail("data exceeds the declared size $size")
             if (written + length - flushed > windowSize) fail("held-back output exceeds the window")
-            var source = written - distance
-            repeat(length) {
-                window[(written and mask.toLong()).toInt()] = window[(source and mask.toLong()).toInt()]
-                source++
-                written++
+            val to = (written and mask.toLong()).toInt()
+            val from = (to - distance.toInt()) and mask
+            if (from + length <= windowSize && to + length <= windowSize) {
+                if (distance >= length) window.copyInto(window, to, from, from + length)
+                else for (k in 0 until length) window[to + k] = window[from + k]
+            } else {
+                for (k in 0 until length) window[(to + k) and mask] = window[(from + k) and mask]
             }
+            written += length
         }
 
         fun filterValue(): Int {
@@ -262,25 +181,26 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
         }
 
         while (true) {
-            var at = (bit + 7) ushr 3
+            input.alignToByte()
+            val at = input.byteOffset
             if (at >= end) break
-            val flags = byteAt(at)
+            val flags = bits(8)
             val sizeBytes = ((flags ushr 3) and 7) + 1
             if (sizeBytes > 3) fail("block size takes $sizeBytes bytes")
             if (at + 2 + sizeBytes > end) fail("block header runs past the data")
+            val stored = bits(8)
             var blockSize = 0
-            for (k in 0 until sizeBytes) blockSize = blockSize or (byteAt(at + 2 + k) shl (8 * k))
+            for (k in 0 until sizeBytes) blockSize = blockSize or (bits(8) shl (8 * k))
             var check = 0x5A xor flags
             for (k in 0 until 3) check = check xor ((blockSize ushr (8 * k)) and 0xFF)
-            if ((check and 0xFF) != byteAt(at + 1)) fail("block header checksum mismatch")
-            at += 2 + sizeBytes
-            if (blockSize > end - at) fail("block runs past the data")
-            val dataEnd = at + blockSize
-            val blockEnd = if (blockSize == 0) at * 8 else (dataEnd - 1) * 8 + (flags and 7) + 1
-            bit = at * 8
-            if (flags and 0x80 != 0) readTables(blockEnd)
+            if ((check and 0xFF) != stored) fail("block header checksum mismatch")
+            if (blockSize > end - (at + 2 + sizeBytes)) fail("block runs past the data")
+            // At most 2^27 bits. The last byte of a block holds 1 to 8 of them.
+            val blockStart = input.consumed
+            val blockBits = if (blockSize == 0) 0 else (blockSize - 1) * 8 + (flags and 7) + 1
+            if (flags and 0x80 != 0) readTables(blockStart, blockBits)
             if (!tablesRead) fail("block has no prefix codes")
-            while (bit < blockEnd) {
+            while (input.consumed - blockStart < blockBits) {
                 if (written - flushed >= flushAt) flush()
                 val number = main.decode()
                 when {
@@ -330,7 +250,7 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
                     }
                 }
             }
-            bit = dataEnd * 8
+            if (input.consumed - blockStart > blockSize * 8) fail("the last code runs past its block")
             if (flags and 0x40 != 0) break
         }
         if (position() != size) fail("data ends after ${position()} of $size bytes")
@@ -431,6 +351,8 @@ internal class Rar5Unpacker(private val windowSize: Int, private val dictionary:
         const val LOW_DISTANCE_SYMBOLS = 16
         const val REPEAT_SYMBOLS = 44
         const val TABLE_SIZE = MAIN_SYMBOLS + DISTANCE_SYMBOLS + LOW_DISTANCE_SYMBOLS + REPEAT_SYMBOLS
+        /** Zero bytes a code may read past the end of the data. */
+        const val SLACK = 8
         const val MAX_FILTER = 0x400000
         const val FILTER_DELTA = 0
         const val FILTER_E8 = 1

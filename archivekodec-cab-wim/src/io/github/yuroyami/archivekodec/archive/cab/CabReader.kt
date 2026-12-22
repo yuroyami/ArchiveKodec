@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.archive.cab
 
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.archive.requireByteArraySize
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.archive.FormatSpec
 import kotlin.jvm.JvmField
@@ -61,25 +64,18 @@ import kotlin.jvm.JvmSynthetic
  * Owns the supplied source; close this reader to release it, including after a failed
  * operation. This reader is not thread-safe.
  */
-public class CabReader(
+public class CabReader public constructor(
     source: RandomAccessSource,
-    private val nameDecoder: ArchiveNameDecoder,
-    override val limits: ArchiveLimits,
-) : ArchiveReader {
-    public constructor(source: RandomAccessSource, limits: ArchiveLimits) : this(source, ArchiveNameDecoder.UTF8, limits)
-    public constructor(source: RandomAccessSource) : this(source, ArchiveLimits.DEFAULT)
+    private val options: ArchiveOpenOptions,
+) : ArchiveReader, DecodeGroups {
+    /** Read [source] with [ArchiveOpenOptions.DEFAULT]. */
+    public constructor(source: RandomAccessSource) : this(source, ArchiveOpenOptions.DEFAULT)
 
-    /**
-     * Read with [options]' name decoder and limits, and the other cabinets of a set from
-     * [ArchiveOpenOptions.volumes], looked up by the names the cabinets give.
-     */
-    public constructor(source: RandomAccessSource, options: ArchiveOpenOptions) :
-        this(source, options.nameDecoder ?: ArchiveNameDecoder.UTF8, options.limits) {
-        volumes = options.volumes
-    }
+    override val limits: ArchiveLimits = options.limits
+    private val nameDecoder: ArchiveNameDecoder = options.nameDecoder ?: ArchiveNameDecoder.UTF8
 
-    /** The other cabinets of a set, from [ArchiveOpenOptions.volumes]; null reads one cabinet. */
-    private var volumes: VolumeResolver? = null
+    /** The other cabinets of a set, looked up by the names the cabinets give; null reads one cabinet. */
+    private val volumes: VolumeResolver? = options.volumes
 
     /**
      * A data block, or the piece of one in one cabinet: a block split between cabinets has a
@@ -167,6 +163,15 @@ public class CabReader(
         failure?.let { throw it }
     }
 
+    /** The folder holding [entry]'s data, or -1 for an entry with none. */
+    @ArchiveKodecSpi
+    @Throws(ArchiveException::class)
+    override fun decodeGroup(entry: ArchiveEntry): Int {
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "CAB")
+        return if (listed.size == 0L) -1 else directory.locations[listed.slotIn(this)].folder
+    }
+
     @Throws(ArchiveException::class)
     override fun read(entry: ArchiveEntry, limits: ArchiveLimits): ByteArray {
         withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
@@ -179,6 +184,13 @@ public class CabReader(
             val folder = directory.folders.getOrNull(location.folder) ?: spans("file continues in a cabinet with no folders")
             folder.spans?.let { spans(it) }
             if (location.offset + listed.size > folder.unpacked) fail("file extends past the end of its folder's data")
+            // A folder too large to keep is decoded up to this file, and only the file is held.
+            if (cachedFolder != location.folder && folder.reach > minOf(STREAM_FOLDER, limits.maxUncompressedBytes)) {
+                requireByteArraySize(listed.size, listed.dataOffset)
+                val out = ByteArrayBuilder(minOf(listed.size, 1L shl 20).toInt())
+                folderRange(folder, location.offset, listed.size, { b, o, n -> out.append(b, o, n) }, limits)
+                return@withEntryContext out.takeByteArray()
+            }
             val bytes = cachedBytes.takeIf { cachedFolder == location.folder } ?: run {
                 folderDecodes++
                 // Drop the old folder first, and record the new one only once its decode succeeded,
@@ -498,7 +510,7 @@ public class CabReader(
             }.withNameBytes(file.raw).let { if (owner != null) it.locatedAt(owner.start) else it })
             locations.add(Location(index, file.offset))
         }
-        return Directory(entries.issuedBy(this, limits), locations, folders)
+        return Directory(entries.issuedBy(this, options), locations, folders)
     }
 
     private fun nameOf(cabinet: Cabinet): String = if (cabinet.volume == 0) "opened" else names[cabinet.volume - 1]

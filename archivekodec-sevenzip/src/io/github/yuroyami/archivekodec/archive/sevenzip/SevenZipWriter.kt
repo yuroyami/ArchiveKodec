@@ -2,9 +2,9 @@ package io.github.yuroyami.archivekodec.archive.sevenzip
 
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
 import io.github.yuroyami.archivekodec.archive.StagedArchiveWrite
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.RandomAccessSink
@@ -33,7 +33,7 @@ import kotlin.jvm.JvmStatic
  * Delta, the branch filters and BCJ2), solid or one folder per file, optionally AES-256
  * encrypted, and the header is LZMA-compressed and optionally encrypted, as `7z a` writes them.
  *
- * [writeEntries] builds the archive in memory; the overload that takes a [RandomAccessSink], and
+ * [write] builds the archive in memory; the overload that takes a [RandomAccessSink], and
  * [SevenZipStreamWriter], stream each folder's packed data to the sink as it is encoded and write
  * the header at the end and the start header last, so memory stays near the coders' buffers and
  * the header (a BCJ2 folder is held whole). Output is a function of the entries and options: no
@@ -44,7 +44,7 @@ import kotlin.jvm.JvmStatic
  * Unix mode 0o120777 or the given mode in the attributes' high half), the modification, creation
  * and access times (100 ns precision), the Windows attributes and the Unix mode. It drops the uid
  * and gid, owner and group names, the status-change time, extended attributes and the comment;
- * with [ArchiveWriteOptions.strict] an entry that sets any of those is refused. Hard links,
+ * with [SevenZipWriteOptions.strict] an entry that sets any of those is refused. Hard links,
  * devices, FIFOs and sockets are refused. A sparse file's holes are stored as their zeros.
  * Anti-items are never written. An empty file has no data stream, as 7-Zip writes it.
  *
@@ -69,8 +69,7 @@ public object SevenZipWriter {
     ) { registry, (id, encoder) -> registry.withMethodEncoder("7z", id, encoder) }
 
     /**
-     * Write [entries] as a 7z archive in memory, with the strictness and codec registry of
-     * [options] and the 7z settings of [sevenZip]. Every entry is checked before anything is
+     * Write [entries] as a 7z archive in memory. Every entry is checked before anything is
      * encoded. Data given as a source is read once.
      *
      * @throws ArchiveFormatException for a name 7z cannot hold, an entry type it cannot hold, a
@@ -84,57 +83,55 @@ public object SevenZipWriter {
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
+    public fun write(
         entries: List<EntrySpec>,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-        sevenZip: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
+        options: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
     ): ByteArray {
         val sink = ByteArrayRandomAccessSink()
-        writeEntries(entries, sink, options, sevenZip)
+        write(entries, sink, options)
         return sink.toByteArray()
     }
 
     /**
      * Write [entries] as a 7z archive to [sink] from its offset 0 and return the archive's size,
      * as [SevenZipStreamWriter] does; the caller closes the sink. Every entry is checked before
-     * anything is written. Throws as the in-memory [writeEntries] does, and whatever the sink throws.
+     * anything is written. Throws as the in-memory [write] does, and whatever the sink throws.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
-    public fun writeEntries(
+    public fun write(
         entries: List<EntrySpec>,
         sink: RandomAccessSink,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-        sevenZip: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
+        options: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
     ): Long {
-        val writer = SevenZipStreamWriter(sink, options, sevenZip)
+        val writer = SevenZipStreamWriter(sink, options)
         for (entry in entries) writer.precheck(entry)
         for (entry in entries) writer.put(entry)
-        return writer.finish()
+        writer.finish()
+        return writer.size
     }
 
     /**
-     * [entries] as the in-memory [writeEntries] writes them, as a [StagedArchiveWrite] whose pieces
+     * [entries] as the in-memory [write] writes them, as a [StagedArchiveWrite] whose pieces
      * are the folders: each is encoded on its own, then [StagedArchiveWrite.assemble] lays them out
-     * and writes the header. The bytes are [writeEntries]'s, whatever order or threads the pieces
+     * and writes the header. The bytes are [write]'s, whatever order or threads the pieces
      * are encoded on; archivekodec-parallel encodes them at once. Encrypted folders share one key,
-     * as [writeEntries] writes them, and each takes its own random IV.
+     * as [write] writes them, and each takes its own random IV.
      *
      * Every entry is checked here; its data is read when its folder is encoded. A staged write
      * keeps every encoded folder in memory until [StagedArchiveWrite.assemble].
      *
      * @throws ArchiveFormatException, ArchiveUnsupportedException or IllegalArgumentException as
-     *   [writeEntries] throws them.
+     *   [write] throws them.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
     @JvmOverloads
     public fun staged(
         entries: List<EntrySpec>,
-        options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-        sevenZip: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
-    ): StagedArchiveWrite = SevenZipStreamWriter.Staged(entries, options, sevenZip)
+        options: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
+    ): StagedArchiveWrite = SevenZipStreamWriter.Staged(entries, options)
 }
 
 /**
@@ -148,24 +145,26 @@ public object SevenZipWriter {
  */
 public class SevenZipStreamWriter @JvmOverloads public constructor(
     private val sink: RandomAccessSink,
-    private val options: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT,
-    private val sevenZip: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
-) {
+    private val options: SevenZipWriteOptions = SevenZipWriteOptions.DEFAULT,
+) : ArchiveWriter {
     private val codecs: CodecRegistry = options.codecs ?: SevenZipWriter.METHODS
-    private val crypto: CryptoProvider = sevenZip.crypto ?: BuiltInCryptoProvider
-    private val password: CharArray? = sevenZip.password
+    private val crypto: CryptoProvider = options.crypto ?: BuiltInCryptoProvider
+    private val password: CharArray? = options.password
     private var key: ByteArray? = null
     private var salt = ByteArray(0)
 
     /** Where the next packed byte goes. */
     private var position = SIGNATURE_SIZE
+
+    /** The bytes written to the sink so far, from its offset 0: the archive's size after [finish]. */
+    public val size: Long get() = position
     private val files = ArrayList<FileRecord>()
     private val folders = ArrayList<FolderRecord>()
     private var open: OpenFolder? = null
     private var state = OPEN
 
     init {
-        for (coder in sevenZip.methods) check(coder)
+        for (coder in options.methods) check(coder)
         // The start header is written last; zeros hold its place, so the sink is never shorter than it.
         sink.write(0, ByteArray(SIGNATURE_SIZE.toInt()))
     }
@@ -197,11 +196,11 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
      * Write [entry]: a file's data goes into the open folder, or a new one when the solid limits
      * or a different method say so.
      * @throws ArchiveFormatException, ArchiveUnsupportedException or IllegalArgumentException as
-     *   [SevenZipWriter.writeEntries] does, or whatever the sink throws.
+     *   [SevenZipWriter.write] does, or whatever the sink throws.
      * @throws IllegalStateException after [finish] or a failure.
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
-    public fun put(entry: EntrySpec) {
+    override fun put(entry: EntrySpec) {
         check(state == OPEN) { if (state == FINISHED) "the 7z writer is finished" else "the 7z writer failed earlier" }
         try {
             val prepared = prepare(entry)
@@ -209,8 +208,8 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
             if (chain != null) {
                 val size = if (prepared.linkData != null) prepared.linkData.size.toLong() else entry.size
                 var folder = open
-                if (folder != null && (!sevenZip.solid || folder.chain != chain || folder.files >= sevenZip.solidBlockFiles ||
-                        size > sevenZip.solidBlockSize - folder.size)
+                if (folder != null && (!options.solid || folder.chain != chain || folder.files >= options.solidBlockFiles ||
+                        size > options.solidBlockSize - folder.size)
                 ) {
                     closeFolder()
                     folder = null
@@ -228,13 +227,13 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
     }
 
     /**
-     * Close the open folder, write the header and the start header, and return the archive's
-     * size in bytes. Later calls return the same size.
+     * Close the open folder, and write the header and the start header. [size] is then the
+     * archive's size. Later calls do nothing.
      * @throws IllegalStateException after a failure.
      */
-    @Throws(ArchiveException::class)
-    public fun finish(): Long {
-        if (state == FINISHED) return position
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun finish() {
+        if (state == FINISHED) return
         check(state == OPEN) { "the 7z writer failed earlier" }
         try {
             closeFolder()
@@ -244,8 +243,8 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
             if (files.isEmpty()) {
                 // An empty archive is the start header alone, as 7-Zip writes it.
                 next = ByteArray(0)
-            } else if (sevenZip.compressHeaders || sevenZip.encryptHeaders) {
-                val stream = Stream(if (sevenZip.compressHeaders) listOf(HEADER_CODER) else emptyList(), sevenZip.encryptHeaders)
+            } else if (options.compressHeaders || options.encryptHeaders) {
+                val stream = Stream(if (options.compressHeaders) listOf(HEADER_CODER) else emptyList(), options.encryptHeaders)
                 stream.top.write(header, 0, header.size)
                 val packStart = stream.start
                 val folder = stream.finish(crc)
@@ -269,7 +268,6 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
             putInt(start, 8, Crc32().apply { update(start, 12, 20) }.value())
             sink.write(0, start)
             state = FINISHED
-            return position
         } catch (error: Throwable) {
             state = FAILED
             throw error
@@ -312,7 +310,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                     throw ArchiveFormatException("7z: a file's Windows attributes mark it a directory", entryName = entry.name)
                 }
                 val method = entry.method
-                val coders = if (method == null) sevenZip.methods else {
+                val coders = if (method == null) options.methods else {
                     val coder = SevenZipCoder.of(method, entry.options) ?: if (SevenZipCoder.of(method, null) != null) {
                         throw IllegalArgumentException("7z: ${method.name} takes no options")
                     } else {
@@ -321,7 +319,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                     listOf(coder)
                 }
                 if (method != null) for (coder in coders) check(coder)
-                if (entry.size > 0) chain = coders
+                if (entry.knownSize("7z") > 0) chain = coders
             }
             EntryType.DIRECTORY -> {
                 typeBits = 0x4000
@@ -331,7 +329,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                 typeBits = 0xA000
                 isDirectory = false
                 linkData = entry.linkTarget!!.encodeToByteArray()
-                chain = sevenZip.methods
+                chain = options.methods
             }
             else -> throw ArchiveFormatException("7z cannot hold a ${entry.type}", entryName = entry.name)
         }
@@ -397,19 +395,18 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
     }
 
     /**
-     * The staged form of [SevenZipWriter.writeEntries]: every entry checked and its folder chosen
+     * The staged form of [SevenZipWriter.write]: every entry checked and its folder chosen
      * by [put]'s rules here, each folder encoded on its own by [encodePiece] (a writer of its own
      * over its own sink, sharing this writer's key and salt), and [assemble] laying the folders
-     * out in order and finishing as [finish] does. The bytes are [SevenZipWriter.writeEntries]'s.
+     * out in order and finishing as [finish] does. The bytes are [SevenZipWriter.write]'s.
      */
     @OptIn(io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi::class)
     internal class Staged(
         private val entries: List<EntrySpec>,
-        private val options: ArchiveWriteOptions,
-        private val sevenZip: SevenZipWriteOptions,
+        private val options: SevenZipWriteOptions,
     ) : io.github.yuroyami.archivekodec.archive.StagedArchiveWrite {
         private val out = ByteArrayRandomAccessSink()
-        private val main = SevenZipStreamWriter(out, options, sevenZip)
+        private val main = SevenZipStreamWriter(out, options)
         private val prepared = entries.map { main.prepare(it) }
 
         /** Each entry's folder, or -1 for an entry with no stream. */
@@ -432,7 +429,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                 }
                 val length = p.linkData?.size?.toLong() ?: entry.size
                 // put's rule for closing the open folder.
-                if (chain != null && (!sevenZip.solid || chain != next || files >= sevenZip.solidBlockFiles || length > sevenZip.solidBlockSize - size)) {
+                if (chain != null && (!options.solid || chain != next || files >= options.solidBlockFiles || length > options.solidBlockSize - size)) {
                     chain = null
                 }
                 if (chain == null) {
@@ -456,7 +453,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
 
         override fun encodePiece(index: Int) {
             val sink = ByteArrayRandomAccessSink()
-            val worker = SevenZipStreamWriter(sink, options, sevenZip)
+            val worker = SevenZipStreamWriter(sink, options)
             worker.key = main.key?.copyOf()
             worker.salt = main.salt
             try {
@@ -502,7 +499,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
         val secret = password ?: throw IllegalStateException("no password")
         salt = crypto.randomBytes(SALT_SIZE)
         if (salt.size != SALT_SIZE) throw IllegalStateException("crypto provider returned ${salt.size} random bytes for $SALT_SIZE")
-        return SevenZipAes.deriveKey(secret, salt, sevenZip.keyDerivationPower).also { key = it }
+        return SevenZipAes.deriveKey(crypto, secret, salt, options.keyDerivationPower).also { key = it }
     }
 
     /**
@@ -528,8 +525,8 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
                 val k = key()
                 val iv = crypto.randomBytes(16)
                 if (iv.size != 16) throw IllegalStateException("crypto provider returned ${iv.size} random bytes for 16")
-                aesProperties = SevenZipAes.properties(sevenZip.keyDerivationPower, salt, iv)
-                val cipher = SevenZipAes.Encrypting(crypto, k.copyOf(), iv, next)
+                aesProperties = SevenZipAes.properties(options.keyDerivationPower, salt, iv)
+                val cipher = SevenZipAes.Encrypting(crypto.aes(k), iv, next)
                 aes = cipher
                 next = counting(coders.size, cipher)
             }
@@ -575,7 +572,6 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
         val packedSize: Long get() = packed
     }
 
-    /** The folder files are being added to. */
     /** A file written without a stream has size 0: a streamed source must hold no byte either. */
     internal fun checkNoData(entry: EntrySpec) {
         if (entry.type != EntryType.FILE || !entry.isStreamed) return
@@ -584,6 +580,7 @@ public class SevenZipStreamWriter @JvmOverloads public constructor(
         }
     }
 
+    /** The folder files are being added to. */
     private inner class OpenFolder(val chain: List<SevenZipCoder>) {
         private val encrypted = password != null
         private val bcj2 = chain.first().kind == SevenZipCoder.Kind.BCJ2

@@ -7,7 +7,8 @@ import kotlin.jvm.JvmStatic
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
 
 /**
- * WinZip AES encryption for [ZipWriter]: every file's compressed data is encrypted with
+ * WinZip AES encryption for [ZipWriter], [ZipStreamWriter] and [ZipEditor.append], set as
+ * [ZipWriteOptions.encryption]: every file's compressed data is encrypted with
  * AES in counter mode under a key derived from [password] with PBKDF2 and a fresh salt,
  * and authenticated with HMAC-SHA1. Entries are written as AE-2, which stores no CRC, so
  * the plaintext's checksum does not leak. Directories are not encrypted.
@@ -46,6 +47,12 @@ public class ZipEncryption @Throws(IllegalArgumentException::class) @JvmOverload
 
     /** WinZip's strength code: 1, 2 or 3 for 128, 192 or 256 bits. */
     internal val strength: Int get() = (keyBits - 64) / 64
+
+    /** Run [block] on a copy of the password, wiped after it. */
+    internal inline fun <T> withPassword(block: (CharArray) -> T): T {
+        val password = password()
+        try { return block(password) } finally { password.fill('\u0000') }
+    }
 
     internal fun password(): CharArray = secret.copyOf()
 

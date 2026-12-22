@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.quantum
 
+import io.github.yuroyami.archivekodec.util.copyMatch
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 
@@ -175,8 +176,8 @@ internal class Quantum private constructor(windowBits: Int) {
             if (offset > back) fail("a match reaches $offset bytes back, before the start of the folder")
             if (offset > window) fail("a match reaches $offset bytes back, beyond the $window byte window")
             if (matchLength > frameEnd - i) fail("a match of $matchLength bytes crosses the end of its frame")
-            var from = i - offset
-            repeat(matchLength) { out[i++] = out[from++] }
+            copyMatch(out, i, offset, matchLength)
+            i += matchLength
         }
     }
 
@@ -203,10 +204,10 @@ internal class Quantum private constructor(windowBits: Int) {
         private const val MATCH_SLACK = 259
 
         /**
-         * Decoder memory for a 2^[windowBits] window: the window and a frame with its match slack,
+         * Decoder memory for a 2^[windowBits] window: twice the window, a frame with its match slack,
          * a data block of up to 64 KiB, and the models with room to spare.
          */
-        fun memory(windowBits: Int): Long = (1L shl windowBits) + 3L * FRAME + 4096
+        fun memory(windowBits: Int): Long = (2L shl windowBits) + 3L * FRAME + 4096
 
         /**
          * Decode a cabinet folder to [sink], a data block (one frame) at a time, stopping after
@@ -221,9 +222,10 @@ internal class Quantum private constructor(windowBits: Int) {
             var frames = 0
             while (frames < sizes.size && length < wanted) length += sizes[frames++]
             // A folder that fits beside its window is decoded in place; a longer one slides,
-            // keeping the window behind the frame being decoded.
-            val sliding = length > window + FRAME
-            val capacity = if (sliding) window + FRAME else length.toInt()
+            // keeping the window behind the frame being decoded, about once for each window of output.
+            val room = window + maxOf(window, FRAME)
+            val sliding = length > room
+            val capacity = if (sliding) room else length.toInt()
             val out = ByteArray(capacity + MATCH_SLACK)
             var at = 0
             var produced = 0L

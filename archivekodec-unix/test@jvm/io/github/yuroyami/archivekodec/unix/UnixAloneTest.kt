@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.unix
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.FormatRegistry
@@ -34,7 +35,7 @@ class UnixAloneTest {
     @Test
     fun tarRoundTripsThroughItsOwnRegistry() {
         val data = "hello from tar".encodeToByteArray()
-        val tar = TarWriter.write(listOf(TarWriter.FileSpec("dir/hello.txt", data)))
+        val tar = TarWriter.write(listOf(EntrySpec.file("dir/hello.txt", data)))
         val formats = FormatRegistry.of(TarReader.FORMAT, ArReader.FORMAT, CpioReader.FORMAT)
         val source = ByteArrayRandomAccessSource(tar)
         val spec = formats.detect(source) ?: fail("TAR not detected")
