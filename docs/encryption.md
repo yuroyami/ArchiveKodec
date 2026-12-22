@@ -103,7 +103,7 @@ processor's instructions. Pass `KotlinCryptoProvider` if that matters more than 
 On the JVM and Android, the built-in provider uses the platform's `javax.crypto`. Everywhere else its
 AES runs in software, which is much slower than the processor's AES instructions. One smoke run of
 `python3 benchmarks/run.py --suite crypto` on a shared Linux x86_64 cloud worker, an Intel Xeon at
-2.30 GHz with OpenJDK 21 and Node 26.15.1, gave these numbers. "Pure Kotlin" is the same provider on
+2.30 GHz with OpenJDK 25.0.5.1 and Node 26.15.1, gave these numbers. "Pure Kotlin" is the same provider on
 the JVM without `javax.crypto`:
 
 | Operation | JVM | Pure Kotlin on the JVM | Node |
