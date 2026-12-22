@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
@@ -40,7 +41,8 @@ public object LzmaCodecs {
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
         LzmaMethods.SEVEN_ZIP_BRANCH.entries.fold(
-            SpiVersion.checked("archivekodec-lzma", SpiVersion.CURRENT, registry).with(LZMA, zipMethod = 14).with(LZMA2).with(XZ, zipMethod = 95).with(LZIP)
+            SpiVersion.checked("archivekodec-lzma", SpiVersion.CURRENT, registry).with(LZMA).with(LZMA2).with(XZ).with(LZIP)
+                .withMethod("zip", "95", CodecId.XZ)
                 .withMethod("zip", "14", LzmaMethods.ZIP_LZMA)
                 .withMethodEncoder("zip", "14", LzmaMethods.ZIP_LZMA_ENCODER)
                 .withMethod("7z", "030101", LzmaMethods.SEVEN_ZIP_LZMA)

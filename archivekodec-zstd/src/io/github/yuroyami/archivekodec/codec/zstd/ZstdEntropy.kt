@@ -26,6 +26,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.zstd
 
+import io.github.yuroyami.archivekodec.codec.huffman.LengthLimitedHuffman
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 // The entropy stage of the zstd encoder: Huffman literals and FSE sequence tables, each chosen
@@ -232,7 +233,7 @@ internal class HuffmanCode(val lengths: IntArray, val codes: IntArray, val maxBi
         val bits = ForwardBits(out)
         for (i in to - 1 downTo from) {
             val s = literals[i].toInt() and 0xFF
-            bits.write(codes[s].toLong(), lengths[s])
+            bits.write(codes[s], lengths[s])
         }
         bits.close()
     }
@@ -242,7 +243,7 @@ internal class HuffmanCode(val lengths: IntArray, val codes: IntArray, val maxBi
 
         /** The optimal code of at most [MAX_BITS] bits for [counts], which have at least two present bytes. */
         fun build(counts: IntArray): HuffmanCode {
-            val lengths = limitedLengths(counts, MAX_BITS)
+            val lengths = LengthLimitedHuffman.codeLengths(counts, MAX_BITS)
             var maxBits = 0
             for (l in lengths) if (l > maxBits) maxBits = l
             return fromLengths(lengths, maxBits)
@@ -263,46 +264,6 @@ internal class HuffmanCode(val lengths: IntArray, val codes: IntArray, val maxBi
                 rankStart[w] += 1 shl (w - 1)
             }
             return HuffmanCode(lengths, codes, maxBits)
-        }
-
-        /** Package-merge: optimal code lengths of at most [limit] bits; absent symbols get 0. */
-        fun limitedLengths(counts: IntArray, limit: Int): IntArray {
-            val present = (counts.indices).filter { counts[it] > 0 }
-                .sortedWith(compareBy<Int>({ counts[it] }, { it }))
-            val n = present.size
-            val lengths = IntArray(counts.size)
-            val leafWeight = LongArray(n) { counts[present[it]].toLong() }
-            // Each level's list: weights, and for each item either a leaf index (>= 0) or the
-            // package of items (2k, 2k + 1) of the level before (-1 - k).
-            val weights = arrayOfNulls<LongArray>(limit)
-            val items = arrayOfNulls<IntArray>(limit)
-            var previousWeights = LongArray(0)
-            for (level in 0 until limit) {
-                val packages = previousWeights.size / 2
-                val size = n + packages
-                val w = LongArray(size)
-                val item = IntArray(size)
-                var leaf = 0
-                var pack = 0
-                for (i in 0 until size) {
-                    val packWeight = if (pack < packages) previousWeights[2 * pack] + previousWeights[2 * pack + 1] else Long.MAX_VALUE
-                    if (leaf < n && leafWeight[leaf] <= packWeight) { w[i] = leafWeight[leaf]; item[i] = leaf++ }
-                    else { w[i] = packWeight; item[i] = -1 - pack++ }
-                }
-                weights[level] = w
-                items[level] = item
-                previousWeights = w
-            }
-            var take = 2 * n - 2
-            for (level in limit - 1 downTo 0) {
-                val item = items[level]!!
-                var packages = 0
-                for (i in 0 until take) {
-                    if (item[i] >= 0) lengths[present[item[i]]]++ else packages++
-                }
-                take = 2 * packages
-            }
-            return lengths
         }
 
         /** HUF_compressWeights: the weights FSE-coded with two interleaved states, or null. */

@@ -28,8 +28,8 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     }
 
     /**
-     * 7-Zip-zstd's zstd coder (`04F71101`) for writing: a zstd frame per MiB of the folder
-     * (a frame per 128 MiB with long-distance matching), level 3 by default as 7-Zip-zstd writes.
+     * 7-Zip-zstd's zstd coder (`04F71101`) for writing: one zstd frame per folder, level 3
+     * by default as 7-Zip-zstd writes.
      * Takes [ZstdOptions] without a dictionary, or [LevelOptions]. Its properties are the five
      * bytes 7-Zip-zstd writes: the zstd version (1.5) and the level, then two zero bytes.
      */

@@ -9,7 +9,9 @@ internal class Bzip2Crc {
     }
 
     fun update(data: ByteArray, offset: Int, length: Int) {
-        for (i in offset until offset + length) update(data[i].toInt())
+        var c = crc
+        for (i in offset until offset + length) c = (c shl 8) xor TABLE[(c ushr 24) xor (data[i].toInt() and 0xFF)]
+        crc = c
     }
 
     fun value(): Int = crc.inv()

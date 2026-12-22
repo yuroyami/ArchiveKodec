@@ -11,6 +11,9 @@ import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.EncoderMethod
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
+import io.github.yuroyami.archivekodec.codec.MethodInput
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.wrapper.Zlib
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
@@ -26,14 +29,10 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public val SEVEN_ZIP_DEFLATE64_ENCODER: MethodEncoder = EncoderMethod(Deflate64Encoding)
 
     /** 7z's DEFLATE coder (`040108`): one raw DEFLATE stream of exactly the declared size. */
-    public val SEVEN_ZIP_DEFLATE: MethodDecoder = ArrayMethod(CodecId.DEFLATE) { input, bytes ->
-        Inflate.inflateExact(bytes, input.limits, input.expectedSize)
-    }
+    public val SEVEN_ZIP_DEFLATE: MethodDecoder = SevenZipDeflateDecoder(CodecId.DEFLATE, deflate64 = false)
 
     /** 7z's Deflate64 coder (`040109`). */
-    public val SEVEN_ZIP_DEFLATE64: MethodDecoder = ArrayMethod(CodecId.DEFLATE64) { input, bytes ->
-        Inflate.inflateExact(bytes, input.limits, input.expectedSize, deflate64 = true)
-    }
+    public val SEVEN_ZIP_DEFLATE64: MethodDecoder = SevenZipDeflateDecoder(CodecId.DEFLATE64, deflate64 = true)
 
     /** SquashFS compressor 1: one zlib stream per block. */
     public val SQUASHFS_ZLIB: MethodDecoder = ArrayMethod(CodecId.ZLIB) { input, bytes -> Zlib.decompress(bytes, input.limits) }
@@ -46,6 +45,26 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
      * `mksquashfs`'s defaults (level 9, window 15, default strategy); levels above 9 record 9.
      */
     public val SQUASHFS_ZLIB_ENCODER: MethodEncoder = SquashfsZlibEncoder
+}
+
+/** 7z's DEFLATE coders: one raw stream that gives exactly the declared size and takes all of the input. */
+@OptIn(ArchiveKodecImplementationApi::class)
+private class SevenZipDeflateDecoder(override val id: CodecId, private val deflate64: Boolean) : MethodDecoder {
+    private val whole = ArrayMethod(id) { input, bytes -> Inflate.inflateExact(bytes, input.limits, input.expectedSize, deflate64) }
+
+    override fun decodeToArray(input: MethodInput): ByteArray = whole.decodeToArray(input)
+
+    override fun decode(input: MethodInput, sink: ByteSink): Long {
+        val source = SourceBuffer(input.source)
+        val output = Inflate.Output(input.limits, Int.MAX_VALUE, input.expectedSize, sink = sink)
+        Inflate.inflateFrom(source, output, deflate64)
+        val total = output.finish()
+        if (!source.atEnd()) throw ArchiveFormatException("deflate: trailing bytes after stream", source.streamPosition)
+        if (total != input.expectedSize) {
+            throw ArchiveFormatException("deflate: output size $total differs from expected size ${input.expectedSize}", source.streamPosition)
+        }
+        return total
+    }
 }
 
 /** SquashFS's gzip compressor (1): a zlib stream per block, and its eight-byte compressor options. */

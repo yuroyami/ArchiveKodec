@@ -177,7 +177,7 @@ internal class RawSeqStore(capacity: Int) {
 }
 
 /** zstd's long-distance match finder (zstd_ldm.c): a gear hash picks positions, buckets of 2^bucketSizeLog remember them. */
-internal class LongDistanceMatcher(private val data: ByteArray, private val params: LdmParams) {
+internal class LongDistanceMatcher(private var data: ByteArray, private val params: LdmParams) {
     private val entryOffset = IntArray(1 shl params.hashLog) // window index, 0 when empty
     private val entryChecksum = IntArray(1 shl params.hashLog)
     private val bucketOffsets = ByteArray(1 shl (params.hashLog - params.bucketSizeLog))
@@ -202,6 +202,15 @@ internal class LongDistanceMatcher(private val data: ByteArray, private val para
         } else {
             (1L shl hashRateLog) - 1
         }
+    }
+
+    /** See [ZstdParser.move]. */
+    fun move(data: ByteArray, by: Int) {
+        this.data = data
+        if (by == 0) return
+        for (i in entryOffset.indices) entryOffset[i] = maxOf(0, entryOffset[i] - by)
+        lowLimit = maxOf(START_INDEX, lowLimit - by)
+        dictLimit = maxOf(START_INDEX, dictLimit - by)
     }
 
     /** ZSTD_ldm_gear_feed: hash up to [size] bytes from [ip], noting cuts until there are LDM_BATCH_SIZE; returns the bytes hashed. */

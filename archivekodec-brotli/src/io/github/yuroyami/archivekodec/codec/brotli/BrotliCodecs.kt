@@ -18,7 +18,7 @@ public object BrotliCodecs {
     public val BROTLI: Codec get() = BrotliCodec
 
     /**
-     * A brotli decoder that also reads large-window streams: brotli's extension, which RFC 7932
+     * A brotli decoder that, with [largeWindow], also reads large-window streams: brotli's extension, which RFC 7932
      * does not define, for windows of up to 2^30 bytes (`brotli --large_window=N` with N over 24,
      * or `BrotliOptions.largeWindow`). [BROTLI] and the core's `Codecs.BROTLI` refuse such streams
      * with `ArchiveFormatException`, as brotli's library does unless asked. Register it with
@@ -29,7 +29,7 @@ public object BrotliCodecs {
      * whole output is kept and the window only bounds distances.
      */
     @JvmStatic
-    public val LARGE_WINDOW_DECODER: Decoder get() = BrotliLargeWindowDecoding
+    public fun decoder(largeWindow: Boolean): Decoder = if (largeWindow) BrotliLargeWindowDecoding else BrotliDecoding
 
     /** Every codec of this module: BROTLI. */
     @JvmStatic

@@ -80,6 +80,11 @@ internal class OptimalParser(
         get() = tree.nextToUpdate
         set(value) { tree.nextToUpdate = value }
 
+    override fun move(data: ByteArray, by: Int) {
+        this.data = data
+        tree.move(data, by)
+    }
+
     override fun loadDictionary(start: Int, end: Int) {
         tree.nextToUpdate = start
         if (end - start > 8) tree.update(end - 8, end)

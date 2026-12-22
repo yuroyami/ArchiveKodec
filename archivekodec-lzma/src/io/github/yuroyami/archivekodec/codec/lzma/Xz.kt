@@ -1,5 +1,14 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.EncoderUnit
+import io.github.yuroyami.archivekodec.codec.UnitEncoderSession
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.runSteps
+import io.github.yuroyami.archivekodec.codec.SteppedSource
+import io.github.yuroyami.archivekodec.codec.Steps
 import io.github.yuroyami.archivekodec.codec.EncodedChunk
 import io.github.yuroyami.archivekodec.codec.IndependentChunks
 import io.github.yuroyami.archivekodec.codec.StreamPart
@@ -19,7 +28,6 @@ import io.github.yuroyami.archivekodec.util.LzOutput
  * Every block check (CRC-32, CRC-64 or SHA-256) and the index are verified. Concatenated
  * streams and stream padding are decoded, as are the delta filter and the x86, PowerPC,
  * IA-64, ARM, ARM-Thumb, SPARC, ARM64 and RISC-V branch filters, with or without a start offset.
- * RISC-V is refused by name.
  */
 internal object Xz {
     private val MAGIC = byteArrayOf(0xFD.toByte(), '7'.code.toByte(), 'z'.code.toByte(), 'X'.code.toByte(), 'Z'.code.toByte(), 0)
@@ -31,17 +39,6 @@ internal object Xz {
     private const val FILTER_X86 = 0x04L
     private const val FILTER_RISC_V = 0x0BL
 
-    /** Undo branch filter [id] (0x04 to 0x0B) on [block], which starts at stream position [start]. */
-    private fun branchDecode(id: Long, block: ByteArray, start: Int) = when (id) {
-        0x04L -> Bcj.x86Decode(block, start)
-        0x05L -> Bcj.powerPcDecode(block, start)
-        0x06L -> Bcj.ia64Decode(block, start)
-        0x07L -> Bcj.armDecode(block, start)
-        0x08L -> Bcj.armThumbDecode(block, start)
-        0x09L -> Bcj.sparcDecode(block, start)
-        0x0AL -> Bcj.arm64Decode(block, start)
-        else -> Bcj.riscVDecode(block, start)
-    }
     private const val FILTER_LZMA2 = 0x21L
 
     private fun checkSize(id: Int): Int = when (id) {
@@ -90,69 +87,67 @@ internal object Xz {
 
     fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
         val out = LzOutput(limits, input.size)
-        val c = Cursor(input, 0)
-        var streams = 0
-        while (c.pos < input.size) {
-            if (streams > 0) {
-                // Stream padding: zero bytes in multiples of four, between or after streams.
-                val padStart = c.pos
-                while (c.pos < input.size && input[c.pos].toInt() == 0) c.pos++
-                if ((c.pos - padStart) % 4 != 0) c.fail("stream padding is not a multiple of four", padStart)
-                if (c.pos == input.size) break
-            }
-            decodeStream(c, out)
-            streams++
-        }
-        if (streams == 0) c.fail("empty input")
+        runSteps { streams(SourceBuffer(input), out, null, limits) }
         return out.take()
     }
 
     /**
      * Decode every stream read from [source] to [sink] and return the byte count. Input is read
      * as it is needed and output leaves through a window of the block's dictionary size, so
-     * memory stays near the dictionary whatever the output's size. A block with a branch filter
-     * is the exception: it is held whole until its end, since those filters rewrite instructions
-     * that may straddle any boundary. The delta filter streams.
+     * memory stays near the dictionary whatever the output's size.
      */
-    fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
-        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
-        val begin = input.streamPosition
-        var blockSink: io.github.yuroyami.archivekodec.codec.ByteSink = sink
-        val out = LzOutput(limits, Int.MAX_VALUE, sink = { b, o, n -> blockSink.write(b, o, n) })
-        out.compressedProgress = { input.streamPosition - begin }
-        var streams = 0
-        var written = 0L
+    fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
+        runSteps { streams(source, sink, limits) }
+
+    /** The output of [decompress] as a source, decoded a chunk at a time. */
+    fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = SteppedSource(source) { streams(source, it, limits) }
+
+    private suspend fun Steps.streams(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = SourceBuffer(source)
+        val route = Route(sink)
+        val out = slidingOutput(input, route, limits)
+        streams(input, out, route, limits)
+        return out.produced
+    }
+
+    /** Where decoded bytes go: [sink], or the filters of the block being decoded, which write to it. */
+    private class Route(val sink: ByteSink) : ByteSink {
+        var target: ByteSink = sink
+        override fun write(bytes: ByteArray, offset: Int, length: Int) = target.write(bytes, offset, length)
+    }
+
+    private fun slidingOutput(input: SourceBuffer, route: Route, limits: ArchiveLimits): LzOutput {
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = route)
+        out.compressedProgress = { input.streamPosition }
+        return out
+    }
+
+    private suspend fun Steps.streams(input: SourceBuffer, out: LzOutput, route: Route?, limits: ArchiveLimits) {
+        if (input.atEnd()) throw ArchiveFormatException("xz: empty input", 0)
         while (true) {
-            if (streams > 0) {
-                var zeros = 0
-                while (input.ensure(1) && input.buffer[input.position].toInt() == 0) { input.position++; zeros++ }
-                if (zeros % 4 != 0) throw ArchiveFormatException("xz: stream padding is not a multiple of four", input.streamPosition - zeros)
-                if (input.atEnd()) break
-            } else if (input.atEnd()) {
-                throw ArchiveFormatException("xz: empty input", 0)
-            }
-            written += decodeStream(input, out, sink, limits) { blockSink = it }
-            streams++
+            decodeStream(input, out, route, limits)
+            // Stream padding: zero bytes in multiples of four, between or after streams.
+            val start = input.streamPosition
+            val ended = input.skipZeros()
+            if ((input.streamPosition - start) % 4 != 0L) throw ArchiveFormatException("xz: stream padding is not a multiple of four", start)
+            if (ended) return
         }
-        return written
     }
 
     /** Decode the one stream at the start of [source] to [sink]; return the bytes of [source] it took. */
-    fun decodeMember(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long {
-        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
-        var blockSink: io.github.yuroyami.archivekodec.codec.ByteSink = sink
-        val out = LzOutput(limits, Int.MAX_VALUE, sink = { b, o, n -> blockSink.write(b, o, n) })
-        out.compressedProgress = { input.streamPosition }
-        decodeStream(input, out, sink, limits) { blockSink = it }
+    fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        val input = SourceBuffer(source)
+        val route = Route(sink)
+        val out = slidingOutput(input, route, limits)
+        runSteps { decodeStream(input, out, route, limits) }
         return input.streamPosition
     }
 
-    /** One stream from [input]; [route] points the output at each block's filters and check. */
-    private fun decodeStream(
-        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, out: LzOutput,
-        sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
-        route: (io.github.yuroyami.archivekodec.codec.ByteSink) -> Unit,
-    ): Long {
+    /**
+     * Decode one stream from [input] into [out]. An output that slides writes to [route], which
+     * takes it through each block's filters; one that holds everything is filtered in place.
+     */
+    private suspend fun Steps.decodeStream(input: SourceBuffer, out: LzOutput, route: Route?, limits: ArchiveLimits) {
         val start = input.streamPosition
         val head = ByteArray(12)
         input.readFully(head, 0, 12, "xz stream header")
@@ -165,7 +160,6 @@ internal object Xz {
             throw ArchiveUnsupportedException("xz: check type $checkId is not supported", start + 7)
         }
         val records = ArrayList<LongArray>()
-        var written = 0L
         while (true) {
             val blockStart = input.streamPosition
             val first = input.read()
@@ -183,64 +177,48 @@ internal object Xz {
             } catch (error: ArchiveFormatException) {
                 throw ArchiveFormatException(error.message.orEmpty().substringBefore(" ["), blockStart + (error.offset ?: 0))
             }
-            if (h.dictionarySize > limits.maxDecoderMemory) {
-                throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+            if (route != null && h.dictionarySize > limits.maxDecoderMemory) {
+                throw DecompressionBombException(
                     "xz: a ${h.dictionarySize} B dictionary exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
             }
-            // The block's own output path: filters first, then the check, then the caller's sink.
             val check = Check(checkId)
-            var blockOutput = 0L
-            // A lone delta filter streams; any other chain, two deltas included, is held whole
-            // and undone filter by filter as the array path does.
-            val delta = h.filters.singleOrNull()?.takeIf { it.first == FILTER_DELTA }?.second
-            val branch = h.filters.isNotEmpty() && delta == null
-            val held = if (branch) io.github.yuroyami.archivekodec.util.ByteArrayBuilder(1 shl 16) else null
-            val history = if (delta != null) ByteArray(delta) else null
-            var historyAt = 0L
-            route { bytes, offset, length ->
-                if (held != null) { held.append(bytes, offset, length); return@route }
-                var data = bytes
-                var at = offset
-                if (history != null) {
-                    // Delta, streamed: each byte adds the byte `distance` before it. The bytes are
-                    // the decoder's window, which later matches copy from, so transform a copy.
-                    data = bytes.copyOfRange(offset, offset + length)
-                    at = 0
-                    val distance = history.size
-                    for (i in 0 until length) {
-                        val slot = (historyAt % distance).toInt()
-                        val value = (data[i] + history[slot]).toByte()
-                        data[i] = value
-                        history[slot] = value
-                        historyAt++
-                    }
-                }
-                check.update(data, at, length)
-                sink.write(data, at, length)
-                blockOutput += length
-            }
             out.dropHistory()
-            out.window = maxOf(h.dictionarySize, 4096L).coerceAtMost(Int.MAX_VALUE - 8L).toInt()
+            val filters = ArrayList<FilterSink>()
+            if (h.filters.isEmpty()) {
+                out.onWrite = check::update
+            } else if (route != null) {
+                // The decoder writes to the filter applied last; the one applied first writes to the check.
+                var target = ByteSink { bytes, offset, length ->
+                    check.update(bytes, offset, length)
+                    route.sink.write(bytes, offset, length)
+                }
+                for ((id, distance) in h.filters) target = filterSink(id, distance, target).also { filters += it }
+                route.target = target
+            }
+            if (route != null) out.window = maxOf(h.dictionarySize, 4096L).coerceAtMost(Int.MAX_VALUE - 8L).toInt()
             val outStart = out.produced
-            val compressed = Lzma2.decode(input, out, h.dictionarySize)
+            val compressed = Lzma2.run { decode(input, out, h.dictionarySize) }
             out.flush()
+            out.onWrite = null
             val uncompressed = out.produced - outStart
             if (h.compressedSize >= 0 && h.compressedSize != compressed) throw ArchiveFormatException("xz: block compressed size differs from its header", blockStart)
             if (h.uncompressedSize >= 0 && h.uncompressedSize != uncompressed) throw ArchiveFormatException("xz: block uncompressed size differs from its header", blockStart)
-            if (held != null) {
-                val block = held.takeByteArray()
+            for (filter in filters.asReversed()) filter.finish()
+            route?.let { it.target = it.sink }
+            if (route == null && h.filters.isNotEmpty()) {
+                // No later block matches into this one, so its bytes can change where they lie.
+                val from = outStart.toInt()
                 for ((id, distance) in h.filters.asReversed()) {
-                    if (id == FILTER_DELTA) {
-                        for (i in distance until block.size) block[i] = (block[i] + block[i - distance]).toByte()
-                    } else {
-                        branchDecode(id, block, distance)
+                    var at = from
+                    val filter = filterSink(id, distance) { bytes, offset, length ->
+                        bytes.copyInto(out.bytes, at, offset, offset + length)
+                        at += length
                     }
+                    filter.write(out.bytes, from, out.size - from)
+                    filter.finish()
                 }
-                check.update(block, 0, block.size)
-                sink.write(block, 0, block.size)
-                blockOutput += block.size
+                check.update(out.bytes, from, out.size - from)
             }
-            written += blockOutput
             var padding = compressed
             while (padding % 4 != 0L) {
                 if (input.read() != 0) throw ArchiveFormatException("xz: nonzero block padding", input.streamPosition - 1)
@@ -292,100 +270,20 @@ internal object Xz {
         if ((readU32Le(footer, 4) + 1) * 4 != indexSize) throw ArchiveFormatException("xz: footer backward size does not match the index", footerAt + 4)
         if (footer[8] != flags[0] || footer[9] != flags[1]) throw ArchiveFormatException("xz: footer flags differ from the header", footerAt + 8)
         if (footer[10].toInt() != 'Y'.code || footer[11].toInt() != 'Z'.code) throw ArchiveFormatException("xz: missing stream footer magic", footerAt + 10)
-        return written
     }
 
-    private fun decodeStream(c: Cursor, out: LzOutput) {
-        val input = c.input
-        val start = c.pos
-        c.need(12)
-        for (i in MAGIC.indices) if (input[c.pos + i] != MAGIC[i]) c.fail("missing stream header magic", start)
-        val flags = input.copyOfRange(c.pos + 6, c.pos + 8)
-        if (flags[0].toInt() != 0 || flags[1].toInt() and 0xF0 != 0) c.fail("reserved stream flags are set", start + 6)
-        if (Crc32.of(flags) != readU32Le(input, c.pos + 8)) c.fail("stream header CRC mismatch", start + 8)
-        c.pos += 12
-        val checkId = flags[1].toInt() and 0x0F
-        if (checkId != CHECK_NONE && checkId != CHECK_CRC32 && checkId != CHECK_CRC64 && checkId != CHECK_SHA256) {
-            throw ArchiveUnsupportedException("xz: check type $checkId is not supported", (start + 7).toLong())
-        }
-
-        val records = ArrayList<LongArray>()
-        while (true) {
-            c.need(1)
-            if (input[c.pos].toInt() == 0) break
-            records.add(decodeBlock(c, out, checkId))
-        }
-
-        // Index: every record must match the blocks just decoded.
-        val indexStart = c.pos
-        c.pos++
-        val count = c.varint()
-        if (count != records.size.toLong()) c.fail("index lists $count blocks, stream has ${records.size}", indexStart)
-        for (record in records) {
-            if (c.varint() != record[0] || c.varint() != record[1]) c.fail("index record does not match its block", indexStart)
-        }
-        while ((c.pos - indexStart) % 4 != 0) if (c.byte() != 0) c.fail("nonzero index padding", c.pos - 1)
-        c.need(4)
-        if (Crc32().apply { update(input, indexStart, c.pos - indexStart) }.value() != readU32Le(input, c.pos)) {
-            c.fail("index CRC mismatch")
-        }
-        c.pos += 4
-        val indexSize = c.pos - indexStart
-
-        // Footer: CRC-32, backward size, the same flags, and "YZ".
-        c.need(12)
-        val footer = c.pos
-        if (Crc32().apply { update(input, footer + 4, 6) }.value() != readU32Le(input, footer)) c.fail("stream footer CRC mismatch", footer)
-        if ((readU32Le(input, footer + 4) + 1) * 4 != indexSize.toLong()) c.fail("footer backward size does not match the index", footer + 4)
-        if (input[footer + 8] != flags[0] || input[footer + 9] != flags[1]) c.fail("footer flags differ from the header", footer + 8)
-        if (input[footer + 10].toInt() != 'Y'.code || input[footer + 11].toInt() != 'Z'.code) c.fail("missing stream footer magic", footer + 10)
-        c.pos += 12
+    /** What undoes filter [id], writing to [out]. */
+    private fun filterSink(id: Long, distance: Int, out: ByteSink): FilterSink = when (id) {
+        FILTER_DELTA -> DeltaSink(out, distance)
+        FILTER_X86 -> X86Sink(out, distance)
+        0x05L -> BranchSink(out, distance, Bcj::powerPcDecode)
+        0x06L -> BranchSink(out, distance, Bcj::ia64Decode)
+        0x07L -> BranchSink(out, distance, Bcj::armDecode)
+        0x08L -> BranchSink(out, distance, Bcj::armThumbDecode)
+        0x09L -> BranchSink(out, distance, Bcj::sparcDecode)
+        0x0AL -> BranchSink(out, distance, Bcj::arm64Decode)
+        else -> BranchSink(out, distance, Bcj::riscVDecode)
     }
-
-    /** Decode one block and return its index record: unpadded size and uncompressed size. */
-    private fun decodeBlock(c: Cursor, out: LzOutput, checkId: Int): LongArray {
-        val input = c.input
-        val blockStart = c.pos
-        val headerSize = ((input[c.pos].toInt() and 0xFF) + 1) * 4
-        c.need(headerSize)
-        if (Crc32().apply { update(input, blockStart, headerSize - 4) }.value() != readU32Le(input, blockStart + headerSize - 4)) {
-            c.fail("block header CRC mismatch", blockStart)
-        }
-        val h = parseBlockHeader(c, blockStart, headerSize)
-        val compressedSize = h.compressedSize
-        val uncompressedSize = h.uncompressedSize
-        val dictionarySize = h.dictionarySize
-        val filters = h.filters
-        c.pos = blockStart + headerSize
-
-        val dataStart = c.pos
-        val outputStart = out.size
-        c.pos = Lzma2.decode(input, dataStart, input.size, out, dictionarySize)
-        val actualCompressed = (c.pos - dataStart).toLong()
-        val actualUncompressed = (out.size - outputStart).toLong()
-        if (compressedSize >= 0 && compressedSize != actualCompressed) c.fail("block compressed size differs from its header", blockStart)
-        if (uncompressedSize >= 0 && uncompressedSize != actualUncompressed) c.fail("block uncompressed size differs from its header", blockStart)
-        // Undo the other filters in reverse order of encoding. Each block starts a fresh dictionary,
-        // so rewriting this block's output in place cannot disturb a later block's matches.
-        for ((id, distance) in filters.asReversed()) {
-            val bytes = out.bytes
-            if (id == FILTER_DELTA) {
-                for (i in outputStart + distance until out.size) bytes[i] = (bytes[i] + bytes[i - distance]).toByte()
-            } else {
-                val block = bytes.copyOfRange(outputStart, out.size)
-                branchDecode(id, block, distance)
-                block.copyInto(bytes, outputStart)
-            }
-        }
-        while ((c.pos - dataStart) % 4 != 0) if (c.byte() != 0) c.fail("nonzero block padding", c.pos - 1)
-        val size = checkSize(checkId)
-        c.need(size)
-        val check = Check(checkId).apply { update(out.bytes, outputStart, out.size - outputStart) }.result()
-        for (i in check.indices) if (check[i] != input[c.pos + i]) c.fail("block check mismatch", c.pos)
-        c.pos += size
-        return longArrayOf(headerSize + actualCompressed + size, actualUncompressed)
-    }
-
 
     /** A parsed block header: sizes (-1 when absent), the LZMA2 dictionary and the other filters. */
     internal class BlockHeader(val compressedSize: Long, val uncompressedSize: Long, val dictionarySize: Long, val filters: List<Pair<Long, Int>>)
@@ -496,11 +394,16 @@ internal object Xz {
         out.append(header)
         var filtered = data
         if (filters.isNotEmpty()) {
-            filtered = data.copyOf()
-            for (filter in filters) when (filter) {
-                is XzFilter.Delta -> for (i in filtered.size - 1 downTo filter.distance) filtered[i] = (filtered[i] - filtered[i - filter.distance]).toByte()
-                is XzFilter.Branch -> branchEncode(filter.architecture, filtered, filter.startOffset)
+            filtered = ByteArray(data.size)
+            var at = 0
+            var first = ByteSink { bytes, offset, length ->
+                bytes.copyInto(filtered, at, offset, offset + length)
+                at += length
             }
+            val sinks = ArrayList<FilterSink>()
+            for (filter in filters.asReversed()) first = encoderSink(filter, first).also { sinks.add(0, it) }
+            first.write(data, 0, data.size)
+            for (sink in sinks) sink.finish()
         }
         val dataStart = out.size
         Lzma2.encode(filtered, dictionary, out, preset = preset)
@@ -514,19 +417,6 @@ internal object Xz {
         val check = Crc64.of(data)
         for (i in 0 until 8) out.append((check ushr (8 * i)).toByte())
         return longArrayOf(header.size.toLong() + compressed + 8, data.size.toLong())
-    }
-
-    private fun branchEncode(architecture: BranchArchitecture, block: ByteArray, start: Int) {
-        when (architecture) {
-            BranchArchitecture.X86 -> Bcj.x86Encode(block, start)
-            BranchArchitecture.POWER_PC -> Bcj.powerPcEncode(block, start)
-            BranchArchitecture.IA64 -> Bcj.ia64Encode(block, start)
-            BranchArchitecture.ARM -> Bcj.armEncode(block, start)
-            BranchArchitecture.ARM_THUMB -> Bcj.armThumbEncode(block, start)
-            BranchArchitecture.SPARC -> Bcj.sparcEncode(block, start)
-            BranchArchitecture.ARM64 -> Bcj.arm64Encode(block, start)
-            BranchArchitecture.RISC_V -> Bcj.riscVEncode(block, start)
-        }
     }
 
     /** The index of [records], its CRC-32, and the stream footer. */
@@ -593,29 +483,78 @@ internal object Xz {
         return decompress(stream, limits)
     }
 
+    /** The encoder of [filter], writing to [out]. */
+    private fun encoderSink(filter: XzFilter, out: ByteSink): FilterSink = when (filter) {
+        is XzFilter.Delta -> DeltaEncodeSink(out, filter.distance)
+        is XzFilter.Branch -> when (filter.architecture) {
+            BranchArchitecture.X86 -> X86Sink(out, filter.startOffset, encoding = true)
+            BranchArchitecture.POWER_PC -> BranchSink(out, filter.startOffset, Bcj::powerPcEncode)
+            BranchArchitecture.IA64 -> BranchSink(out, filter.startOffset, Bcj::ia64Encode)
+            BranchArchitecture.ARM -> BranchSink(out, filter.startOffset, Bcj::armEncode)
+            BranchArchitecture.ARM_THUMB -> BranchSink(out, filter.startOffset, Bcj::armThumbEncode)
+            BranchArchitecture.SPARC -> BranchSink(out, filter.startOffset, Bcj::sparcEncode)
+            BranchArchitecture.ARM64 -> BranchSink(out, filter.startOffset, Bcj::arm64Encode)
+            BranchArchitecture.RISC_V -> BranchSink(out, filter.startOffset, Bcj::riscVEncode)
+        }
+    }
+
+    /** One block whose input arrives in pieces, with a CRC-64; [done] gets its index record. */
+    private class StreamedBlock(private val sink: ByteSink, preset: LzmaPreset, filters: List<XzFilter>, private val done: (LongArray) -> Unit) : EncoderUnit {
+        private val header = blockHeader(filters, writerDictionarySize(Int.MAX_VALUE, preset))
+        private val crc = Crc64()
+        private var read = 0L
+        private var compressed = 0L
+        private val lzma2 = Lzma2.Stream({ bytes, offset, length -> compressed += length; sink.write(bytes, offset, length) }, preset)
+        // In the order they are applied: each writes to the next, the last to LZMA2.
+        private val sinks = ArrayList<FilterSink>()
+        private val first: ByteSink
+
+        init {
+            var next = ByteSink { bytes, offset, length -> lzma2.write(bytes, offset, length) }
+            for (filter in filters.asReversed()) next = encoderSink(filter, next).also { sinks.add(0, it) }
+            first = next
+            sink.write(header, 0, header.size)
+        }
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            crc.update(bytes, offset, length)
+            read += length
+            first.write(bytes, offset, length)
+        }
+
+        override fun flush(): Unit = lzma2.flush()
+
+        override fun finish() {
+            for (filter in sinks) filter.finish()
+            lzma2.finish()
+            // LZMA2's end marker, then padding to a multiple of four, then the check.
+            compressed++
+            val tail = ByteArray(1 + ((4 - compressed % 4) % 4).toInt() + 8)
+            for (i in 0 until 8) tail[tail.size - 8 + i] = (crc.value() ushr (8 * i)).toByte()
+            sink.write(tail, 0, tail.size)
+            done(longArrayOf(header.size + compressed + 8, read))
+        }
+    }
+
     /**
-     * Streaming xz: input is cut into blocks of [BLOCK] bytes (or the block size given), each compressed and written with
-     * its CRC-64 as soon as it is full, and the index and footer follow at [EncoderSession.finish].
-     * Memory stays near one block. Each block starts a fresh dictionary, which costs a little
-     * compression against one block of everything, as `xz -T` does too.
+     * Streaming xz with CRC-64 checks: one block for all input, as `xz` writes by default, or blocks
+     * of [blockSize] bytes when it is above 0. The index and footer follow at [EncoderSession.finish].
+     * One block keeps the preset's dictionary; blocks of a given size are held and encoded whole.
      */
     internal class EncoderSession(
-        private val sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        private val sink: ByteSink,
         private val preset: LzmaPreset = LzmaPreset.STREAMING,
         private val filters: List<XzFilter> = emptyList(),
-        blockSize: Int = 0,
-    ) : io.github.yuroyami.archivekodec.codec.EncoderSession, IndependentChunks {
-        private val block = ByteArray(if (blockSize > 0) blockSize else BLOCK)
-        private var size = 0
+        private val blockSize: Int = 0,
+    ) : UnitEncoderSession(if (blockSize > 0) blockSize else BLOCK, unitForEmpty = false), IndependentChunks {
         private val records = ArrayList<LongArray>()
-        private var finished = false
 
         init {
             val head = start()
             sink.write(head, 0, head.size)
         }
 
-        override val chunkSize: Int get() = block.size
+        override val chunkSize: Int get() = if (blockSize > 0) blockSize else BLOCK
 
         /** Empty input gets no block at all, as xz writes it. */
         override val encodesEmptyInput: Boolean get() = false
@@ -635,42 +574,22 @@ internal object Xz {
         override fun end(chunks: List<EncodedChunk>): ByteArray =
             indexAndFooter(chunks.map { longArrayOf(it.record, it.inputSize.toLong()) })
 
-        override fun write(bytes: ByteArray, offset: Int, length: Int) {
-            check(!finished) { "the session is finished" }
-            require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
-            var at = offset
-            val end = offset + length
-            while (at < end) {
-                val n = minOf(end - at, block.size - size)
-                bytes.copyInto(block, size, at, at + n)
-                size += n
-                at += n
-                if (size == block.size) emit()
-            }
+        override fun whole(data: ByteArray) {
+            val chunk = encodeChunk(data)
+            records += longArrayOf(chunk.record, chunk.inputSize.toLong())
+            sink.write(chunk.bytes, 0, chunk.bytes.size)
         }
 
-        /** xz blocks end only when full or flushed: flushing writes the pending input as a block. */
+        override fun begin(): EncoderUnit? = if (blockSize > 0) null else StreamedBlock(sink, preset, filters) { records += it }
+
+        /** Ends the block when a branch filter holds input back, and its last LZMA2 chunk otherwise. */
         override fun flush() {
-            check(!finished) { "the session is finished" }
-            if (size > 0) emit()
+            if (filters.any { it is XzFilter.Branch }) fullFlush() else super.flush()
         }
 
-        /** Each block starts a fresh dictionary, so this is [flush]. */
-        override fun fullFlush(): Unit = flush()
-
-        override fun finish() {
-            if (finished) return
-            finished = true
-            if (size > 0) emit()
+        override fun end() {
             val tail = indexAndFooter(records)
             sink.write(tail, 0, tail.size)
-        }
-
-        private fun emit() {
-            val chunk = encodeChunk(block.copyOf(size))
-            records.add(longArrayOf(chunk.record, chunk.inputSize.toLong()))
-            sink.write(chunk.bytes, 0, chunk.bytes.size)
-            size = 0
         }
 
         private fun le32(v: Long) = ByteArray(4) { (v ushr (8 * it)).toByte() }

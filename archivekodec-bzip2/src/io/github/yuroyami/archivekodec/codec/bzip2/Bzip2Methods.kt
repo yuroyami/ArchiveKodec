@@ -6,6 +6,7 @@ import io.github.yuroyami.archivekodec.codec.ArrayMethod
 import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.codec.MethodDecoder
 import io.github.yuroyami.archivekodec.codec.MethodEncoder
+import io.github.yuroyami.archivekodec.codec.MethodInput
 import io.github.yuroyami.archivekodec.codec.MethodEncoderSession
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.CodecOptions
@@ -24,9 +25,15 @@ import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
     public val SEVEN_ZIP_BZIP2_ENCODER: MethodEncoder = SevenZipBzip2Encoder
 
     /** 7z's bzip2 coder (`040202`): a bzip2 stream, held to the declared size. */
-    public val SEVEN_ZIP_BZIP2: MethodDecoder = ArrayMethod(CodecId.BZIP2) { input, bytes ->
-        Bzip2Decoder.decompress(bytes, input.capped())
-    }
+    public val SEVEN_ZIP_BZIP2: MethodDecoder = SevenZipBzip2Decoder
+}
+
+@OptIn(ArchiveKodecImplementationApi::class)
+private object SevenZipBzip2Decoder : MethodDecoder {
+    override val id: CodecId get() = CodecId.BZIP2
+    private val whole = ArrayMethod(id) { input, bytes -> Bzip2Decoder.decompress(bytes, input.capped()) }
+    override fun decode(input: MethodInput, sink: ByteSink): Long = Bzip2Decoder.decompress(input.source, sink, input.capped())
+    override fun decodeToArray(input: MethodInput): ByteArray = whole.decodeToArray(input)
 }
 
 /** 7z's bzip2 encoder: [Bzip2Encoder.compress] whole, [Bzip2Encoder.SingleStreamSession] streaming. */

@@ -395,6 +395,73 @@ public object Inflate {
     }
 
     /**
+     * One DEFLATE stream read from [source], decoded into [output] a piece at a time: the pull side
+     * of [inflateFrom]. [output] must be an [Output.pull], emptied by [Output.take] before each [step].
+     */
+    internal class Steps(
+        source: io.github.yuroyami.archivekodec.codec.SourceBuffer, private val output: Output, deflate64: Boolean, private val origin: Long,
+    ) {
+        private val s: State
+        private var last = 0
+        /** The block being decoded: -1 none, 0 stored with [storedLeft] bytes to go, 1 one with codes. */
+        private var block = -1
+        private var storedLeft = 0
+
+        init {
+            source.ensure(1)
+            s = State(source.buffer, source.position, source.end, output, deflate64, keepHistory = false, source = source)
+            output.compressedProgress = { s.streamOffset - origin }
+        }
+
+        /** Decode about [PULL_STEP] more bytes; false once the stream has ended, its input handed back to the source. */
+        fun step(): Boolean {
+            val pauseAt = output.pullRoom()
+            try {
+                while (output.size < pauseAt) {
+                    if (block < 0) {
+                        if (last != 0) {
+                            val consumed = s.streamOffset - origin
+                            output.compressedProgress = { consumed }
+                            s.release()
+                            output.account()
+                            return false
+                        }
+                        last = s.bits(1)
+                        check(
+                            when (s.bits(2)) {
+                                0 -> { storedLeft = storedHeader(s); block = 0; if (storedLeft < 0) storedLeft else 0 }
+                                1 -> { s.lencode = fixedLiteral; s.distcode = if (s.deflate64) fixedDistance64 else fixedDistance; block = 1; 0 }
+                                2 -> { block = 1; tables(s) }
+                                else -> InflateError.INVALID_BLOCK_TYPE.code
+                            },
+                        )
+                    }
+                    if (block == 0) {
+                        val n = minOf(storedLeft, pauseAt - output.size)
+                        if (!s.copyStored(n)) throw OutOfInput()
+                        storedLeft -= n
+                        if (storedLeft == 0) block = -1
+                    } else {
+                        val result = codes(s, s.lencode!!, s.distcode!!, pauseAt)
+                        if (result != PAUSED) {
+                            check(result)
+                            block = -1
+                        }
+                    }
+                }
+            } catch (_: OutOfInput) {
+                throw InflateException(InflateError.DATA_DID_NOT_TERMINATE, s.streamOffset, null, null)
+            }
+            output.account()
+            return true
+        }
+
+        private fun check(code: Int) {
+            if (code != 0) throw InflateException(InflateError.fromPuff(code), s.streamOffset, null, null)
+        }
+    }
+
+    /**
      * Shared output across gzip members; each State still has a fresh dictionary. With a
      * [sink], output streams: all but the last [WINDOW] bytes are written to the sink as the
      * buffer fills, and [finish] writes the rest. The limits are checked before every write
@@ -443,7 +510,8 @@ public object Inflate {
             // The input's own size is safe to reserve, since the input is already in
             // memory, and DEFLATE rarely shrinks data: stored and incompressible
             // streams then decode without growth copies.
-            bytes = if (sink != null) ByteArray(STREAM_BUFFER + WINDOW)
+            bytes = if (sink === PULL) ByteArray(4 * WINDOW)
+                else if (sink != null) ByteArray(STREAM_BUFFER + WINDOW)
                 else ByteArray(minOf(maxOf(if (hint > 0) minOf(4096, hint) else 256, if (reserveInputSize) compressedBytes else 0), maximum))
         }
 
@@ -515,10 +583,18 @@ public object Inflate {
         /** Write output up to buffer index [upTo] to the sink, checking the limits first. */
         private fun flush(upTo: Int) {
             if (upTo <= pending) return
+            val from = pending
+            account(upTo)
+            sink!!.write(bytes, from, upTo - from)
+        }
+
+        /** Check the limits and update the checksum for output up to buffer index [upTo]. */
+        internal fun account(upTo: Int = size) {
+            if (upTo <= pending) return
             val count = upTo - pending
             val total = flushed + count
             limits.checkOutputSize(total)
-            limits.checkRatio(compressed(), total)
+            if (compressedProgress != null) limits.checkStreamRatio(compressed(), total) else limits.checkRatio(compressed(), total)
             if (expectedSize != null && total > expectedSize) {
                 throw ArchiveFormatException("deflate: output size would exceed expected size $expectedSize")
             }
@@ -528,9 +604,27 @@ public object Inflate {
                     runningFrom = upTo
                 }
             }
-            sink!!.write(bytes, pending, count)
             flushed = total
             pending = upTo
+        }
+
+        /** In a [pull] output, where the output not taken yet starts; it ends at [pending]. */
+        private var untaken = 0
+
+        /** Make room for one step, all earlier output having been taken; returns the size to pause at. */
+        internal fun pullRoom(): Int {
+            if (bytes.size - size < PULL_STEP + MAX_MATCH) makeRoom(PULL_STEP + MAX_MATCH)
+            untaken = size
+            return size + PULL_STEP
+        }
+
+        /** Copy up to [length] bytes of accounted output that were not taken yet. */
+        internal fun take(into: ByteArray, offset: Int, length: Int): Int {
+            val n = minOf(length, pending - untaken)
+            if (n <= 0) return 0
+            bytes.copyInto(into, offset, untaken, untaken + n)
+            untaken += n
+            return n
         }
 
         /** Streaming: write out all but the window, move the window to the front, then fit [extra]. */
@@ -615,7 +709,24 @@ public object Inflate {
             size = 0
             return result
         }
+
+        internal companion object {
+            /** An output that [Steps] fills and [take] empties. */
+            fun pull(limits: ArchiveLimits): Output = Output(limits, Int.MAX_VALUE, sink = PULL, reserveInputSize = false)
+        }
     }
+
+    /** Marks an [Output.pull], whose output is taken and never written. */
+    private val PULL = ByteSink { _, _, _ -> throw IllegalStateException("output is taken, not written") }
+
+    /** The output one step of [Steps] adds before it pauses, below [WINDOW] so a step never pushes out what was not taken. */
+    private const val PULL_STEP = 32 * 1024
+
+    /** The longest match: Deflate64's code 285 with 16 extra bits. */
+    private const val MAX_MATCH = 3 + 65535
+
+    /** What [codes] returns when it stopped at its output limit inside a block. */
+    private const val PAUSED = 1000
 
     /** Streaming keeps this much output as history: Deflate64's 64 KiB window. */
     private const val WINDOW = 65536
@@ -659,6 +770,11 @@ public object Inflate {
         }
 
         val streaming: Boolean get() = source != null
+
+        /** The codes of the current block, set by [tables]. */
+        var lencode: Huffman? = null
+        var distcode: Huffman? = null
+        val outputSize: Int get() = output.size
 
         /** Hand the bytes not consumed back to the source, for whatever follows the stream. */
         fun release() {
@@ -751,6 +867,14 @@ public object Inflate {
         val symbol = ShortArray(maxSymbols)
         var rootBits = 0
         var table = IntArray(1)
+    }
+
+    /** The length of the stored block that starts here, or a negative error code. */
+    private fun storedHeader(s: State): Int {
+        s.alignToByte()
+        if (!s.has(4)) throw OutOfInput()
+        val len = s.rawU16()
+        return if (s.rawU16() == len xor 0xffff) len else InflateError.INVALID_STORED_BLOCK_LENGTH.code
     }
 
     private fun stored(s: State): Int {
@@ -894,7 +1018,8 @@ public object Inflate {
         h.table = table
     }
 
-    private fun codes(s: State, lencode: Huffman, distcode: Huffman): Int {
+    /** Decode one block's codes, up to its end or until the output's size reaches [pauseAt], which gives [PAUSED]. */
+    private fun codes(s: State, lencode: Huffman, distcode: Huffman, pauseAt: Int = Int.MAX_VALUE): Int {
         var symbol: Int
         do {
             symbol = decode(s, lencode)
@@ -923,8 +1048,8 @@ public object Inflate {
                 }
                 // symbol == 256 -> end of block, loop terminates
             }
-        } while (symbol != 256)
-        return 0
+        } while (symbol != 256 && s.outputSize < pauseAt)
+        return if (symbol == 256) 0 else PAUSED
     }
 
     private val fixedLiteral = Huffman(FIXLCODES).also { table ->
@@ -951,6 +1076,12 @@ public object Inflate {
     private fun fixed(s: State): Int = codes(s, fixedLiteral, if (s.deflate64) fixedDistance64 else fixedDistance)
 
     private fun dynamic(s: State): Int {
+        val err = tables(s)
+        return if (err != 0) err else codes(s, s.lencode!!, s.distcode!!)
+    }
+
+    /** Read a dynamic block's code lengths and build its tables. */
+    private fun tables(s: State): Int {
         val lengths = ShortArray(MAXCODES)
 
         val nlen = s.bits(5) + 257
@@ -1013,6 +1144,8 @@ public object Inflate {
             return InflateError.INVALID_DISTANCE_CODE_LENGTHS.code
         }
 
-        return codes(s, lencode, distcode)
+        s.lencode = lencode
+        s.distcode = distcode
+        return 0
     }
 }

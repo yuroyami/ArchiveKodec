@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.util.commonLength
 import io.github.yuroyami.archivekodec.codec.ringSize
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
@@ -97,6 +98,9 @@ internal class LzmaEncoder(
     /** Input positions in [data] are this much behind the stream's: what [slide] dropped. */
     val ring: Int get() = ringSize
 
+    /** The buffer of input: the bytes before [size]. */
+    val input: ByteArray get() = data
+
     /** Bytes of [data] that hold input. */
     val size: Int get() = valid
 
@@ -136,7 +140,7 @@ internal class LzmaEncoder(
      * from there with the same model.
      */
     fun encode(rc: RangeEncoder, start: Int, end: Int, maxPacked: Long = Long.MAX_VALUE): Int {
-        prices.refresh()
+        prices?.refresh()
         var p = start
         while (finder.next < p) finder.skip(valid)
         while (p < end && rc.pendingSize < maxPacked) {
@@ -272,16 +276,18 @@ internal class LzmaEncoder(
 
     /** The decided symbol: -1 for a literal, 0 to 3 for a repeated distance, else the distance + 4. */
     private var back = -1
-    private val prices = LzmaPrices(model, properties)
-    private val optPrice = IntArray(OPTS)
-    private val optState = IntArray(OPTS)
-    private val optPrev1IsChar = BooleanArray(OPTS)
-    private val optPrev2 = BooleanArray(OPTS)
-    private val optPosPrev2 = IntArray(OPTS)
-    private val optBackPrev2 = IntArray(OPTS)
-    private val optPosPrev = IntArray(OPTS)
-    private val optBackPrev = IntArray(OPTS)
-    private val optBacks = IntArray(OPTS * REPS)
+    /** The parser's table size; the fast parser of the low levels needs neither the table nor the prices. */
+    private val opts = if (preset.optimal) OPTS else 0
+    private val prices = if (preset.optimal) LzmaPrices(model, properties) else null
+    private val optPrice = IntArray(opts)
+    private val optState = IntArray(opts)
+    private val optPrev1IsChar = BooleanArray(opts)
+    private val optPrev2 = BooleanArray(opts)
+    private val optPosPrev2 = IntArray(opts)
+    private val optBackPrev2 = IntArray(opts)
+    private val optPosPrev = IntArray(opts)
+    private val optBackPrev = IntArray(opts)
+    private val optBacks = IntArray(opts * REPS)
     private var optimumCurrent = 0
     private var optimumEnd = 0
     private var longestFound = false
@@ -318,6 +324,7 @@ internal class LzmaEncoder(
     }
 
     private fun optimum(position: Int, end: Int): Int {
+        val prices = prices!!
         if (optimumEnd != optimumCurrent) {
             val length = optPosPrev[optimumCurrent] - optimumCurrent
             back = optBackPrev[optimumCurrent]
@@ -671,11 +678,7 @@ internal class LzmaEncoder(
 
     private fun previousByte(p: Int): Int = if (p > 0) data[p - 1].toInt() and 0xFF else 0
 
-    private fun matchLength(a: Int, b: Int, limit: Int): Int {
-        var n = 0
-        while (n < limit && data[a + n] == data[b + n]) n++
-        return n
-    }
+    private fun matchLength(a: Int, b: Int, limit: Int): Int = commonLength(data, a, b, limit)
 
     // ── Symbols ─────────────────────────────────────────────────────────────────────────────
 
@@ -718,7 +721,7 @@ internal class LzmaEncoder(
         encodeDistance(rc, distance, length - MATCH_MIN_LENGTH)
         model.rep3 = model.rep2; model.rep2 = model.rep1; model.rep1 = model.rep0; model.rep0 = distance
         model.state = stateAfterMatch(state)
-        prices.matchEncoded(distance)
+        prices?.matchEncoded(distance)
     }
 
     /** The end-of-stream marker: a match at distance 0xFFFFFFFF. */
@@ -769,7 +772,7 @@ internal class LzmaEncoder(
         }
         model.repLength.encode(rc, length - MATCH_MIN_LENGTH, posState)
         model.state = stateAfterRep(state)
-        prices.lengthEncoded()
+        prices?.lengthEncoded()
     }
 
     private fun encodeShortRep(rc: RangeEncoder, posState: Int) {

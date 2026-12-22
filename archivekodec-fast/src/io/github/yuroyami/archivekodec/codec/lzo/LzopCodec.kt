@@ -23,6 +23,7 @@ internal object LzopDecoding : Decoder, io.github.yuroyami.archivekodec.codec.Me
     override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzo.Lzop.decompress(source, sink, limits)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = Lzop.source(source, limits)
 }
 
 internal object LzopEncoding : Encoder {
@@ -31,6 +32,7 @@ internal object LzopEncoding : Encoder {
     private fun level(options: CodecOptions): Int =
         if (options is LevelOptions) checkedLevel(options) else throw IllegalArgumentException("$id takes LevelOptions, not ${options::class.simpleName}")
     override fun compress(data: ByteArray): ByteArray = io.github.yuroyami.archivekodec.codec.lzo.Lzop.compress(data)
+    override fun check(options: CodecOptions) { level(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzop.compress(data, level(options))
     override fun encoder(sink: ByteSink): EncoderSession = io.github.yuroyami.archivekodec.codec.lzo.Lzop.Session(sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = Lzop.Session(sink, level(options))
@@ -55,6 +57,7 @@ internal object Lzo1xEncoding : Encoder {
     private fun level(options: CodecOptions): Int =
         if (options is LevelOptions) checkedLevel(options) else throw IllegalArgumentException("$id takes LevelOptions, not ${options::class.simpleName}")
     override fun compress(data: ByteArray): ByteArray = Lzo1xLevels.compress(data, Lzo1xLevels.DEFAULT_LEVEL)
+    override fun check(options: CodecOptions) { level(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzo1xLevels.compress(data, level(options))
 }
 

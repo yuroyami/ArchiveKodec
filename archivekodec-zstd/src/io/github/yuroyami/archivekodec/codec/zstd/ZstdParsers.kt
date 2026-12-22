@@ -26,30 +26,38 @@
  */
 package io.github.yuroyami.archivekodec.codec.zstd
 
+import io.github.yuroyami.archivekodec.util.hash64
+import io.github.yuroyami.archivekodec.util.readI32Le
+import io.github.yuroyami.archivekodec.util.readI64Le
+
 // The match finders and parsers of the zstd encoder, one per strategy, after zstd's own design.
 // Positions are indices into the whole input; a match reaches back at most the window, and
 // never before the input. Each parser fills a SequenceStore for one block, with the literals
 // after its last match.
 
-internal fun read32(d: ByteArray, i: Int): Int =
-    (d[i].toInt() and 0xFF) or ((d[i + 1].toInt() and 0xFF) shl 8) or ((d[i + 2].toInt() and 0xFF) shl 16) or (d[i + 3].toInt() shl 24)
+internal fun read32(d: ByteArray, i: Int): Int = readI32Le(d, i)
 
-internal fun read64(d: ByteArray, i: Int): Long = (read32(d, i).toLong() and 0xFFFFFFFFL) or (read32(d, i + 4).toLong() shl 32)
+internal fun read64(d: ByteArray, i: Int): Long = readI64Le(d, i)
 
 /** zstd's multiplicative hash of the [mls] bytes at [i], in [bits] bits. */
 internal fun hashAt(d: ByteArray, i: Int, bits: Int, mls: Int): Int = when (mls) {
     3 -> ((read32(d, i) shl 8) * 506832829) ushr (32 - bits)
     4 -> (read32(d, i) * -1640531535) ushr (32 - bits)
-    5 -> ((read64(d, i) shl 24) * 889523592379L ushr (64 - bits)).toInt()
-    6 -> ((read64(d, i) shl 16) * 227718039650203L ushr (64 - bits)).toInt()
-    7 -> ((read64(d, i) shl 8) * 58295818150454627L ushr (64 - bits)).toInt()
-    else -> (read64(d, i) * -0x30e44323485a9b9dL ushr (64 - bits)).toInt()
+    5 -> hash64(d, i, 24, 207, 465362107, bits)
+    6 -> hash64(d, i, 16, 53019, -1126383717, bits)
+    7 -> hash64(d, i, 8, 13573052, -591420061, bits)
+    else -> hash64(d, i, 0, -820265764, -1213897629, bits)
 }
 
 /** How many bytes from [a] equal those from [b] (b < a), stopping at [limit]. */
 internal fun matchCount(d: ByteArray, a: Int, b: Int, limit: Int): Int {
     var n = 0
-    while (a + n + 4 <= limit && read32(d, a + n) == read32(d, b + n)) n += 4
+    while (a + n + 4 <= limit) {
+        // Little-endian words put the first byte that differs in the low bits.
+        val different = readI32Le(d, a + n) xor readI32Le(d, b + n)
+        if (different != 0) return n + (different.countTrailingZeroBits() ushr 3)
+        n += 4
+    }
     while (a + n < limit && d[a + n] == d[b + n]) n++
     return n
 }
@@ -65,12 +73,24 @@ private const val SEARCH_STRENGTH = 8
 internal class MatchBounds(var window: Int) {
     var floor = 0
 
+    /** Follow input that moved [by] bytes towards the buffer's start. */
+    fun move(by: Int) { floor = maxOf(0, floor - by) }
+
     /** The oldest position a match at [pos] may reach. */
     fun low(pos: Int): Int = maxOf(floor, pos - window)
 }
 
+/** Follow input that moved [by] bytes towards the buffer's start: positions that left it become -1, which is none. */
+internal fun IntArray.movePositions(by: Int) {
+    if (by == 0) return
+    for (i in indices) {
+        val at = this[i]
+        this[i] = if (at >= by) at - by else -1
+    }
+}
+
 internal abstract class ZstdParser(
-    protected val data: ByteArray, protected val params: ZstdParams,
+    protected var data: ByteArray, protected val params: ZstdParams,
     protected val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
 ) {
     /** The oldest position a match at [pos] may reach. */
@@ -81,6 +101,15 @@ internal abstract class ZstdParser(
      * ZSTD_loadDictionaryContent does, and resume indexing at [end].
      */
     open fun loadDictionary(start: Int, end: Int) { nextToUpdate = end }
+
+    /**
+     * The input now lies in [data], [by] bytes nearer its start; what was before that is gone.
+     * [by] is a multiple of the match finder's cycle, 2^[ZstdParams.cycleLog] positions.
+     */
+    open fun move(data: ByteArray, by: Int) {
+        this.data = data
+        nextToUpdate = maxOf(0, nextToUpdate - by)
+    }
 
     /** Parse data[[start] until [end]) into [store]. */
     abstract fun parse(store: SequenceStore, start: Int, end: Int)
@@ -117,6 +146,11 @@ internal class FastParser(data: ByteArray, params: ZstdParams, bounds: MatchBoun
     private val stepSize = params.targetLength + (if (params.targetLength == 0) 1 else 0) + 1
 
     private fun hash(p: Int) = hashAt(data, p, hlog, mls)
+
+    override fun move(data: ByteArray, by: Int) {
+        super.move(data, by)
+        table.movePositions(by)
+    }
 
     /** ZSTD_fillHashTableForCCtx with ZSTD_dtlm_fast: every third position from [nextToUpdate]. */
     override fun fillFastTables(end: Int) {
@@ -232,6 +266,12 @@ internal class DoubleFastParser(data: ByteArray, params: ZstdParams, bounds: Mat
 
     private fun hl(p: Int) = hashAt(data, p, longBits, 8)
     private fun hs(p: Int) = hashAt(data, p, shortBits, mls)
+
+    override fun move(data: ByteArray, by: Int) {
+        super.move(data, by)
+        hashLong.movePositions(by)
+        hashSmall.movePositions(by)
+    }
 
     /** ZSTD_fillDoubleHashTableForCCtx with ZSTD_dtlm_fast: every third position from [nextToUpdate], in both tables. */
     override fun fillFastTables(end: Int) {
@@ -359,11 +399,14 @@ internal interface MatchSearch {
 
     /** Index the positions from [nextToUpdate] to [target], comparing no further than [end]. */
     fun load(target: Int, end: Int)
+
+    /** See [ZstdParser.move]. */
+    fun move(data: ByteArray, by: Int)
 }
 
 /** zstd's hash chain: up to 2^searchLog candidates of the same hash, newest first. */
 internal class HashChain(
-    private val data: ByteArray, params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+    private var data: ByteArray, params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
 ) : MatchSearch {
     private val hashLog = params.hashLog
     private val mls = params.minMatch.coerceIn(4, 6)
@@ -373,6 +416,13 @@ internal class HashChain(
     private val attempts = 1 shl params.searchLog
     override var nextToUpdate = 0
     override var offset = 0
+
+    override fun move(data: ByteArray, by: Int) {
+        this.data = data
+        nextToUpdate = maxOf(0, nextToUpdate - by)
+        head.movePositions(by)
+        chain.movePositions(by)
+    }
 
     override fun load(target: Int, end: Int) {
         while (nextToUpdate < target) {
@@ -411,7 +461,7 @@ internal class HashChain(
  * match finders: [best] for btlazy2, [allMatches] for the optimal parser.
  */
 internal class BinaryTree(
-    private val data: ByteArray, private val params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
+    private var data: ByteArray, private val params: ZstdParams, private val bounds: MatchBounds = MatchBounds(1 shl params.windowLog),
 ) : MatchSearch {
     private val hashLog = params.hashLog
     private val mls = params.minMatch.coerceIn(4, 6)
@@ -473,6 +523,15 @@ internal class BinaryTree(
     }
 
     override fun load(target: Int, end: Int) = update(target, end)
+
+    override fun move(data: ByteArray, by: Int) {
+        this.data = data
+        nextToUpdate = maxOf(0, nextToUpdate - by)
+        nextToUpdate3 = maxOf(0, nextToUpdate3 - by)
+        head.movePositions(by)
+        tree.movePositions(by)
+        head3.movePositions(by)
+    }
 
     fun update(target: Int, end: Int) {
         var idx = nextToUpdate
@@ -620,6 +679,11 @@ internal class LazyParser(
     override var nextToUpdate: Int
         get() = search.nextToUpdate
         set(value) { search.nextToUpdate = value }
+
+    override fun move(data: ByteArray, by: Int) {
+        this.data = data
+        search.move(data, by)
+    }
 
     // ZSTD_insertAndFindFirstIndex and ZSTD_updateTree: every position but the last 8.
     override fun loadDictionary(start: Int, end: Int) {

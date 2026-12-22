@@ -30,6 +30,7 @@ internal object PpmdEncoding : Encoder {
     override fun compress(data: ByteArray): ByteArray = PpmdZip.compress(data)
     override fun encoder(sink: io.github.yuroyami.archivekodec.codec.ByteSink): io.github.yuroyami.archivekodec.codec.EncoderSession = PpmdZip.EncoderSession(sink)
     override val levels: IntRange get() = PpmdOptions.LEVELS
+    override fun check(options: CodecOptions) { ppmdOptions(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = PpmdZip.compress(data, ppmdOptions(options))
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession = PpmdZip.EncoderSession(sink, ppmdOptions(options))
 

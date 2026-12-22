@@ -16,7 +16,7 @@ import io.github.yuroyami.archivekodec.util.readI32Le
     public abstract fun finish()
 
     public companion object {
-        private val METHODS = setOf("03", "03030103", "03030205", "05", "03030401", "06", "03030501", "07", "03030701", "08", "03030805", "09", "0a")
+        private val METHODS = setOf("03", "03030103", "03030205", "05", "03030401", "06", "03030501", "07", "03030701", "08", "03030805", "09", "0a", "0b")
 
         /** True when 7z method [method] is a filter that [of] streams. */
         public fun streams(method: String): Boolean = method in METHODS

@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.lzo
 
+import io.github.yuroyami.archivekodec.codec.runSteps
+import io.github.yuroyami.archivekodec.codec.SteppedSource
+import io.github.yuroyami.archivekodec.codec.Steps
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -36,7 +39,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
     public fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
         val out = ByteArrayBuilder(minOf(maxOf(256, input.size * 3), 1 shl 20))
-        decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { input.size.toLong() }
+        runSteps { decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { input.size.toLong() } }
         return out.takeByteArray()
     }
 
@@ -46,18 +49,24 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
      */
     public fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
-        return decode(input, sink, limits) { input.streamPosition }
+        return runSteps { decode(input, sink, limits) { input.streamPosition } }
+    }
+
+    /** The output of [decompress] as a source, decoded a block at a time. */
+    internal fun source(source: ByteSource, limits: ArchiveLimits): ByteSource {
+        val input = SourceBuffer(source)
+        return SteppedSource(source) { decode(input, it, limits) { input.streamPosition } }
     }
 
     /** Decode the one file at the start of [source] to [sink]; return the bytes of [source] it took. */
     public fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
-        decode(input, sink, limits, member = true) { input.streamPosition }
+        runSteps { decode(input, sink, limits, member = true) { input.streamPosition } }
         return input.streamPosition
     }
 
     /** The decoder; [compressed] gives the compressed size the ratio limit is measured against. */
-    private fun decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean = false, compressed: () -> Long): Long {
+    private suspend fun Steps.decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean = false, compressed: () -> Long): Long {
         limits.checkOutputSize(0)
         val magic = ByteArray(MAGIC.size)
         if (!input.ensure(MAGIC.size)) throw ArchiveFormatException("lzop: missing magic", 0)
@@ -129,7 +138,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
             }
             val bytes = data.takeByteArray()
             limits.checkOutputSize(total + size)
-            limits.checkRatio(compressed(), total + size)
+            limits.checkStreamRatio(compressed(), total + size)
             if (packedAdler != null && packedAdler != checksum(false, bytes, 0, bytes.size)) throw ArchiveFormatException("lzop: compressed block Adler-32 mismatch", from)
             if (packedCrc != null && packedCrc != checksum(true, bytes, 0, bytes.size)) throw ArchiveFormatException("lzop: compressed block CRC-32 mismatch", from)
             val block = if (isCompressed) Lzo1x.decode(bytes, 0, bytes.size, size.toInt()) else bytes
@@ -138,6 +147,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
             if (dataCrc != null && dataCrc != checksum(true, block, 0, block.size)) throw ArchiveFormatException("lzop: block CRC-32 mismatch", from)
             sink.write(block, 0, block.size)
             total += size
+            yield(Unit)
         }
         if (!member && !input.atEnd()) throw ArchiveFormatException("lzop: bytes follow the end", input.streamPosition)
         return total

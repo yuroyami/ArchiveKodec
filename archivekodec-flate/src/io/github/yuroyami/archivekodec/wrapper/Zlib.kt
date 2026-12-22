@@ -184,18 +184,14 @@ public object Zlib {
     /**
      * Decode one zlib stream read from [source] to [sink] and return the byte count; the input
      * is read as needed and the output written in chunks, so neither has to fit in memory.
-     * Preset dictionaries are refused, and nothing may follow the Adler-32 trailer.
+     * A stream that names a preset dictionary needs it as [dictionary]. Nothing may follow the
+     * Adler-32 trailer.
      */
-    internal fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+    internal fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionary: ByteArray? = null): Long {
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
         val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
         val streamStart = input.streamPosition
-        val header = ByteArray(2)
-        input.readFully(header, 0, 2, "zlib header")
-        if (!hasZlibHeader(header, 0)) throw ArchiveFormatException("zlib: invalid header", streamStart)
-        if (header[1].toInt() and 0x20 != 0) {
-            throw ArchiveUnsupportedException("zlib: a stream with a preset dictionary cannot be streamed; pass the dictionary to decompress", streamStart + 2)
-        }
+        if (skipHeader(input, dictionary)) output.preload(dictionary!!)
         output.startChecksum(Adler32())
         Inflate.inflateFrom(input, output, origin = streamStart)
         val trailer = ByteArray(4)
@@ -203,6 +199,26 @@ public object Zlib {
         if (readU32Be(trailer, 0) != output.checksumValue()) throw ArchiveFormatException("zlib: Adler-32 mismatch", input.streamPosition - 4)
         if (!input.atEnd()) throw ArchiveFormatException("zlib: trailing bytes after stream", input.streamPosition)
         return output.finish()
+    }
+
+    /** Move [input] past the header it stands on. Returns whether the stream uses [dictionary]. */
+    internal fun skipHeader(input: io.github.yuroyami.archivekodec.codec.SourceBuffer, dictionary: ByteArray? = null): Boolean {
+        val start = input.streamPosition
+        val header = ByteArray(2)
+        input.readFully(header, 0, 2, "zlib header")
+        if (!hasZlibHeader(header, 0)) throw ArchiveFormatException("zlib: invalid header", start)
+        if (header[1].toInt() and 0x20 == 0) return false
+        val stored = ByteArray(4)
+        input.readFully(stored, 0, 4, "zlib dictionary ID")
+        checkDictionary(readU32Be(stored, 0), dictionary, start + 2)
+        return true
+    }
+
+    private fun checkDictionary(id: Long, dictionary: ByteArray?, offset: Long) {
+        if (dictionary == null) {
+            throw ArchiveUnsupportedException("zlib: the stream needs preset dictionary ${id.toString(16)}; decode it with FlateCodecs.decoder(dictionary)", offset)
+        }
+        if (Adler32.of(dictionary) != id) throw ArchiveFormatException("zlib: dictionary does not match DICTID ${id.toString(16)}", offset)
     }
 
     private fun rejectTrailing(input: ByteArray, streamEnd: Int) {
@@ -222,11 +238,8 @@ public object Zlib {
         if (input[offset + 1].toInt() and 0x20 != 0) {
             if (end - offset < 6) throw ArchiveFormatException("zlib: truncated dictionary ID", start.toLong())
             val id = readU32Be(input, start)
-            if (dictionary == null) {
-                throw ArchiveUnsupportedException("zlib: stream needs preset dictionary ${id.toString(16)}; pass it to decompress", start.toLong())
-            }
-            if (Adler32.of(dictionary) != id) throw ArchiveFormatException("zlib: dictionary does not match DICTID ${id.toString(16)}", start.toLong())
-            output.preload(dictionary)
+            checkDictionary(id, dictionary, start.toLong())
+            output.preload(dictionary!!)
             start = offset + 6
         }
         if (verifyChecksum) output.startChecksum(Adler32())
@@ -237,22 +250,4 @@ public object Zlib {
         if (expected != output.checksumValue()) throw ArchiveFormatException("zlib: Adler-32 mismatch", trailer.toLong())
         return trailer + 4
     }
-
-    /**
-     * Compatibility overload. A zero cap accepts only empty output, as [ArchiveLimits] does.
-     * @throws IllegalArgumentException if [maximumSize] is negative.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
-     * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
-     * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
-     */
-    @Deprecated(
-        "Pass ArchiveLimits to configure the complete decompression policy",
-        ReplaceWith("decompress(input, ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = maximumSize })", "io.github.yuroyami.archivekodec.security.ArchiveLimits"),
-    )
-    @Throws(ArchiveException::class, IllegalArgumentException::class)
-    @JvmStatic
-    public fun decompress(input: ByteArray, maximumSize: Long = ArchiveLimits.DEFAULT.maxUncompressedBytes): ByteArray =
-        decompress(input, ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = maximumSize })
 }

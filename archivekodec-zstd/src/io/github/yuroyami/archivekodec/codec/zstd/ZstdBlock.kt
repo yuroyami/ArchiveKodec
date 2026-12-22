@@ -277,9 +277,9 @@ internal class BlockWriter(private val compressLiterals: Boolean, private val st
         val lls = store.literalLengths; val mls = store.matchLengths; val ofs = store.offsetValues
         fun extras(n: Int) {
             val llc = llCodes[n]; val mlc = mlCodes[n]; val ofc = ofCodes[n]
-            bits.write((lls[n] - LL_BASE[llc]).toLong(), LL_BITS[llc])
-            bits.write((mls[n] - ML_BASE[mlc]).toLong(), ML_BITS[mlc])
-            bits.write((ofs[n] - (1 shl ofc)).toLong(), ofc)
+            bits.write(lls[n] - LL_BASE[llc], LL_BITS[llc])
+            bits.write(mls[n] - ML_BASE[mlc], ML_BITS[mlc])
+            bits.write(ofs[n] - (1 shl ofc), ofc)
         }
         val llEnc = llTable?.encoder; val mlEnc = mlTable?.encoder; val ofEnc = ofTable?.encoder
         val last = count - 1

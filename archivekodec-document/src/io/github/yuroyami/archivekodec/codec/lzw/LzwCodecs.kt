@@ -16,18 +16,24 @@ import io.github.yuroyami.archivekodec.codec.Encoder
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
-/** The implementation of `Codecs.LZW`. */
-internal object LzwDecoding : Decoder {
+/** LZW as [options] lays it out; the default is the implementation of `Codecs.LZW`. */
+internal class LzwDecoding(private val options: LzwOptions) : Decoder {
     override val id = CodecId.LZW
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
-        Lzw.decode(data, LzwOptions { this.limits = limits }).output
+        Lzw.decode(data, options, limits = limits).output
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
-        Lzw.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, LzwOptions.DEFAULT, limits)
+        Lzw.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, options, limits)
+    override fun toString(): String = "DocumentCodecs.decoder($options)"
+
+    companion object {
+        val DEFAULT = LzwDecoding(LzwOptions.DEFAULT)
+    }
 }
 
 internal object LzwEncoding : Encoder {
     override val id = CodecId.LZW
     override fun compress(data: ByteArray): ByteArray = Lzw.encode(data)
+    override fun check(options: CodecOptions) { lzwOptions(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Lzw.encode(
         data, lzwOptions(options),
     )
@@ -37,9 +43,9 @@ internal object LzwEncoding : Encoder {
         options as? LzwOptions ?: throw IllegalArgumentException("$id takes LzwOptions, not ${options::class.simpleName}")
 }
 
-@ArchiveKodecSpi public object LzwCodec : Codec, BuiltinCodec, Decoder by LzwDecoding, Encoder by LzwEncoding {
+@ArchiveKodecSpi public object LzwCodec : Codec, BuiltinCodec, Decoder by LzwDecoding.DEFAULT, Encoder by LzwEncoding {
     override val id: CodecId = CodecId.LZW
-    override val decoding: Decoder get() = LzwDecoding
+    override val decoding: Decoder get() = LzwDecoding.DEFAULT
     override val encoding: Encoder get() = LzwEncoding
 }
 
@@ -48,6 +54,7 @@ internal object CompressDecoding : Decoder {
     override val id = CodecId.COMPRESS
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = io.github.yuroyami.archivekodec.codec.lzw.UnixCompress.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = io.github.yuroyami.archivekodec.codec.lzw.UnixCompress.decompress(source, sink, limits)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = UnixCompress.source(source, limits)
 }
 
 internal object CompressEncoding : Encoder {

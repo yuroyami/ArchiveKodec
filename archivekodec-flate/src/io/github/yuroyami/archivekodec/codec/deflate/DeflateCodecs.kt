@@ -36,6 +36,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Inflate.inflate(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Inflate.inflateTo(data, limits, sink)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = InflateSource(source, limits, InflateSource.Framing.RAW)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
         val output = io.github.yuroyami.archivekodec.codec.deflate.Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
@@ -49,6 +50,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     override val id: CodecId = CodecId.DEFLATE
     override val levels: IntRange get() = DEFLATE_LEVELS
     override fun compress(data: ByteArray): ByteArray = Deflate.encode(data)
+    override fun check(options: CodecOptions) { deflateOptions(id, options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Deflate.encode(data, deflateOptions(id, options))
     override fun encoder(sink: ByteSink): EncoderSession =
         io.github.yuroyami.archivekodec.codec.deflate.DeflateEncoderSession(DeflateOptions.DEFAULT, sink)
@@ -62,11 +64,32 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     override val encoding: Encoder get() = DeflateEncoding
 }
 
+/** `FlateCodecs.decoder(dictionary, id)`: raw DEFLATE or zlib whose matches may reach into [dictionary]. */
+internal class DeflateDictionaryDecoding(private val dictionary: ByteArray, override val id: CodecId) : Decoder {
+    private val zlib = id == CodecId.ZLIB
+
+    override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
+        if (zlib) io.github.yuroyami.archivekodec.wrapper.Zlib.decompress(data, limits, dictionary) else Inflate.inflate(data, limits, dictionary)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource =
+        InflateSource(source, limits, if (zlib) InflateSource.Framing.ZLIB else InflateSource.Framing.RAW, dictionary)
+    override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
+        if (zlib) return io.github.yuroyami.archivekodec.wrapper.Zlib.decompress(source, sink, limits, dictionary)
+        val input = SourceBuffer(source)
+        val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
+        output.preload(dictionary)
+        Inflate.inflateFrom(input, output)
+        if (!input.atEnd()) throw io.github.yuroyami.archivekodec.base.ArchiveFormatException("deflate: trailing bytes after stream", input.streamPosition)
+        return output.finish()
+    }
+    override fun toString(): String = "FlateCodecs.decoder(${dictionary.size} B, $id)"
+}
+
 /** The implementation of `Codecs.DEFLATE64`. */
 @ArchiveKodecSpi public object Deflate64Decoding : Decoder {
     override val id: CodecId = CodecId.DEFLATE64
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Inflate.inflate64(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Inflate.inflateTo(data, limits, sink, deflate64 = true)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = InflateSource(source, limits, InflateSource.Framing.RAW64)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
         val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)

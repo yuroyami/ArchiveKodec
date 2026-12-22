@@ -8,6 +8,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.byteArrayCapacity
+import io.github.yuroyami.archivekodec.util.copyMatch
 import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readUIntLe
 
@@ -122,15 +123,7 @@ public object Snappy {
                 }
                 if (count > size - o) throw ArchiveFormatException("snappy: tag exceeds declared output size $size", p.toLong())
                 if (out != null) {
-                    var from = o - offset
-                    val outputEnd = o + count
-                    if (offset >= count) {
-                        out.copyInto(out, o, from, from + count)
-                    } else {
-                        var destination = o
-                        while (destination < outputEnd) out[destination++] = out[from++]
-                    }
-                    o = outputEnd
+                    o = copyMatch(out, o, offset, count)
                 } else {
                     o += count
                 }
@@ -172,16 +165,21 @@ public object Snappy {
             val lastStart = data.size - 4
             var position = 0
             var word = readI32Le(data, 0)
+            var misses = 0
             while (position <= lastStart) {
                 val slot = (word * -1640531535) ushr shift
                 val candidate = table[slot]
                 table[slot] = position
-                if (candidate < 0 || readI32Le(data, candidate) != word) {
-                    // A miss moves one byte on: shift the next byte into the word.
-                    position++
-                    if (position <= lastStart) word = (word ushr 8) or ((data[position + 3].toInt() and 0xFF) shl 24)
+                // An offset above 65,535 needs a tag of five bytes, which a short match does not earn back.
+                if (candidate < 0 || position - candidate > 0xFFFF || readI32Le(data, candidate) != word) {
+                    // Look at every byte near matches, then cross incompressible runs with a growing step.
+                    val step = 1 + (misses++ ushr 5)
+                    if (step > lastStart - position) break
+                    position += step
+                    word = readI32Le(data, position)
                     continue
                 }
+                misses = 0
 
                 var length = 4
                 val remaining = data.size - position

@@ -29,7 +29,7 @@ public object PpmdCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        SpiVersion.checked("archivekodec-ppmd", SpiVersion.CURRENT, registry).with(PPMD, zipMethod = 98)
+        SpiVersion.checked("archivekodec-ppmd", SpiVersion.CURRENT, registry).with(PPMD)
             .withMethod("zip", "98", PpmdMethods.ZIP_PPMD)
             .withMethod("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD)
             .withMethodEncoder("7z", "030401", PpmdMethods.SEVEN_ZIP_PPMD_ENCODER)

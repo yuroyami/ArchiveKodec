@@ -50,6 +50,9 @@ internal class ZstdParams(
     val windowLog: Int, val chainLog: Int, val hashLog: Int, val searchLog: Int,
     val minMatch: Int, val targetLength: Int, val strategy: Int,
 ) {
+    /** The match finder keeps the links of 2^[cycleLog] positions; a binary tree has two for each. */
+    val cycleLog: Int get() = chainLog - if (strategy >= Strategy.BTLAZY2) 1 else 0
+
     companion object {
         // zstd's level tables, for inputs above 256 KiB (or of unknown size), up to 256 KiB, up
         // to 128 KiB and up to 16 KiB. Row 0 is the base of the negative levels.

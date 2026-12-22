@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.deflate
 
+import io.github.yuroyami.archivekodec.codec.Decoder
+import kotlin.jvm.JvmOverloads
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
@@ -30,6 +33,21 @@ public object FlateCodecs {
     @JvmStatic
     public val ZLIB: Codec get() = ZlibCodec
 
+    /**
+     * A decoder for zlib or raw DEFLATE data that was encoded with the preset [dictionary] of
+     * `DeflateOptions.dictionary`. [id] is `CodecId.ZLIB` or `CodecId.DEFLATE`. A zlib stream
+     * names its dictionary by checksum: another dictionary throws `ArchiveFormatException`, and
+     * a stream that names none decodes as with [ZLIB].
+     * @throws IllegalArgumentException if [id] is another codec.
+     */
+    @Throws(IllegalArgumentException::class)
+    @JvmStatic
+    @JvmOverloads
+    public fun decoder(dictionary: ByteArray, id: CodecId = CodecId.ZLIB): Decoder {
+        require(id == CodecId.ZLIB || id == CodecId.DEFLATE) { "$id takes no preset dictionary" }
+        return DeflateDictionaryDecoding(dictionary.copyOf(), id)
+    }
+
     /** Every codec of this module: DEFLATE, DEFLATE64, GZIP, ZLIB. */
     @JvmStatic
     public val ALL: List<Codec> get() = listOf(DEFLATE, DEFLATE64, GZIP, ZLIB)
@@ -42,7 +60,8 @@ public object FlateCodecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        SpiVersion.checked("archivekodec-flate", SpiVersion.CURRENT, registry).with(DEFLATE, zipMethod = 8).with(DEFLATE64, zipMethod = 9).with(GZIP).with(ZLIB)
+        SpiVersion.checked("archivekodec-flate", SpiVersion.CURRENT, registry).with(DEFLATE).with(DEFLATE64).with(GZIP).with(ZLIB)
+            .withMethod("zip", "8", CodecId.DEFLATE).withMethod("zip", "9", CodecId.DEFLATE64)
             .withMethod("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE)
             .withMethod("7z", "040109", DeflateMethods.SEVEN_ZIP_DEFLATE64)
             .withMethodEncoder("7z", "040108", DeflateMethods.SEVEN_ZIP_DEFLATE_ENCODER)

@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.ByteSource
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 
@@ -36,6 +40,50 @@ internal object BrotliDecoder {
     private val CELL_INSERT = intArrayOf(0, 0, 0, 0, 8, 8, 0, 16, 8, 16, 16)
     private val CELL_COPY = intArrayOf(0, 8, 0, 8, 0, 8, 16, 0, 16, 8, 16)
 
+    /**
+     * What each insert and copy command stands for (RFC 7932 section 5): the base length above
+     * [EXTRA_BITS] bits that hold the count of its extra bits.
+     */
+    private const val EXTRA_BITS = 5
+    private const val EXTRA_MASK = 31
+    private val COMMAND_INSERT = IntArray(704) {
+        val code = CELL_INSERT[it ushr 6] + ((it ushr 3) and 7)
+        (INSERT_BASE[code] shl EXTRA_BITS) or INSERT_BITS[code]
+    }
+    private val COMMAND_COPY = IntArray(704) {
+        val code = CELL_COPY[it ushr 6] + (it and 7)
+        (COPY_BASE[code] shl EXTRA_BITS) or COPY_BITS[code]
+    }
+
+    /**
+     * The literal context of RFC 7932 section 7.1, as the OR of one entry for each of the last two
+     * bytes: for a mode, 256 entries for the last byte and then 256 for the one before.
+     */
+    private val CONTEXTS = ByteArray(4 * 512) {
+        val byte = it and 0xFF
+        val before = it and 0x100 != 0
+        when (it ushr 9) {
+            0 -> if (before) 0 else byte and 0x3F
+            1 -> if (before) 0 else byte ushr 2
+            2 -> BROTLI_UTF8_CONTEXT[it and 0x1FF]
+            else -> if (before) signedContext(byte) else signedContext(byte) shl 3
+        }.toByte()
+    }
+
+    private fun signedContext(byte: Int): Int = when {
+        byte == 0 -> 0
+        byte < 16 -> 1
+        byte < 64 -> 2
+        byte < 128 -> 3
+        byte < 192 -> 4
+        byte < 240 -> 5
+        byte < 255 -> 6
+        else -> 7
+    }
+
+    /** The most literals written between two checks of the room in the output. */
+    private const val LITERAL_RUN = 1 shl 16
+
     /** Ring-buffer slot and delta for the 16 short distance codes (RFC 7932 section 4). */
     private val SHORT_SLOT = intArrayOf(0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
     private val SHORT_DELTA = intArrayOf(0, 0, 0, 0, -1, 1, -2, 2, -3, 3, -1, 1, -2, 2, -3, 3)
@@ -43,7 +91,7 @@ internal object BrotliDecoder {
     private const val MAX_DISTANCE = 0x7FFFFFFC
 
     fun decompress(input: ByteArray, limits: ArchiveLimits, largeWindow: Boolean = false): ByteArray {
-        val bits = BrotliBits(input, 0, input.size)
+        val bits = BrotliBits(SourceBuffer(input))
         val out = LzOutput(limits, input.size)
         val windowBits = readWindowBits(bits, largeWindow)
         decode(bits, out, windowBits, windowBits < 0)
@@ -55,16 +103,16 @@ internal object BrotliDecoder {
      * through a window of the stream's own, at most 16 MiB, which [ArchiveLimits.maxDecoderMemory] bounds.
      */
     fun decompress(
-        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
+        source: ByteSource, sink: ByteSink, limits: ArchiveLimits,
         largeWindow: Boolean = false,
     ): Long {
-        val bits = BrotliBits(ByteArray(0), 0, 0, io.github.yuroyami.archivekodec.codec.SourceBuffer(source))
+        val bits = BrotliBits(SourceBuffer(source))
         val header = readWindowBits(bits, largeWindow)
         val windowBits = if (header < 0) -header else header
         // A large window keeps at most 1 GiB of history, which counts as decoder memory too.
         val window = 1L shl windowBits
         if (window > limits.maxDecoderMemory) {
-            throw io.github.yuroyami.archivekodec.security.DecompressionBombException(
+            throw DecompressionBombException(
                 "brotli: a $window B window exceeds the decoder memory limit ${limits.maxDecoderMemory} B")
         }
         val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = window.toInt())
@@ -130,7 +178,7 @@ internal object BrotliDecoder {
         val m = bits.read(3)
         if (m == 1) {
             if (!largeWindow) {
-                bits.fail("large-window streams are not RFC 7932; read them with BrotliCodecs.LARGE_WINDOW_DECODER")
+                bits.fail("large-window streams are not RFC 7932; read them with BrotliCodecs.decoder(largeWindow = true)")
             }
             if (bits.read(1) == 1) bits.fail("invalid window bits")
             val windowBits = bits.read(6)
@@ -238,7 +286,14 @@ internal object BrotliDecoder {
         private var previousType = 1
         var remaining = if (lengthCode != null) readBlockLength(bits, lengthCode) else Int.MAX_VALUE
 
+        /** Count one element, after the switch to the next block when this one is used up. */
         fun next(bits: BrotliBits) {
+            open(bits)
+            remaining--
+        }
+
+        /** Switch to the next block when this one is used up, so that [remaining] is at least 1. */
+        fun open(bits: BrotliBits) {
             if (remaining == 0) {
                 val symbol = typeCode!!.decode(bits)
                 var next = when (symbol) {
@@ -251,7 +306,6 @@ internal object BrotliDecoder {
                 type = next
                 remaining = readBlockLength(bits, lengthCode!!)
             }
-            remaining--
         }
     }
 
@@ -308,6 +362,9 @@ internal object BrotliDecoder {
             val distanceTrees = readVarLenUint8(bits) + 1
             val distanceMap = readContextMap(bits, 4 * distanceBlocks.types, distanceTrees)
             val literalCodes = Array(literalTrees) { readPrefixCode(bits, 256) }
+            val singleTree = BooleanArray(literalBlocks.types) { type ->
+                (1 until 64).all { literalMap[64 * type + it] == literalMap[64 * type] }
+            }
             val commandCodes = Array(commandBlocks.types) { readPrefixCode(bits, 704) }
             val distanceAlphabet = 16 + direct + (48 shl postfix)
             val distanceCodes = if (large) {
@@ -318,34 +375,31 @@ internal object BrotliDecoder {
                 Array(distanceTrees) { readPrefixCode(bits, distanceAlphabet) }
             }
 
+            // Matches reach back over the output so far, up to the window.
+            val before = minOf(out.produced, maxBackward).toInt()
+            val length = remaining
             while (remaining > 0) {
                 commandBlocks.next(bits)
                 val command = commandCodes[commandBlocks.type].decode(bits)
-                val cell = command ushr 6
-                val insertCode = CELL_INSERT[cell] + ((command ushr 3) and 7)
-                val copyCode = CELL_COPY[cell] + (command and 7)
-                val insert = INSERT_BASE[insertCode] + bits.read(INSERT_BITS[insertCode])
-                val copy = COPY_BASE[copyCode] + bits.read(COPY_BITS[copyCode])
+                val insertCode = COMMAND_INSERT[command]
+                val copyCode = COMMAND_COPY[command]
+                val insert = (insertCode ushr EXTRA_BITS) + bits.read(insertCode and EXTRA_MASK)
+                val copy = (copyCode ushr EXTRA_BITS) + bits.read(copyCode and EXTRA_MASK)
                 if (insert > remaining) bits.fail("insert length passes the meta-block end")
-                repeat(insert) {
-                    literalBlocks.next(bits)
-                    val size = out.produced
-                    val p1 = if (size > 0) out.back(0) else 0
-                    val p2 = if (size > 1) out.back(1) else 0
+                var left = insert
+                while (left > 0) {
+                    literalBlocks.open(bits)
+                    val run = minOf(left, literalBlocks.remaining, LITERAL_RUN)
                     val type = literalBlocks.type
-                    val context = when (modes[type]) {
-                        0 -> p1 and 0x3F
-                        1 -> p1 ushr 2
-                        2 -> BROTLI_UTF8_CONTEXT[p1] or BROTLI_UTF8_CONTEXT[256 + p2]
-                        else -> (signedContext(p1) shl 3) or signedContext(p2)
-                    }
-                    out.put(literalCodes[literalMap[64 * type + context]].decode(bits))
+                    literals(run, literalMap, 64 * type, modes[type], literalCodes, singleTree[type])
+                    literalBlocks.remaining -= run
+                    left -= run
                 }
                 remaining -= insert
                 if (remaining == 0) break
 
                 val distanceCode: Int
-                if (cell < 2) {
+                if (command < 128) {
                     distanceCode = 0
                 } else {
                     distanceBlocks.next(bits)
@@ -353,7 +407,7 @@ internal object BrotliDecoder {
                     distanceCode = distanceCodes[distanceMap[4 * distanceBlocks.type + context]].decode(bits)
                 }
                 val distance = distance(distanceCode, direct, postfix, postfixMask)
-                val maxDistance = minOf(out.produced, maxBackward).toInt()
+                val maxDistance = minOf(before.toLong() + (length - remaining), maxBackward).toInt()
                 if (distance > maxDistance) {
                     if (distance > MAX_DISTANCE) bits.fail("invalid distance")
                     val written = dictionaryWord(copy, distance - maxDistance - 1)
@@ -372,15 +426,28 @@ internal object BrotliDecoder {
             return distanceIndex
         }
 
-        private fun signedContext(byte: Int): Int = when {
-            byte == 0 -> 0
-            byte < 16 -> 1
-            byte < 64 -> 2
-            byte < 128 -> 3
-            byte < 192 -> 4
-            byte < 240 -> 5
-            byte < 255 -> 6
-            else -> 7
+        /** Decode [count] literals of one block type, whose context map is [map] from [mapAt] on. */
+        private fun literals(count: Int, map: IntArray, mapAt: Int, mode: Int, codes: Array<BrotliPrefixCode>, single: Boolean) {
+            var p1 = if (out.produced > 0) out.back(0) else 0
+            var p2 = if (out.produced > 1) out.back(1) else 0
+            out.reserve(count)
+            val target = out.bytes
+            var at = out.size
+            val end = at + count
+            if (single) {
+                val code = codes[map[mapAt]]
+                while (at < end) target[at++] = code.decode(bits).toByte()
+            } else {
+                val contexts = mode shl 9
+                while (at < end) {
+                    val context = CONTEXTS[contexts + p1].toInt() or CONTEXTS[contexts + 256 + p2].toInt()
+                    val literal = codes[map[mapAt + context]].decode(bits)
+                    target[at++] = literal.toByte()
+                    p2 = p1
+                    p1 = literal
+                }
+            }
+            out.advance(count)
         }
 
         private fun distance(code: Int, direct: Int, postfix: Int, postfixMask: Int): Int {
@@ -393,6 +460,10 @@ internal object BrotliDecoder {
             val adjusted = code - direct - 16
             val extraBits = 1 + (adjusted ushr (postfix + 1))
             val high = (adjusted ushr postfix) and 1
+            if (extraBits + postfix < 28) {
+                return (((2 + high) shl extraBits) - 4 + bits.read(extraBits) shl postfix) + (adjusted and postfixMask) + direct + 1
+            }
+            // Only a large window has codes this long.
             val offset = ((2L + high) shl extraBits) - 4
             val value = ((offset + bits.read(extraBits)) shl postfix) + (adjusted and postfixMask) + direct + 1
             if (value <= 0 || value > Int.MAX_VALUE) bits.fail("distance code $code gives distance $value")

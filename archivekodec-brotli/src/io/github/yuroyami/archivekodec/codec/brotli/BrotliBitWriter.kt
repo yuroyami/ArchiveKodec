@@ -22,6 +22,8 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import io.github.yuroyami.archivekodec.util.writeI32Le
+import io.github.yuroyami.archivekodec.util.writeI64Le
 
 /**
  * LSB-first bit writer over [storage] at bit position [pos]: write_bits.h. Each write stores eight
@@ -40,20 +42,19 @@ public class BrotliBitWriter(capacity: Int) {
         val p = pos ushr 3
         if (p + 8 > storage.size) storage = storage.copyOf(maxOf(storage.size * 2, p + 16))
         val s = storage
-        val v = (s[p].toLong() and 0xFF) or (bits shl (pos and 7))
-        s[p] = v.toByte()
-        s[p + 1] = (v ushr 8).toByte()
-        s[p + 2] = (v ushr 16).toByte()
-        s[p + 3] = (v ushr 24).toByte()
-        s[p + 4] = (v ushr 32).toByte()
-        s[p + 5] = (v ushr 40).toByte()
-        s[p + 6] = (v ushr 48).toByte()
-        s[p + 7] = (v ushr 56).toByte()
+        writeI64Le(s, p, (s[p].toLong() and 0xFF) or (bits shl (pos and 7)))
         pos += nBits
     }
 
     /** [writeBits] for an Int value. */
-    public fun writeBits(nBits: Int, bits: Int): Unit = writeBits(nBits, bits.toLong() and 0xFFFFFFFFL)
+    public fun writeBits(nBits: Int, bits: Int) {
+        if (nBits > 24) return writeBits(nBits, bits.toLong() and 0xFFFFFFFFL)
+        // The bits end in the four bytes stored, so the byte where the next write starts is clear after them.
+        val p = pos ushr 3
+        if (p + 8 > storage.size) storage = storage.copyOf(maxOf(storage.size * 2, p + 16))
+        writeI32Le(storage, p, (storage[p].toInt() and 0xFF) or (bits shl (pos and 7)))
+        pos += nBits
+    }
 
     /** Clear the byte at the byte-aligned [pos]: `BrotliWriteBitsPrepareStorage`. */
     public fun prepareStorage() {

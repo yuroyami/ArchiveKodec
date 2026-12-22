@@ -67,7 +67,7 @@ public class Lz4Options private constructor(builder: Builder) : CodecOptions {
      * A dictionary, as `lz4 -D dict`: every block may match into its content as if it came just
      * before the frame (independent blocks each start from it; linked blocks see it before the
      * first block). A dictionary with an ID has the frame record it. Decode the frames with
-     * `FastCodecs.lz4Decoder(dictionary)` or `lz4 -d -D dict`. Small inputs like the dictionary
+     * `FastCodecs.decoder(dictionary)` or `lz4 -d -D dict`. Small inputs like the dictionary
      * gain the most.
      */
     public val dictionary: Lz4Dictionary? = builder.dictionary

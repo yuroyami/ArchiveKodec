@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.codec.bzip2
 
+import io.github.yuroyami.archivekodec.codec.CodecId
 import io.github.yuroyami.archivekodec.spi.SpiVersion
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.codec.CodecRegistry
@@ -26,7 +27,7 @@ public object Bzip2Codecs {
      */
     @JvmStatic
     public fun register(registry: CodecRegistry): CodecRegistry =
-        SpiVersion.checked("archivekodec-bzip2", SpiVersion.CURRENT, registry).with(BZIP2, zipMethod = 12)
+        SpiVersion.checked("archivekodec-bzip2", SpiVersion.CURRENT, registry).with(BZIP2).withMethod("zip", "12", CodecId.BZIP2)
             .withMethod("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2)
             .withMethodEncoder("7z", "040202", Bzip2Methods.SEVEN_ZIP_BZIP2_ENCODER)
 }

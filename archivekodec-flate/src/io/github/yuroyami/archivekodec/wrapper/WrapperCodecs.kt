@@ -26,6 +26,7 @@ internal object GzipDecoding : Decoder, io.github.yuroyami.archivekodec.codec.Me
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Gzip.decompress(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Gzip.decompressTo(data, limits, sink)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = io.github.yuroyami.archivekodec.codec.deflate.InflateSource(source, limits, io.github.yuroyami.archivekodec.codec.deflate.InflateSource.Framing.GZIP)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Gzip.decompress(source, sink, limits)
 }
 
@@ -33,6 +34,7 @@ internal object GzipEncoding : Encoder {
     override val id: CodecId = CodecId.GZIP
     override val levels: IntRange get() = io.github.yuroyami.archivekodec.codec.deflate.DEFLATE_LEVELS
     override fun compress(data: ByteArray): ByteArray = Gzip.compress(data)
+    override fun check(options: CodecOptions) { deflateOptions(id, options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray =
         Gzip.compress(data, GzipHeader.DEFAULT, deflateOptions(id, options))
     override fun encoder(sink: ByteSink): EncoderSession =
@@ -53,6 +55,7 @@ internal object ZlibDecoding : Decoder {
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
         Zlib.decompress(data, limits)
     override fun decompress(data: ByteArray, sink: ByteSink, limits: ArchiveLimits): Long = Zlib.decompressTo(data, limits, sink)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = io.github.yuroyami.archivekodec.codec.deflate.InflateSource(source, limits, io.github.yuroyami.archivekodec.codec.deflate.InflateSource.Framing.ZLIB)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Zlib.decompress(source, sink, limits)
 }
 
@@ -60,6 +63,7 @@ internal object ZlibEncoding : Encoder {
     override val id: CodecId = CodecId.ZLIB
     override val levels: IntRange get() = io.github.yuroyami.archivekodec.codec.deflate.DEFLATE_LEVELS
     override fun compress(data: ByteArray): ByteArray = Zlib.compress(data)
+    override fun check(options: CodecOptions) { deflateOptions(id, options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Zlib.compress(data, deflateOptions(id, options))
     override fun encoder(sink: ByteSink): EncoderSession =
         io.github.yuroyami.archivekodec.codec.deflate.ZlibEncoderSession(DeflateOptions.DEFAULT, sink)

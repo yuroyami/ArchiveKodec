@@ -158,13 +158,13 @@ import io.github.yuroyami.archivekodec.util.readUIntLe
                         size = data.size
                         verifyChecksum(expected, data, 0, size, (at + 4).toInt())
                         limits.checkOutputSize(total + size)
-                        limits.checkRatio(input.streamPosition - start, total + size)
+                        limits.checkStreamRatio(input.streamPosition - start, total + size)
                         sink.write(data, 0, size)
                     } else {
                         size = length - 4
                         verifyChecksum(expected, payload, 4, size, (at + 4).toInt())
                         limits.checkOutputSize(total + size)
-                        limits.checkRatio(input.streamPosition - start, total + size)
+                        limits.checkStreamRatio(input.streamPosition - start, total + size)
                         sink.write(payload, 4, size)
                     }
                     total += size

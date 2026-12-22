@@ -58,7 +58,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
     private fun sevenZipLzma2(input: MethodInput, bytes: ByteArray): ByteArray = run {
         if (input.properties.isEmpty() || (input.properties[0].toInt() and 0xFF) > 40) throw ArchiveFormatException("7z: invalid LZMA2 properties")
         val output = LzOutput(input.capped(), bytes.size)
-        Lzma2.decode(bytes, 0, bytes.size, output, lzma2DictionarySize(input.properties[0].toInt()))
+        Lzma2.decode(bytes, output, lzma2DictionarySize(input.properties[0].toInt()))
         output.take()
     }
 
@@ -408,7 +408,7 @@ private object SevenZipLzmaEncoder : MethodEncoder {
     }
 }
 
-/** 7z's LZMA2 coder: blocks of the preset's dictionary size, each with a dictionary reset. */
+/** 7z's LZMA2 coder. */
 @OptIn(ArchiveKodecImplementationApi::class)
 private object SevenZipLzma2Encoder : MethodEncoder {
     override val id: CodecId get() = CodecId.LZMA2
@@ -426,50 +426,25 @@ private object SevenZipLzma2Encoder : MethodEncoder {
 
     override fun encoder(sink: ByteSink, options: CodecOptions?): MethodEncoderSession {
         val preset = sevenZipPreset(options)
-        val blockSize = preset.dictionarySize
+        val session = Lzma2.EncoderSession(sink, preset, hold = preset.dictionarySize)
         return object : MethodEncoderSession {
-            private var block = ByteArray(minOf(blockSize, 64 * 1024))
-            private var filled = 0
-            private var largest = 0
-            private var result: ByteArray? = null
+            private var finished = false
 
-            override val properties: ByteArray get() = checkNotNull(result) { "the session is not finished" }.copyOf()
-
-            override fun write(bytes: ByteArray, offset: Int, length: Int) {
-                check(result == null) { "the session is finished" }
-                require(offset >= 0 && length >= 0 && offset <= bytes.size && length <= bytes.size - offset) { "invalid slice" }
-                var at = offset
-                val end = offset + length
-                while (at < end) {
-                    if (filled == block.size && block.size < blockSize) block = block.copyOf(minOf(blockSize, block.size * 2))
-                    val n = minOf(end - at, block.size - filled)
-                    bytes.copyInto(block, filled, at, at + n)
-                    filled += n
-                    at += n
-                    if (filled == blockSize) emit()
-                }
+            override val properties: ByteArray get() {
+                check(finished) { "the session is not finished" }
+                return byteArrayOf(lzma2DictionaryBits(session.dictionary).toByte())
             }
 
-            private fun emit() {
-                val dictionary = writerDictionarySize(filled, preset)
-                largest = maxOf(largest, dictionary)
-                val out = ByteArrayBuilder(maxOf(64, filled / 3))
-                Lzma2.encode(if (filled == block.size) block else block.copyOf(filled), dictionary, out, terminate = false, preset = preset)
-                val bytes = out.takeByteArray()
-                sink.write(bytes, 0, bytes.size)
-                filled = 0
-            }
+            override fun write(bytes: ByteArray, offset: Int, length: Int): Unit = session.write(bytes, offset, length)
 
-            /** LZMA2 can end a block early, but that would change the output: a 7z coder never needs it. */
+            /** LZMA2 can end a chunk early, but that would change the output: a 7z coder never needs it. */
             override fun flush() {
-                check(result == null) { "the session is finished" }
+                check(!finished) { "the session is finished" }
             }
 
             override fun finish() {
-                if (result != null) return
-                if (filled > 0) emit()
-                sink.write(byteArrayOf(0), 0, 1)
-                result = byteArrayOf(lzma2DictionaryBits(maxOf(largest, 4096)).toByte())
+                session.finish()
+                finished = true
             }
         }
     }

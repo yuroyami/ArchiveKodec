@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.lzw
 
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.DecodeResult
@@ -37,237 +40,190 @@ public object Lzw {
      */
     @Throws(ArchiveException::class)
     @JvmStatic
-    public fun decode(input: ByteArray): ByteArray = decode(input, 0, input.size, LzwOptions.DEFAULT).output
+    public fun decode(input: ByteArray): ByteArray = decode(input, LzwOptions.DEFAULT).output
 
     /**
      * Decode the whole of [input] under [options]. See the overload with a range.
      *
-     * @throws ArchiveFormatException for damaged input, unless [LzwOptions.keepPartialOutput] is set.
-     * @throws DecompressionBombException if the output or the ratio exceeds [LzwOptions.limits].
+     * @throws IllegalArgumentException if [expectedSize] is below -1.
+     * @throws ArchiveFormatException for damaged input, unless [keepPartialOutput] is set.
+     * @throws DecompressionBombException if the output or the ratio exceeds [limits].
      */
-    @Throws(ArchiveException::class)
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
-    public fun decode(input: ByteArray, options: LzwOptions): DecodeResult = decode(input, 0, input.size, options)
+    @JvmOverloads
+    public fun decode(
+        input: ByteArray, options: LzwOptions, expectedSize: Long = -1, limits: ArchiveLimits = ArchiveLimits.DEFAULT,
+        keepPartialOutput: Boolean = false,
+    ): DecodeResult = decode(input, 0, input.size, options, expectedSize, limits, keepPartialOutput)
 
     /**
      * Decode the LZW data that starts at [offset] and lies within the next [length] bytes of
      * [input], under [options].
      *
-     * Without [LzwOptions.expectedSize], the data ends at its end code or where the input ends,
+     * Without [expectedSize], the data ends at its end code or where the input ends,
      * since many PDF writers leave the end code out. With it, the decode stops once it has that
-     * many bytes, and fewer bytes is damage. With [LzwOptions.keepPartialOutput], damage gives the
+     * many bytes, and fewer bytes is damage. With [keepPartialOutput], damage gives the
      * bytes decoded before it, and [DecodeResult.error] holds the failure. A limit always throws.
      *
-     * @throws IllegalArgumentException if [offset] and [length] do not lie inside [input].
-     * @throws ArchiveFormatException for damaged input, unless [LzwOptions.keepPartialOutput] is set.
-     * @throws DecompressionBombException if the output or the ratio exceeds [LzwOptions.limits].
+     * @throws IllegalArgumentException if [offset] and [length] do not lie inside [input], or [expectedSize] is below -1.
+     * @throws ArchiveFormatException for damaged input, unless [keepPartialOutput] is set.
+     * @throws DecompressionBombException if the output or the ratio exceeds [limits].
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
-    public fun decode(input: ByteArray, offset: Int, length: Int, options: LzwOptions): DecodeResult {
+    @JvmOverloads
+    public fun decode(
+        input: ByteArray, offset: Int, length: Int, options: LzwOptions, expectedSize: Long = -1,
+        limits: ArchiveLimits = ArchiveLimits.DEFAULT, keepPartialOutput: Boolean = false,
+    ): DecodeResult {
         require(offset >= 0 && length >= 0 && offset <= input.size && length <= input.size - offset) {
             "invalid LZW slice: offset $offset, length $length, size ${input.size}"
         }
-        val limits = options.limits
-        val expected = options.expectedSize
-        if (expected >= 0) limits.checkOutputSize(expected)
-        if (expected > Int.MAX_VALUE - 8L) throw DecompressionBombException("lzw: expected size $expected exceeds the ByteArray maximum")
+        require(expectedSize >= -1) { "Lzw expected size must be -1 or more, not $expectedSize" }
+        if (expectedSize >= 0) limits.checkOutputSize(expectedSize)
+        if (expectedSize > Int.MAX_VALUE - 8L) throw DecompressionBombException("lzw: expected size $expectedSize exceeds the ByteArray maximum")
 
-        val literals = 1 shl options.literalBits
-        val clear = literals
-        val endCode = literals + 1
-        val firstFree = literals + 2
-        val minWidth = options.literalBits + 1
-        val early = if (options.earlyChange) 1 else 0
-        val lsb = options.bitOrder == LzwBitOrder.LSB_FIRST
-
-        val prefix = IntArray(TABLE)
-        val suffix = ByteArray(TABLE)
-        val first = ByteArray(TABLE)
-        val size = IntArray(TABLE)
-        for (i in 0 until literals) {
-            suffix[i] = i.toByte()
-            first[i] = i.toByte()
-            size[i] = 1
-        }
-
-        val out = Output(expected, length, limits)
-        var width = minWidth
-        var next = firstFree
-        var previous = -1
-        var pos = offset
-        val end = offset + length
-        var bits = 0
-        var count = 0
-        var error: ArchiveFormatException? = null
-
-        decode@ while (expected < 0 || out.size < expected) {
-            // Read one code.
-            while (count < width) {
-                if (pos == end) {
-                    if (expected >= 0) {
-                        error = ArchiveFormatException("lzw: data ended after ${out.size} of $expected bytes", pos.toLong())
-                    }
-                    break@decode
-                }
-                val b = input[pos++].toInt() and 0xFF
-                if (lsb) bits = bits or (b shl count) else bits = (bits shl 8) or b
-                count += 8
-            }
-            val code: Int
-            if (lsb) {
-                code = bits and ((1 shl width) - 1)
-                bits = bits ushr width
-            } else {
-                code = (bits ushr (count - width)) and ((1 shl width) - 1)
-                bits = bits and ((1 shl (count - width)) - 1)
-            }
-            count -= width
-
-            if (code == clear) {
-                width = minWidth
-                next = firstFree
-                previous = -1
-                continue
-            }
-            if (code == endCode) {
-                if (expected >= 0 && out.size < expected) {
-                    error = ArchiveFormatException("lzw: end code after ${out.size} of $expected bytes", (pos - count / 8).toLong())
-                }
-                break
-            }
-            if (previous < 0) {
-                if (code >= literals) {
-                    error = ArchiveFormatException("lzw: first code $code after a clear is not a literal", (pos - count / 8).toLong())
-                    break
-                }
-                out.append(code.toByte())
-                previous = code
-                continue
-            }
-            val added: Byte
-            if (code < next) {
-                out.appendChain(code, prefix, suffix, size)
-                added = first[code]
-            } else if (code == next && next < TABLE) {
-                // The code being defined right now: the previous string and its own first byte.
-                out.appendChain(previous, prefix, suffix, size)
-                out.append(first[previous])
-                added = first[previous]
-            } else {
-                error = ArchiveFormatException("lzw: code $code is past the table ($next)", (pos - count / 8).toLong())
-                break
-            }
-            if (next < TABLE) {
-                prefix[next] = previous
-                suffix[next] = added
-                first[next] = first[previous]
-                size[next] = size[previous] + 1
-                next++
-                if (next + early == (1 shl width) && width < MAX_BITS) width++
-            }
-            previous = code
-        }
-
-        val consumed = pos - offset - count / 8
-        if (error != null && !options.keepPartialOutput) throw error
-        return DecodeResult(out.toByteArray(), consumed, error)
+        val out = LzOutput(limits, length)
+        if (expectedSize >= 0) out.sizeHint = expectedSize.toInt()
+        val decoder = Decoder(SourceBuffer(input, offset, length), out, options)
+        val error = decoder.run(if (expectedSize >= 0) expectedSize.toInt() else -1)
+        if (error != null && !keepPartialOutput) throw error
+        return DecodeResult(out.take(), decoder.end.toInt() - offset, error)
     }
 
     /**
      * Decode the stream read from [input] under [options]' code layout to [sink], to its end code
-     * or the input's end, and return the byte count. Memory is the code table and a 64 KiB buffer.
+     * or the input's end, and return the byte count. Memory is the code table and a 1 MiB buffer.
      */
-    internal fun decode(
-        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
-        options: LzwOptions, limits: ArchiveLimits,
-    ): Long {
-        val literals = 1 shl options.literalBits
-        val clear = literals
-        val endCode = literals + 1
-        val firstFree = literals + 2
-        val minWidth = options.literalBits + 1
-        val early = if (options.earlyChange) 1 else 0
-        val lsb = options.bitOrder == LzwBitOrder.LSB_FIRST
-        val prefix = IntArray(TABLE)
-        val suffix = ByteArray(TABLE)
-        val first = ByteArray(TABLE)
-        val size = IntArray(TABLE)
-        for (i in 0 until literals) {
-            suffix[i] = i.toByte()
-            first[i] = i.toByte()
-            size[i] = 1
-        }
+    internal fun decode(input: SourceBuffer, sink: ByteSink, options: LzwOptions, limits: ArchiveLimits): Long {
+        val out = LzOutput(limits, 0, sink = sink)
         val start = input.streamPosition
-        val out = io.github.yuroyami.archivekodec.codec.lzw.SinkOutput(sink, limits, { input.streamPosition - start })
-        fun chain(code: Int) {
-            val n = size[code]
-            out.reserve(n)
-            var at = out.size + n - 1
+        out.compressedProgress = { input.streamPosition - start }
+        Decoder(input, out, options).run(-1)?.let { throw it }
+        out.flush()
+        return out.produced
+    }
+
+    /** One decode of [input] into [out]. */
+    private class Decoder(private val input: SourceBuffer, private val out: LzOutput, private val options: LzwOptions) {
+        private val prefix = IntArray(TABLE)
+        private val suffix = ByteArray(TABLE)
+        private val first = ByteArray(TABLE)
+        private val size = IntArray(TABLE)
+
+        /** Where the data ended in [input]: past the last code read. */
+        var end = 0L
+            private set
+
+        /** Write [code]'s string, last byte first, or as much of it as [most] allows. */
+        private fun chain(code: Int, most: Int) {
+            val length = size[code]
+            val n = minOf(length, most)
+            if (n > out.room) out.reserve(n)
+            val bytes = out.bytes
             var c = code
+            repeat(length - n) { c = prefix[c] }
+            var at = out.size + n - 1
             while (at >= out.size) {
-                out.bytes[at--] = suffix[c]
+                bytes[at--] = suffix[c]
                 c = prefix[c]
             }
-            out.size += n
+            out.advance(n)
         }
-        var width = minWidth
-        var next = firstFree
-        var previous = -1
-        var bits = 0
-        var count = 0
-        fun fail(message: String): Nothing = throw ArchiveFormatException("lzw: $message", input.streamPosition - count / 8)
-        decode@ while (true) {
-            while (count < width) {
-                val b = input.read()
-                if (b < 0) break@decode
-                if (lsb) bits = bits or (b shl count) else bits = (bits shl 8) or b
-                count += 8
+
+        /** Decode to the end of the data, or to [expected] bytes when that is not -1; what is wrong with the data, or null. */
+        fun run(expected: Int): ArchiveFormatException? {
+            val literals = 1 shl options.literalBits
+            val clear = literals
+            val endCode = literals + 1
+            val firstFree = literals + 2
+            val minWidth = options.literalBits + 1
+            val early = if (options.earlyChange) 1 else 0
+            val lsb = options.bitOrder == LzwBitOrder.LSB_FIRST
+            for (i in 0 until literals) {
+                suffix[i] = i.toByte()
+                first[i] = i.toByte()
+                size[i] = 1
             }
-            val code: Int
-            if (lsb) {
-                code = bits and ((1 shl width) - 1)
-                bits = bits ushr width
-            } else {
-                code = (bits ushr (count - width)) and ((1 shl width) - 1)
-                bits = bits and ((1 shl (count - width)) - 1)
-            }
-            count -= width
-            if (code == clear) {
-                width = minWidth
-                next = firstFree
-                previous = -1
-                continue
-            }
-            if (code == endCode) break
-            if (previous < 0) {
-                if (code >= literals) fail("first code $code after a clear is not a literal")
-                out.put(code.toByte())
+            var width = minWidth
+            var next = firstFree
+            var previous = -1
+            var bits = 0
+            var count = 0
+            var error: String? = null
+            var left = if (expected >= 0) expected else Int.MAX_VALUE
+            while (left > 0) {
+                while (count < width) {
+                    val b = input.read()
+                    if (b < 0) {
+                        end = input.streamPosition - count / 8
+                        if (expected < 0) return null
+                        return ArchiveFormatException("lzw: data ended after ${expected - left} of $expected bytes", input.streamPosition)
+                    }
+                    bits = if (lsb) bits or (b shl count) else (bits shl 8) or b
+                    count += 8
+                }
+                val code: Int
+                if (lsb) {
+                    code = bits and ((1 shl width) - 1)
+                    bits = bits ushr width
+                } else {
+                    code = (bits ushr (count - width)) and ((1 shl width) - 1)
+                    bits = bits and ((1 shl (count - width)) - 1)
+                }
+                count -= width
+                if (code == clear) {
+                    width = minWidth
+                    next = firstFree
+                    previous = -1
+                    continue
+                }
+                if (code == endCode) {
+                    if (expected >= 0) error = "end code after ${expected - left} of $expected bytes"
+                    break
+                }
+                val added: Byte
+                if (previous < 0) {
+                    if (code >= literals) {
+                        error = "first code $code after a clear is not a literal"
+                        break
+                    }
+                    out.put(code)
+                    if (expected >= 0) left--
+                    previous = code
+                    continue
+                }
+                if (code < next) {
+                    chain(code, left)
+                    added = first[code]
+                    if (expected >= 0) left = maxOf(0, left - size[code])
+                } else if (code == next && next < TABLE) {
+                    // The code being defined right now: the previous string and its own first byte.
+                    added = first[previous]
+                    chain(previous, left)
+                    if (expected >= 0) left = maxOf(0, left - size[previous])
+                    if (left > 0) {
+                        out.put(added.toInt())
+                        if (expected >= 0) left--
+                    }
+                } else {
+                    error = "code $code is past the table ($next)"
+                    break
+                }
+                if (next < TABLE) {
+                    prefix[next] = previous
+                    suffix[next] = added
+                    first[next] = first[previous]
+                    size[next] = size[previous] + 1
+                    next++
+                    if (next + early == (1 shl width) && width < MAX_BITS) width++
+                }
                 previous = code
-                continue
             }
-            val added: Byte
-            if (code < next) {
-                chain(code)
-                added = first[code]
-            } else if (code == next && next < TABLE) {
-                chain(previous)
-                out.put(first[previous])
-                added = first[previous]
-            } else {
-                fail("code $code is past the table ($next)")
-            }
-            if (next < TABLE) {
-                prefix[next] = previous
-                suffix[next] = added
-                first[next] = first[previous]
-                size[next] = size[previous] + 1
-                next++
-                if (next + early == (1 shl width) && width < MAX_BITS) width++
-            }
-            previous = code
+            end = input.streamPosition - count / 8
+            return error?.let { ArchiveFormatException("lzw: $it", end) }
         }
-        return out.finish()
     }
 
     /**
@@ -395,53 +351,6 @@ public object Lzw {
 
         private companion object {
             const val DRAIN = 64 * 1024
-        }
-    }
-
-    /** The decoder's output: a fixed array when the size is known, else a growing one under the limits. */
-    private class Output(expected: Long, private val inputLength: Int, private val limits: ArchiveLimits) {
-        private val cap: Int = if (expected >= 0) expected.toInt() else Int.MAX_VALUE
-        // The expected size is only a claim: grow toward it under the limits instead of reserving it.
-        private var buf = ByteArray(minOf(maxOf(inputLength * 3, 256), 1 shl 20, cap))
-        var size = 0
-            private set
-
-        fun append(b: Byte) {
-            if (size >= cap) return
-            ensure(1)
-            buf[size++] = b
-        }
-
-        /** Write [code]'s string, last byte first, clipped to the expected size. */
-        fun appendChain(code: Int, prefix: IntArray, suffix: ByteArray, lengths: IntArray) {
-            val n = lengths[code]
-            ensure(n)
-            val stop = size + n
-            var at = stop - 1
-            var c = code
-            while (at >= size) {
-                if (at < cap) buf[at] = suffix[c]
-                c = prefix[c]
-                at--
-            }
-            size = minOf(stop, cap)
-        }
-
-        private fun ensure(extra: Int) {
-            val needed = minOf(size.toLong() + extra, cap.toLong())
-            if (needed <= buf.size) return
-            limits.checkOutputSize(needed)
-            limits.checkRatio(inputLength.toLong(), needed)
-            if (needed > Int.MAX_VALUE - 8L) throw DecompressionBombException("lzw: output exceeds the ByteArray maximum")
-            var grown = buf.size.toLong() * 2
-            if (grown < needed) grown = needed
-            buf = buf.copyOf(minOf(grown, Int.MAX_VALUE - 8L, cap.toLong()).toInt())
-        }
-
-        fun toByteArray(): ByteArray {
-            limits.checkOutputSize(size.toLong())
-            limits.checkRatio(inputLength.toLong(), size.toLong())
-            return if (size == buf.size) buf else buf.copyOf(size)
         }
     }
 

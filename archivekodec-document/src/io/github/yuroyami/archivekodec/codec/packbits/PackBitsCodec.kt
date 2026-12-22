@@ -14,18 +14,24 @@ import io.github.yuroyami.archivekodec.codec.Encoder
 
 // One object per codec: referencing one does not initialize, or keep, the others.
 
-/** The implementation of `Codecs.PACKBITS`. */
-internal object PackbitsDecoding : Decoder {
+/** PackBits as [options] says; the default is the implementation of `Codecs.PACKBITS`. */
+internal class PackBitsDecoding(private val options: PackBitsOptions) : Decoder {
     override val id = CodecId.PACKBITS
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray =
-        PackBits.decode(data, PackBitsOptions { this.limits = limits }).output
+        PackBits.decode(data, options, limits = limits).output
     override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
-        PackBits.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, PackBitsVariant.PACKBITS, limits)
+        PackBits.decode(io.github.yuroyami.archivekodec.codec.SourceBuffer(source), sink, options.variant, limits)
+    override fun toString(): String = "DocumentCodecs.decoder($options)"
+
+    companion object {
+        val DEFAULT = PackBitsDecoding(PackBitsOptions.DEFAULT)
+    }
 }
 
-internal object PackbitsEncoding : Encoder {
+internal object PackBitsEncoding : Encoder {
     override val id = CodecId.PACKBITS
     override fun compress(data: ByteArray): ByteArray = PackBits.encode(data)
+    override fun check(options: CodecOptions) { packBitsOptions(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = PackBits.encode(
         data, packBitsOptions(options),
     )
@@ -37,8 +43,8 @@ internal object PackbitsEncoding : Encoder {
         options as? PackBitsOptions ?: throw IllegalArgumentException("$id takes PackBitsOptions, not ${options::class.simpleName}")
 }
 
-@ArchiveKodecSpi public object PackbitsCodec : Codec, BuiltinCodec, Decoder by PackbitsDecoding, Encoder by PackbitsEncoding {
+@ArchiveKodecSpi public object PackBitsCodec : Codec, BuiltinCodec, Decoder by PackBitsDecoding.DEFAULT, Encoder by PackBitsEncoding {
     override val id: CodecId = CodecId.PACKBITS
-    override val decoding: Decoder get() = PackbitsDecoding
-    override val encoding: Encoder get() = PackbitsEncoding
+    override val decoding: Decoder get() = PackBitsDecoding.DEFAULT
+    override val encoding: Encoder get() = PackBitsEncoding
 }

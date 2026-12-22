@@ -1,9 +1,9 @@
 package io.github.yuroyami.archivekodec.codec.lzma
 
+import io.github.yuroyami.archivekodec.codec.Steps
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
-import io.github.yuroyami.archivekodec.util.byteArrayCapacity
 import io.github.yuroyami.archivekodec.util.LzOutput
 
 internal const val NUM_STATES = 12
@@ -118,17 +118,58 @@ internal fun stateAfterShortRep(state: Int): Int = if (state < 7) 9 else 11
 internal fun decodeLzma(
     rc: RangeDecoder, model: LzmaModel, out: LzOutput, unpackSize: Long, dictionarySize: Long, markerAllowed: Boolean,
 ): Boolean {
+    val start = out.produced
+    while (true) {
+        when (decodeSymbols(rc, model, out, unpackSize, leftOf(unpackSize, out, start), dictionarySize, markerAllowed, Int.MAX_VALUE)) {
+            LzmaEnd.MARKER -> return true
+            LzmaEnd.SIZE -> return false
+            LzmaEnd.PAUSE -> {}
+        }
+    }
+}
+
+private fun leftOf(unpackSize: Long, out: LzOutput, start: Long): Long = if (unpackSize < 0) unpackSize else unpackSize - (out.produced - start)
+
+/** [decodeLzma] for a stream that is read piece by piece: it pauses after every few thousand symbols. */
+internal suspend fun Steps.decodeLzmaSteps(
+    rc: RangeDecoder, model: LzmaModel, out: LzOutput, unpackSize: Long, dictionarySize: Long,
+): Boolean {
+    val start = out.produced
+    while (true) {
+        when (decodeSymbols(rc, model, out, unpackSize, leftOf(unpackSize, out, start), dictionarySize, markerAllowed = true, SYMBOLS_PER_STEP)) {
+            LzmaEnd.MARKER -> return true
+            LzmaEnd.SIZE -> return false
+            LzmaEnd.PAUSE -> {
+                out.flush()
+                yield(Unit)
+            }
+        }
+    }
+}
+
+/** How many symbols one step of [decodeLzmaSteps] decodes: at most 273 bytes each, and usually a few. */
+private const val SYMBOLS_PER_STEP = 1 shl 15
+
+/** Why [decodeSymbols] returned. */
+private enum class LzmaEnd { MARKER, SIZE, PAUSE }
+
+/** Decode at most [symbols] symbols, with [left] bytes of [unpackSize] still to come. */
+private fun decodeSymbols(
+    rc: RangeDecoder, model: LzmaModel, out: LzOutput, unpackSize: Long, left: Long, dictionarySize: Long, markerAllowed: Boolean, symbols: Int,
+): LzmaEnd {
     val props = model.properties
     val pbMask = (1 shl props.pb) - 1
     val lpMask = (1 shl props.lp) - 1
-    var remaining = unpackSize
+    var remaining = left
+    var budget = symbols
     fun fail(message: String): Nothing = throw ArchiveFormatException("LZMA: $message", rc.offset)
     while (true) {
         if (remaining == 0L) {
-            if (!markerAllowed) return false
+            if (!markerAllowed) return LzmaEnd.SIZE
             // An optional end marker may follow; a finished range coder means it is absent.
-            if (rc.isFinishedOk) return false
+            if (rc.isFinishedOk) return LzmaEnd.SIZE
         }
+        if (budget-- == 0) return LzmaEnd.PAUSE
         val position = out.size - out.dictionaryStart
         val posState = position and pbMask
         val state = model.state
@@ -192,7 +233,7 @@ internal fun decodeLzma(
                 if (!markerAllowed && unpackSize >= 0) fail("unexpected end marker")
                 if (!rc.isFinishedOk) fail("data after the end marker")
                 if (unpackSize >= 0 && remaining != 0L) fail("end marker before the declared size")
-                return true
+                return LzmaEnd.MARKER
             }
             if (remaining == 0L) fail("data continues past the declared size")
             if (Integer2.uLong(model.rep0) >= dictionarySize || !out.hasDistance(model.rep0)) fail("match distance ${Integer2.uLong(model.rep0) + 1} is too far back")

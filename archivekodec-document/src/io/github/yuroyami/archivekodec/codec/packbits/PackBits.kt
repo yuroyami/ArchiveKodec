@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.packbits
 
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.DecodeResult
@@ -17,7 +20,7 @@ import kotlin.jvm.JvmStatic
  * the next byte 257 - n times. [PackBitsOptions.variant] says what 128 means.
  *
  * ```kotlin
- * val row = PackBits.decode(strip, PackBitsOptions { expectedSize = rowBytes.toLong() }).output
+ * val row = PackBits.decode(strip, PackBitsOptions.DEFAULT, expectedSize = rowBytes.toLong()).output
  * val stream = PackBits.encode(data, PackBitsOptions.PDF_RUN_LENGTH)
  * ```
  *
@@ -33,137 +36,98 @@ public object PackBits {
      */
     @Throws(ArchiveException::class)
     @JvmStatic
-    public fun decode(input: ByteArray): ByteArray = decode(input, 0, input.size, PackBitsOptions.DEFAULT).output
+    public fun decode(input: ByteArray): ByteArray = decode(input, PackBitsOptions.DEFAULT).output
 
     /**
      * Decode the whole of [input] under [options]. See the overload with a range.
      *
-     * @throws ArchiveFormatException for damaged input, unless [PackBitsOptions.keepPartialOutput] is set.
-     * @throws DecompressionBombException if the output or the ratio exceeds [PackBitsOptions.limits].
+     * @throws IllegalArgumentException if [expectedSize] is below -1.
+     * @throws ArchiveFormatException for damaged input, unless [keepPartialOutput] is set.
+     * @throws DecompressionBombException if the output or the ratio exceeds [limits].
      */
-    @Throws(ArchiveException::class)
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
-    public fun decode(input: ByteArray, options: PackBitsOptions): DecodeResult = decode(input, 0, input.size, options)
+    @JvmOverloads
+    public fun decode(
+        input: ByteArray, options: PackBitsOptions, expectedSize: Long = -1, limits: ArchiveLimits = ArchiveLimits.DEFAULT,
+        keepPartialOutput: Boolean = false,
+    ): DecodeResult = decode(input, 0, input.size, options, expectedSize, limits, keepPartialOutput)
 
     /**
      * Decode the data that starts at [offset] and lies within the next [length] bytes of [input].
      *
-     * Without [PackBitsOptions.expectedSize], the data ends where the input ends, or at the length
+     * Without [expectedSize], the data ends where the input ends, or at the length
      * byte 128 of [PackBitsVariant.PDF_RUN_LENGTH]. With it, the decode stops once it has that many
-     * bytes, and fewer bytes is damage. With [PackBitsOptions.keepPartialOutput], damage gives the
+     * bytes, and fewer bytes is damage. With [keepPartialOutput], damage gives the
      * bytes decoded before it, and [DecodeResult.error] holds the failure. A limit always throws.
      *
-     * @throws IllegalArgumentException if [offset] and [length] do not lie inside [input].
-     * @throws ArchiveFormatException for damaged input, unless [PackBitsOptions.keepPartialOutput] is set.
-     * @throws DecompressionBombException if the output or the ratio exceeds [PackBitsOptions.limits].
+     * @throws IllegalArgumentException if [offset] and [length] do not lie inside [input], or [expectedSize] is below -1.
+     * @throws ArchiveFormatException for damaged input, unless [keepPartialOutput] is set.
+     * @throws DecompressionBombException if the output or the ratio exceeds [limits].
      */
     @Throws(ArchiveException::class, IllegalArgumentException::class)
     @JvmStatic
-    public fun decode(input: ByteArray, offset: Int, length: Int, options: PackBitsOptions): DecodeResult {
+    @JvmOverloads
+    public fun decode(
+        input: ByteArray, offset: Int, length: Int, options: PackBitsOptions, expectedSize: Long = -1,
+        limits: ArchiveLimits = ArchiveLimits.DEFAULT, keepPartialOutput: Boolean = false,
+    ): DecodeResult {
         require(offset >= 0 && length >= 0 && offset <= input.size && length <= input.size - offset) {
             "invalid PackBits slice: offset $offset, length $length, size ${input.size}"
         }
-        val limits = options.limits
-        val expected = options.expectedSize
-        if (expected >= 0) limits.checkOutputSize(expected)
-        if (expected > Int.MAX_VALUE - 8L) throw DecompressionBombException("packbits: expected size $expected exceeds the ByteArray maximum")
-        val endsAt128 = options.variant == PackBitsVariant.PDF_RUN_LENGTH
-
-        val cap = if (expected >= 0) expected.toInt() else Int.MAX_VALUE
-        // The expected size is only a claim: grow toward it under the limits instead of reserving it.
-        var out = ByteArray(minOf(maxOf(length * 2, 64), 1 shl 20, cap))
-        var size = 0
-        var i = offset
-        val end = offset + length
-        var error: ArchiveFormatException? = null
-
-        fun ensure(extra: Int) {
-            val needed = minOf(size.toLong() + extra, cap.toLong())
-            if (needed <= out.size) return
-            limits.checkOutputSize(needed)
-            limits.checkRatio(length.toLong(), needed)
-            if (needed > Int.MAX_VALUE - 8L) throw DecompressionBombException("packbits: output exceeds the ByteArray maximum")
-            out = out.copyOf(minOf(maxOf(out.size.toLong() * 2, needed), Int.MAX_VALUE - 8L, cap.toLong()).toInt())
-        }
-
-        while (size < cap && i < end) {
-            val n = input[i].toInt()
-            when {
-                n >= 0 -> {
-                    val run = n + 1
-                    if (run > end - i - 1) {
-                        error = ArchiveFormatException("packbits: a literal run of $run bytes passes the end of the data", i.toLong())
-                        break
-                    }
-                    val take = minOf(run, cap - size)
-                    ensure(take)
-                    input.copyInto(out, size, i + 1, i + 1 + take)
-                    size += take
-                    i += 1 + run
-                }
-                n == -128 -> {
-                    i++
-                    if (endsAt128) break
-                }
-                else -> {
-                    if (i + 1 >= end) {
-                        error = ArchiveFormatException("packbits: a repeat has no byte to repeat", i.toLong())
-                        break
-                    }
-                    val take = minOf(1 - n, cap - size)
-                    ensure(take)
-                    out.fill(input[i + 1], size, size + take)
-                    size += take
-                    i += 2
-                }
-            }
-        }
-        if (error == null && expected >= 0 && size < expected) {
-            error = ArchiveFormatException("packbits: data ended after $size of $expected bytes", i.toLong())
-        }
-        if (error != null && !options.keepPartialOutput) throw error
-        limits.checkOutputSize(size.toLong())
-        limits.checkRatio(length.toLong(), size.toLong())
-        return DecodeResult(if (size == out.size) out else out.copyOf(size), i - offset, error)
+        require(expectedSize >= -1) { "PackBits expected size must be -1 or more, not $expectedSize" }
+        if (expectedSize >= 0) limits.checkOutputSize(expectedSize)
+        if (expectedSize > Int.MAX_VALUE - 8L) throw DecompressionBombException("packbits: expected size $expectedSize exceeds the ByteArray maximum")
+        val out = LzOutput(limits, length)
+        if (expectedSize >= 0) out.sizeHint = expectedSize.toInt()
+        val source = SourceBuffer(input, offset, length)
+        val error = decode(source, out, options.variant, if (expectedSize >= 0) expectedSize.toInt() else -1)
+        if (error != null && !keepPartialOutput) throw error
+        return DecodeResult(out.take(), source.position - offset, error)
     }
 
     /**
      * Decode the stream read from [input] to [sink] as [variant] says, to the input's end or a
-     * PDF end byte, and return the byte count. Memory is a 64 KiB buffer.
+     * PDF end byte, and return the byte count. Memory is a 1 MiB buffer.
      */
-    internal fun decode(
-        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
-        variant: PackBitsVariant, limits: ArchiveLimits,
-    ): Long {
+    internal fun decode(input: SourceBuffer, sink: ByteSink, variant: PackBitsVariant, limits: ArchiveLimits): Long {
+        val out = LzOutput(limits, 0, sink = sink)
         val start = input.streamPosition
-        val out = io.github.yuroyami.archivekodec.codec.lzw.SinkOutput(sink, limits, { input.streamPosition - start })
-        val literal = ByteArray(128)
-        while (true) {
+        out.compressedProgress = { input.streamPosition - start }
+        decode(input, out, variant, -1)?.let { throw it }
+        out.flush()
+        return out.produced
+    }
+
+    /** Decode to the end of the data, or to [expected] bytes when that is not -1; what is wrong with the data, or null. */
+    private fun decode(input: SourceBuffer, out: LzOutput, variant: PackBitsVariant, expected: Int): ArchiveFormatException? {
+        var left = if (expected >= 0) expected else Int.MAX_VALUE
+        while (left > 0 && input.ensure(1)) {
             val at = input.streamPosition
-            val n = input.read()
-            if (n < 0) break
-            when {
-                n < 128 -> {
-                    val run = n + 1
-                    var got = 0
-                    while (got < run) {
-                        if (!input.ensure(1)) throw ArchiveFormatException("packbits: a literal run of $run bytes passes the end of the data", at)
-                        val take = minOf(run - got, input.end - input.position)
-                        input.buffer.copyInto(literal, got, input.position, input.position + take)
-                        input.position += take
-                        got += take
-                    }
-                    out.put(literal, 0, run)
-                }
-                n == 128 -> if (variant == PackBitsVariant.PDF_RUN_LENGTH) break
-                else -> {
-                    val b = input.read()
-                    if (b < 0) throw ArchiveFormatException("packbits: a repeat has no byte to repeat", at)
-                    out.fill(b.toByte(), 257 - n)
-                }
+            val n = input.buffer[input.position].toInt()
+            val take: Int
+            if (n >= 0) {
+                val run = n + 1
+                if (!input.ensure(1 + run)) return ArchiveFormatException("packbits: a literal run of $run bytes passes the end of the data", at)
+                take = minOf(run, left)
+                out.put(input.buffer, input.position + 1, take)
+                input.position += 1 + run
+            } else if (n == -128) {
+                input.position++
+                if (variant == PackBitsVariant.PDF_RUN_LENGTH) break
+                continue
+            } else {
+                if (!input.ensure(2)) return ArchiveFormatException("packbits: a repeat has no byte to repeat", at)
+                take = minOf(1 - n, left)
+                out.fill(input.buffer[input.position + 1].toInt(), take)
+                input.position += 2
             }
+            if (expected >= 0) left -= take
         }
-        return out.finish()
+        if (expected >= 0 && left > 0) {
+            return ArchiveFormatException("packbits: data ended after ${expected - left} of $expected bytes", input.streamPosition)
+        }
+        return null
     }
 
     /**

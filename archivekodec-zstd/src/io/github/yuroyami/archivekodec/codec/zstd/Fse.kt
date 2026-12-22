@@ -2,11 +2,18 @@ package io.github.yuroyami.archivekodec.codec.zstd
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
-/** An FSE decoding table (RFC 8878 4.1.1): per state, a symbol, a bit count and a baseline. */
-internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: IntArray, val baselines: IntArray) {
+/**
+ * An FSE decoding table (RFC 8878 4.1.1). The cell of a state holds its symbol in the low 8 bits,
+ * the bits to read for the next state in the next 8, and the baseline those bits are added to.
+ */
+internal class FseTable(val accuracyLog: Int, val cells: IntArray) {
     companion object {
+        fun symbol(cell: Int): Int = cell and 0xFF
+        fun bits(cell: Int): Int = (cell ushr 8) and 0xFF
+        fun baseline(cell: Int): Int = cell ushr 16
+
         /** A one-symbol table, for RLE mode: no bits are ever read. */
-        fun rle(symbol: Int) = FseTable(0, intArrayOf(symbol), intArrayOf(0), intArrayOf(0))
+        fun rle(symbol: Int) = FseTable(0, intArrayOf(symbol))
 
         /** Build from normalised counts, where -1 marks a "less than one" probability. */
         fun build(counts: IntArray, accuracyLog: Int): FseTable {
@@ -18,14 +25,13 @@ internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: I
                 if (counts[s] == -1) { symbols[high--] = s; next[s] = 1 } else next[s] = counts[s]
             }
             spread(counts, accuracyLog, high, symbols)
-            val bits = IntArray(size)
-            val baselines = IntArray(size)
             for (u in 0 until size) {
-                val state = next[symbols[u]]++
-                bits[u] = accuracyLog - highBit(state)
-                baselines[u] = (state shl bits[u]) - size
+                val symbol = symbols[u]
+                val state = next[symbol]++
+                val bits = accuracyLog - highBit(state)
+                symbols[u] = symbol or (bits shl 8) or (((state shl bits) - size) shl 16)
             }
-            return FseTable(accuracyLog, symbols, bits, baselines)
+            return FseTable(accuracyLog, symbols)
         }
 
         /** Place each symbol's states with zstd's step, skipping the high cells of -1 symbols. */
@@ -109,10 +115,10 @@ internal class FseTable(val accuracyLog: Int, val symbols: IntArray, val bits: I
     }
 }
 
-/** FSE encoding for one distribution, as libzstd's FSE_buildCTable lays it out. */
 /** A table description as read: normalized [counts], [accuracyLog], and the bytes it [used]. */
 internal class FseCounts(val counts: IntArray, val accuracyLog: Int, val used: Int)
 
+/** FSE encoding for one distribution, as libzstd's FSE_buildCTable lays it out. */
 internal class FseEncoder(counts: IntArray, val accuracyLog: Int) {
     private val size = 1 shl accuracyLog
     private val stateTable = IntArray(size)
@@ -160,9 +166,9 @@ internal class FseEncoder(counts: IntArray, val accuracyLog: Int) {
     /** Write the bits that move [state] to [symbol], returning the new state. */
     fun encode(out: ForwardBits, state: Int, symbol: Int): Int {
         val bitsOut = (state + deltaBits[symbol]) ushr 16
-        out.write(state.toLong(), bitsOut)
+        out.write(state, bitsOut)
         return stateTable[(state ushr bitsOut) + deltaState[symbol]]
     }
 
-    fun flush(out: ForwardBits, state: Int) = out.write(state.toLong(), accuracyLog)
+    fun flush(out: ForwardBits, state: Int) = out.write(state, accuracyLog)
 }

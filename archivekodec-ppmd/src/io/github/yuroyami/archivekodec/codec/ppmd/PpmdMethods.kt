@@ -31,9 +31,11 @@ import io.github.yuroyami.archivekodec.codec.checkedLevel
     public val SEVEN_ZIP_PPMD_ENCODER: MethodEncoder = SevenZipPpmdEncoder
 
     /** 7z's PPMd coder (`030401`): var.H, with its order and memory as five property bytes. */
-    public val SEVEN_ZIP_PPMD: MethodDecoder = ArrayMethod(CodecId.PPMD) { input, bytes ->
-        Ppmd7z.decompress(bytes, input.properties, input.expectedSize, input.limits)
-    }
+    public val SEVEN_ZIP_PPMD: MethodDecoder = StreamingMethod(
+        CodecId.PPMD,
+        { input, bytes -> Ppmd7z.decompress(bytes, input.properties, input.expectedSize, input.limits) },
+        { input, sink -> Ppmd7z.decompress(input.source, sink, input.properties, input.expectedSize, input.limits) },
+    )
 }
 
 /**

@@ -24,13 +24,13 @@ internal object BrotliDecoding : Decoder {
         BrotliDecoder.decompress(source, sink, limits)
 }
 
-/** `BrotliCodecs.LARGE_WINDOW_DECODER`: brotli streams, and large-window streams as well. */
+/** `BrotliCodecs.decoder(largeWindow = true)`: brotli streams, and large-window streams as well. */
 internal object BrotliLargeWindowDecoding : Decoder {
     override val id = CodecId.BROTLI
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = BrotliDecoder.decompress(data, limits, largeWindow = true)
     override fun decompress(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits): Long =
         BrotliDecoder.decompress(source, sink, limits, largeWindow = true)
-    override fun toString(): String = "BrotliCodecs.LARGE_WINDOW_DECODER"
+    override fun toString(): String = "BrotliCodecs.decoder(largeWindow = true)"
 }
 
 /**
@@ -43,6 +43,7 @@ internal object BrotliEncoding : Encoder {
     // Without options, the highest quality this module has.
     override fun compress(data: ByteArray): ByteArray = compress(data, QUALITY_ONE)
     override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, QUALITY_ONE)
+    override fun check(options: CodecOptions) { brotliOptions(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
         // Qualities 0 and 1 write no large-window stream, as brotli's SanitizeParams has it.

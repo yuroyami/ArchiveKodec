@@ -507,9 +507,9 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
     fun decodeSymbol(rc: Ppmd7Coder): Int {
         if (numStats(minContext) != 1) {
             var s = stats(minContext)
-            val count = rc.threshold(summFreq(minContext))
+            rc.scale(summFreq(minContext))
             var hiCnt = freq(s)
-            if (count < hiCnt) {
+            if (rc.below(hiCnt)) {
                 rc.decode(0, freq(s))
                 foundState = s
                 val symbol = symbol(s)
@@ -521,7 +521,7 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
             do {
                 s += 6
                 hiCnt += freq(s)
-                if (hiCnt > count) {
+                if (rc.below(hiCnt)) {
                     rc.decode(hiCnt - freq(s), freq(s))
                     foundState = s
                     val symbol = symbol(s)
@@ -529,7 +529,7 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
                     return symbol
                 }
             } while (--i != 0)
-            if (count >= summFreq(minContext)) return -2
+            if (!rc.below(summFreq(minContext))) return -2
             hiBitsFlag = HB2FLAG[symbol(foundState)]
             rc.decode(hiCnt, summFreq(minContext) - hiCnt)
             charMask.fill(-1)
@@ -572,13 +572,13 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
 
             val see = makeEscFreq(numMasked)
             val freqSum = escFreq + hiCnt
-            val count = rc.threshold(freqSum)
-            if (count < hiCnt) {
+            rc.scale(freqSum)
+            if (rc.below(hiCnt)) {
                 var k = 0
                 hiCnt = 0
                 while (true) {
                     hiCnt += freq(found[k])
-                    if (hiCnt > count) break
+                    if (rc.below(hiCnt)) break
                     k++
                 }
                 s = found[k]
@@ -589,7 +589,7 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
                 update2()
                 return symbol
             }
-            if (count >= freqSum) return -2
+            if (!rc.below(freqSum)) return -2
             rc.decode(hiCnt, freqSum - hiCnt)
             seeSumm[see] = (seeSumm[see] + freqSum) and 0xFFFF
             do { charMask[symbol(found[--i])] = 0 } while (i != 0)
@@ -697,9 +697,11 @@ internal class Ppmd7(size: Int, private val maxOrder: Int) : PpmdHeap(size, UNIT
 
 /** The range decoding var.H needs; 7z and RAR use different coders behind it. */
 internal interface Ppmd7Coder {
-    /** Scale the range by [total] and return the count the code falls on. */
-    fun threshold(total: Int): Int
-    /** Remove the sub-range `[start, start + size)` found by [threshold]. */
+    /** Divide the range into [total] parts. */
+    fun scale(total: Int)
+    /** Whether the code falls on one of the first [parts] of the parts [scale] made. */
+    fun below(parts: Int): Boolean
+    /** Remove the sub-range `[start, start + size)` of the parts [scale] made. */
     fun decode(start: Int, size: Int)
     /** Decode a bit whose zero has probability `size0 / 2^14`. */
     fun decodeBit(size0: Int): Int
@@ -707,44 +709,44 @@ internal interface Ppmd7Coder {
 
 /** The 7z range decoder that PPMd var.H uses: 32-bit range and code. */
 internal class RangeDecoder7(private val input: PpmdInput) : Ppmd7Coder {
-    private var range = 0xFFFFFFFFL
-    private var code = 0L
+    // Unsigned 32-bit numbers.
+    private var range = -1
+    private var code = 0
 
     /** Whether the stream starts as 7z writes it: a zero byte, then a code below 0xFFFFFFFF. */
     fun init(): Boolean {
         if (input.next() != 0) return false
-        repeat(4) { code = (code shl 8) or input.next().toLong() }
-        return code < 0xFFFFFFFFL
+        repeat(4) { code = (code shl 8) or input.next() }
+        return code != -1
     }
 
-    val finishedOk: Boolean get() = code == 0L
+    val finishedOk: Boolean get() = code == 0
 
-    override fun threshold(total: Int): Int {
-        range /= total
-        return (code / range).toInt().let { if (code / range > Int.MAX_VALUE) Int.MAX_VALUE else it }
-    }
+    override fun scale(total: Int) { range = divideUnsigned(range, total) }
+
+    override fun below(parts: Int): Boolean = lessUnsigned(code, parts * range)
 
     private fun normalize() {
-        if (range < TOP) {
-            code = ((code shl 8) or input.next().toLong()) and 0xFFFFFFFFL
-            range = (range shl 8) and 0xFFFFFFFFL
-            if (range < TOP) {
-                code = ((code shl 8) or input.next().toLong()) and 0xFFFFFFFFL
-                range = (range shl 8) and 0xFFFFFFFFL
+        if (range ushr 24 == 0) {
+            code = (code shl 8) or input.next()
+            range = range shl 8
+            if (range ushr 24 == 0) {
+                code = (code shl 8) or input.next()
+                range = range shl 8
             }
         }
     }
 
     override fun decode(start: Int, size: Int) {
-        code = (code - start.toLong() * range) and 0xFFFFFFFFL
-        range = (range * size) and 0xFFFFFFFFL
+        code -= start * range
+        range *= size
         normalize()
     }
 
     override fun decodeBit(size0: Int): Int {
         val bound = (range ushr 14) * size0
         val bit: Int
-        if (code < bound) {
+        if (lessUnsigned(code, bound)) {
             bit = 0
             range = bound
         } else {
@@ -755,10 +757,16 @@ internal class RangeDecoder7(private val input: PpmdInput) : Ppmd7Coder {
         normalize()
         return bit
     }
+}
 
-    private companion object {
-        const val TOP = 1L shl 24
-    }
+/** Whether [a] is below [b], both unsigned. */
+internal fun lessUnsigned(a: Int, b: Int): Boolean = (a xor Int.MIN_VALUE) < (b xor Int.MIN_VALUE)
+
+/** The unsigned [a] divided by [b], which is above zero: one division of 32-bit numbers. */
+internal fun divideUnsigned(a: Int, b: Int): Int {
+    if (a >= 0) return a / b
+    val half = ((a ushr 1) / b) shl 1
+    return if (lessUnsigned(a - half * b, b)) half else half + 1
 }
 
 /**
@@ -767,38 +775,38 @@ internal class RangeDecoder7(private val input: PpmdInput) : Ppmd7Coder {
  * for both outcomes. Ported from XADMaster's PPMd range coder, with its owners' permission.
  */
 internal class RangeDecoderRar(private val next: () -> Int) : Ppmd7Coder {
-    private var low = 0L
-    private var code = 0L
-    private var range = 0xFFFFFFFFL
+    // Unsigned 32-bit numbers.
+    private var low = 0
+    private var code = 0
+    private var range = -1
 
     init {
-        repeat(4) { code = ((code shl 8) or next().toLong()) and MASK }
+        repeat(4) { code = (code shl 8) or next() }
     }
 
-    override fun threshold(total: Int): Int {
-        range /= total
-        if (range == 0L) range = 1 // corrupt input; keeps the division defined
-        val count = ((code - low) and MASK) / range
-        return if (count > Int.MAX_VALUE) Int.MAX_VALUE else count.toInt()
+    override fun scale(total: Int) {
+        range = divideUnsigned(range, total)
+        if (range == 0) range = 1 // corrupt input
     }
+
+    override fun below(parts: Int): Boolean = lessUnsigned(code - low, parts * range)
 
     override fun decode(start: Int, size: Int) {
-        low = (low + range * start) and MASK
-        range = (range * size) and MASK
+        low += range * start
+        range *= size
         normalize()
     }
 
     override fun decodeBit(size0: Int): Int {
         range = range ushr 14
-        if (range == 0L) range = 1
-        val count = ((code - low) and MASK) / range
+        if (range == 0) range = 1
         val bit: Int
-        if (count < size0) {
-            range = (range * size0) and MASK
+        if (below(size0)) {
+            range *= size0
             bit = 0
         } else {
-            low = (low + range * size0) and MASK
-            range = (range * (16384 - size0)) and MASK
+            low += range * size0
+            range *= 16384 - size0
             bit = 1
         }
         normalize()
@@ -807,53 +815,55 @@ internal class RangeDecoderRar(private val next: () -> Int) : Ppmd7Coder {
 
     private fun normalize() {
         while (true) {
-            if ((low xor ((low + range) and MASK)) >= 0x1000000L) {
-                if (range >= BOTTOM) break
-                range = (-low) and (BOTTOM - 1)
+            if ((low xor (low + range)) ushr 24 != 0) {
+                if (range ushr 15 != 0) break
+                range = -low and 0x7FFF
             }
-            code = ((code shl 8) or next().toLong()) and MASK
-            range = (range shl 8) and MASK
-            low = (low shl 8) and MASK
+            code = (code shl 8) or next()
+            range = range shl 8
+            low = low shl 8
         }
-    }
-
-    private companion object {
-        const val MASK = 0xFFFFFFFFL
-        const val BOTTOM = 0x8000L
     }
 }
 
 /** 7z's range encoder for PPMd var.H (7-Zip's `Ppmd7z_RangeEnc`): 32-bit range, carry through a cache. */
 internal class RangeEncoder7(private val out: ByteArrayBuilder) {
-    private var low = 0L
-    private var range = 0xFFFFFFFFL
+    // Unsigned 32-bit numbers, and the carry out of low.
+    private var low = 0
+    private var carry = 0
+    private var range = -1
     private var cache = 0
-    private var cacheSize = 1L
+    private var cacheSize = 1
 
     private fun shiftLow() {
-        if (low < 0xFF000000L || low >= 0x100000000L) {
-            val carry = (low ushr 32).toInt()
+        if (carry != 0 || low ushr 24 != 0xFF) {
             var temp = cache
             do {
                 out.append((temp + carry).toByte())
                 temp = 0xFF
-            } while (--cacheSize != 0L)
-            cache = ((low ushr 24) and 0xFF).toInt()
+            } while (--cacheSize != 0)
+            cache = low ushr 24
+            carry = 0
         }
         cacheSize++
-        low = (low and 0x00FFFFFFL) shl 8
+        low = low shl 8
+    }
+
+    private fun raise(by: Int) {
+        low += by
+        if (lessUnsigned(low, by)) carry = 1
     }
 
     private fun normalize() {
-        while (range < TOP) {
-            range = (range shl 8) and 0xFFFFFFFFL
+        while (range ushr 24 == 0) {
+            range = range shl 8
             shiftLow()
         }
     }
 
     fun encode(start: Int, size: Int, total: Int) {
-        range /= total
-        low += start * range
+        range = divideUnsigned(range, total)
+        raise(start * range)
         range *= size
         normalize()
     }
@@ -865,14 +875,10 @@ internal class RangeEncoder7(private val out: ByteArrayBuilder) {
 
     fun encodeBit1(size0: Int) {
         val bound = (range ushr 14) * size0
-        low += bound
+        raise(bound)
         range -= bound
         normalize()
     }
 
     fun flush() = repeat(5) { shiftLow() }
-
-    private companion object {
-        const val TOP = 1L shl 24
-    }
 }

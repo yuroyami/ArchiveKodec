@@ -26,6 +26,7 @@ internal object Bzip2Decoding : Decoder, io.github.yuroyami.archivekodec.codec.M
     override fun decodeMember(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Bzip2Decoder.decodeMember(source, sink, limits)
     override fun decompress(data: ByteArray, limits: ArchiveLimits): ByteArray = Bzip2Decoder.decompress(data, limits)
     override fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long = Bzip2Decoder.decompress(source, sink, limits)
+    override fun source(source: ByteSource, limits: ArchiveLimits): ByteSource = Bzip2Decoder.source(source, limits)
 }
 
 internal object Bzip2Encoding : Encoder {
@@ -38,6 +39,7 @@ internal object Bzip2Encoding : Encoder {
         else -> throw IllegalArgumentException("$id takes Bzip2Options or LevelOptions, not ${options::class.simpleName}")
     }
     override fun compress(data: ByteArray): ByteArray = Bzip2Encoder.compress(data)
+    override fun check(options: CodecOptions) { level(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray = Bzip2Encoder.compress(data, level(options))
     override fun encoder(sink: ByteSink): EncoderSession = io.github.yuroyami.archivekodec.codec.bzip2.Bzip2EncoderSession(9, sink)
     override fun encoder(sink: ByteSink, options: CodecOptions): EncoderSession =

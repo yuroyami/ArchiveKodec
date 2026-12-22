@@ -813,9 +813,9 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
     fun decodeSymbol(rc: RangeDecoder8): Int {
         if (numStats(minContext) != 0) {
             var s = stats(minContext)
-            val count = rc.threshold(summFreq(minContext))
+            rc.scale(summFreq(minContext))
             var hiCnt = freq(s)
-            if (count < hiCnt) {
+            if (rc.below(hiCnt)) {
                 rc.decode(0, freq(s))
                 foundState = s
                 val symbol = symbol(s)
@@ -827,7 +827,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
             do {
                 s += 6
                 hiCnt += freq(s)
-                if (hiCnt > count) {
+                if (rc.below(hiCnt)) {
                     rc.decode(hiCnt - freq(s), freq(s))
                     foundState = s
                     val symbol = symbol(s)
@@ -835,7 +835,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
                     return symbol
                 }
             } while (--i != 0)
-            if (count >= summFreq(minContext)) return -2
+            if (!rc.below(summFreq(minContext))) return -2
             rc.decode(hiCnt, summFreq(minContext) - hiCnt)
             charMask.fill(-1)
             charMask[symbol(s)] = 0
@@ -843,7 +843,8 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
             do { s -= 6; charMask[symbol(s)] = 0 } while (--i != 0)
         } else {
             val prob = binSummIndex()
-            if (rc.binaryThreshold() < binSumm[prob]) {
+            rc.scaleBit()
+            if (rc.below(binSumm[prob])) {
                 rc.decode(0, binSumm[prob])
                 binSumm[prob] = probUpdate0(binSumm[prob]) and 0xFFFF
                 foundState = oneState(minContext)
@@ -879,13 +880,13 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
 
             val see = makeEscFreq(numMasked)
             val freqSum = escFreq + hiCnt
-            val count = rc.threshold(freqSum)
-            if (count < hiCnt) {
+            rc.scale(freqSum)
+            if (rc.below(hiCnt)) {
                 var k = 0
                 hiCnt = 0
                 while (true) {
                     hiCnt += freq(found[k])
-                    if (hiCnt > count) break
+                    if (rc.below(hiCnt)) break
                     k++
                 }
                 s = found[k]
@@ -896,7 +897,7 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
                 update2()
                 return symbol
             }
-            if (count >= freqSum) return -2
+            if (!rc.below(freqSum)) return -2
             rc.decode(hiCnt, freqSum - hiCnt)
             seeSumm[see] = (seeSumm[see] + freqSum) and 0xFFFF
             do { charMask[symbol(found[--i])] = 0 } while (i != 0)
@@ -1010,99 +1011,84 @@ internal class Ppmd8(size: Int, private val maxOrder: Int, private var restoreMe
 
 /** Subbotin's carryless range decoder, as PPMd var.I uses it. */
 internal class RangeDecoder8(private val input: PpmdInput) {
-    private var low = 0L
-    private var range = 0xFFFFFFFFL
-    private var code = 0L
+    // Unsigned 32-bit numbers.
+    private var low = 0
+    private var range = -1
+    private var code = 0
 
     fun init(): Boolean {
-        repeat(4) { code = (code shl 8) or input.next().toLong() }
-        return code < 0xFFFFFFFFL
+        repeat(4) { code = (code shl 8) or input.next() }
+        return code != -1
     }
 
-    val finishedOk: Boolean get() = code == 0L
+    val finishedOk: Boolean get() = code == 0
 
-    fun threshold(total: Int): Int {
-        range /= total
-        val value = code / range
-        return if (value > Int.MAX_VALUE) Int.MAX_VALUE else value.toInt()
-    }
+    /** Divide the range into [total] parts. */
+    fun scale(total: Int) { range = divideUnsigned(range, total) }
 
-    fun binaryThreshold(): Int {
-        range = range ushr 14
-        val value = code / range
-        return if (value > Int.MAX_VALUE) Int.MAX_VALUE else value.toInt()
-    }
+    /** Divide the range into the 2^14 parts of a binary context. */
+    fun scaleBit() { range = range ushr 14 }
+
+    /** Whether the code falls on one of the first [parts] of those parts. */
+    fun below(parts: Int): Boolean = lessUnsigned(code, parts * range)
 
     fun decode(start: Int, size: Int) {
-        val shift = start.toLong() * range
-        low = (low + shift) and MASK
-        code = (code - shift) and MASK
-        range = (range * size) and MASK
+        val shift = start * range
+        low += shift
+        code -= shift
+        range *= size
         while (true) {
-            if ((low xor ((low + range) and MASK)) >= TOP) {
-                if (range >= BOT) break
-                range = (0 - low) and (BOT - 1)
+            if ((low xor (low + range)) ushr 24 != 0) {
+                if (range ushr 15 != 0) break
+                range = -low and 0x7FFF
             }
-            code = ((code shl 8) or input.next().toLong()) and MASK
-            range = (range shl 8) and MASK
-            low = (low shl 8) and MASK
+            code = (code shl 8) or input.next()
+            range = range shl 8
+            low = low shl 8
         }
-    }
-
-    private companion object {
-        const val TOP = 1L shl 24
-        const val BOT = 1L shl 15
-        const val MASK = 0xFFFFFFFFL
     }
 }
 
 /** The matching carryless range encoder. */
 internal class RangeEncoder8(private val out: ByteArrayBuilder) {
-    private var low = 0L
-    private var range = 0xFFFFFFFFL
+    private var low = 0
+    private var range = -1
 
     private fun normalize() {
         while (true) {
-            if ((low xor ((low + range) and MASK)) >= TOP) {
-                if (range >= BOT) break
-                range = (0 - low) and (BOT - 1)
+            if ((low xor (low + range)) ushr 24 != 0) {
+                if (range ushr 15 != 0) break
+                range = -low and 0x7FFF
             }
             out.append((low ushr 24).toByte())
-            range = (range shl 8) and MASK
-            low = (low shl 8) and MASK
+            range = range shl 8
+            low = low shl 8
         }
     }
 
     fun encode(start: Int, size: Int, total: Int) {
-        range /= total
-        low = (low + start * range) and MASK
-        range = (range * size) and MASK
+        range = divideUnsigned(range, total)
+        low += start * range
+        range *= size
         normalize()
     }
 
     fun encodeBit0(size0: Int) {
-        range = range ushr 14
-        range = (range * size0) and MASK
+        range = (range ushr 14) * size0
         normalize()
     }
 
     fun encodeBit1(size0: Int) {
         range = range ushr 14
-        low = (low + size0 * range) and MASK
-        range = (range * ((1 shl 14) - size0)) and MASK
+        low += size0 * range
+        range *= (1 shl 14) - size0
         normalize()
     }
 
     fun flush() {
         repeat(4) {
             out.append((low ushr 24).toByte())
-            low = (low shl 8) and MASK
+            low = low shl 8
         }
-    }
-
-    private companion object {
-        const val TOP = 1L shl 24
-        const val BOT = 1L shl 15
-        const val MASK = 0xFFFFFFFFL
     }
 }

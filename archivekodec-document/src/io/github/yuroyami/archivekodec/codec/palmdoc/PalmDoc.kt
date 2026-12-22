@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.palmdoc
 
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.util.LzOutput
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.DecodeResult
@@ -70,61 +73,11 @@ public object PalmDoc {
         require(offset >= 0 && length >= 0 && offset <= input.size && length <= input.size - offset) {
             "invalid PalmDOC slice: offset $offset, length $length, size ${input.size}"
         }
-        val max = limits.maxUncompressedBytes
-        val out = ByteArrayBuilder(minOf(length.toLong() * 2 + 16, max, 1L shl 20).toInt().coerceAtLeast(16))
-        val end = offset + length
-        var i = offset
-        var error: ArchiveFormatException? = null
-
-        // Before the output grows: its size, and its ratio to the [consumed] input bytes that produce it.
-        fun grow(extra: Int, consumed: Int) {
-            val needed = out.size.toLong() + extra
-            if (needed > max) limits.checkOutputSize(needed)
-            limits.checkRatio(consumed.toLong(), needed)
-            if (needed > Int.MAX_VALUE - 8L) throw DecompressionBombException("palmdoc: output exceeds the ByteArray maximum")
-        }
-
-        while (i < end) {
-            val at = i
-            val c = input[i++].toInt() and 0xFF
-            when {
-                c in 1..8 -> {
-                    val n = minOf(c, end - i)
-                    grow(n, i + n - offset)
-                    out.append(input, i, n)
-                    i += n
-                    if (n < c) {
-                        error = ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", at.toLong())
-                        break
-                    }
-                }
-                c < 0x80 -> { grow(1, i - offset); out.append(c.toByte()) }
-                c >= 0xC0 -> {
-                    grow(2, i - offset)
-                    out.append(' '.code.toByte())
-                    out.append((c xor 0x80).toByte())
-                }
-                else -> {
-                    if (i >= end) {
-                        error = ArchiveFormatException("palmdoc: a copy has no second byte", at.toLong())
-                        break
-                    }
-                    val v = (c shl 8) or (input[i++].toInt() and 0xFF)
-                    val distance = (v ushr 3) and 0x7FF
-                    val count = (v and 7) + MIN_MATCH
-                    if (distance == 0 || distance > out.size) {
-                        error = ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", at.toLong())
-                        break
-                    }
-                    grow(count, i - offset)
-                    out.copyBack(distance, count)
-                }
-            }
-        }
-        val consumed = (if (error != null) i else end) - offset
-        limits.checkRatio(length.toLong(), out.size.toLong())
+        val out = LzOutput(limits, length)
+        val source = SourceBuffer(input, offset, length)
+        val error = decode(source, out)
         if (error != null && !keepPartialOutput) throw error
-        return DecodeResult(out.toByteArray(), consumed, error)
+        return DecodeResult(out.take(), source.position - offset, error)
     }
 
     /**
@@ -219,44 +172,43 @@ public object PalmDoc {
      * Decode the stream read from [input] to [sink], as [decode] does, and return the byte count.
      * Memory is the 2047-byte window and a buffer.
      */
-    internal fun decode(
-        input: io.github.yuroyami.archivekodec.codec.SourceBuffer, sink: io.github.yuroyami.archivekodec.codec.ByteSink, limits: ArchiveLimits,
-    ): Long {
+    internal fun decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits): Long {
         val start = input.streamPosition
-        val out = io.github.yuroyami.archivekodec.util.LzOutput(limits, Int.MAX_VALUE, sink = sink, window = WINDOW)
+        val out = LzOutput(limits, 0, sink = sink, window = WINDOW)
         out.compressedProgress = { input.streamPosition - start }
-        val raw = ByteArray(8)
+        decode(input, out)?.let { throw it }
+        out.flush()
+        return out.produced
+    }
+
+    /** Decode to the end of the data; what is wrong with the data, or null. */
+    private fun decode(input: SourceBuffer, out: LzOutput): ArchiveFormatException? {
         while (true) {
             val at = input.streamPosition
             val c = input.read()
-            if (c < 0) break
+            if (c < 0) return null
             when {
                 c in 1..8 -> {
-                    var n = 0
-                    while (n < c) {
-                        val b = input.read()
-                        if (b < 0) break
-                        raw[n++] = b.toByte()
-                    }
-                    out.put(raw, 0, n)
-                    if (n < c) throw ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", at)
+                    val whole = input.ensure(c)
+                    val n = minOf(c, input.available)
+                    out.put(input.buffer, input.position, n)
+                    input.position += n
+                    if (!whole) return ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", at)
                 }
                 c < 0x80 -> out.put(c)
                 c >= 0xC0 -> { out.put(' '.code); out.put(c xor 0x80) }
                 else -> {
                     val second = input.read()
-                    if (second < 0) throw ArchiveFormatException("palmdoc: a copy has no second byte", at)
+                    if (second < 0) return ArchiveFormatException("palmdoc: a copy has no second byte", at)
                     val v = (c shl 8) or second
                     val distance = (v ushr 3) and 0x7FF
                     if (distance == 0 || distance > out.produced) {
-                        throw ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", at)
+                        return ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", at)
                     }
                     out.copy(distance - 1, (v and 7) + MIN_MATCH)
                 }
             }
         }
-        out.flush()
-        return out.produced
     }
 
     /**

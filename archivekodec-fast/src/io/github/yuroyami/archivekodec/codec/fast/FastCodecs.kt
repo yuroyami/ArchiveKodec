@@ -37,7 +37,7 @@ public object FastCodecs {
      * matches into a dictionary ID none of [dictionaries] has throws `ArchiveFormatException`.
      */
     @JvmStatic
-    public fun lz4Decoder(vararg dictionaries: Lz4Dictionary): Decoder = Lz4DictionaryDecoding(dictionaries.toList())
+    public fun decoder(vararg dictionaries: Lz4Dictionary): Decoder = Lz4DictionaryDecoding(dictionaries.toList())
 
     /** Raw Snappy blocks. The core's `Codecs.SNAPPY` is this codec. */
     @JvmStatic

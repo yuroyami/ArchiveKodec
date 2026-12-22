@@ -22,6 +22,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.brotli.encoder
 
+import io.github.yuroyami.archivekodec.util.hash64
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliBytes
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliDictionary
 import io.github.yuroyami.archivekodec.codec.brotli.BrotliFastLog
@@ -233,7 +234,7 @@ internal class HasherQuickly(
 
     /** `HashBytes`. */
     private fun hashBytes(data: ByteArray, p: Int): Int =
-        ((BrotliBytes.load64(data, p) shl hashShift) * HASH_MUL_64 ushr (64 - bucketBits)).toInt()
+        hash64(data, p, hashShift, (HASH_MUL_64 ushr 32).toInt(), HASH_MUL_64.toInt(), bucketBits)
 
     override fun prepare() = buckets.fill(0)
 
@@ -434,7 +435,8 @@ internal class HasherLongestMatch64(
 ) : BrotliHasher() {
     private val blockSize = 1 shl blockBits
     private val blockMask = blockSize - 1
-    private val hashMul = HASH_MUL_64 shl (64 - 5 * 8)
+    private val hashMulHigh = ((HASH_MUL_64 shl (64 - 5 * 8)) ushr 32).toInt()
+    private val hashMulLow = (HASH_MUL_64 shl (64 - 5 * 8)).toInt()
     private val num = IntArray(1 shl BUCKET_BITS)
     private val buckets = IntArray((1 shl BUCKET_BITS) shl blockBits)
 
@@ -442,7 +444,7 @@ internal class HasherLongestMatch64(
     override val storeLookahead get() = 8
 
     /** `HashBytes`. */
-    private fun hashBytes(data: ByteArray, p: Int): Int = (BrotliBytes.load64(data, p) * hashMul ushr (64 - BUCKET_BITS)).toInt()
+    private fun hashBytes(data: ByteArray, p: Int): Int = hash64(data, p, 0, hashMulHigh, hashMulLow, BUCKET_BITS)
 
     override fun prepare() = num.fill(0)
 

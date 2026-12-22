@@ -1,5 +1,9 @@
 package io.github.yuroyami.archivekodec.codec.lz4
 
+import io.github.yuroyami.archivekodec.util.LzOutput
+import io.github.yuroyami.archivekodec.codec.runSteps
+import io.github.yuroyami.archivekodec.codec.SteppedSource
+import io.github.yuroyami.archivekodec.codec.Steps
 import io.github.yuroyami.archivekodec.checksum.XxHash32Streaming
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.codec.ByteSource
@@ -16,12 +20,11 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 import io.github.yuroyami.archivekodec.util.le64
-import io.github.yuroyami.archivekodec.util.le16
 import io.github.yuroyami.archivekodec.util.le32
 import io.github.yuroyami.archivekodec.util.byteArrayCapacity
+import io.github.yuroyami.archivekodec.util.copyMatch
 import io.github.yuroyami.archivekodec.util.readI32Le
 import io.github.yuroyami.archivekodec.util.readI64Le
-import io.github.yuroyami.archivekodec.util.readU16Le
 import io.github.yuroyami.archivekodec.util.readU32Le
 
 /**
@@ -63,9 +66,10 @@ public object Lz4 {
     @Throws(ArchiveException::class)
     public fun blockDecompress(src: ByteArray, sOff: Int, sEnd: Int, expectedSize: Int = -1, maximum: Int = Int.MAX_VALUE): ByteArray {
         // A reservation hint cannot cause a large allocation for malformed input.
-        val out = ByteArrayBuilder(if (expectedSize > 0) minOf(4096, expectedSize) else 64)
-        decodeBlock(src, sOff, sEnd, out, maximum, ArchiveLimits.UNBOUNDED, sEnd - sOff)
-        return out.takeByteArray()
+        val out = LzOutput(ArchiveLimits.UNBOUNDED, 0)
+        out.sizeHint = maxOf(0, expectedSize)
+        decodeBlock(src, sOff, sEnd, out, maximum)
+        return out.take()
     }
 
     /**
@@ -75,52 +79,39 @@ public object Lz4 {
      */
     @Throws(ArchiveException::class)
     public fun blockDecompress(src: ByteArray, sOff: Int, sEnd: Int, dictionary: Lz4Dictionary, maximum: Int = Int.MAX_VALUE): ByteArray {
-        val out = ByteArrayBuilder(64)
-        decodeBlock(
-            src, sOff, sEnd, out, maximum, ArchiveLimits.UNBOUNDED, sEnd - sOff,
-            dictionary = dictionary.content, dictionariesGiven = true,
-        )
-        return out.takeByteArray()
+        val out = LzOutput(ArchiveLimits.UNBOUNDED, 0)
+        decodeBlock(src, sOff, sEnd, out, maximum, dictionary = dictionary.content, dictionariesGiven = true)
+        return out.take()
     }
 
+    /**
+     * Decode the block `src[sOff, sEnd)` into [out]. Its matches may reach into the last
+     * [historySize] bytes of [out], and before those into [dictionary]. [srcBase] is the offset
+     * of `src[0]` in the whole input, for error positions.
+     */
     private fun decodeBlock(
-        src: ByteArray, sOff: Int, sEnd: Int, out: ByteArrayBuilder,
-        blockMaximum: Int, limits: ArchiveLimits, compressedBytes: Int,
-        declaredSize: Long? = null, dictionaryId: Long? = null,
-        frameOutputBase: Int = 0, sizeOffset: Long = 6,
-        linkedBlocks: Boolean = false,
-        dictionary: ByteArray? = null, dictionariesGiven: Boolean = false,
+        src: ByteArray, sOff: Int, sEnd: Int, out: LzOutput, blockMaximum: Int,
+        srcBase: Long = 0, declaredSize: Long? = null, frameOutput: Long = 0, sizeOffset: Long = 6, historySize: Int = 0,
+        dictionaryId: Long? = null, dictionary: ByteArray? = null, dictionariesGiven: Boolean = false,
     ) {
-        if (sOff < 0 || sEnd < sOff || sEnd > src.size) {
-            throw ArchiveFormatException("lz4: invalid block slice [$sOff, $sEnd)", sOff.toLong())
-        }
-        val outputBase = out.size
-        limits.checkOutputSize(outputBase.toLong())
-        limits.checkRatio(compressedBytes.toLong(), frameOutputBase.toLong())
+        fun fail(message: String, at: Int): Nothing = throw ArchiveFormatException("lz4: $message", srcBase + at)
+        if (sOff < 0 || sEnd < sOff || sEnd > src.size) fail("invalid block slice [$sOff, $sEnd)", sOff)
         var s = sOff
         var hasMatch = false
-        val historySize = if (linkedBlocks) minOf(frameOutputBase, HISTORY_WINDOW) else 0
-        // The block is written in place into the builder's storage, from outputBase to o, and
-        // committed with setSize when it ends; room grows only when a sequence needs it.
-        var buf = out.storage(0)
-        var o = outputBase
+        // The block is written in place, from start to o, and counted when it ends or needs room.
+        var buf = out.bytes
+        var o = out.size
+        var end = o + out.room
+        // Where the block starts in buf; below 0 once that part has left the buffer.
+        var start = o
         // Takes the positions as arguments: a local function that captured the vars would box them.
-        fun ensure(n: Int, written: Int, at: Int) {
-            val required = (written - outputBase).toLong() + n
-            if (required > blockMaximum) {
-                throw ArchiveFormatException("lz4: decoded block exceeds maximum $blockMaximum", at.toLong())
-            }
-            checkContentSize(frameOutputBase.toLong() + required, declaredSize, sizeOffset)
-            limits.checkOutputSize(outputBase.toLong() + required)
-            limits.checkRatio(compressedBytes.toLong(), frameOutputBase.toLong() + required)
+        fun tooLong(required: Long, at: Int): Nothing {
+            if (required > blockMaximum) fail("decoded block exceeds maximum $blockMaximum", at)
+            throw contentSizeMismatch(frameOutput + required, declaredSize!!, sizeOffset)
         }
-        // The most this block may decode while passing every check in ensure(), worked out once,
-        // so each sequence compares Ints (Long arithmetic is emulated on Kotlin/JS).
-        var limit = blockMaximum.toLong()
-        if (declaredSize != null) limit = minOf(limit, declaredSize - frameOutputBase)
-        limit = minOf(limit, limits.maxUncompressedBytes - outputBase)
-        if (compressedBytes > 0) limit = minOf(limit, compressedBytes.toLong() * limits.maxCompressionRatio - frameOutputBase)
-        val budget = limit.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        // The most this block may decode, worked out once, so each sequence compares Ints
+        // (Long arithmetic is emulated on Kotlin/JS).
+        val budget = minOf(blockMaximum.toLong(), if (declaredSize != null) declaredSize - frameOutput else Long.MAX_VALUE).toInt()
         while (s < sEnd) {
             val tokenAt = s
             val token = src[s++].toInt() and 0xFF
@@ -128,64 +119,73 @@ public object Lz4 {
             if (litLen == 15) {
                 var b: Int
                 do {
-                    if (s >= sEnd) throw ArchiveFormatException("lz4: truncated block", s.toLong())
+                    if (s >= sEnd) fail("truncated block", s)
                     b = src[s++].toInt() and 0xFF
-                    if (litLen > Int.MAX_VALUE - 255) throw ArchiveFormatException("lz4: length exceeds ByteArray limit", s.toLong())
+                    if (litLen > Int.MAX_VALUE - 255) fail("length exceeds ByteArray limit", s)
                     litLen += b
                 } while (b == 255)
             }
-            if (litLen > sEnd - s) throw ArchiveFormatException("lz4: truncated block", s.toLong())
+            if (litLen > sEnd - s) fail("truncated block", s)
             if (litLen == sEnd - s && hasMatch && litLen < LAST_LITERALS) {
-                throw ArchiveFormatException("lz4: final literals after a match must contain at least $LAST_LITERALS bytes", tokenAt.toLong())
+                fail("final literals after a match must contain at least $LAST_LITERALS bytes", tokenAt)
             }
-            if (litLen > budget - (o - outputBase)) ensure(litLen, o, s)
-            if (litLen > buf.size - o) buf = out.storage(o - out.size + litLen)
-            src.copyInto(buf, o, s, s + litLen)
+            if (litLen > budget - (o - start)) tooLong((o - start).toLong() + litLen, s)
+            if (litLen > end - o) {
+                start -= o
+                out.advance(o - out.size)
+                out.reserve(litLen)
+                buf = out.bytes; o = out.size; end = o + out.room
+                start += o
+            }
+            if (litLen > 0) src.copyInto(buf, o, s, s + litLen)
             o += litLen
             s += litLen
             if (s == sEnd) { // last sequence: literals only
-                out.setSize(o)
+                out.advance(o - out.size)
                 return
             }
 
-            if (2 > sEnd - s) throw ArchiveFormatException("lz4: truncated block", s.toLong())
+            if (2 > sEnd - s) fail("truncated block", s)
             val offset = (src[s].toInt() and 0xFF) or ((src[s + 1].toInt() and 0xFF) shl 8)
             s += 2
-            if (offset == 0) throw ArchiveFormatException("lz4: invalid match offset 0", (s - 2).toLong())
-            val availableHistory = o - outputBase + historySize
+            if (offset == 0) fail("invalid match offset 0", s - 2)
+            val availableHistory = o - start + historySize
             // The bytes of the match that come from the dictionary, which precedes the history.
             val fromDictionary = offset - availableHistory
             if (fromDictionary > 0 && (dictionary == null || fromDictionary > dictionary.size)) {
                 if (dictionary != null) {
-                    throw ArchiveFormatException(
-                        "lz4: match offset $offset exceeds available history $availableHistory and the ${dictionary.size} B dictionary",
-                        (s - 2).toLong(),
-                    )
+                    fail("match offset $offset exceeds available history $availableHistory and the ${dictionary.size} B dictionary", s - 2)
                 }
-                val message = "lz4: match offset $offset exceeds available history $availableHistory"
+                val message = "match offset $offset exceeds available history $availableHistory"
                 if (dictionaryId != null) {
                     if (dictionariesGiven) {
-                        throw ArchiveFormatException("$message; dictionary ID $dictionaryId is none of those given", (s - 2).toLong())
+                        fail("$message; dictionary ID $dictionaryId is none of those given", s - 2)
                     }
-                    throw ArchiveUnsupportedException("$message; dictionary ID $dictionaryId is not supplied", (s - 2).toLong())
+                    throw ArchiveUnsupportedException("lz4: $message; dictionary ID $dictionaryId is not supplied", srcBase + s - 2)
                 }
                 // Dictionary IDs are optional. Missing history does not establish
                 // whether an untagged block needs a dictionary or is malformed.
-                throw ArchiveFormatException("$message; an external dictionary may be required", (s - 2).toLong())
+                fail("$message; an external dictionary may be required", s - 2)
             }
             var matchLen = token and 0xF
             if (matchLen == 15) {
                 var b: Int
                 do {
-                    if (s >= sEnd) throw ArchiveFormatException("lz4: truncated block", s.toLong())
+                    if (s >= sEnd) fail("truncated block", s)
                     b = src[s++].toInt() and 0xFF
-                    if (matchLen > Int.MAX_VALUE - 255 - MIN_MATCH) throw ArchiveFormatException("lz4: match length exceeds ByteArray limit", s.toLong())
+                    if (matchLen > Int.MAX_VALUE - 255 - MIN_MATCH) fail("match length exceeds ByteArray limit", s)
                     matchLen += b
                 } while (b == 255)
             }
             matchLen += MIN_MATCH
-            if (matchLen > budget - (o - outputBase)) ensure(matchLen, o, s)
-            if (matchLen > buf.size - o) buf = out.storage(o - out.size + matchLen)
+            if (matchLen > budget - (o - start)) tooLong((o - start).toLong() + matchLen, s)
+            if (matchLen > end - o) {
+                start -= o
+                out.advance(o - out.size)
+                out.reserve(matchLen)
+                buf = out.bytes; o = out.size; end = o + out.room
+                start += o
+            }
             // History and this block share one buffer. The distance check above
             // still excludes prior blocks in independent frames and prior frames.
             if (fromDictionary > 0) {
@@ -198,22 +198,7 @@ public object Lz4 {
             }
             hasMatch = true
         }
-        throw ArchiveFormatException("lz4: missing final literal sequence", sEnd.toLong())
-    }
-
-    /** Copy [length] bytes from [distance] back to [o] in [buf], overlapping forward; returns the new end. */
-    private fun copyMatch(buf: ByteArray, o: Int, distance: Int, length: Int): Int {
-        val end = o + length
-        var from = o - distance
-        if (distance >= length) {
-            buf.copyInto(buf, o, from, from + length)
-        } else if (distance == 1) {
-            buf.fill(buf[from], o, end)
-        } else {
-            var to = o
-            while (to < end) buf[to++] = buf[from++]
-        }
-        return end
+        fail("missing final literal sequence", sEnd)
     }
 
     /**
@@ -234,6 +219,8 @@ public object Lz4 {
             return out.bytes.copyOf(out.size)
         }
         val table = sharedTable ?: EncoderMatchTable(HASH_BITS, length, offset)
+        // The first byte a match may reach: a shared table also knows what comes before this block.
+        val first = if (sharedTable == null) offset else 0
         val mfLimit = end - MF_LIMIT
         val matchLimit = end - LAST_LITERALS
         var anchor = offset
@@ -244,7 +231,10 @@ public object Lz4 {
             val ref = table.put(hash(word), i)
             if (ref >= 0 && i - ref <= 0xFFFF && readI32Le(data, ref) == word) {
                 val len = matchLength(data, ref, i, matchLimit - i)
-                emitSequence(out, data, anchor, i, i - ref, len)
+                // The match may have started before the probe that found it.
+                var back = 0
+                while (i - back > anchor && ref - back > first && data[i - back - 1] == data[ref - back - 1]) back++
+                emitSequence(out, data, anchor, i - back, i - ref, len + back)
                 i += len
                 anchor = i
                 misses = 0
@@ -451,8 +441,8 @@ public object Lz4 {
     /**
      * Decompress the complete sequence of standard and skippable LZ4 frames.
      * Skippable payloads produce no output; malformed or truncated trailing bytes fail.
-     * The combined output obeys [limits]; the compression ratio is bounded for each
-     * standard frame using its encoded length, excluding other frames and metadata.
+     * The combined output obeys [limits]; the compression ratio is that of each standard frame,
+     * so other frames and metadata cannot dilute it.
      * Each optional content size is checked before growth and must match that frame's
      * output. Version and reserved bits are validated. Dictionary-tagged self-contained
      * blocks remain readable. Linked blocks can refer to the preceding 64 KiB of
@@ -487,170 +477,9 @@ public object Lz4 {
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun frameDecompress(input: ByteArray, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): ByteArray {
-        var p = 0
-        fun needInput(n: Int) {
-            if (n > input.size - p) throw ArchiveFormatException("lz4: truncated frame", p.toLong())
-        }
-        fun nextU32(): Long {
-            needInput(4)
-            val v = readU32Le(input, p)
-            p += 4
-            return v
-        }
-        needInput(4) // Empty input is not an encoded empty frame.
-        limits.checkOutputSize(0)
-        limits.checkRatio(input.size.toLong(), 0)
-        val maximum = minOf(Int.MAX_VALUE.toLong(), limits.maxUncompressedBytes).toInt()
-        val out = ByteArrayBuilder(minOf(64, maximum), maximum)
-        while (p < input.size) {
-            val frameStart = p
-            when (val magic = nextU32()) {
-                in SKIPPABLE_FIRST..SKIPPABLE_LAST -> {
-                    val payloadSize = nextU32()
-                    // Compare the unsigned length before converting to Int or adding it.
-                    if (payloadSize > input.size - p) {
-                        throw ArchiveFormatException("lz4: truncated skippable payload", p.toLong())
-                    }
-                    p += payloadSize.toInt()
-                    continue
-                }
-                LEGACY_MAGIC -> {
-                    // Legacy frames (`lz4 -l`, the kernel's initramfs): independent blocks of up to
-                    // 8 MiB of output, each after its compressed size, until the input ends or
-                    // another frame's magic number appears where a size would be.
-                    while (p < input.size) {
-                        needInput(4)
-                        val size = readU32Le(input, p)
-                        if (size == MAGIC || size == LEGACY_MAGIC || size in SKIPPABLE_FIRST..SKIPPABLE_LAST) break
-                        p += 4
-                        if (size == 0L || size > LEGACY_BOUND) throw ArchiveFormatException("lz4: invalid legacy block size $size", (p - 4).toLong())
-                        needInput(size.toInt())
-                        val blockStart = p
-                        p += size.toInt()
-                        // Independent blocks: no history; the ratio counts all output so far against the input.
-                        decodeBlock(input, blockStart, p, out, LEGACY_BLOCK, limits, input.size, frameOutputBase = out.size)
-                    }
-                    continue
-                }
-                MAGIC -> Unit
-                else -> throw ArchiveFormatException("lz4: unrecognized frame magic 0x${magic.toString(16)}", frameStart.toLong())
-            }
-            val descriptorStart = p
-            needInput(2)
-            val flg = input[p++].toInt() and 0xFF
-            val bd = input[p++].toInt() and 0xFF
-            if (flg ushr 6 != 1) throw ArchiveFormatException("lz4: invalid frame version ${flg ushr 6}", descriptorStart.toLong())
-            if (flg and 0x02 != 0) throw ArchiveFormatException("lz4: reserved FLG bit is set", descriptorStart.toLong())
-            val blockMaximum = when ((bd ushr 4) and 7) {
-                4 -> 64 * 1024
-                5 -> 256 * 1024
-                6 -> 1024 * 1024
-                7 -> MAX_BLOCK
-                else -> throw ArchiveFormatException("lz4: invalid block maximum descriptor", (p - 1).toLong())
-            }
-            if (bd and 0x8F != 0) throw ArchiveFormatException("lz4: reserved BD bits are set", (p - 1).toLong())
-            val blockChecksum = (flg and 0x10) != 0
-            val linkedBlocks = (flg and 0x20) == 0
-            val contentSize = (flg and 0x08) != 0
-            val contentChecksum = (flg and 0x04) != 0
-            val dictId = (flg and 0x01) != 0
-            val optional = (if (contentSize) 8 else 0) + (if (dictId) 4 else 0)
-            needInput(optional)
-            val unsignedSize = if (contentSize) {
-                val size = readI64Le(input, p).toULong()
-                p += 8
-                size
-            } else null
-            val dictionaryId = if (dictId) nextU32() else null
-            val dictionary = dictionaryFor(dictionaries, dictionaryId, limits, frameStart.toLong())
-            needInput(1)
-            val headerChecksum = (XxHash32.hash(input, descriptorStart, p - descriptorStart) ushr 8).toInt() and 0xFF
-            if (headerChecksum != (input[p].toInt() and 0xFF)) {
-                throw ArchiveFormatException("lz4: header checksum mismatch", p.toLong())
-            }
-            p++
-
-            val outputStart = out.size
-            val sizeOffset = frameStart.toLong() + 6
-            val declaredSize = unsignedSize?.let { size ->
-                // Previous output consumes the shared budget, even in another frame.
-                // Unsigned comparison also rejects declarations above Long.MAX_VALUE.
-                val remaining = limits.maxUncompressedBytes - outputStart
-                if (size > remaining.toULong()) {
-                    throw DecompressionBombException(
-                        "declared frame output $size B exceeds remaining output limit $remaining B", sizeOffset, null, null,
-                    )
-                }
-                val signedSize = size.toLong()
-                // Remaining input is an upper bound until this frame's end is known.
-                // An impossible declaration can fail before even reading its blocks.
-                limits.checkRatio((input.size - frameStart).toLong(), signedSize)
-                if (size > (Int.MAX_VALUE - outputStart).toULong()) {
-                    throw ArchiveFormatException("lz4: declared content size $size exceeds remaining ByteArray limit", sizeOffset)
-                }
-                signedSize
-            }
-            // Scan only framing, without payload copies or per-block allocations. This
-            // supplies the exact ratio denominator before any block can expand output.
-            val frameEnd = findFrameEnd(input, p, blockMaximum, blockChecksum, contentChecksum)
-            val compressedBytes = frameEnd - frameStart
-            if (declaredSize != null) limits.checkRatio(compressedBytes.toLong(), declaredSize)
-            val frameMaximum = minOf(
-                (maximum - outputStart).toLong(), declaredSize ?: Long.MAX_VALUE,
-                compressedBytes.toLong() * limits.maxCompressionRatio,
-            ).toInt()
-            // The declaration caps geometric growth; it never causes an eager
-            // allocation. A new frame receives its own size and ratio budget.
-            out.limitGrowth(
-                outputStart + frameMaximum,
-                if (declaredSize != null) outputStart + declaredSize.toInt() else 0,
-            )
-            while (true) {
-                val raw = nextU32()
-                if (raw == 0L) break // end mark, distinct from an empty stored block
-                val uncompressed = (raw and 0x80000000L) != 0L
-                val blockSize = (raw and 0x7FFFFFFFL).toInt()
-                if (blockSize > blockMaximum) throw ArchiveFormatException("lz4: block size $blockSize exceeds maximum $blockMaximum", (p - 4).toLong())
-                needInput(blockSize)
-                if (blockChecksum) {
-                    val checksumAt = p + blockSize
-                    if (input.size - checksumAt < 4) {
-                        throw ArchiveFormatException("lz4: truncated block checksum", checksumAt.toLong())
-                    }
-                    val expected = readU32Le(input, checksumAt)
-                    if (XxHash32.hash(input, p, blockSize) != expected) {
-                        throw ArchiveFormatException("lz4: block checksum mismatch", checksumAt.toLong())
-                    }
-                }
-                val frameOutput = out.size - outputStart
-                if (uncompressed) {
-                    checkContentSize(frameOutput.toLong() + blockSize, declaredSize, sizeOffset)
-                    limits.checkOutputSize(out.size.toLong() + blockSize)
-                    limits.checkRatio(compressedBytes.toLong(), frameOutput.toLong() + blockSize)
-                    out.append(input, p, blockSize)
-                } else {
-                    decodeBlock(
-                        input, p, p + blockSize, out, blockMaximum, limits,
-                        compressedBytes, declaredSize, dictionaryId, frameOutput, sizeOffset,
-                        linkedBlocks = linkedBlocks, dictionary = dictionary, dictionariesGiven = dictionaries.isNotEmpty(),
-                    )
-                }
-                p += blockSize
-                if (blockChecksum) p += 4
-            }
-            val frameOutput = out.size - outputStart
-            if (declaredSize != null && frameOutput.toLong() != declaredSize) {
-                throw contentSizeMismatch(frameOutput.toLong(), declaredSize, sizeOffset)
-            }
-            val checksumAt = p
-            val expectedContent = if (contentChecksum) nextU32() else null
-            if (expectedContent != null && out.checksum { bytes, size ->
-                    XxHash32.hash(bytes, outputStart, size - outputStart)
-                } != expectedContent) {
-                throw ArchiveFormatException("lz4: content checksum mismatch", checksumAt.toLong())
-            }
-        }
-        return out.takeByteArray()
+        val out = LzOutput(limits, input.size)
+        runSteps { frames(SourceBuffer(input), out, limits, member = false, dictionaries) }
+        return out.take()
     }
 
     /**
@@ -661,7 +490,7 @@ public object Lz4 {
      */
     @Throws(ArchiveException::class)
     public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long =
-        frames(SourceBuffer(source), sink, limits, member = false, emptyList())
+        frameDecompress(source, sink, limits, emptyList())
 
     /**
      * Decode every frame read from [source] to [sink], as [frameDecompress] does, with
@@ -669,7 +498,11 @@ public object Lz4 {
      */
     @Throws(ArchiveException::class)
     public fun frameDecompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): Long =
-        frames(SourceBuffer(source), sink, limits, member = false, dictionaries)
+        runSteps { frames(source, sink, limits, dictionaries) }
+
+    /** The output of [frameDecompress] as a source, decoded a block at a time. */
+    internal fun frameSource(source: ByteSource, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary> = emptyList()): ByteSource =
+        SteppedSource(source) { frames(source, it, limits, dictionaries) }
 
     /**
      * Decode the one frame at the start of [source] to [sink] and return the bytes of [source] it
@@ -681,30 +514,42 @@ public object Lz4 {
         source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary> = emptyList(),
     ): Long {
         val input = SourceBuffer(source)
-        frames(input, sink, limits, member = true, dictionaries)
+        runSteps { frames(input, slidingOutput(input, sink, limits), limits, member = true, dictionaries) }
         return input.streamPosition
     }
 
-    private fun frames(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, member: Boolean, dictionaries: List<Lz4Dictionary>): Long {
-        val begin = input.streamPosition
-        limits.checkOutputSize(0)
-        var total = 0L
-        val word = ByteArray(8)
-        fun u32(what: String): Long { input.readFully(word, 0, 4, "lz4 $what"); return readU32Le(word, 0) }
-        fun emit(bytes: ByteArray, offset: Int, length: Int) {
-            limits.checkOutputSize(total + length)
-            limits.checkRatio(input.streamPosition - begin, total + length)
-            sink.write(bytes, offset, length)
-            total += length
+    /** An output for [sink] that keeps the history of linked blocks. */
+    private fun slidingOutput(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits): LzOutput {
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = sink, window = HISTORY_WINDOW)
+        out.compressedProgress = { input.streamPosition }
+        return out
+    }
+
+    private suspend fun Steps.frames(source: ByteSource, sink: ByteSink, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>): Long {
+        val input = SourceBuffer(source)
+        val out = slidingOutput(input, sink, limits)
+        frames(input, out, limits, member = false, dictionaries)
+        return out.produced
+    }
+
+    /** Decode every frame of [input] into [out], or with [member] the first one that carries data. */
+    private suspend fun Steps.frames(input: SourceBuffer, out: LzOutput, limits: ArchiveLimits, member: Boolean, dictionaries: List<Lz4Dictionary>) {
+        fun need(n: Int, what: String) {
+            if (!input.ensure(n)) throw ArchiveFormatException("lz4: truncated $what", input.streamPosition)
+        }
+        fun u32(what: String): Long {
+            need(4, what)
+            return readU32Le(input.buffer, input.position).also { input.position += 4 }
         }
         var frames = 0
         while (frames == 0 || (!member && !input.atEnd())) {
             val frameStart = input.streamPosition
             when (val magic = u32("frame")) {
                 in SKIPPABLE_FIRST..SKIPPABLE_LAST -> {
-                    var skip = u32("skippable frame")
+                    var skip = u32("frame")
+                    val payload = input.streamPosition
                     while (skip > 0) {
-                        if (!input.ensure(1)) throw ArchiveFormatException("lz4: truncated skippable payload", input.streamPosition)
+                        if (!input.ensure(1)) throw ArchiveFormatException("lz4: truncated skippable payload", payload)
                         val n = minOf(skip, input.available.toLong()).toInt()
                         input.position += n
                         skip -= n
@@ -712,93 +557,129 @@ public object Lz4 {
                     // A skippable frame carries no data; the member is the frame after it.
                     if (member) continue
                 }
-                LEGACY_MAGIC -> while (input.ensure(4)) {
+                // Legacy frames (`lz4 -l`, the kernel's initramfs): independent blocks of up to
+                // 8 MiB of output, each after its compressed size, until the input ends or
+                // another frame's magic number appears where a size would be.
+                LEGACY_MAGIC -> while (if (member) input.ensure(4) else !input.atEnd()) {
+                    need(4, "frame")
                     val size = readU32Le(input.buffer, input.position)
                     if (size == MAGIC || size == LEGACY_MAGIC || size in SKIPPABLE_FIRST..SKIPPABLE_LAST) break
-                    if (member && (size == 0L || size > LEGACY_BOUND)) break
+                    val invalid = size == 0L || size > LEGACY_BOUND
+                    if (invalid && member) break
+                    if (invalid) throw ArchiveFormatException("lz4: invalid legacy block size $size", input.streamPosition)
                     input.position += 4
-                    if (size == 0L || size > LEGACY_BOUND) throw ArchiveFormatException("lz4: invalid legacy block size $size", input.streamPosition - 4)
                     // The block and its output, at most LEGACY_BLOCK bytes, are held at once.
-                    limits.checkDecoderMemory(size + LEGACY_BLOCK, "lz4: a $size B legacy block")
-                    val block = ByteArray(size.toInt())
-                    input.readFully(block, 0, block.size, "lz4 legacy block")
-                    val out = ByteArrayBuilder(64 * 1024)
-                    decodeBlock(block, 0, block.size, out, LEGACY_BLOCK, ArchiveLimits.UNBOUNDED, block.size)
-                    val decoded = out.takeByteArray()
-                    emit(decoded, 0, decoded.size)
+                    if (out.slides) limits.checkDecoderMemory(size + LEGACY_BLOCK, "lz4: a $size B legacy block")
+                    need(size.toInt(), "frame")
+                    val end = input.position + size.toInt()
+                    decodeBlock(input.buffer, input.position, end, out, LEGACY_BLOCK, srcBase = input.base)
+                    input.position = end
+                    out.flush()
+                    yield(Unit)
                 }
-                MAGIC -> {
-                    input.readFully(word, 0, 2, "lz4 frame descriptor")
-                    val flg = word[0].toInt() and 0xFF
-                    val bd = word[1].toInt() and 0xFF
-                    if (flg ushr 6 != 1) throw ArchiveFormatException("lz4: invalid frame version ${flg ushr 6}", frameStart + 4)
-                    if (flg and 0x02 != 0) throw ArchiveFormatException("lz4: reserved FLG bit is set", frameStart + 4)
-                    val blockMaximum = when ((bd ushr 4) and 7) {
-                        4 -> 64 * 1024; 5 -> 256 * 1024; 6 -> 1024 * 1024; 7 -> MAX_BLOCK
-                        else -> throw ArchiveFormatException("lz4: invalid block maximum descriptor", frameStart + 5)
-                    }
-                    if (bd and 0x8F != 0) throw ArchiveFormatException("lz4: reserved BD bits are set", frameStart + 5)
-                    // A block, its output and the history of linked blocks are held at once.
-                    limits.checkDecoderMemory(2L * blockMaximum + 2 * HISTORY_WINDOW, "lz4: a frame of $blockMaximum B blocks")
-                    val blockChecksum = flg and 0x10 != 0
-                    val linked = flg and 0x20 == 0
-                    val optional = (if (flg and 0x08 != 0) 8 else 0) + (if (flg and 0x01 != 0) 4 else 0)
-                    val descriptor = ByteArray(2 + optional + 1)
-                    descriptor[0] = flg.toByte(); descriptor[1] = bd.toByte()
-                    input.readFully(descriptor, 2, optional + 1, "lz4 frame descriptor")
-                    if ((XxHash32.hash(descriptor, 0, 2 + optional) ushr 8).toInt() and 0xFF != descriptor[2 + optional].toInt() and 0xFF) {
-                        throw ArchiveFormatException("lz4: header checksum mismatch", frameStart + 6 + optional)
-                    }
-                    val declared = if (flg and 0x08 != 0) readI64Le(descriptor, 2) else null
-                    if (declared != null) {
-                        if (declared < 0) throw ArchiveFormatException("lz4: declared content size exceeds Long", frameStart + 6)
-                        limits.checkOutputSize(total + declared)
-                    }
-                    val dictionaryId = if (flg and 0x01 != 0) readU32Le(descriptor, 2 + optional - 4) else null
-                    val dictionary = dictionaryFor(dictionaries, dictionaryId, limits, frameStart)
-                    val content = if (flg and 0x04 != 0) XxHash32Streaming() else null
-                    var history = ByteArray(0)
-                    var frameOutput = 0L
-                    while (true) {
-                        val raw = u32("block size")
-                        if (raw == 0L) break
-                        val stored = raw and 0x80000000L != 0L
-                        val size = (raw and 0x7FFFFFFFL).toInt()
-                        if (size > blockMaximum) throw ArchiveFormatException("lz4: block size $size exceeds maximum $blockMaximum", input.streamPosition - 4)
-                        val block = ByteArray(size)
-                        input.readFully(block, 0, size, "lz4 block")
-                        if (blockChecksum && XxHash32.hash(block) != u32("block checksum")) {
-                            throw ArchiveFormatException("lz4: block checksum mismatch", input.streamPosition - 4)
-                        }
-                        val decoded = if (stored) block else {
-                            val out = ByteArrayBuilder(history.size + 64 * 1024)
-                            if (linked) out.append(history)
-                            decodeBlock(block, 0, size, out, blockMaximum, ArchiveLimits.UNBOUNDED, size,
-                                dictionaryId = dictionaryId, frameOutputBase = if (linked) history.size else 0, linkedBlocks = linked,
-                                dictionary = dictionary, dictionariesGiven = dictionaries.isNotEmpty())
-                            val all = out.takeByteArray()
-                            if (linked) all.copyOfRange(history.size, all.size) else all
-                        }
-                        frameOutput += decoded.size
-                        if (declared != null && frameOutput > declared) throw contentSizeMismatch(frameOutput, declared, frameStart + 6)
-                        content?.update(decoded, 0, decoded.size)
-                        emit(decoded, 0, decoded.size)
-                        if (linked) {
-                            val joined = if (history.size + decoded.size <= HISTORY_WINDOW) history + decoded
-                                else (history + decoded).let { it.copyOfRange(it.size - HISTORY_WINDOW, it.size) }
-                            history = joined
-                        }
-                    }
-                    if (declared != null && frameOutput != declared) throw contentSizeMismatch(frameOutput, declared, frameStart + 6)
-                    if (content != null && content.value() != u32("content checksum")) {
-                        throw ArchiveFormatException("lz4: content checksum mismatch", input.streamPosition - 4)
-                    }
-                }
+                MAGIC -> frame(input, out, limits, dictionaries, frameStart, ::need)
                 else -> throw ArchiveFormatException("lz4: unrecognized frame magic 0x${magic.toString(16)}", frameStart)
             }
             frames++
         }
-        return total
+    }
+
+    /** Decode the frame that starts at [frameStart], whose magic number was read. */
+    private suspend fun Steps.frame(
+        input: SourceBuffer, out: LzOutput, limits: ArchiveLimits, dictionaries: List<Lz4Dictionary>, frameStart: Long, need: (Int, String) -> Unit,
+    ) {
+        need(2, "frame")
+        val flg = input.buffer[input.position].toInt() and 0xFF
+        val bd = input.buffer[input.position + 1].toInt() and 0xFF
+        if (flg ushr 6 != 1) throw ArchiveFormatException("lz4: invalid frame version ${flg ushr 6}", frameStart + 4)
+        if (flg and 0x02 != 0) throw ArchiveFormatException("lz4: reserved FLG bit is set", frameStart + 4)
+        val blockMaximum = when ((bd ushr 4) and 7) {
+            4 -> 64 * 1024
+            5 -> 256 * 1024
+            6 -> 1024 * 1024
+            7 -> MAX_BLOCK
+            else -> throw ArchiveFormatException("lz4: invalid block maximum descriptor", frameStart + 5)
+        }
+        if (bd and 0x8F != 0) throw ArchiveFormatException("lz4: reserved BD bits are set", frameStart + 5)
+        // A block, its output and the history of linked blocks are held at once.
+        if (out.slides) limits.checkDecoderMemory(2L * blockMaximum + 2 * HISTORY_WINDOW, "lz4: a frame of $blockMaximum B blocks")
+        val blockChecksum = flg and 0x10 != 0
+        val linked = flg and 0x20 == 0
+        val sizeBytes = if (flg and 0x08 != 0) 8 else 0
+        val descriptorSize = 2 + sizeBytes + (if (flg and 0x01 != 0) 4 else 0)
+        need(descriptorSize + 1, "frame")
+        val at = input.position
+        val declaredBits = if (sizeBytes > 0) readI64Le(input.buffer, at + 2) else null
+        val dictionaryId = if (flg and 0x01 != 0) readU32Le(input.buffer, at + 2 + sizeBytes) else null
+        if ((XxHash32.hash(input.buffer, at, descriptorSize) ushr 8).toInt() and 0xFF != input.buffer[at + descriptorSize].toInt() and 0xFF) {
+            throw ArchiveFormatException("lz4: header checksum mismatch", input.streamPosition + descriptorSize)
+        }
+        input.position += descriptorSize + 1
+        val dictionary = dictionaryFor(dictionaries, dictionaryId, limits, frameStart)
+        val sizeOffset = frameStart + 6
+        val frameBase = out.produced
+        val declared = declaredBits?.let { size ->
+            // Earlier frames use the same budget. Below 0 is a size above Long.MAX_VALUE.
+            val remaining = limits.maxUncompressedBytes - frameBase
+            if (size < 0 || size > remaining) {
+                throw DecompressionBombException(
+                    "declared frame output ${size.toULong()} B exceeds remaining output limit $remaining B", sizeOffset, null, null,
+                )
+            }
+            if (!out.slides) {
+                // An impossible declaration can fail before any block is read.
+                limits.checkRatio(input.streamPosition - frameStart + input.available, size)
+                if (size > Int.MAX_VALUE - out.size) {
+                    throw ArchiveFormatException("lz4: declared content size $size exceeds remaining ByteArray limit", sizeOffset)
+                }
+                out.sizeHint = out.size + size.toInt()
+            }
+            size
+        }
+        val content = if (flg and 0x04 != 0) XxHash32Streaming() else null
+        out.onWrite = content?.let { it::update }
+        while (true) {
+            need(4, "frame")
+            val raw = readU32Le(input.buffer, input.position)
+            input.position += 4
+            if (raw == 0L) break // the end mark, distinct from an empty stored block
+            val size = (raw and 0x7FFFFFFFL).toInt()
+            if (size > blockMaximum) throw ArchiveFormatException("lz4: block size $size exceeds maximum $blockMaximum", input.streamPosition - 4)
+            need(size, "frame")
+            if (blockChecksum) {
+                if (!input.ensure(size + 4)) throw ArchiveFormatException("lz4: truncated block checksum", input.streamPosition + size)
+                if (XxHash32.hash(input.buffer, input.position, size) != readU32Le(input.buffer, input.position + size)) {
+                    throw ArchiveFormatException("lz4: block checksum mismatch", input.streamPosition + size)
+                }
+            }
+            val frameOutput = out.produced - frameBase
+            if (raw and 0x80000000L != 0L) {
+                if (declared != null && frameOutput + size > declared) throw contentSizeMismatch(frameOutput + size, declared, sizeOffset)
+                out.put(input.buffer, input.position, size)
+            } else {
+                decodeBlock(
+                    input.buffer, input.position, input.position + size, out, blockMaximum, input.base, declared, frameOutput, sizeOffset,
+                    historySize = if (linked) minOf(frameOutput, HISTORY_WINDOW.toLong()).toInt() else 0,
+                    dictionaryId, dictionary, dictionariesGiven = dictionaries.isNotEmpty(),
+                )
+            }
+            input.position += if (blockChecksum) size + 4 else size
+            out.flush()
+            // Each frame answers for its own ratio, so padding and other frames cannot hide it.
+            limits.checkStreamRatio(input.streamPosition - frameStart, out.produced - frameBase)
+            yield(Unit)
+        }
+        out.onWrite = null
+        val frameOutput = out.produced - frameBase
+        if (declared != null && frameOutput != declared) throw contentSizeMismatch(frameOutput, declared, sizeOffset)
+        if (content != null) {
+            need(4, "content checksum")
+            if (content.value() != readU32Le(input.buffer, input.position)) {
+                throw ArchiveFormatException("lz4: content checksum mismatch", input.streamPosition)
+            }
+            input.position += 4
+        }
+        if (!out.slides) limits.checkRatio(input.streamPosition - frameStart, frameOutput)
     }
 
     /**
@@ -815,40 +696,6 @@ public object Lz4 {
             )
         }
         return dictionary.content
-    }
-
-    private fun findFrameEnd(
-        input: ByteArray, blocksStart: Int, blockMaximum: Int,
-        blockChecksum: Boolean, contentChecksum: Boolean,
-    ): Int {
-        var p = blocksStart
-        fun needInput(n: Int, field: String = "frame") {
-            if (n > input.size - p) throw ArchiveFormatException("lz4: truncated $field", p.toLong())
-        }
-        while (true) {
-            needInput(4)
-            val raw = readU32Le(input, p)
-            p += 4
-            if (raw == 0L) {
-                if (contentChecksum) {
-                    needInput(4, "content checksum")
-                    p += 4
-                }
-                return p
-            }
-            val blockSize = (raw and 0x7FFFFFFFL).toInt()
-            if (blockSize > blockMaximum) throw ArchiveFormatException("lz4: block size $blockSize exceeds maximum $blockMaximum", (p - 4).toLong())
-            needInput(blockSize)
-            p += blockSize
-            if (blockChecksum) {
-                needInput(4, "block checksum")
-                p += 4
-            }
-        }
-    }
-
-    private fun checkContentSize(required: Long, declared: Long?, offset: Long) {
-        if (declared != null && required > declared) throw contentSizeMismatch(required, declared, offset)
     }
 
     private fun contentSizeMismatch(required: Long, declared: Long, offset: Long) =

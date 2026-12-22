@@ -1,45 +1,48 @@
 package io.github.yuroyami.archivekodec.codec.brotli
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
+import io.github.yuroyami.archivekodec.codec.SourceBuffer
+import io.github.yuroyami.archivekodec.util.readI32Le
 
 /**
- * LSB-first bit reader over input[[start] until [end]), or over [source] when the input streams;
- * reading past the end fails.
+ * LSB-first bit reader over [source]; reading past the end fails. It keeps its bits in an Int,
+ * since JavaScript has no fast 64-bit integer.
  */
-internal class BrotliBits(
-    private val input: ByteArray, start: Int, private val end: Int,
-    private val source: io.github.yuroyami.archivekodec.codec.SourceBuffer? = null,
-) {
-    private var position = start
-    private var buffer = 0L
+internal class BrotliBits(private val source: SourceBuffer) {
+    /** The next [count] bits, and above them maybe some that follow, which [fill] sets again. */
+    private var buffer = 0
     private var count = 0
 
     /** Offset of the next unread byte, for error reports and the ratio limit. */
-    val offset: Long get() = (source?.streamPosition ?: position.toLong()) - count / 8
+    val offset: Long get() = source.streamPosition - count / 8
 
     fun fail(message: String): Nothing = throw ArchiveFormatException("brotli: $message", offset)
 
+    /** Hold at least [MAX_PEEK] bits, unless the input ends first; [count] is at most 24. */
     private fun fill() {
-        if (source != null) {
-            while (count <= 56) {
-                val b = source.read()
-                if (b < 0) break
-                buffer = buffer or (b.toLong() shl count)
-                count += 8
-            }
+        if (source.end - source.position >= 4) {
+            buffer = buffer or (readI32Le(source.buffer, source.position) shl count)
+            val bytes = (32 - count) ushr 3
+            source.position += bytes
+            count += 8 * bytes
             return
         }
-        while (count <= 56 && position < end) {
-            buffer = buffer or ((input[position++].toLong() and 0xFF) shl count)
+        while (count <= 24) {
+            val b = source.read()
+            if (b < 0) break
+            buffer = buffer or (b shl count)
             count += 8
         }
     }
 
-    /** The next [n] bits (at most 32), zero-padded past the end of input. */
-    fun peek(n: Int): Int {
-        if (count < n) fill()
-        return (buffer and ((1L shl n) - 1)).toInt()
+    /** The next bits, zero-padded past the end of input: at least [MAX_PEEK] of them, with more above. */
+    fun window(): Int {
+        if (count < MAX_PEEK) fill()
+        return buffer
     }
+
+    /** The next [n] bits, at most [MAX_PEEK], zero-padded past the end of input. */
+    fun peek(n: Int): Int = window() and ((1 shl n) - 1)
 
     fun drop(n: Int) {
         if (n > count) {
@@ -50,7 +53,9 @@ internal class BrotliBits(
         count -= n
     }
 
+    /** Read [n] bits, at most 32. */
     fun read(n: Int): Int {
+        if (n > 16) return read(16) or (read(n - 16) shl 16)
         val value = peek(n)
         drop(n)
         return value
@@ -66,7 +71,7 @@ internal class BrotliBits(
     fun bytes(length: Int, into: (ByteArray, Int, Int) -> Unit) {
         check(count and 7 == 0)
         var left = length
-        val piece = ByteArray(minOf(left, 8))
+        val piece = ByteArray(1)
         while (left > 0 && count > 0) {
             piece[0] = buffer.toByte()
             buffer = buffer ushr 8
@@ -75,22 +80,22 @@ internal class BrotliBits(
             left--
         }
         if (left == 0) return
-        if (source == null) {
-            if (left > end - position) fail("truncated stream")
-            into(input, position, left)
-            position += left
-            return
-        }
+        // What is above the last bit is of bytes that the caller gets now.
+        buffer = 0
         while (left > 0) {
             if (!source.ensure(1)) fail("truncated stream")
-            val n = minOf(left, source.end - source.position)
+            val n = minOf(left, source.available)
             into(source.buffer, source.position, n)
             source.position += n
             left -= n
         }
     }
 
-    val atEnd: Boolean get() = count == 0 && (source?.atEnd() ?: (position == end))
+    val atEnd: Boolean get() = count == 0 && source.atEnd()
+
+    companion object {
+        const val MAX_PEEK = 25
+    }
 }
 
 /**
@@ -98,9 +103,11 @@ internal class BrotliBits(
  * symbol; a negative root entry points at a second-level table as -((offset shl 4) or bits).
  */
 internal class BrotliPrefixCode private constructor(private val rootBits: Int, private val table: IntArray) {
+    private val rootMask = (1 shl rootBits) - 1
+
     fun decode(bits: BrotliBits): Int {
-        val window = bits.peek(15)
-        var entry = table[window and ((1 shl rootBits) - 1)]
+        val window = bits.window()
+        var entry = table[window and rootMask]
         if (entry < 0) {
             val pointer = -entry
             entry = table[(pointer ushr 4) + ((window ushr rootBits) and ((1 shl (pointer and 15)) - 1))]

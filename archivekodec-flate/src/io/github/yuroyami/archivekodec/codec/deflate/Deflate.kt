@@ -27,6 +27,8 @@ Copyright notice:
 
 package io.github.yuroyami.archivekodec.codec.deflate
 
+import io.github.yuroyami.archivekodec.codec.huffman.HuffmanCode
+import io.github.yuroyami.archivekodec.util.commonLength
 import kotlin.jvm.JvmStatic
 
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -102,17 +104,17 @@ public object Deflate {
     internal fun encode64(data: ByteArray): ByteArray = Deflater(data, deflate64 = true).encode()
 }
 
+/** A final stream of [input] at levels 0 to 9 whose Huffman codes all have two symbols or more, for MSZIP. */
+internal fun deflateComplete(input: ByteArray, options: DeflateOptions): ByteArray = Deflater(input, options, completeCodes = true).encode()
+
 /**
  * Encode one input. With [final] false the output ends with a sync flush, an empty stored block,
  * instead of a final block, so the next chunk's output continues the same stream at a byte
  * boundary; prime that chunk with this one's last 32 KiB as its dictionary.
  */
-/** A final stream of [input] at levels 0 to 9 whose Huffman codes all have two symbols or more, for MSZIP. */
-internal fun deflateComplete(input: ByteArray, options: DeflateOptions): ByteArray = Deflater(input, options, completeCodes = true).encode()
-
 internal fun deflateChunk(input: ByteArray, options: DeflateOptions, final: Boolean, deflate64: Boolean = false): ByteArray =
     if (!deflate64 && (options.level > 9 || options.iterations > 0)) optimalDeflate(input, options, final)
-    else Deflater(input, options, deflate64 = deflate64, final = final).encode()
+    else Deflater(input, options, deflate64 = deflate64).encode(final)
 
 /**
  * Levels 10 to 12 (libdeflate's near-optimal parser) and Zopfli: [input] after the last window
@@ -130,9 +132,10 @@ private fun optimalDeflate(input: ByteArray, options: DeflateOptions, final: Boo
     else nearOptimalDeflate(data, start, options.level, options.windowBits, final)
 }
 
-private class Deflater(
+internal class Deflater(
     input: ByteArray, private val options: DeflateOptions = DeflateOptions.DEFAULT, private val deflate64: Boolean = false,
-    private val final: Boolean = true,
+    /** Code a stream in chunks that [append] brings into [input], a buffer of [streamCapacity] bytes. */
+    private val streaming: Boolean = false,
     /**
      * Give every Huffman code of a dynamic block at least two symbols, as zlib does, so each is
      * complete: decoders such as Microsoft's MSZIP and libmspack refuse a code of one symbol.
@@ -150,15 +153,19 @@ private class Deflater(
 
     /** The window buffer: the dictionary's last [windowSize] bytes, then the input. */
     private val data: ByteArray
-    private val start: Int
+
+    /** The first byte to code. */
+    private var start: Int
+
+    /** The end of the input in [data]. */
+    private var limit: Int
 
     init {
         val dictionary = options.dictionaryBytes
         start = if (dictionary == null) 0 else minOf(dictionary.size, windowSize)
-        data = if (start == 0) input else ByteArray(start + input.size).also {
-            dictionary!!.copyInto(it, 0, dictionary.size - start)
-            input.copyInto(it, start)
-        }
+        data = if (start == 0 || streaming) input else ByteArray(start + input.size).also { input.copyInto(it, start) }
+        if (start > 0) dictionary!!.copyInto(data, 0, dictionary.size - start)
+        limit = if (streaming) start else data.size
     }
 
     private val out = ByteArrayBuilder(maxOf(64, input.size / 3))
@@ -189,15 +196,15 @@ private class Deflater(
     private val maxChain = config[3]
 
     @Throws(ArchiveException::class)
-    fun encode(): ByteArray {
+    fun encode(final: Boolean = true): ByteArray {
         when {
             options.level == 0 -> {
-                if (data.size > start || final) writeStored(start, data.size, final = final)
-                if (!final) writeStored(data.size, data.size, final = false)
+                if (limit > start || final) writeStored(start, limit, final = final)
+                if (!final) writeStored(limit, limit, final = false)
                 flushToByte()
                 return out.toByteArray()
             }
-            options.strategy == DeflateStrategy.HUFFMAN_ONLY -> for (i in start until data.size) {
+            options.strategy == DeflateStrategy.HUFFMAN_ONLY -> for (i in start until limit) {
                 addLiteral(data[i].toInt() and 0xFF)
                 flushIfFull()
             }
@@ -211,10 +218,53 @@ private class Deflater(
             // The chunk's last block, then an empty stored block that byte-aligns the stream.
             if (tokenCount > 0 || emitted > blockStart) flushBlock(final = false)
             writeStoredRun(emitted, final = false)
-            writeStored(data.size, data.size, final = false)
+            writeStored(limit, limit, final = false)
         }
         flushToByte()
         return out.toByteArray()
+    }
+
+    /** Bytes [append]ed and not coded yet. */
+    val pending: Int get() = limit - start
+
+    /** Add input to the next chunk of a stream, which [encodeChunk] codes; at most [CHUNK] bytes may be pending. */
+    fun append(bytes: ByteArray, offset: Int, length: Int) {
+        bytes.copyInto(data, limit, offset, offset + length)
+        limit += length
+    }
+
+    /** Code the pending input as [encode] does, and keep it as history for the next chunk. */
+    fun encodeChunk(final: Boolean): ByteArray {
+        val coded = encode(final)
+        out.setSize(0)
+        // Two positions at the end had no three bytes to hash yet.
+        primed = maxOf(primed, limit - MIN_MATCH + 1)
+        start = limit
+        if (data.size - limit < CHUNK) slide()
+        return coded
+    }
+
+    /** Forget the history, so later chunks do not reach back before this point. */
+    fun reset() {
+        head.clear()
+        move(limit)
+    }
+
+    /** Drop whole windows from the front of [data], which keeps the ring's slots, and keep at least one window. */
+    private fun slide() {
+        val by = (limit - windowSize) and mask.inv()
+        data.copyInto(data, 0, by, limit)
+        head.slide(by)
+        for (i in prev.indices) prev[i] = if (prev[i] >= by) prev[i] - by else -1
+        move(by)
+    }
+
+    private fun move(by: Int) {
+        limit -= by
+        start -= by
+        blockStart -= by
+        emitted -= by
+        primed = maxOf(0, primed - by)
     }
 
     /** [lengths], or a copy with a second (or first and second) symbol of length 1 when fewer than two are coded. */
@@ -269,7 +319,7 @@ private class Deflater(
             if (dynamicAllowed && dynamicBits < fixedBits) {
                 writeBits(0b10, 2)
                 writeDynamicHeader(hlit, hdist, numCl, clSeq, clLen)
-                emitData(canonicalCodes(llLen), llLen, canonicalCodes(dLen), dLen)
+                emitData(reversedCodes(llLen), llLen, reversedCodes(dLen), dLen)
             } else {
                 writeBits(0b01, 2)
                 emitData(FIXED_LITLEN_CODE, FIXED_LITLEN_LEN, FIXED_DIST_CODE, FIXED_DIST_LEN)
@@ -343,15 +393,18 @@ private class Deflater(
 
     /** Insert position [i] into its hash chain and return the previous head, or -1. */
     private fun insert(i: Int): Int {
-        if (i > data.size - MIN_MATCH) return -1
+        if (i > limit - MIN_MATCH) return -1
         val previous = head.put(hash(i), i)
         prev[i and mask] = previous
         return previous
     }
 
-    /** Prime the chains with the dictionary, so the input can match it. */
+    /** The first position before [start] that the chains lack: the dictionary's, or the last of the chunk before. */
+    private var primed = 0
+
+    /** Put the history before [start] in the chains, so the input can match it. */
     private fun primeDictionary() {
-        for (i in 0 until start) insert(i)
+        for (i in primed until start) insert(i)
     }
 
     /**
@@ -360,15 +413,17 @@ private class Deflater(
      */
     private fun longestMatch(position: Int, chainHead: Int, previous: Int): Int {
         var chainLength = if (previous >= goodLength) maxChain shr 2 else maxChain
-        val maxLength = minOf(maxMatch, data.size - position)
+        val maxLength = minOf(maxMatch, limit - position)
         val nice = minOf(niceLength, maxLength)
         val oldest = position - windowSize
         var best = previous
         var candidate = chainHead
         while (candidate >= 0 && candidate >= oldest && chainLength-- > 0) {
-            if (best < maxLength && data[candidate + best] == data[position + best] && data[candidate] == data[position]) {
-                var length = 0
-                while (length < maxLength && data[candidate + length] == data[position + length]) length++
+            val end = candidate + best
+            if (best < maxLength && data[end] == data[position + best] && data[end - 1] == data[position + best - 1] &&
+                data[candidate] == data[position]
+            ) {
+                val length = commonLength(data, candidate, position, maxLength)
                 if (length > best) {
                     best = length
                     matchStart = candidate
@@ -390,7 +445,7 @@ private class Deflater(
     /** Levels 1 to 3: take each match as found (zlib's deflate_fast). */
     private fun greedy() {
         primeDictionary()
-        val n = data.size
+        val n = limit
         var position = start
         while (position < n) {
             val chainHead = insert(position)
@@ -413,7 +468,7 @@ private class Deflater(
     /** Levels 4 to 9: defer each match by one byte in case the next is longer (zlib's deflate_slow). */
     private fun lazy() {
         primeDictionary()
-        val n = data.size
+        val n = limit
         var position = start
         var matchAvailable = false
         var matchLength = MIN_MATCH - 1
@@ -450,7 +505,7 @@ private class Deflater(
 
     /** Runs only: matches at distance one (zlib's deflate_rle). */
     private fun rle() {
-        val n = data.size
+        val n = limit
         var position = start
         while (position < n) {
             var length = 0
@@ -520,7 +575,7 @@ private class Deflater(
         writeBits(hdist - 1, 5)
         writeBits(numCl - 4, 4)
         for (k in 0 until numCl) writeBits(clLen[ORDER[k]], 3)
-        val clCode = canonicalCodes(clLen)
+        val clCode = reversedCodes(clLen)
         var i = 0
         while (i < clSeq.size) {
             val sym = clSeq[i]
@@ -542,8 +597,13 @@ private class Deflater(
         for (i in 0 until hlit) merged[i] = llLen[i]
         for (i in 0 until hdist) merged[hlit + i] = dLen[i]
 
-        val seq = ArrayList<Int>(merged.size)
-        fun emit(sym: Int, extra: Int, nbits: Int) { seq.add(sym); seq.add(extra); seq.add(nbits) }
+        val seq = IntArray(3 * merged.size)
+        var size = 0
+        fun emit(sym: Int, extra: Int, nbits: Int) {
+            seq[size++] = sym
+            seq[size++] = extra
+            seq[size++] = nbits
+        }
 
         var i = 0
         while (i < merged.size) {
@@ -563,7 +623,7 @@ private class Deflater(
             }
             i += run
         }
-        return seq.toIntArray()
+        return seq.copyOf(size)
     }
 
     /* ─── Size estimation (to choose dynamic vs fixed) ───────────────────── */
@@ -603,49 +663,34 @@ private class Deflater(
     private fun writeBits(value: Int, n: Int) {
         bitBuf = bitBuf or ((value and ((1 shl n) - 1)) shl bitCount)
         bitCount += n
-        while (bitCount >= 8) {
-            out.append((bitBuf and 0xFF).toByte())
-            bitBuf = bitBuf ushr 8
-            bitCount -= 8
+        if (bitCount >= 16) {
+            out.append16(bitBuf)
+            bitBuf = bitBuf ushr 16
+            bitCount -= 16
         }
     }
 
-    /** Write a Huffman [code] of [len] bits, most-significant bit first. */
-    private fun writeCode(code: Int, len: Int) {
-        var reversed = 0
-        var c = code
-        repeat(len) {
-            reversed = (reversed shl 1) or (c and 1)
-            c = c ushr 1
-        }
-        writeBits(reversed, len)
-    }
+    /** Write a Huffman [code] from [reversedCodes], of [len] bits. */
+    private fun writeCode(code: Int, len: Int): Unit = writeBits(code, len)
 
     private fun flushToByte() {
-        if (bitCount > 0) {
-            out.append((bitBuf and 0xFF).toByte())
-            bitBuf = 0
-            bitCount = 0
-        }
+        if (bitCount > 0) out.append(bitBuf.toByte())
+        if (bitCount > 8) out.append((bitBuf ushr 8).toByte())
+        bitBuf = 0
+        bitCount = 0
     }
 
-    private fun lengthCode(length: Int): Int {
+    private fun lengthCode(length: Int): Int = when {
+        !deflate64 -> LENGTH_CODE[length].toInt()
         // In Deflate64, 258 takes code 284 (227 plus 31), and longer matches take 285.
-        if (deflate64) {
-            if (length > 258) return 28
-            var i = 0
-            while (i < 27 && LENGTH_BASE[i + 1] <= length) i++
-            return i
-        }
-        var i = 0
-        while (i < 28 && LENGTH_BASE[i + 1] <= length) i++
-        return i
+        length < 258 -> LENGTH_CODE[length].toInt()
+        length == 258 -> 27
+        else -> 28
     }
 
     private fun distCode(distance: Int): Int {
-        var j = 0
-        while (j < distanceCodes - 1 && DIST_BASE[j + 1] <= distance) j++
-        return j
+        val d = distance - 1
+        return DIST_CODE[if (d < 256) d else 256 + (d ushr 7)].toInt()
     }
 
     companion object {
@@ -697,6 +742,25 @@ private class Deflater(
             7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14,
         )
 
+        /** The code of each match length up to 258. */
+        private val LENGTH_CODE = ByteArray(259).also {
+            for (code in 0..28) for (length in LENGTH_BASE[code]..(if (code == 28) 258 else LENGTH_BASE[code + 1] - 1)) it[length] = code.toByte()
+        }
+
+        /** The code of a distance less one: of itself below 256, and from 256 on of its top bits above the seventh. */
+        private val DIST_CODE = ByteArray(256 + 512).also {
+            for (i in it.indices) {
+                val distance = (if (i < 256) i else (i - 256) shl 7) + 1
+                it[i] = DIST_BASE.indexOfLast { base -> base <= distance }.toByte()
+            }
+        }
+
+        /** The most input of one chunk of a stream. */
+        const val CHUNK = 1 shl 20
+
+        /** The size of a stream's buffer: the history, a chunk, and what [slide] keeps to move by whole windows. */
+        fun streamCapacity(window: Int): Int = 2 * window + CHUNK
+
         /** Fixed-Huffman literal/length code lengths (RFC 1951 §3.2.6). */
         private val FIXED_LITLEN_LEN = IntArray(288) { i ->
             when {
@@ -706,35 +770,26 @@ private class Deflater(
                 else -> 8
             }
         }
-        private val FIXED_LITLEN_CODE = canonicalCodes(FIXED_LITLEN_LEN)
+        private val FIXED_LITLEN_CODE = reversedCodes(FIXED_LITLEN_LEN)
 
         /** Fixed-Huffman distance codes: all 32 are 5 bits; DEFLATE uses only the first 30. */
         private val FIXED_DIST_LEN = IntArray(32) { 5 }
-        private val FIXED_DIST_CODE = canonicalCodes(FIXED_DIST_LEN)
+        private val FIXED_DIST_CODE = reversedCodes(FIXED_DIST_LEN)
 
-        /** Assign canonical Huffman codes from code lengths (RFC 1951 §3.2.2). */
-        fun canonicalCodes(lengths: IntArray): IntArray {
-            val maxBits = 15
-            val blCount = IntArray(maxBits + 1)
-            for (length in lengths) {
-                check(length in 0..maxBits) { "invalid canonical Huffman length" }
-                if (length > 0) blCount[length]++
-            }
-            var slots = 1
-            for (bits in 1..maxBits) {
-                slots = (slots shl 1) - blCount[bits]
-                check(slots >= 0) { "oversubscribed canonical Huffman tree" }
-            }
-            val nextCode = IntArray(maxBits + 1)
-            var code = 0
-            for (bits in 1..maxBits) {
-                code = (code + blCount[bits - 1]) shl 1
-                nextCode[bits] = code
-            }
-            return IntArray(lengths.size) { sym ->
-                val l = lengths[sym]
-                if (l > 0) nextCode[l]++ else 0
-            }
+        /** The canonical code of each symbol, with its first bit lowest, as DEFLATE writes it. */
+        fun reversedCodes(lengths: IntArray): IntArray {
+            val codes = HuffmanCode.canonicalCodes(lengths)
+            for (i in codes.indices) if (lengths[i] > 0) codes[i] = reverse(codes[i]) ushr (32 - lengths[i])
+            return codes
+        }
+
+        private fun reverse(value: Int): Int {
+            var v = value
+            v = ((v ushr 1) and 0x55555555) or ((v and 0x55555555) shl 1)
+            v = ((v ushr 2) and 0x33333333) or ((v and 0x33333333) shl 2)
+            v = ((v ushr 4) and 0x0F0F0F0F) or ((v and 0x0F0F0F0F) shl 4)
+            v = ((v ushr 8) and 0x00FF00FF) or ((v and 0x00FF00FF) shl 8)
+            return (v ushr 16) or (v shl 16)
         }
     }
 }

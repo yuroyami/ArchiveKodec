@@ -1,5 +1,8 @@
 package io.github.yuroyami.archivekodec.codec.lzw
 
+import io.github.yuroyami.archivekodec.codec.runSteps
+import io.github.yuroyami.archivekodec.codec.SteppedSource
+import io.github.yuroyami.archivekodec.codec.Steps
 import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
@@ -8,7 +11,6 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.codec.SourceBuffer
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
-import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
 /**
@@ -19,6 +21,8 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
  */
 @ArchiveKodecSpi public object UnixCompress {
     private const val CLEAR = 256
+    /** Bytes for eight codes of 16 bits, and two more so that a code is read as three bytes. */
+    private const val GROUP = 18
     private const val FIRST = 257
     private const val INIT_BITS = 9
     private const val BLOCK_MODE = 0x80
@@ -30,7 +34,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
 
     public fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
         val out = ByteArrayBuilder(minOf(maxOf(256, input.size * 3), 1 shl 20))
-        decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { input.size.toLong() }
+        runSteps { decode(SourceBuffer(ByteSource.of(input)), { b, o, n -> out.append(b, o, n) }, limits) { input.size.toLong() } }
         return out.takeByteArray()
     }
 
@@ -40,11 +44,17 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
      */
     public fun decompress(source: ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = SourceBuffer(source)
-        return decode(input, sink, limits) { input.streamPosition }
+        return runSteps { decode(input, sink, limits) { input.streamPosition } }
+    }
+
+    /** The output of [decompress] as a source, decoded in pieces of about 64 KiB. */
+    internal fun source(source: ByteSource, limits: ArchiveLimits): ByteSource {
+        val input = SourceBuffer(source)
+        return SteppedSource(source) { decode(input, it, limits) { input.streamPosition } }
     }
 
     /** The decoder; [compressed] gives the compressed size the ratio limit is measured against. */
-    private fun decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, compressed: () -> Long): Long {
+    private suspend fun Steps.decode(input: SourceBuffer, sink: ByteSink, limits: ArchiveLimits, compressed: () -> Long): Long {
         limits.checkOutputSize(0)
         val header = ByteArray(3)
         if (!input.ensure(3)) throw ArchiveFormatException("compress: missing 1F 9D magic", 0)
@@ -65,6 +75,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         val stack = ByteArray(maxMaxCode)
         val pending = ByteArray(64 * 1024)
         var pendingSize = 0
+        var wrote = false
         var total = 0L
 
         var bits = INIT_BITS
@@ -74,7 +85,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         var freeEnt = if (block) FIRST else 256
         var clearFlag = false
         // The current group of `bits` bytes: its stream offset, how many bits it holds, and the bit offset into it.
-        val group = ByteArray(16)
+        val group = ByteArray(GROUP)
         var groupStart = 3L
         var groupBits = 0
         var offset = 0
@@ -104,23 +115,21 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                 offset = 0
                 if (offset + bits > groupBits) return -1
             }
-            var code = 0
-            for (i in 0 until bits) {
-                val bit = offset + i
-                if ((group[bit ushr 3].toInt() ushr (bit and 7)) and 1 != 0) code = code or (1 shl i)
-            }
+            val at = offset ushr 3
+            val word = (group[at].toInt() and 0xFF) or ((group[at + 1].toInt() and 0xFF) shl 8) or ((group[at + 2].toInt() and 0xFF) shl 16)
+            val code = (word ushr (offset and 7)) and ((1 shl bits) - 1)
             offset += bits
             return code
         }
 
         fun flush() {
-            if (pendingSize > 0) { sink.write(pending, 0, pendingSize); pendingSize = 0 }
+            if (pendingSize > 0) { sink.write(pending, 0, pendingSize); pendingSize = 0; wrote = true }
         }
 
         fun emit(bytes: ByteArray, from: Int, to: Int) {
             val length = to - from
             limits.checkOutputSize(total + length)
-            limits.checkRatio(compressed(), total + length)
+            limits.checkStreamRatio(compressed(), total + length)
             if (pendingSize + length > pending.size) flush()
             if (length > pending.size) sink.write(bytes, from, length)
             else { bytes.copyInto(pending, pendingSize, from, to); pendingSize += length }
@@ -162,6 +171,10 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
                 freeEnt++
             }
             oldCode = inCode
+            if (wrote) {
+                wrote = false
+                yield(Unit)
+            }
         }
         flush()
         return total
@@ -220,7 +233,7 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         private var maxCode = limitFor(bits)
         private var freeEnt = FIRST
         private var clearFlag = false
-        private val group = ByteArray(16)
+        private val group = ByteArray(GROUP)
         private var offset = 0
         private var bytesOut = 3L
         private var checkpoint = CHECK_GAP.toLong()
@@ -243,10 +256,11 @@ import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
         }
 
         private fun output(code: Int) {
-            for (i in 0 until bits) if ((code ushr i) and 1 != 0) {
-                val bit = offset + i
-                group[bit ushr 3] = (group[bit ushr 3].toInt() or (1 shl (bit and 7))).toByte()
-            }
+            val at = offset ushr 3
+            val word = code shl (offset and 7)
+            group[at] = (group[at].toInt() or word).toByte()
+            group[at + 1] = (group[at + 1].toInt() or (word ushr 8)).toByte()
+            group[at + 2] = (group[at + 2].toInt() or (word ushr 16)).toByte()
             offset += bits
             if (offset == bits * 8) writeGroup(bits)
             if (freeEnt > maxCode || clearFlag) {

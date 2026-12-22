@@ -49,7 +49,7 @@ public class BrotliOptions private constructor(builder: Builder) : CodecOptions 
      * Write brotli's large-window stream (`brotli --large_window=N`, or libbrotli's
      * `BROTLI_PARAM_LARGE_WINDOW`): [window] may be 10 to 30, for matches up to 1 GiB back, and the
      * stream starts with the large-window header, whatever the window. Such streams are not RFC
-     * 7932: only decoders that opt in read them (`BrotliCodecs.LARGE_WINDOW_DECODER`, `brotli -d`),
+     * 7932: only decoders that opt in read them (`BrotliCodecs.decoder(largeWindow = true)`, `brotli -d`),
      * not browsers nor the default decoder. When [window] is null, `compress` picks the smallest
      * window that covers the input, up to 30.
      *

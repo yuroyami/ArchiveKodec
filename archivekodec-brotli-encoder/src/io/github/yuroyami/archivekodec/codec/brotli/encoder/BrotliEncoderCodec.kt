@@ -24,6 +24,7 @@ internal object BrotliFullEncoding : Encoder {
     // memory at 11 would be about 128 MiB.
     override fun compress(data: ByteArray): ByteArray = compress(data, BrotliOptions.DEFAULT)
     override fun encoder(sink: ByteSink): EncoderSession = encoder(sink, SESSION_DEFAULT)
+    override fun check(options: CodecOptions) { brotliOptions(options) }
     override fun compress(data: ByteArray, options: CodecOptions): ByteArray {
         val o = brotliOptions(options)
         // Qualities 0 to 2 write no large-window stream and a window of at most 24, as brotli's

@@ -41,10 +41,6 @@ public object Gzip {
     private const val MAGIC0 = 0x1f
     private const val MAGIC1 = 0x8b
 
-    /** Legacy explicit cap; the active default is [ArchiveLimits.DEFAULT]. */
-    @Deprecated("Use ArchiveLimits.DEFAULT or an explicit ArchiveLimits policy")
-    public const val DEFAULT_MAXIMUM_SIZE: Long = 4L * 1024 * 1024
-
     /**
      * Compress [data] into a complete gzip member with [GzipHeader.DEFAULT].
      * The default ten header bytes remain `1f 8b 08 00 00 00 00 00 00 ff`.
@@ -146,7 +142,7 @@ public object Gzip {
     public fun readHeader(input: ByteArray): GzipHeader? {
         if (input.size < 2 || u(input, 0) != MAGIC0 || u(input, 1) != MAGIC1) return null
         val metadata = GzipHeader.Builder()
-        gzipHeader(input, 0, metadata)
+        gzipHeader(input, 0, metadata = metadata)
         return metadata.build()
     }
 
@@ -168,21 +164,17 @@ public object Gzip {
      * Validates header CRC-16 when present and every member's CRC-32 and ISIZE.
      * Zero padding between or after members is accepted as an interoperability
      * extension. Nonzero trailing bytes or an incomplete later member are errors.
-     * A bare zlib input delegates to [Zlib.decompress], including its integrity checks.
+     * Only gzip is accepted; `ArchiveKodec.decompress` detects the framing of unknown input.
      *
      * @throws ArchiveFormatException for an invalid header, trailer or checksum.
      * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for invalid DEFLATE.
      * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException
      *   before output growth if the output or whole-input ratio exceeds [limits].
      * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if a zlib input requires a preset dictionary.
      */
     @Throws(ArchiveException::class)
     @JvmStatic
     public fun decompress(input: ByteArray, limits: ArchiveLimits): ByteArray {
-        if (input.size < 2 || u(input, 0) != MAGIC0 || u(input, 1) != MAGIC1) {
-            return Zlib.decompress(input, limits)
-        }
         // This is only a hint: padding may follow the last trailer, and ISIZE
         // covers one member modulo 2^32, not the combined output of all members.
         val sizeHint = if (input.size >= 18) readU32Le(input, input.size - 4) else null
@@ -193,7 +185,6 @@ public object Gzip {
 
     /** Stream the output of every member to [sink]; return the byte count. */
     internal fun decompressTo(input: ByteArray, limits: ArchiveLimits, sink: ByteSink): Long {
-        if (input.size < 2 || u(input, 0) != MAGIC0 || u(input, 1) != MAGIC1) return Zlib.decompressTo(input, limits, sink)
         val output = Inflate.Output(limits, input.size, sink = sink)
         decodeMembers(input, output)
         return output.finish()
@@ -237,7 +228,7 @@ public object Gzip {
     internal fun decodeMember(source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: ByteSink, limits: ArchiveLimits): Long {
         val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(source)
         val output = Inflate.Output(limits, Int.MAX_VALUE, sink = sink, reserveInputSize = false)
-        input.position = streamHeader(input)
+        skipHeader(input)
         output.startChecksum(Crc32())
         Inflate.inflateFrom(input, output, origin = 0)
         val trailer = ByteArray(8)
@@ -248,19 +239,24 @@ public object Gzip {
         return input.streamPosition
     }
 
+    /** Move [input] past the member header it stands on. */
+    internal fun skipHeader(input: io.github.yuroyami.archivekodec.codec.SourceBuffer) {
+        input.position = streamHeader(input)
+    }
+
     /** Parse the member header at the window's position, growing the window until it fits; returns the index after it. */
     private fun streamHeader(input: io.github.yuroyami.archivekodec.codec.SourceBuffer): Int {
         var want = 64
         while (true) {
             input.ensure(want)
-            val window = input.buffer.copyOfRange(input.position, input.end)
+            val start = input.position
             try {
-                return input.position + gzipHeader(window, 0)
+                return gzipHeader(input.buffer, start, input.end)
             } catch (error: ArchiveFormatException) {
                 // Only a header cut by the window's end is worth a larger window.
                 val truncated = error.message.orEmpty().contains("truncated")
-                if (!truncated || window.size < want || want >= MAX_STREAM_HEADER) {
-                    throw ArchiveFormatException(error.message.orEmpty().substringBefore(" ["), input.streamPosition + (error.offset ?: 0L))
+                if (!truncated || input.available < want || want >= MAX_STREAM_HEADER) {
+                    throw ArchiveFormatException(error.message.orEmpty().substringBefore(" ["), input.streamPosition + ((error.offset ?: start.toLong()) - start))
                 }
                 want *= 4
             }
@@ -290,30 +286,12 @@ public object Gzip {
         } while (position < input.size)
     }
 
-    /**
-     * Compatibility overload. A zero cap accepts only empty output, as [ArchiveLimits] does.
-     * @throws IllegalArgumentException if [maximumSize] is negative.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveFormatException for malformed framing, inconsistent sizes or failed integrity checks.
-     * @throws io.github.yuroyami.archivekodec.codec.deflate.InflateException for malformed or truncated DEFLATE data.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException if decoding needs an unsupported format feature or dictionary.
-     * @throws io.github.yuroyami.archivekodec.security.DecompressionBombException if an output or compression-ratio limit is exceeded.
-     * @throws io.github.yuroyami.archivekodec.base.ArchiveSizeException if the result cannot fit in one ByteArray.
-     */
-    @Deprecated(
-        "Pass ArchiveLimits to configure the complete decompression policy",
-        ReplaceWith("decompress(input, ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = maximumSize })", "io.github.yuroyami.archivekodec.security.ArchiveLimits"),
-    )
-    @Throws(ArchiveException::class, IllegalArgumentException::class)
-    @JvmStatic
-    public fun decompress(input: ByteArray, maximumSize: Long = ArchiveLimits.DEFAULT.maxUncompressedBytes): ByteArray =
-        decompress(input, ArchiveLimits.DEFAULT.copy { maxUncompressedBytes = maximumSize })
-
     private fun u(input: ByteArray, i: Int): Int = input[i].toInt() and 0xff
 
-    private fun gzipHeader(input: ByteArray, start: Int, metadata: GzipHeader.Builder? = null): Int {
+    private fun gzipHeader(input: ByteArray, start: Int, end: Int = input.size, metadata: GzipHeader.Builder? = null): Int {
         var position = start
         fun need(count: Int) {
-            if (count > input.size - position) throw ArchiveFormatException("gzip: truncated header", position.toLong())
+            if (count > end - position) throw ArchiveFormatException("gzip: truncated header", position.toLong())
         }
         need(10)
         if (u(input, start) != MAGIC0 || u(input, start + 1) != MAGIC1) {

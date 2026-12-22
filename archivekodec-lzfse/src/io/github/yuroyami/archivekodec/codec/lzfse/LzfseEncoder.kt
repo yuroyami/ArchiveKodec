@@ -6,6 +6,7 @@
  */
 package io.github.yuroyami.archivekodec.codec.lzfse
 
+import io.github.yuroyami.archivekodec.util.commonLength
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.D_BASE_VALUE
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.D_EXTRA_BITS
 import io.github.yuroyami.archivekodec.codec.lzfse.LzfseDecoder.Companion.D_STATES
@@ -33,8 +34,6 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
     // The history: HASH_WIDTH positions and 4-byte values per hash, the most recent first.
     private val historyPos = IntArray(HASH_VALUES * HASH_WIDTH) { INVALID_POS }
     private val historyValue = IntArray(HASH_VALUES * HASH_WIDTH)
-    private val newPos = IntArray(HASH_WIDTH)
-    private val newValue = IntArray(HASH_WIDTH)
 
     private val srcEnd = src.size
     private var srcLiteral = 0
@@ -65,15 +64,13 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
         while (pos < encodeEnd) {
             val x = load4(src, pos)
             val line = hashX(x) * HASH_WIDTH
-            newPos[0] = pos
-            newValue[0] = x
-            for (k in 0 until HASH_WIDTH - 1) {
-                newPos[k + 1] = historyPos[line + k]
-                newValue[k + 1] = historyValue[line + k]
-            }
             if (pos >= srcLiteral) searchAt(pos, x, line)
-            newPos.copyInto(historyPos, line)
-            newValue.copyInto(historyValue, line)
+            for (k in line + HASH_WIDTH - 1 downTo line + 1) {
+                historyPos[k] = historyPos[k - 1]
+                historyValue[k] = historyValue[k - 1]
+            }
+            historyPos[line] = pos
+            historyValue[line] = x
             pos++
         }
     }
@@ -86,17 +83,8 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
             if (historyValue[line + k] != x) continue
             val ref = historyPos[line + k]
             if (ref + MAX_D_VALUE < pos) continue
-            var length = 4
-            val maxLength = srcEnd - pos - 8
-            while (length < maxLength) {
-                val d = load8(src, ref + length) xor load8(src, pos + length)
-                if (d == 0L) {
-                    length += 8
-                    continue
-                }
-                length += d.countTrailingZeroBits() shr 3
-                break
-            }
+            // liblzfse compares eight bytes at a time while eight remain past the last ones.
+            val length = 4 + commonLength(src, ref + 4, pos + 4, (srcEnd - pos - 12 + 7) / 8 * 8)
             if (length > inLength) {
                 inLength = length
                 inRef = ref
@@ -434,7 +422,7 @@ internal class LzfseEncoder private constructor(private val src: ByteArray, priv
             (b[p].toInt() and 0xFF) or ((b[p + 1].toInt() and 0xFF) shl 8) or
                 ((b[p + 2].toInt() and 0xFF) shl 16) or (b[p + 3].toInt() shl 24)
 
-        private fun load8(b: ByteArray, p: Int): Long = (load4(b, p).toLong() and 0xFFFFFFFFL) or (load4(b, p + 4).toLong() shl 32)
+
     }
 }
 

@@ -9,8 +9,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
 /**
  * Streaming DEFLATE: input is encoded in chunks of [CHUNK] bytes (levels 10 to 12: libdeflate's
- * 300,000-byte block length; Zopfli: its 1,000,000-byte master blocks), each primed with the last
- * 32 KiB before it as a dictionary, so matches still reach back across chunks, and each but the
+ * 300,000-byte block length; Zopfli: its 1,000,000-byte master blocks), each with the last
+ * 32 KiB before it as history, so matches still reach back across chunks, and each but the
  * last ending with a sync flush. Memory stays near one chunk whatever the input size. The
  * output is one valid DEFLATE stream; it is slightly larger than a whole-array encode because
  * each chunk starts its own blocks.
@@ -22,14 +22,13 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     /** Deflate64 instead: a 64 KiB window and its own length codes. */
     internal open val deflate64: Boolean get() = false
     private val window = if (deflate64) 1 shl 16 else 1 shl options.windowBits
-    private var chunk = ByteArray(
-        when {
-            deflate64 -> CHUNK
-            options.iterations > 0 -> ZOPFLI_CHUNK
-            options.level > 9 -> NEAR_OPTIMAL_CHUNK
-            else -> CHUNK
-        },
-    )
+
+    /** The encoder of levels 0 to 9, which keeps its history and hash tables from chunk to chunk. */
+    private val deflater = if (!deflate64 && (options.iterations > 0 || options.level > 9)) null else
+        Deflater(ByteArray(Deflater.streamCapacity(window)), options, deflate64, streaming = true)
+
+    // The other encoders take each chunk alone, with the history as its dictionary.
+    private val chunk = ByteArray(if (deflater != null) 0 else if (options.iterations > 0) ZOPFLI_CHUNK else NEAR_OPTIMAL_CHUNK)
     private var size = 0
     private var history: ByteArray? = options.dictionaryBytes
     private var finished = false
@@ -41,6 +40,13 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
         var at = offset
         val end = offset + length
         while (at < end) {
+            if (deflater != null) {
+                val n = minOf(end - at, CHUNK - deflater.pending)
+                deflater.append(bytes, at, n)
+                at += n
+                if (deflater.pending == CHUNK) encode(final = false)
+                continue
+            }
             val n = minOf(end - at, chunk.size - size)
             bytes.copyInto(chunk, size, at, at + n)
             size += n
@@ -51,13 +57,14 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
     override fun flush() {
         check(!finished) { "the session is finished" }
-        if (size > 0) encode(final = false)
+        if (size > 0 || (deflater != null && deflater.pending > 0)) encode(final = false)
     }
 
     /** A sync flush, after which matches no longer reach back before it: a DEFLATE full flush. */
     override fun fullFlush() {
         flush()
         history = null
+        deflater?.reset()
     }
 
     override fun finish() {
@@ -74,6 +81,11 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     protected open fun trailer() {}
 
     private fun encode(final: Boolean) {
+        if (deflater != null) {
+            val out = deflater.encodeChunk(final)
+            sink.write(out, 0, out.size)
+            return
+        }
         val input = chunk.copyOf(size)
         val chunkOptions = history?.let { previous -> options.copy { dictionary = previous } } ?: options
         val out = deflateChunk(input, chunkOptions, final, deflate64)
@@ -85,7 +97,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     }
 
     public companion object {
-        public const val CHUNK: Int = 1 shl 20
+        public const val CHUNK: Int = Deflater.CHUNK
         private const val NEAR_OPTIMAL_CHUNK = 300_000
         private const val ZOPFLI_CHUNK = 1_000_000
     }

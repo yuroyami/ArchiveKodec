@@ -17,8 +17,7 @@ import kotlin.jvm.JvmStatic
  * - [filters] none: for xz only, [XzFilter]s applied before LZMA2, at most three, as
  *   `xz --x86 --lzma2` or `xz --delta=dist=2 --lzma2`.
  * - [blockSize] 0: for xz only, `xz --block-size`: above 0, the input is cut into blocks of
- *   that many bytes, each decodable on its own. At 0, `compress` writes one block and a session
- *   blocks of 2 MiB.
+ *   that many bytes, each decodable on its own. At 0, all input is one block.
  *
  * Without options, `compress` uses preset 6, as `xz` does, and a streaming session preset 3,
  * which bounds its memory near 20 MiB; pass `LzmaOptions()` to a session for preset 6.

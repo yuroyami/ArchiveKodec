@@ -390,7 +390,8 @@ private class PassthroughSource(private val source: io.github.yuroyami.archiveko
         }
     }
 
-    public fun decompress(data: ByteArray, properties: ByteArray, size: Long, limits: ArchiveLimits, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
+    /** The model that [properties] describe, checked against [limits] before it is allocated. */
+    private fun model(properties: ByteArray, limits: ArchiveLimits): Ppmd7 {
         if (properties.size < 5) throw ArchiveFormatException("7z: PPMd properties are too short")
         val order = properties[0].toInt() and 0xFF
         val memory = (properties[1].toLong() and 0xFF) or ((properties[2].toLong() and 0xFF) shl 8) or
@@ -398,22 +399,47 @@ private class PassthroughSource(private val source: io.github.yuroyami.archiveko
         if (order < 2 || order > Ppmd7.MAX_ORDER) throw ArchiveFormatException("7z: invalid PPMd order $order")
         if (memory < (1 shl 11) || memory > 0xFFFFFFFFL - 12 * 3) throw ArchiveFormatException("7z: invalid PPMd memory size $memory")
         checkModelSize(memory, limits)
+        return Ppmd7(memory.toInt(), order)
+    }
+
+    private fun decode(input: PpmdInput, out: LzOutput, properties: ByteArray, size: Long, limits: ArchiveLimits): Ppmd7 {
+        val rc = RangeDecoder7(input)
+        val model = model(properties, limits)
+        if (!rc.init()) throw ArchiveFormatException("7z: invalid PPMd range coder start")
+        for (n in 0 until size) {
+            val symbol = model.decodeSymbol(rc)
+            if (symbol < 0) {
+                throw ArchiveFormatException(if (symbol == -1) "7z: PPMd end marker after $n of $size bytes" else "7z: corrupt PPMd data")
+            }
+            out.put(symbol)
+        }
+        return model
+    }
+
+    /** Decode the [size] bytes of [data] under the 7z coder [properties]. */
+    public fun decompress(data: ByteArray, properties: ByteArray, size: Long, limits: ArchiveLimits, observe: ((PpmdModelStats) -> Unit)? = null): ByteArray {
         limits.checkOutputSize(size)
-        val input = PpmdInput(data, 0, data.size)
         val out = LzOutput(limits, data.size)
         guarded {
-            val rc = RangeDecoder7(input)
-            if (!rc.init()) throw ArchiveFormatException("7z: invalid PPMd range coder start")
-            val model = Ppmd7(memory.toInt(), order)
-            for (n in 0 until size) {
-                val symbol = model.decodeSymbol(rc)
-                if (symbol < 0) {
-                    throw ArchiveFormatException(if (symbol == -1) "7z: PPMd end marker after $n of $size bytes" else "7z: corrupt PPMd data")
-                }
-                out.put(symbol)
-            }
+            val model = decode(PpmdInput(data, 0, data.size), out, properties, size, limits)
             observe?.invoke(model)
         }
         return out.take()
+    }
+
+    /** Decode [size] bytes from [source] to [sink]; memory is the model and an output buffer. */
+    public fun decompress(
+        source: io.github.yuroyami.archivekodec.codec.ByteSource, sink: io.github.yuroyami.archivekodec.codec.ByteSink,
+        properties: ByteArray, size: Long, limits: ArchiveLimits,
+    ): Long {
+        limits.checkOutputSize(size)
+        val input = io.github.yuroyami.archivekodec.codec.SourceBuffer(PassthroughSource(source))
+        val out = LzOutput(limits, Int.MAX_VALUE, sink = PassthroughSink(sink), window = 0)
+        out.compressedProgress = { input.streamPosition }
+        guarded {
+            decode(PpmdInput(ByteArray(0), 0, 0, input), out, properties, size, limits)
+            out.flush()
+        }
+        return out.produced
     }
 }
