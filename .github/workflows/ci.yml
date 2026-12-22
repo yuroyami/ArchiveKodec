@@ -211,12 +211,18 @@ jobs:
         run: python3 -B -m unittest discover -s benchmarks -p 'test_*.py'
       - name: Run the benchmarks and compare the baseline
         run: python3 benchmarks/run.py --check --platforms "${{ matrix.platform }}"
+      # benchmarks/stream-limits.json holds no costs for Kotlin/Native.
+      - name: Run the stream benchmarks and compare their limits
+        if: ${{ matrix.platform != 'linuxX64' }}
+        run: python3 benchmarks/run.py --suite streams --check --platforms "${{ matrix.platform }}"
       - name: Retain benchmark samples
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: benchmark-results-${{ matrix.platform }}
-          path: benchmarks/build/results.json
+          path: |
+            benchmarks/build/results.json
+            benchmarks/build/streams.json
           retention-days: 14
 
   conformance:

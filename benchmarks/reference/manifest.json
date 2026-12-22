@@ -240,6 +240,16 @@
       "sha256": "94bc47f00ad0158f38ba8aee0a8f29b9b6508c32b398338c72205069a9f8ed1c",
       "command": "zstd -3 -q -c --no-progress",
       "tool": "*** Zstandard CLI (64-bit) v1.5.5, by Yann Collet ***"
+    },
+    {
+      "file": "text.lzms.wim",
+      "codec": "wim-lzms",
+      "corpus": "text",
+      "bytes": 1048576,
+      "crc32": 2882974066,
+      "sha256": "9b888759c6d4d2c2b8c880f0a0dcacea575f8c57e933ccc57132a5f1786bfa43",
+      "command": "wimlib-imagex capture tree out.wim --compress=LZMS --chunk-size=32768 --no-acls",
+      "tool": "wimlib-imagex 1.14.5 (using wimlib 1.14.5)"
     }
   ],
   "without_reference": {

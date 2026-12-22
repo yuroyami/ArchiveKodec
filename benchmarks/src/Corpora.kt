@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.benchmarks
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
@@ -70,8 +71,8 @@ private fun smallEntries(report: (String, ByteArray, List<Case>, Int) -> Unit) {
     val text = corpus("text", 200)
     val names = List(ENTRIES) { "dir${it / 100}/file$it.txt" }
     val sizes = List(ENTRIES) { (it * 7919) % 201 }
-    val zipFiles = names.mapIndexed { index, name -> ZipWriter.FileSpec(name, text.copyOf(sizes[index])) }
-    val tarFiles = names.mapIndexed { index, name -> TarWriter.FileSpec(name, text.copyOf(sizes[index])) }
+    val zipFiles = names.mapIndexed { index, name -> EntrySpec.file(name, text.copyOf(sizes[index])) }
+    val tarFiles = names.mapIndexed { index, name -> EntrySpec.file(name, text.copyOf(sizes[index])) }
     val zip = ZipWriter.write(zipFiles)
     val tar = TarWriter.write(tarFiles)
     fun readAll(archive: ByteArray): Long = ArchiveKodec.open(archive).use { reader ->

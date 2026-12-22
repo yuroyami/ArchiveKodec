@@ -33,6 +33,16 @@ JVM_DELEGATED = {"crc32": "jdk.crc32", "adler32": "jdk.adler32", "crc32c": "jdk.
 # a codec dropped from the registry fails here instead of disappearing from the report.
 REQUIRED_CODECS = {"deflate", "deflate64", "bzip2", "lzma", "lzma2", "xz", "lzip", "zstd", "brotli", "ppmd",
                    "gzip", "zlib", "lz4", "snappy", "snappy-framed", "lzw", "packbits", "palmdoc", "compress", "lzop"}
+# The streams suite: archive reads and writes beside the four rows of every codec.
+STREAM_LIMITS = ROOT / "benchmarks/stream-limits.json"
+RAR_FILE = ROOT / "archivekodec/testResources@jvm/rar4/ppmd_lzss_conversion.rar"
+STREAM_OPERATIONS = {"zstd.window27.decode.stream", "7z.ppmd.read", "7z.aes.read", "zip.aes.read", "cab.lzx.read", "wim.lzx.read",
+                     "wim.lzms.read", "lha.lh5.read", "rar.read", "zip.small.read", "tar.small.read", "zip.small.write",
+                     "tar.small.write"}
+# Times are compared after dividing by the calibration loop, across machines and architectures, so the limit is wide.
+MAX_STREAM_SLOWDOWN = 3.0
+# An encoder session may write this much more than the array call.
+MAX_SESSION_GROWTH = 1.02
 SCHEMA = 2
 # The codec suite runs on all four; the crypto suite on the JVM and Node.
 PLATFORMS = ("jvm", "js", "wasmJs", "linuxX64")
@@ -46,10 +56,12 @@ MAX_MEAN_SLOWDOWN = {target: 0.15 for target in PLATFORMS}
 MAX_SINGLE_SLOWDOWN = {target: 9.0 for target in PLATFORMS}
 PER_OPERATION_MIN_BYTES = {"jvm": 0, "js": 65536, "wasmJs": 0, "linuxX64": 0}
 # The crypto suite has no committed baseline. Throughput cases report MB/s, key derivations ms per call.
-CRYPTO_THROUGHPUT = {"aes128.ecb", "aes256.ecb", "aes256.cbc.decrypt", "hmac.sha1",
-                     "winzip.aes256.write", "winzip.aes256.read"}
+CRYPTO_THROUGHPUT = {prefix + name for prefix in ("", "kotlin.")
+                     for name in ("aes128.ecb", "aes256.ecb", "aes256.cbc.decrypt", "hmac.sha1", "hmac.sha256")
+                     } | {"winzip.aes256.write", "winzip.aes256.read"}
 CRYPTO_JDK = {"jdk.aes256.ecb", "jdk.hmac.sha1"}
-CRYPTO_PER_CALL = {"pbkdf2.sha1.1000", "sevenzip.aes.open"}
+CRYPTO_PER_CALL = {"pbkdf2.sha1.1000", "kotlin.pbkdf2.sha1.1000", "pbkdf2.sha256.32800",
+                   "kotlin.pbkdf2.sha256.32800", "sevenzip.aes.open"}
 
 
 def key(row):
@@ -365,6 +377,56 @@ def print_crypto(report):
         print(f"{operation:<22}{size if size else '-':>9}  {cells[0]:>14}  {cells[1]:>14}")
 
 
+def stream_costs(report):
+    """Each stream operation's time per byte, in units of the platform's calibration loop, for the operations of a full run."""
+    costs = {}
+    for target in platforms(report):
+        rows = {row["operation"]: row for row in report["results"] if row["platform"] == target}
+        codecs = {name[:-len(".decode.array")] for name in rows if name.endswith(".decode.array")}
+        expected = STREAM_OPERATIONS | {f"{codec}.{kind}" for codec in codecs
+                                        for kind in ("decode.array", "decode.stream", "encode.array", "encode.session")}
+        if not REQUIRED_CODECS <= codecs or set(rows) != expected:
+            raise ValueError(f"Incomplete stream results on {target}: {sorted(expected ^ set(rows))}, "
+                             f"codecs missing {sorted(REQUIRED_CODECS - codecs)}")
+        scale = calibration(report, target)
+        for operation, row in rows.items():
+            best = min(row["cpu_ns_per_call"])
+            if not math.isfinite(best) or best <= 0:
+                raise ValueError(f"Invalid stream measurement: {target} {operation}")
+            costs.setdefault(target, {})[operation] = best / row["bytes"] / (scale / (1 << 20))
+    return costs
+
+
+def check_streams(report, limits):
+    """Fail on an operation far slower than recorded, or a session whose output is larger than the array call's."""
+    messages = []
+    for target, costs in stream_costs(report).items():
+        recorded = limits["costs"].get(target)
+        if recorded is None:
+            raise ValueError(f"No stream costs are recorded for {target}")
+        if set(recorded) != set(costs):
+            raise ValueError(f"The stream operations on {target} differ from the recorded ones: {sorted(set(recorded) ^ set(costs))}")
+        for operation, cost in sorted(costs.items()):
+            if cost > recorded[operation] * limits["max_slowdown"]:
+                messages.append(f"{target}/{operation}: {cost / recorded[operation]:.2f}x the recorded cost, limit {limits['max_slowdown']}x")
+        sizes = {row["operation"]: row["output_bytes"] for row in report["results"] if row["platform"] == target}
+        for operation, size in sorted(sizes.items()):
+            if operation.endswith(".encode.session"):
+                whole = sizes[operation.replace(".session", ".array")]
+                if size > whole * MAX_SESSION_GROWTH + 64:
+                    messages.append(f"{target}/{operation}: {size} bytes, the array call writes {whole}")
+    if messages:
+        raise ValueError("Stream benchmark regression:\n" + "\n".join(messages))
+
+
+def print_streams(report):
+    rows = {(row["platform"], row["operation"]): row for row in report["results"]}
+    targets = platforms(report)
+    print(f"{'Operation':<32}" + "".join(f"{target:>16}" for target in targets))
+    for operation in dict.fromkeys(row["operation"] for row in report["results"]):
+        print(f"{operation:<32}" + "".join(f"{rows[target, operation]['mb_per_second']:>11.1f} MB/s" for target in targets))
+
+
 def node():
     """Node from PATH, else the one the Kotlin Toolchain downloaded."""
     found = shutil.which("node")
@@ -457,10 +519,11 @@ def rerun_slow(kotlin, environment, slow, report, baseline):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=("smoke", "full"), default="smoke")
-    parser.add_argument("--suite", choices=("codecs", "corpora", "crypto", "speed"), default="codecs",
+    parser.add_argument("--suite", choices=("codecs", "corpora", "crypto", "speed", "streams"), default="codecs",
                         help="codecs (the default, with the committed baseline), corpora (Canterbury, small entries and "
-                             "consumer streams, no baseline), crypto (encryption costs, no baseline) or speed (the "
-                             "Kotlin half of docs/speed.md; run it through benchmarks/native.py)")
+                             "consumer streams, no baseline), crypto (encryption costs, no baseline), speed (the "
+                             "Kotlin half of docs/speed.md; run it through benchmarks/native.py) or streams (sources, "
+                             "sinks, encoder sessions and archives, with the limits of benchmarks/stream-limits.json)")
     parser.add_argument("--check", action="store_true", help="Compare smoke results with the committed baseline")
     parser.add_argument("--record-baseline", action="store_true", help="Deliberately replace the smoke baseline")
     parser.add_argument("--platforms", default=None,
@@ -471,23 +534,24 @@ def main():
     args = parser.parse_args()
     if args.output is None:
         args.output = ROOT / ("benchmarks/build/results.json" if args.suite == "codecs" else f"benchmarks/build/{args.suite}.json")
-    if args.suite != "codecs" and (args.check or args.record_baseline):
-        parser.error("Only the codecs suite has a baseline")
+    if args.suite not in ("codecs", "streams") and (args.check or args.record_baseline):
+        parser.error("Only the codecs and streams suites have a baseline")
     if args.profile != "smoke" and (args.check or args.record_baseline):
         parser.error("Baseline checks and updates require the smoke profile")
     if args.check and args.record_baseline:
         parser.error("Checking and replacing the baseline are separate operations")
-    defaults = {"codecs": PLATFORMS, "corpora": CORPORA_PLATFORMS, "crypto": CRYPTO_PLATFORMS, "speed": PLATFORMS}[args.suite]
+    defaults = {"codecs": PLATFORMS, "corpora": CORPORA_PLATFORMS, "crypto": CRYPTO_PLATFORMS, "speed": PLATFORMS,
+                "streams": PLATFORMS}[args.suite]
     targets = defaults if args.platforms is None or args.suite == "crypto" else tuple(args.platforms.split(","))
     if not targets or not set(targets) <= set(PLATFORMS):
         parser.error(f"--platforms takes any of {', '.join(PLATFORMS)}")
-    if args.record_baseline and set(targets) != set(PLATFORMS):
+    if args.record_baseline and args.suite == "codecs" and set(targets) != set(PLATFORMS):
         parser.error("A baseline covers every platform")
     targets = tuple(target for target in PLATFORMS if target in targets)
     check_references()
     kotlin = str(ROOT / ("kotlin.bat" if sys.platform == "win32" else "kotlin"))
     environment = dict(os.environ, BENCHMARK_PROFILE=args.profile, BENCHMARK_SUITE=args.suite,
-                       BENCHMARK_REFERENCE_DIR=str(REFERENCE), KOTLIN_CLI_NO_WELCOME_BANNER="1")
+                       BENCHMARK_REFERENCE_DIR=str(REFERENCE), BENCHMARK_RAR_FILE=str(RAR_FILE), KOTLIN_CLI_NO_WELCOME_BANNER="1")
     corpus_files = fetch_corpora(args.profile) if args.suite == "corpora" else []
     environment["BENCHMARK_CORPUS_FILES"] = "\n".join(str(path) for path in corpus_files)
     # Finish every build before timing, then run each runtime on its own,
@@ -520,6 +584,23 @@ def main():
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(report, indent=2) + "\n")
         print(f"Saved {len(results)} measurements to {args.output}")
+        return
+    if args.suite == "streams":
+        report["suite"] = "streams"
+        costs = stream_costs(report)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, indent=2) + "\n")
+        print(f"Saved {len(results)} measurements to {args.output}")
+        print_streams(report)
+        if args.check:
+            check_streams(report, json.loads(STREAM_LIMITS.read_text()))
+            print("Stream limits passed")
+        if args.record_baseline:
+            # A run of some platforms replaces those and keeps the others.
+            kept = json.loads(STREAM_LIMITS.read_text())["costs"] if STREAM_LIMITS.exists() else {}
+            rounded = {target: {name: float(f"{cost:.3g}") for name, cost in sorted(of.items())} for target, of in costs.items()}
+            STREAM_LIMITS.write_text(json.dumps({"max_slowdown": MAX_STREAM_SLOWDOWN, "costs": {**kept, **rounded}}, indent=2) + "\n")
+            print(f"Replaced {STREAM_LIMITS}; review these measurements before committing")
         return
     if args.suite == "crypto":
         report["suite"] = "crypto"

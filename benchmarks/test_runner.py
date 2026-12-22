@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from run import (CONSUMER_OPERATIONS, SMALL_ENTRY_OPERATIONS, validate_corpora)
+from run import STREAM_OPERATIONS, check_streams, stream_costs
 from run import REFERENCE, CHECKSUMS, check_references, JDK_OPERATIONS, REQUIRED_CODECS, compare, merge_rerun, validate
 
 NO_OUTPUT = CHECKSUMS | {"jdk.crc32", "jdk.crc32c", "jdk.adler32"}
@@ -231,6 +232,44 @@ class CorporaSuiteTest(unittest.TestCase):
                              if not (row["platform"] == "js" and row["corpus"] == "file/sum" and row["operation"] == "lz4.decode")]
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             validate_corpora(report, files)
+
+
+class StreamsSuiteTest(unittest.TestCase):
+    def report(self):
+        names = [f"{codec}.{kind}" for codec in sorted(REQUIRED_CODECS)
+                 for kind in ("decode.array", "decode.stream", "encode.array", "encode.session")] + sorted(STREAM_OPERATIONS)
+        rows = [dict(platform="jvm", operation=name, bytes=1 << 20, output_bytes=1000, cpu_ns_per_call=[2000.0, 1000.0, 3000.0])
+                for name in names]
+        calibration = [dict(platform="jvm", position=position, cpu_ns_per_call=[500.0]) for position in ("first", "last")]
+        return dict(runtimes=[dict(platform="jvm")], results=rows, calibration=calibration)
+
+    def limits(self):
+        return dict(max_slowdown=3.0, costs=stream_costs(self.report()))
+
+    def test_accepts_its_own_costs_on_a_slower_machine(self):
+        report = self.report()
+        for row in report["results"] + report["calibration"]:
+            row["cpu_ns_per_call"] = [value * 7 for value in row["cpu_ns_per_call"]]
+        check_streams(report, self.limits())
+
+    def test_fails_a_slow_operation(self):
+        report = self.report()
+        slow_down_stream = next(row for row in report["results"] if row["operation"] == "rar.read")
+        slow_down_stream["cpu_ns_per_call"] = [4000.0]
+        with self.assertRaisesRegex(ValueError, "rar.read: 4.00x"):
+            check_streams(report, self.limits())
+
+    def test_fails_a_session_that_writes_more_than_the_array_call(self):
+        report = self.report()
+        next(row for row in report["results"] if row["operation"] == "zstd.encode.session")["output_bytes"] = 1165
+        with self.assertRaisesRegex(ValueError, "zstd.encode.session: 1165 bytes"):
+            check_streams(report, self.limits())
+
+    def test_rejects_a_missing_operation(self):
+        report = self.report()
+        report["results"].pop()
+        with self.assertRaisesRegex(ValueError, "Incomplete stream results"):
+            check_streams(report, self.limits())
 
 
 if __name__ == "__main__":

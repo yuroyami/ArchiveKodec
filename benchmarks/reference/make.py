@@ -9,6 +9,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import zlib
 
 HERE = Path(__file__).resolve().parent
@@ -42,7 +43,12 @@ NO_TOOL = {
     "lzw": "no tool writes a bare TIFF/PDF LZW stream",
     "packbits": "no tool writes a bare PackBits stream",
     "palmdoc": "no packaged PalmDoc compressor",
+    "lzx": "no tool writes a bare LZX stream; CAB and WIM writers frame it",
+    "xpress-huffman": "no tool writes a bare XPRESS Huffman stream; wimlib frames it in WIM chunks",
+    "lznt1": "no tool writes a bare LZNT1 stream; it lives in NTFS compressed files",
+    "lzo1x": "no tool writes bare LZO1X blocks; lzop's container is the lzop codec's reference",
 }
+WIM_SIZE = 1 << 20
 
 
 def corpus(kind, size):
@@ -89,6 +95,17 @@ def version(codec):
     return result.stdout.strip().splitlines()[0]
 
 
+def lzms_wim(data):
+    """A WIM of one file in 32 KiB LZMS chunks, for the streams suite: no writer of the library makes LZMS."""
+    with tempfile.TemporaryDirectory() as folder:
+        tree, archive = Path(folder) / "tree", Path(folder) / "out.wim"
+        tree.mkdir()
+        (tree / "text.txt").write_bytes(data)
+        subprocess.run(["wimlib-imagex", "capture", str(tree), str(archive), "--compress=LZMS", "--chunk-size=32768", "--no-acls"],
+                       stdout=subprocess.DEVNULL, check=True)
+        return archive.read_bytes()
+
+
 def main():
     files = []
     for kind in CORPORA:
@@ -101,6 +118,13 @@ def main():
                               crc32=zlib.crc32(data), sha256=hashlib.sha256(encoded).hexdigest(),
                               command=" ".join(TOOLS[codec][0] or ["python3 zlib level 6"]),
                               tool=version(codec)))
+    data = corpus("text", WIM_SIZE)
+    encoded = lzms_wim(data)
+    (HERE / "text.lzms.wim").write_bytes(encoded)
+    tool = subprocess.run(["wimlib-imagex", "--version"], stdout=subprocess.PIPE, text=True, check=True).stdout.splitlines()[0]
+    files.append(dict(file="text.lzms.wim", codec="wim-lzms", corpus="text", bytes=WIM_SIZE,
+                      crc32=zlib.crc32(data), sha256=hashlib.sha256(encoded).hexdigest(),
+                      command="wimlib-imagex capture tree out.wim --compress=LZMS --chunk-size=32768 --no-acls", tool=tool))
     manifest = dict(version=1, files=files, without_reference=NO_TOOL)
     (HERE / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(f"Wrote {len(files)} reference inputs")

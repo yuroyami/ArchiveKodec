@@ -1,5 +1,7 @@
 package io.github.yuroyami.archivekodec.benchmarks
 
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.checksum.Adler32
 import io.github.yuroyami.archivekodec.checksum.Crc32
 import io.github.yuroyami.archivekodec.checksum.Crc32c
@@ -17,14 +19,14 @@ import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEncryption
-import io.github.yuroyami.archivekodec.archive.zip.ZipMethod
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
-import io.github.yuroyami.archivekodec.crypto.CryptoProvider
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.math.ceil
+import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.builtin.BuiltInCryptoProvider
+import io.github.yuroyami.archivekodec.crypto.builtin.KotlinCryptoProvider
 
 internal expect fun cpuNanos(): Double
 internal expect fun consume(value: Any)
@@ -35,7 +37,7 @@ internal expect fun readFile(path: String): ByteArray?
 internal fun profile(): String = environment("BENCHMARK_PROFILE") ?: "smoke"
 internal expect fun runtime(): String
 internal expect fun referenceCases(input: ByteArray, deflated: ByteArray, stored: Boolean): List<Case>
-/** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora`, `crypto` or `speed`. */
+/** The suite that BENCHMARK_SUITE names: `codecs` (the default), `corpora`, `crypto`, `speed` or `streams`. */
 internal fun suite(): String = environment("BENCHMARK_SUITE") ?: "codecs"
 /** BENCHMARK_ONLY: `operation|corpus|bytes` keys separated by commas, to re-run only those cases; empty runs all. */
 internal fun only(): String = environment("BENCHMARK_ONLY") ?: ""
@@ -58,7 +60,8 @@ fun runBenchmarks(platform: String) {
         "corpora" -> runCorporaBenchmarks(platform, profile)
         "speed" -> runSpeedBenchmarks(platform, profile)
         "crypto" -> runCryptoBenchmarks(platform, profile)
-        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs, corpora, crypto or speed")
+        "streams" -> runStreamBenchmarks(platform, profile)
+        else -> throw IllegalArgumentException("BENCHMARK_SUITE must be codecs, corpora, crypto, speed or streams")
     }
 }
 
@@ -157,7 +160,7 @@ private fun runCodecBenchmarks(platform: String, profile: String) {
  * A fixed reference workload, timed before and after the suite: a bitwise CRC-32 over 1 MiB, with no table,
  * so it measures the machine's integer speed and not the library. The gate divides every time by it.
  */
-private fun calibrate(platform: String, position: String, warmupNs: Double, sampleNs: Double, samples: Int) {
+internal fun calibrate(platform: String, position: String, warmupNs: Double, sampleNs: Double, samples: Int) {
     val input = corpus("random", 1 shl 20)
     val timing = time(Case("calibration") { bitwiseCrc32(input) }, warmupNs, sampleNs, samples, 8)
     println("BENCHMARK_CALIBRATION {\"platform\":${quote(platform)},\"position\":${quote(position)}," +
@@ -235,16 +238,20 @@ private fun runCryptoBenchmarks(platform: String, profile: String) {
     val options = ArchiveOpenOptions { password = ArchivePasswordProvider.of(PASSWORD) }
     for (size in sizes) {
         val input = corpus("random", size)
-        val files = listOf(ZipWriter.FileSpec("random.bin", input, ZipMethod.STORED))
-        val zip = ZipWriter.write(files, ZipEncryption(PASSWORD.toCharArray()))
-        check(ArchiveKodec.open(zip, null, options).use { it.read(it.entries().single()) }.contentEquals(input))
-        val cases = listOf(
-            Case("aes128.ecb") { crypto.aesEcbEncrypt(key128, input) },
-            Case("aes256.ecb") { crypto.aesEcbEncrypt(key256, input) },
-            Case("aes256.cbc.decrypt") { crypto.aesCbcDecrypt(key256, iv, input) },
-            Case("hmac.sha1") { crypto.hmacSha1(key256, input) },
-            Case("winzip.aes256.write") { ZipWriter.write(files, ZipEncryption(PASSWORD.toCharArray())) },
-            Case("winzip.aes256.read") { ArchiveKodec.open(zip, null, options).use { it.read(it.entries().single()) } },
+        val files = listOf(EntrySpec.file("random.bin", input) { method = CodecId.STORE })
+        val zip = ZipWriter.write(files, ZipWriteOptions { encryption = ZipEncryption(PASSWORD.toCharArray()) })
+        check(ArchiveKodec.open(zip, options).use { it.read(it.entries().single()) }.contentEquals(input))
+        val cases = listOf(BuiltInCryptoProvider to "", KotlinCryptoProvider to "kotlin.").flatMap { (crypto, prefix) ->
+            listOf(
+                Case("${prefix}aes128.ecb") { input.copyOf().also { out -> crypto.aes(key128).use { it.encryptBlocks(out, 0, out.size) } } },
+                Case("${prefix}aes256.ecb") { input.copyOf().also { out -> crypto.aes(key256).use { it.encryptBlocks(out, 0, out.size) } } },
+                Case("${prefix}aes256.cbc.decrypt") { input.copyOf().also { out -> crypto.aes(key256).use { it.decryptCbc(iv.copyOf(), out, 0, out.size) } } },
+                Case("${prefix}hmac.sha1") { crypto.hmac(CryptoHash.SHA1, key256).use { it.update(input); it.finish() } },
+                Case("${prefix}hmac.sha256") { crypto.hmac(CryptoHash.SHA256, key256).use { it.update(input); it.finish() } },
+            )
+        } + listOf(
+            Case("winzip.aes256.write") { ZipWriter.write(files, ZipWriteOptions { encryption = ZipEncryption(PASSWORD.toCharArray()) }) },
+            Case("winzip.aes256.read") { ArchiveKodec.open(zip, options).use { it.read(it.entries().single()) } },
         ) + referenceCryptoCases(input, key256)
         for (case in cases) {
             val timing = time(case, warmupNs, sampleNs, samples, (4_194_304 / size).coerceIn(8, 20_000))
@@ -255,12 +262,16 @@ private fun runCryptoBenchmarks(platform: String, profile: String) {
     val salt = ByteArray(16) { it.toByte() }
     val sevenZip = Base64.decode(AES_7Z)
     val sevenZipOptions = ArchiveOpenOptions { this.password = ArchivePasswordProvider.of("SECRET") }
-    check(ArchiveKodec.open(sevenZip, null, sevenZipOptions).use { it.read(it.entries().single()) }.size == 3000)
+    check(ArchiveKodec.open(sevenZip, sevenZipOptions).use { it.read(it.entries().single()) }.size == 3000)
     val perCall = listOf(
         // One WinZip AES-256 entry: 66 bytes of key material from 1000 iterations.
-        Case("pbkdf2.sha1.1000") { crypto.pbkdf2HmacSha1(password, salt, 1000, 66) },
+        Case("pbkdf2.sha1.1000") { crypto.pbkdf2(CryptoHash.SHA1, password, salt, 1000, 66) },
+        Case("kotlin.pbkdf2.sha1.1000") { KotlinCryptoProvider.pbkdf2(CryptoHash.SHA1, password, salt, 1000, 66) },
+        // A RAR 5 key: 2^15 rounds, plus the 32 of its check value.
+        Case("pbkdf2.sha256.32800") { crypto.pbkdf2(CryptoHash.SHA256, password, salt, 32_800, 32) },
+        Case("kotlin.pbkdf2.sha256.32800") { KotlinCryptoProvider.pbkdf2(CryptoHash.SHA256, password, salt, 32_800, 32) },
         // A fresh reader derives the key with 2^19 SHA-256 rounds, then decrypts and decodes 3000 bytes.
-        Case("sevenzip.aes.open") { ArchiveKodec.open(sevenZip, null, sevenZipOptions).use { it.read(it.entries().single()) } },
+        Case("sevenzip.aes.open") { ArchiveKodec.open(sevenZip, sevenZipOptions).use { it.read(it.entries().single()) } },
     )
     for (case in perCall) {
         val timing = time(case, warmupNs, sampleNs, samples, 8)
