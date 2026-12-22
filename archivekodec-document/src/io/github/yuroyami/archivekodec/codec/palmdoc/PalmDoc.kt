@@ -184,8 +184,7 @@ public object PalmDoc {
     /** Decode to the end of the data; what is wrong with the data, or null. */
     private fun decode(input: SourceBuffer, out: LzOutput): ArchiveFormatException? {
         while (true) {
-            val at = input.streamPosition
-            val c = input.read()
+            val c = if (input.position < input.end) input.buffer[input.position++].toInt() and 0xFF else input.read()
             if (c < 0) return null
             when {
                 c in 1..8 -> {
@@ -193,17 +192,17 @@ public object PalmDoc {
                     val n = minOf(c, input.available)
                     out.put(input.buffer, input.position, n)
                     input.position += n
-                    if (!whole) return ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", at)
+                    if (!whole) return ArchiveFormatException("palmdoc: a run of $c raw bytes passes the end of the data", input.streamPosition - n - 1)
                 }
                 c < 0x80 -> out.put(c)
                 c >= 0xC0 -> { out.put(' '.code); out.put(c xor 0x80) }
                 else -> {
                     val second = input.read()
-                    if (second < 0) return ArchiveFormatException("palmdoc: a copy has no second byte", at)
+                    if (second < 0) return ArchiveFormatException("palmdoc: a copy has no second byte", input.streamPosition - 1)
                     val v = (c shl 8) or second
                     val distance = (v ushr 3) and 0x7FF
-                    if (distance == 0 || distance > out.produced) {
-                        return ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", at)
+                    if (distance == 0 || !out.hasDistance(distance - 1)) {
+                        return ArchiveFormatException("palmdoc: a copy from $distance bytes back reaches before the output", input.streamPosition - 2)
                     }
                     out.copy(distance - 1, (v and 7) + MIN_MATCH)
                 }

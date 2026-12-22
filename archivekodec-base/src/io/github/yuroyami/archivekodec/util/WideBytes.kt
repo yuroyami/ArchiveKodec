@@ -8,6 +8,9 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 /** Whether the functions for several bytes take one step here. Where they do not, a loop that stops at the last byte needed is faster. */
 internal expect val wideSteps: Boolean
 
+/** Without [wideSteps], the length from which a call that copies a range is faster than a loop. */
+internal expect val callLength: Int
+
 /** The four bytes at [offset] as a little-endian number. */
 @ArchiveKodecSpi public expect fun readI32Le(bytes: ByteArray, offset: Int): Int
 
@@ -62,9 +65,9 @@ internal fun intHash64(bytes: ByteArray, offset: Int, shift: Int, primeHigh: Int
     var from = to - distance
     var at = to
     when {
-        !wideSteps && length <= 64 -> while (at < end) bytes[at++] = bytes[from++]
+        !wideSteps && length < callLength -> while (at < end) bytes[at++] = bytes[from++]
         // Most matches are short. Two steps cost less than a loop that runs once or twice, or a call.
-        distance >= 8 && length <= 16 && to <= bytes.size - 16 -> {
+        wideSteps && distance >= 8 && length <= 16 && to <= bytes.size - 16 -> {
             copy8(bytes, from, bytes, to)
             copy8(bytes, from + 8, bytes, to + 8)
         }
@@ -128,7 +131,15 @@ internal fun copyShort(from: ByteArray, fromAt: Int, to: ByteArray, at: Int, len
 /** How many bytes from [a] on equal those from [b] on, at most [limit]; both runs must end inside [bytes]. */
 @ArchiveKodecSpi public fun commonLength(bytes: ByteArray, a: Int, b: Int, limit: Int): Int {
     var n = 0
-    while (wideSteps && n + 4 <= limit) {
+    if (!wideSteps) {
+        // Most candidates differ early, and a word costs four reads here.
+        val early = minOf(limit, 8)
+        while (n < early) {
+            if (bytes[a + n] != bytes[b + n]) return n
+            n++
+        }
+    }
+    while (n + 4 <= limit) {
         // Little-endian words put the first byte that differs in the low bits.
         val different = readI32Le(bytes, a + n) xor readI32Le(bytes, b + n)
         if (different != 0) return n + (different.countTrailingZeroBits() ushr 3)

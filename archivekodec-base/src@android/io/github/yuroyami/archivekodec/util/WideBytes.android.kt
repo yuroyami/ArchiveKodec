@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 // Views of a byte array as numbers need API 33, above the lowest one supported.
 
 internal actual val wideSteps: Boolean get() = false
+internal actual val callLength: Int get() = 12
 
 @ArchiveKodecSpi public actual fun readI32Le(bytes: ByteArray, offset: Int): Int = plainReadI32(bytes, offset)
 

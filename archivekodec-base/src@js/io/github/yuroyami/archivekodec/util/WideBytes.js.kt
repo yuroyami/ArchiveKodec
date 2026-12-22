@@ -5,6 +5,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 // JavaScript has no way to read several bytes of an Int8Array at once without a second view of it.
 
 internal actual val wideSteps: Boolean get() = false
+internal actual val callLength: Int get() = 65
 
 @ArchiveKodecSpi public actual fun readI32Le(bytes: ByteArray, offset: Int): Int = plainReadI32(bytes, offset)
 
