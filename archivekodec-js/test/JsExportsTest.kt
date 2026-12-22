@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.js
 
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -36,7 +37,10 @@ class JsExportsTest {
 
     @Test
     fun theLevelReachesEveryCodecThatHasLevels() {
-        val text = List(4000) { "line ${it * 7919 % 1000} of the text\n" }.joinToString("").encodeToByteArray().toUint8()
+        // Words in no order: at the highest level, zstd itself stores a text that repeats every 1000 lines in more bytes.
+        val random = Random(314)
+        val words = List(300) { List(3 + random.nextInt(8)) { 'a' + random.nextInt(26) }.joinToString("") }
+        val text = List(20_000) { words[random.nextInt(words.size)] }.joinToString(" ").encodeToByteArray().toUint8()
         for ((name, low, high) in listOf(Triple("zstd", 1, 19), Triple("brotli", 0, 11), Triple("lz4", 1, 9), Triple("xz", 0, 9), Triple("gzip", 1, 12))) {
             val small = compress(name, text, high)
             assertTrue(small.length < compress(name, text, low).length, name)
@@ -58,7 +62,7 @@ class JsExportsTest {
     fun failuresCarryTheirKind() {
         fun kindOf(block: () -> Unit): Any? = assertFails(block).asDynamic().kind
         assertEquals("limit", kindOf { gunzip(gzip(Uint8Array(5000)), 100.0) })
-        assertEquals("format", kindOf { open(Uint8Array(64) { 0x50 }, "zip") })
+        assertEquals("format", kindOf { open(ByteArray(64) { 0x50 }.toUint8(), "zip") })
         assertEquals("format", kindOf { gunzip(byteArrayOf(0x1f, 0x8b.toByte(), 8, 0, 0).toUint8()) })
         assertEquals("unsupported", kindOf { compress("no-such-codec", hello) })
         val locked = zip(arrayOf(ZipMember("a.txt", hello)), password = "secret")

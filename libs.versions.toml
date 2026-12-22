@@ -8,6 +8,8 @@ kotlinxCoroutines = "1.12.0-rc01"
 cryptography = "0.6.0"
 
 [libraries]
+# Uint8Array for the npm facade, :archivekodec-js. Its version is the Kotlin version.
+kotlin-dom-api-compat = "org.jetbrains.kotlin:kotlin-dom-api-compat:2.5.0"
 kotlinx-io-core = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinxIo" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }

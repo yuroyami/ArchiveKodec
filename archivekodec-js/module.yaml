@@ -4,6 +4,7 @@ product: js/app
 
 dependencies:
   - //archivekodec
+  - $libs.kotlin.dom.api.compat
 
 settings:
   jvm:
