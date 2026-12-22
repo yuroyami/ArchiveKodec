@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 
@@ -28,10 +29,10 @@ internal actual fun openPlatformFile(path: String): PlatformFile {
 private class NodeFile(private val fs: dynamic, private val fd: Int, override val size: Long) : PlatformFile {
     override fun readAt(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int =
         // A Kotlin ByteArray is an Int8Array, which fs.readSync fills in place.
-        (fs.readSync(fd, into, intoOffset, length, offset.toDouble()) as Number).toInt()
+        node("read", offset) { (fs.readSync(fd, into, intoOffset, length, offset.toDouble()) as Number).toInt() }
 
     override fun close() {
-        fs.closeSync(fd)
+        node("close", null) { fs.closeSync(fd) }
     }
 }
 
@@ -58,17 +59,35 @@ internal class NodeWritableFile(private val fs: dynamic, private val fd: Int, ov
         var done = 0
         while (done < length) {
             // A Kotlin ByteArray is an Int8Array, which fs.writeSync reads in place.
-            val n = (fs.writeSync(fd, bytes, from + done, length - done, (offset + done).toDouble()) as Number).toInt()
+            val n = node("write", offset + done) { (fs.writeSync(fd, bytes, from + done, length - done, (offset + done).toDouble()) as Number).toInt() }
             if (n <= 0) throw ArchiveIOException("write failed: nothing written", IllegalStateException("writeSync wrote $n bytes"), offset + done)
             done += n
         }
     }
 
     override fun truncate(size: Long) {
-        fs.ftruncateSync(fd, size.toDouble())
+        node("truncate", size) { fs.ftruncateSync(fd, size.toDouble()) }
+    }
+
+    override fun setModified(time: ArchiveTime) {
+        try {
+            fs.futimesSync(fd, time.toNodeTime(), time.toNodeTime())
+        } catch (_: Throwable) {
+            // Best effort: every byte is written, and some file systems keep no such time.
+        }
     }
 
     override fun close() {
-        fs.closeSync(fd)
+        node("close", null) { fs.closeSync(fd) }
     }
+}
+
+/** Seconds since 1970 with the fraction, as `fs.utimes` takes a time. */
+internal fun ArchiveTime.toNodeTime(): Double = epochSeconds.toDouble() + nanoseconds / 1e9
+
+/** Run [call] on Node's `fs`. Its errors are JavaScript ones, which are a [Throwable] but no [Exception]. */
+private inline fun <T> node(what: String, offset: Long?, call: () -> T): T = try {
+    call()
+} catch (error: Throwable) {
+    throw ArchiveIOException("$what failed: ${error.message}", error, offset)
 }

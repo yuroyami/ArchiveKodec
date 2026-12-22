@@ -57,7 +57,11 @@ class ParallelCodecsTest {
         for (size in sizes) {
             val data = input(size, size)
             val parallel = ParallelCodecs.compress(codec, data, options, parallelism = 3)
-            assertContentEquals(session(codec, data, options), parallel, "${codec.id} $options, $size bytes")
+            // zstd, xz and lzip sessions write one unit for all input, unless xz is given a block size.
+            if (size <= chunk || codec !in listOf(Codecs.ZSTD, Codecs.XZ, Codecs.LZIP) || (options as? LzmaOptions)?.blockSize ?: 0 > 0) {
+                assertContentEquals(session(codec, data, options), parallel, "${codec.id} $options, $size bytes")
+            }
+            assertContentEquals(parallel, ParallelCodecs.compress(codec, data, options, parallelism = 1), "${codec.id} $options, one thread")
             assertContentEquals(data, codec.decompress(parallel, ArchiveLimits.UNBOUNDED), "${codec.id} round trip, $size bytes")
             assertContentEquals(data, ParallelCodecs.decompress(codec, parallel, ArchiveLimits.UNBOUNDED), "${codec.id} parallel round trip")
         }
@@ -125,8 +129,12 @@ class ParallelCodecsTest {
             assertTrue(expected.exceptionOrNull()!!::class == actual.exceptionOrNull()!!::class, "damage at $at: ${actual.exceptionOrNull()}")
             assertTrue(expected.exceptionOrNull()!!.message == actual.exceptionOrNull()!!.message, "damage at $at")
         }
-        // Trailing bytes that are not a stream fail as they do on one thread.
-        val trailing = packed + byteArrayOf(0, 0)
+        // Zero padding passes, and other trailing bytes fail, as they do on one thread.
+        val padded = packed + byteArrayOf(0, 0)
+        assertContentEquals(data, Codecs.BZIP2.decompress(padded, ArchiveLimits.UNBOUNDED))
+        assertContentEquals(data, ParallelCodecs.decompress(Codecs.BZIP2, padded, ArchiveLimits.UNBOUNDED))
+        val trailing = packed + byteArrayOf(1, 2)
+        assertFailsWith<ArchiveException> { Codecs.BZIP2.decompress(trailing, ArchiveLimits.UNBOUNDED) }
         assertFailsWith<ArchiveException> { ParallelCodecs.decompress(Codecs.BZIP2, trailing, ArchiveLimits.UNBOUNDED) }
         Unit
     }

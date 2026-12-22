@@ -29,15 +29,16 @@ private class JavaFile(private val file: RandomAccessFile, override val size: Lo
 
 internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
     val file = try {
-        RandomAccessFile(path, "rw").also { if (truncate) it.setLength(0) }
+        RandomAccessFile(path, "rw")
     } catch (error: IOException) {
         throw ArchiveIOException("cannot open $path for writing: ${error.message}", error)
     }
     return try {
+        if (truncate) file.setLength(0)
         JavaWritableFile(file, file.length())
     } catch (error: IOException) {
         file.close()
-        throw ArchiveIOException("cannot read the size of $path: ${error.message}", error)
+        throw ArchiveIOException("cannot open $path for writing: ${error.message}", error)
     }
 }
 

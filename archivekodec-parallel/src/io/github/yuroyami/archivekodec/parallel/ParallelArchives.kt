@@ -1,5 +1,12 @@
 package io.github.yuroyami.archivekodec.parallel
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.AtomicLong
+import io.github.yuroyami.archivekodec.util.ByteArrayBuilder
+import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.archive.requireByteArraySize
+import io.github.yuroyami.archivekodec.archive.EntrySinks
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
@@ -17,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -35,13 +43,15 @@ public class ReadEntry(
  * Archives read on several readers at once, one per worker over the same bytes.
  *
  * Entries that share a decode stay together: the files of one 7z folder (solid block) are
- * read in order by one worker, so each folder is decoded once, and different folders by
- * different workers. ZIP entries, and those of any other format, are each read alone.
+ * decoded once by one worker, and different folders by different workers. So are the files of a CAB
+ * folder, a solid RAR stream, a solid WIM resource, an RPM payload and a compressed TAR or cpio.
+ * Other entries, such as those of a ZIP, are each read alone.
  *
  * Archives are written from a [StagedArchiveWrite], such as `ZipWriter.staged` or
  * `SevenZipWriter.staged` give: the pieces (ZIP entries, 7z folders) are encoded at once and
  * then assembled, the same bytes as the writer's one-thread output.
  */
+@OptIn(ExperimentalAtomicApi::class, ArchiveKodecSpi::class)
 public object ParallelArchives {
     /**
      * The archive [staged] describes: its pieces encoded at once, at most [parallelism] at a time,
@@ -107,16 +117,52 @@ public object ParallelArchives {
                     chosen.mapIndexed { i, index -> ReadEntry(listed[index], parallel[i]) }
                 } else {
                     // The one-thread reading, whose result or error is the reference.
-                    chosen.map { index ->
-                        val entry = listed[index]
-                        ReadEntry(entry, if (budget == null) first.read(entry) else first.read(entry, budget = budget))
+                    val results = arrayOfNulls<ByteArray>(listed.size)
+                    first.collect(chosen.map { listed[it] }, { ensureActive() }, { budget?.remainingBytes }, { budget?.charge(it) }) { entry, bytes ->
+                        results[entry.slotIn(first)] = bytes
                     }
+                    chosen.map { index -> ReadEntry(listed[index], results[index]!!) }
                 }
             } finally {
                 first.close()
             }
         }
     }
+
+    /**
+     * Read [entries] in one [ArchiveReader.readEach], so entries that share a decode cost one, and
+     * give each one's data to [keep]. [left] is what the budget still allows, or null without one.
+     */
+    private fun ArchiveReader.collect(
+        entries: List<ArchiveEntry>, ensureActive: () -> Unit, left: () -> Long?, charge: (Long) -> Unit, keep: (ArchiveEntry, ByteArray) -> Unit,
+    ) {
+        val open = ArrayList<Pair<ArchiveEntry, ByteArrayBuilder>>()
+        readEach(entries, limits, object : EntrySinks {
+            override fun open(entry: ArchiveEntry): ByteSink {
+                ensureActive()
+                requireByteArraySize(entry.size, entry.dataOffset)
+                val allowed = left()
+                if (allowed != null && entry.size > allowed) throw passed(entry, allowed)
+                // The declared size is reserved in part only, until the data backs it.
+                val out = ByteArrayBuilder(entry.size.coerceIn(16, 1L shl 20).toInt())
+                open += entry to out
+                return ByteSink { bytes, offset, length ->
+                    if (allowed != null && out.size.toLong() + length > allowed) throw passed(entry, allowed)
+                    requireByteArraySize(out.size.toLong() + length, entry.dataOffset)
+                    out.append(bytes, offset, length)
+                }
+            }
+
+            override fun done(entry: ArchiveEntry, written: Long) {
+                val (_, out) = open.removeAt(open.indexOfFirst { it.first === entry })
+                charge(out.size.toLong())
+                keep(entry, out.takeByteArray())
+            }
+        })
+    }
+
+    private fun passed(entry: ArchiveEntry, allowed: Long) =
+        DecompressionBombException("the output passes the extraction budget, which has $allowed B left", null, entry.name, null)
 
     /** The chosen entry indices in groups that share a decode, each group in listing order. */
     private fun groups(reader: ArchiveReader, listed: List<ArchiveEntry>, chosen: List<Int>): List<List<Int>> {
@@ -148,7 +194,7 @@ public object ParallelArchives {
         val results = arrayOfNulls<ByteArray>(listedCount)
         val lock = Mutex()
         var nextGroup = 0
-        var total = 0L
+        val total = AtomicLong(0)
         val workers = minOf(parallelism, groups.size)
         coroutineScope {
             (0 until workers).map {
@@ -159,24 +205,12 @@ public object ParallelArchives {
                         if (entries.size != listedCount) throw ArchiveFormatException("a second reader listed ${entries.size} entries, not $listedCount")
                         while (true) {
                             val group = lock.withLock { if (nextGroup < groups.size) groups[nextGroup++] else null } ?: break
-                            for (index in group) {
-                                val left = if (budget == null) null else lock.withLock { budget - total }
-                                val bytes = if (left == null) {
-                                    reader.read(entries[index])
-                                } else {
-                                    reader.read(entries[index], budget = ExtractionBudget(maxOf(0, left)))
-                                }
-                                if (budget != null) {
-                                    lock.withLock {
-                                        // Another worker may have charged meanwhile, so the sum is checked here.
-                                        if (bytes.size > budget - total) {
-                                            throw DecompressionBombException("archive output passes the budget of $budget B")
-                                        }
-                                        total += bytes.size
-                                    }
-                                }
-                                results[index] = bytes
-                            }
+                            reader.collect(
+                                group.map { entries[it] }, { ensureActive() },
+                                // What other workers have finished meanwhile counts at the end, in charge.
+                                { if (budget == null) null else maxOf(0, budget - total.load()) },
+                                { size -> if (budget != null && total.addAndFetch(size) > budget) throw DecompressionBombException("archive output passes the budget of $budget B") },
+                            ) { entry, bytes -> results[entry.slotIn(reader)] = bytes }
                         }
                     } finally {
                         reader.close()

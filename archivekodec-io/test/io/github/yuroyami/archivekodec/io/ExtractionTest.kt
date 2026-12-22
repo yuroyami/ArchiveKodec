@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -131,10 +132,10 @@ class ExtractionTest {
 
     private val big = Random(25).nextBytes(64) .let { seed -> ByteArray(6_000_000) { seed[(it / 3) % seed.size] } }
     private val zip = ZipWriter.write(listOf(
-        ZipWriter.FileSpec("dir/", ByteArray(0)),
-        ZipWriter.FileSpec("dir/a.txt", "alpha".encodeToByteArray()),
-        ZipWriter.FileSpec("big.bin", big),
-        ZipWriter.FileSpec("z.txt", "omega".encodeToByteArray()),
+        EntrySpec.directory("dir"),
+        EntrySpec.file("dir/a.txt", "alpha".encodeToByteArray()),
+        EntrySpec.file("big.bin", big),
+        EntrySpec.file("z.txt", "omega".encodeToByteArray()),
     ))
 
     @Test
@@ -238,14 +239,14 @@ class ExtractionTest {
     fun passwordsArePromptedPerEncryptedEntry() = runTest {
         val asked = ArrayList<String>()
         val passwords = PromptedPasswords { name -> asked += name; "SECRET".toCharArray() }
-        ArchiveKodec.open(zipCrypto, format = null, options = ArchiveOpenOptions { password = passwords }).use { reader ->
+        ArchiveKodec.open(zipCrypto, ArchiveOpenOptions { password = passwords }).use { reader ->
             val sink = Sink()
             reader.extract(reader.entries(), passwords = passwords) { sink }
             assertEquals(listOf("in.txt"), asked)
             assertEquals(3000L, sink.buffer.size) // the reader checked the CRC-32
         }
         val refusing = PromptedPasswords { null }
-        ArchiveKodec.open(zipCrypto, format = null, options = ArchiveOpenOptions { password = refusing }).use { reader ->
+        ArchiveKodec.open(zipCrypto, ArchiveOpenOptions { password = refusing }).use { reader ->
             assertFailsWith<ArchivePasswordException> { reader.extract(reader.entries(), passwords = refusing) { Sink() } }
         }
     }
@@ -254,8 +255,8 @@ class ExtractionTest {
     fun oneOfTwoIdenticalEntriesExtractsOnlyItself() = runTest {
         // Two members with equal metadata; only their data differs.
         val tar = TarWriter.write(listOf(
-            TarWriter.FileSpec("notes", "one".encodeToByteArray()),
-            TarWriter.FileSpec("notes", "two".encodeToByteArray()),
+            EntrySpec.file("notes", "one".encodeToByteArray()),
+            EntrySpec.file("notes", "two".encodeToByteArray()),
         ))
         ArchiveKodec.open(tar).use { reader ->
             val (first, second) = reader.entries()

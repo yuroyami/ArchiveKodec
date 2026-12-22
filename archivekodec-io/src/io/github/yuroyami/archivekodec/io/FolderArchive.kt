@@ -2,29 +2,15 @@
 
 package io.github.yuroyami.archivekodec.io
 
-import io.github.yuroyami.archivekodec.archive.ArchiveFormat
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
 import io.github.yuroyami.archivekodec.archive.RandomAccessSink
-import io.github.yuroyami.archivekodec.Codecs
-import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
-import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
-import io.github.yuroyami.archivekodec.archive.wim.WimWriter
-import io.github.yuroyami.archivekodec.archive.cab.CabWriter
-import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
-import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
-import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
-import io.github.yuroyami.archivekodec.archive.sinkAt
-import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
-import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.codec.ByteSource
-import io.github.yuroyami.archivekodec.codec.CodecOptions
-import io.github.yuroyami.archivekodec.codec.Encoder
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import io.github.yuroyami.archivekodec.security.PathGuard
 import kotlin.coroutines.CoroutineContext
@@ -32,8 +18,10 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.jvm.JvmField
 import kotlin.jvm.JvmName
 import kotlin.jvm.JvmOverloads
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.RawSource
@@ -63,29 +51,11 @@ public enum class FolderLinks {
 }
 
 /**
- * How [archive] and [folderEntries] turn a folder into entries, and how [archive] writes them.
- * Build one with [Builder] or `FolderArchiveOptions { ... }`.
+ * How [archive] and [folderEntries] turn a folder into entries. Build one with [Builder] or `FolderArchiveOptions { ... }`.
  */
 public class FolderArchiveOptions private constructor(builder: Builder) {
     /** What to do with symbolic links; [FolderLinks.RECORD] by default. */
     public val links: FolderLinks = builder.links
-
-    /** The writer's strictness, codec registry and archive comment ([ArchiveWriteOptions.DEFAULT] by default). */
-    public val writeOptions: ArchiveWriteOptions = builder.writeOptions
-
-    /**
-     * A compressor for the whole archive, for formats that are compressed whole: TAR and cpio
-     * (`Codecs.GZIP`, `Codecs.XZ`, `Codecs.ZSTD` and the others of the umbrella artifact, which
-     * stream through [Encoder.encoder]). Null writes the archive plain. ZIP compresses each entry
-     * instead (set [EntrySpec.method] with [customize]), so it refuses one.
-     */
-    public val compression: Encoder? = builder.compression
-
-    /** The [compression]'s options, such as a level, or null for its defaults. */
-    public val compressionOptions: CodecOptions? = builder.compressionOptions
-
-    /** The cpio dialect: [CpioWriter.Dialect.NEWC] by default, or ODC. CRC cannot stream. */
-    public val cpioDialect: CpioWriter.Dialect = builder.cpioDialect
 
     /**
      * Called for each entry before it is built, with the file it comes from, to set what
@@ -95,60 +65,44 @@ public class FolderArchiveOptions private constructor(builder: Builder) {
      */
     public val customize: ((path: Path, entry: EntrySpec.Builder) -> Unit)? = builder.customize
 
-    init {
-        require(compressionOptions == null || compression != null) { "FolderArchiveOptions: compressionOptions need a compression" }
-        require(cpioDialect != CpioWriter.Dialect.CRC) { "FolderArchiveOptions: the crc cpio dialect cannot be streamed; use NEWC or ODC" }
-    }
-
     /** Settings for [FolderArchiveOptions]; every one starts at its default. */
     public class Builder public constructor() {
         /** See [FolderArchiveOptions.links]. */
         public var links: FolderLinks = FolderLinks.RECORD
-        /** See [FolderArchiveOptions.writeOptions]. */
-        public var writeOptions: ArchiveWriteOptions = ArchiveWriteOptions.DEFAULT
-        /** See [FolderArchiveOptions.compression]. */
-        public var compression: Encoder? = null
-        /** See [FolderArchiveOptions.compressionOptions]. */
-        public var compressionOptions: CodecOptions? = null
-        /** See [FolderArchiveOptions.cpioDialect]. */
-        public var cpioDialect: CpioWriter.Dialect = CpioWriter.Dialect.NEWC
         /** See [FolderArchiveOptions.customize]. */
         public var customize: ((path: Path, entry: EntrySpec.Builder) -> Unit)? = null
 
-        /** @throws IllegalArgumentException for options without a compression, or the crc cpio dialect. */
-        @Throws(IllegalArgumentException::class)
+        /** Snapshot the settings. */
         public fun build(): FolderArchiveOptions = FolderArchiveOptions(this)
     }
 
     /** Defaults and the builder factory. */
     public companion object {
-        /** Links recorded, links out of the folder refused, no compression. */
+        /** Links recorded, links out of the folder refused. */
         @JvmField
         public val DEFAULT: FolderArchiveOptions = Builder().build()
 
         /** Options built by [configure]. */
-        @Throws(IllegalArgumentException::class)
         public operator fun invoke(configure: Builder.() -> Unit): FolderArchiveOptions = Builder().apply(configure).build()
     }
 }
 
 /**
- * Archive the contents of [folder] into the file [into] as [format], the mirror of [extract]:
- * the folder's files, folders and symbolic links become entries named by their paths below
- * it, with `/` between components, and [folder] itself is not an entry. Returns the number of
- * entries written.
+ * Archive the contents of [folder] into the file [into], the mirror of [extract]: the folder's
+ * files, folders and symbolic links become entries named by their paths below it, with `/` between
+ * components, and [folder] itself is not an entry. Returns the number of entries written.
  *
- * Formats: [ArchiveFormat.ZIP] (through [ZipStreamWriter]), [ArchiveFormat.TAR] (pax, through
- * [TarStreamWriter]) and [ArchiveFormat.CPIO] (newc or odc, through [CpioStreamWriter]), TAR and
- * cpio compressed whole when [FolderArchiveOptions.compression] is set (`.tar.gz`, `.tar.xz`,
- * `.tar.zst`); and [ArchiveFormat.SEVEN_ZIP], [ArchiveFormat.ISO9660], [ArchiveFormat.SQUASHFS],
- * [ArchiveFormat.WIM] and [ArchiveFormat.CAB] with their writers' default settings, through
- * [SevenZipWriter], [IsoWriter], [SquashfsWriter], [WimWriter] and [CabWriter] writing to the
- * file, with `Codecs.REGISTRY` when [FolderArchiveOptions.writeOptions] names no registry. WIM
- * and CAB hold no symbolic links, so a folder with links needs [FolderLinks.SKIP] or
- * [FolderLinks.FOLLOW] for them, and a cabinet drops folders. Others throw
- * [ArchiveUnsupportedException]; [folderEntries] gives the entries to hand to another writer,
- * or to these with other settings.
+ * [writer] makes the archive writer, which picks the format and its settings:
+ * ```
+ * archive(folder, Path("site.zip")) { ZipStreamWriter(it) }
+ * archive(folder, Path("site.iso")) { IsoWriter.writer(it) }
+ * archive(folder, Path("site.tar.gz")) {
+ *     val gzip = Codecs.GZIP.encoder(it)
+ *     CompressedArchiveWriter(TarStreamWriter(gzip), gzip)
+ * }
+ * ```
+ * This function puts every entry and finishes the writer. WIM and CAB hold no symbolic links, so a
+ * folder with links needs [FolderLinks.SKIP] or [FolderLinks.FOLLOW] for them.
  *
  * What is kept: kotlinx-io tells a file from a folder and gives a file's size, and nothing
  * else, so entries carry no mode, owner or times unless [FolderArchiveOptions.customize] sets
@@ -156,21 +110,25 @@ public class FolderArchiveOptions private constructor(builder: Builder) {
  * every run and platform. Files are read as they are written, a buffer at a time, never whole.
  * See [folderEntries] for the order, links, hard links and special files.
  *
- * [into] is written through a [FileRandomAccessSink], created or emptied first, and deleted
- * when the archiving fails or is cancelled. An [into] inside [folder] is left out of the
- * archive. [progress] hears the bytes of file data read so far against the total of the
- * files' sizes. Cancelling the calling coroutine stops the archiving before the next entry or
+ * The archive is written to a temporary file beside [into], which is moved over [into] once it is
+ * complete. When the archiving fails or is cancelled, the temporary file is deleted, and a file
+ * that was at [into] is still there, unchanged. When [into] is a symbolic link, the file it
+ * points to is replaced. Something other than a file, such as `/dev/stdout`, is written directly.
+ * [fileSystem] is only read from: the archive goes to the platform's own files. An [into] inside
+ * [folder] is left out of the archive.
+ *
+ * [progress] hears the bytes of file data read so far against the total of the files' sizes. The
+ * work, [writer] and [progress] run on [dispatcher], by default the one for blocking IO where the
+ * platform has one. Cancelling the calling coroutine stops the archiving before the next entry or
  * buffer.
  *
  * @throws ArchivePathException for a link that leads out of the folder or cannot be resolved,
  *   under [FolderLinks.RECORD], or a loop of followed folders.
  * @throws ArchiveIOException if [folder] is not a readable folder, or a file cannot be read or
  *   [into] written.
- * @throws ArchiveUnsupportedException for a format this function does not write, a
- *   compression with ZIP, or a platform without a file system (a browser, WASI).
+ * @throws ArchiveUnsupportedException for a platform without a file system (a browser, WASI).
  * @throws ArchiveException when the writer refuses an entry: a name the format cannot hold,
- *   or, when [ArchiveWriteOptions.strict], metadata it would drop; or a file whose size changed
- *   while it was read.
+ *   or, when it is strict, metadata it would drop; or a file whose size changed while it was read.
  * @throws kotlinx.coroutines.CancellationException when the calling coroutine is cancelled.
  */
 @Throws(ArchiveException::class, CancellationException::class)
@@ -178,43 +136,119 @@ public class FolderArchiveOptions private constructor(builder: Builder) {
 public suspend fun archive(
     folder: Path,
     into: Path,
-    format: ArchiveFormat,
     options: FolderArchiveOptions = FolderArchiveOptions.DEFAULT,
     progress: ProgressSink? = null,
     fileSystem: FileSystem = SystemFileSystem,
-): Int {
-    if (format in WHOLE_IMAGE_FORMATS || format == ArchiveFormat.ZIP) {
-        if (options.compression != null) {
-            throw ArchiveUnsupportedException("$format compresses its own data; set a method with customize instead of a compression")
-        }
-    }
+    dispatcher: CoroutineDispatcher = fileDispatcher,
+    writer: (ArchiveFileSink) -> ArchiveWriter,
+): Int = withContext(dispatcher) {
     val context = currentCoroutineContext()
     val reading = Reading(fileSystem, context, progress)
     val entries = walk(folder, options, fileSystem, reading, exclude = into)
     reading.total = entries.sumOf { it.size }
-    var sink: RandomAccessSink? = null
     try {
-        val file = FileRandomAccessSink(into.toString())
-        sink = file
-        write(file, format, options, entries, context)
-        sink = null
-        file.close()
-    } catch (error: Throwable) {
-        try {
-            sink?.close()
-        } catch (again: Throwable) {
-            error.addSuppressed(again)
+        replacing(into) { file ->
+            val sink = ArchiveFileSink(file)
+            val archive = writer(sink)
+            for (entry in entries) {
+                context.ensureActive()
+                archive.put(entry)
+            }
+            archive.finish()
+            sink.flush()
         }
-        try {
-            fileSystem.delete(into, mustExist = false)
-        } catch (again: Throwable) {
-            error.addSuppressed(again)
-        }
-        throw error
     } finally {
         reading.closeAll()
     }
-    return entries.size
+    entries.size
+}
+
+/**
+ * The file [archive] writes, for any archive writer: a [ByteSink] whose writes follow each other,
+ * gathered into 64 KiB ones, and a [RandomAccessSink] for the formats that fill in their headers
+ * last. A writer uses one of the two.
+ */
+public class ArchiveFileSink internal constructor(private val file: RandomAccessSink) : ByteSink, RandomAccessSink {
+    private val buffer = ByteArray(64 * 1024)
+    private var used = 0
+    /** Where the buffered bytes go. */
+    private var position = 0L
+
+    override val size: Long get() = maxOf(file.size, position + used)
+
+    /** Write `bytes[offset, offset + length)` after the earlier sequential writes. */
+    @Throws(ArchiveException::class)
+    override fun write(bytes: ByteArray, offset: Int, length: Int) {
+        if (length > buffer.size - used) flush()
+        if (length >= buffer.size) {
+            file.write(position, bytes, offset, length)
+            position += length
+            return
+        }
+        bytes.copyInto(buffer, used, offset, offset + length)
+        used += length
+    }
+
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun write(offset: Long, bytes: ByteArray, from: Int, length: Int) {
+        flush()
+        file.write(offset, bytes, from, length)
+    }
+
+    @Throws(ArchiveException::class, IllegalArgumentException::class)
+    override fun truncate(size: Long) {
+        flush()
+        file.truncate(size)
+    }
+
+    internal fun flush() {
+        if (used == 0) return
+        file.write(position, buffer, 0, used)
+        position += used
+        used = 0
+    }
+}
+
+/**
+ * Run [write] on a new file beside [into] and move that over [into], so [into] holds its old
+ * content until the new one is complete. A failure deletes only the new file.
+ */
+private inline fun replacing(into: Path, write: (RandomAccessSink) -> Unit) {
+    val system = SystemFileSystem
+    val exists = system.exists(into)
+    val target = try {
+        if (exists) system.resolve(into) else into
+    } catch (error: IOException) {
+        throw ArchiveIOException("cannot open $into for writing: ${error.message}", error)
+    }
+    // A device or a pipe cannot be replaced by a file; writing to a folder fails when it is opened.
+    val direct = exists && system.metadataOrNull(target)?.isRegularFile != true
+    val parent = target.parent
+    val file = if (direct) target else if (parent == null) Path(temporaryFileName()) else Path(parent, temporaryFileName())
+    val sink = FileRandomAccessSink(file.toString())
+    try {
+        try {
+            write(sink)
+        } catch (error: Throwable) {
+            try {
+                sink.close()
+            } catch (again: Throwable) {
+                error.addSuppressed(again)
+            }
+            throw error
+        }
+        sink.close()
+        if (!direct) system.atomicMove(file, target)
+    } catch (error: Throwable) {
+        if (!direct) {
+            try {
+                system.delete(file, mustExist = false)
+            } catch (again: Throwable) {
+                error.addSuppressed(again)
+            }
+        }
+        throw if (error is IOException) ArchiveIOException("cannot replace $target: ${error.message}", error) else error
+    }
 }
 
 /**
@@ -295,7 +329,7 @@ private class FileData(private val path: Path, private val reading: Reading) : B
         }
     }
 
-    fun close() {
+    override fun close() {
         val open = source ?: return
         source = null
         reading.closed(this)
@@ -410,91 +444,5 @@ private class Walk(
         val builder = EntrySpec.Builder(name).apply(configure)
         options.customize?.invoke(path, builder)
         out += builder.build()
-    }
-}
-
-/** Formats written through their `writeEntries` to the file sink, which they seek in. */
-private val WHOLE_IMAGE_FORMATS = setOf(ArchiveFormat.SEVEN_ZIP, ArchiveFormat.ISO9660, ArchiveFormat.SQUASHFS, ArchiveFormat.WIM, ArchiveFormat.CAB)
-
-private fun write(file: RandomAccessSink, format: ArchiveFormat, options: FolderArchiveOptions, entries: List<EntrySpec>, context: CoroutineContext) {
-    if (format in WHOLE_IMAGE_FORMATS) {
-        context.ensureActive()
-        // These writers resolve their methods through the registry; the umbrella's holds every one.
-        val writeOptions = options.writeOptions.let { given ->
-            if (given.codecs != null) given else ArchiveWriteOptions { strict = given.strict; codecs = Codecs.REGISTRY; comment = given.comment }
-        }
-        when (format) {
-            ArchiveFormat.SEVEN_ZIP -> SevenZipWriter.writeEntries(entries, file, writeOptions)
-            ArchiveFormat.ISO9660 -> IsoWriter.writeEntries(entries, file, IsoWriter.Options.DEFAULT, writeOptions)
-            ArchiveFormat.WIM -> WimWriter.writeEntries(entries, file, WimWriter.Options.DEFAULT, writeOptions)
-            ArchiveFormat.CAB -> CabWriter.writeEntries(entries, file, CabWriter.Options.DEFAULT, writeOptions)
-            else -> SquashfsWriter.writeEntries(entries, file, SquashfsWriter.Settings.DEFAULT, writeOptions)
-        }
-        return
-    }
-    val buffered = BufferedSink(file.sinkAt(0))
-    val session = options.compression?.let { codec ->
-        options.compressionOptions?.let { codec.encoder(buffered, it) } ?: codec.encoder(buffered)
-    }
-    val out: ByteSink = session?.let { s -> ByteSink { bytes, offset, length -> s.write(bytes, offset, length) } } ?: buffered
-    when (format) {
-        ArchiveFormat.ZIP -> {
-            val writer = ZipStreamWriter(out, options.writeOptions)
-            for (entry in entries) {
-                context.ensureActive()
-                writer.put(entry)
-            }
-            writer.finish()
-        }
-        ArchiveFormat.TAR -> {
-            val writer = TarStreamWriter(out, options.writeOptions)
-            for (entry in entries) {
-                context.ensureActive()
-                writer.put(entry)
-            }
-            writer.finish()
-        }
-        ArchiveFormat.CPIO -> {
-            val writer = CpioStreamWriter(out, options.cpioDialect)
-            for (entry in entries) {
-                context.ensureActive()
-                val time = entry.lastModified?.epochSeconds ?: 0
-                val uid = entry.uid ?: 0
-                val gid = entry.gid ?: 0
-                when (entry.type) {
-                    EntryType.FILE -> writer.putFile(entry.name, entry.size, entry.openData(), entry.mode ?: 0x1A4, time, uid, gid)
-                    EntryType.DIRECTORY -> writer.putDirectory(entry.name, entry.mode ?: 0x1ED, time, uid, gid)
-                    EntryType.SYMBOLIC_LINK -> writer.putSymbolicLink(entry.name, entry.linkTarget!!, time, uid, gid)
-                    else -> throw ArchiveUnsupportedException("cpio: a folder archive holds no ${entry.type}", entryName = entry.name)
-                }
-            }
-            writer.finish()
-        }
-        else -> throw ArchiveUnsupportedException("archive: no folder writer for $format; write folderEntries(folder) with its writer")
-    }
-    session?.finish()
-    buffered.flush()
-}
-
-/** Gathers small writes into 64 KiB ones, since each write to a file sink is a system call. */
-private class BufferedSink(private val sink: ByteSink) : ByteSink {
-    private val buffer = ByteArray(64 * 1024)
-    private var used = 0
-
-    override fun write(bytes: ByteArray, offset: Int, length: Int) {
-        if (length >= buffer.size) {
-            flush()
-            sink.write(bytes, offset, length)
-            return
-        }
-        if (length > buffer.size - used) flush()
-        bytes.copyInto(buffer, used, offset, offset + length)
-        used += length
-    }
-
-    fun flush() {
-        if (used == 0) return
-        sink.write(buffer, 0, used)
-        used = 0
     }
 }

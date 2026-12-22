@@ -2,11 +2,16 @@ package io.github.yuroyami.archivekodec.parallel
 
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.archive.EntrySpec
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.FormatSpec
+import io.github.yuroyami.archivekodec.archive.HeaderMatcher
+import io.github.yuroyami.archivekodec.archive.RandomAccessSource
+import io.github.yuroyami.archivekodec.archive.cab.CabReader
+import io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions
+import io.github.yuroyami.archivekodec.archive.cab.CabWriter
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipReader
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
 import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
@@ -14,6 +19,7 @@ import io.github.yuroyami.archivekodec.archive.zip.ZipReader
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
 import io.github.yuroyami.archivekodec.security.ExtractionBudget
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.runBlocking
 import kotlin.random.Random
 import kotlin.test.Test
@@ -64,22 +70,22 @@ class ParallelArchivesTest {
     }
 
     @Test
-    fun zipEntries() = check(ZipReader.FORMAT, ZipWriter.writeEntries(specs))
+    fun zipEntries() = check(ZipReader.FORMAT, ZipWriter.write(specs))
 
     @Test
     fun sevenZipFoldersAndUnsolid() {
-        val solid = SevenZipWriter.writeEntries(specs, ArchiveWriteOptions.DEFAULT, SevenZipWriteOptions { solidBlockFiles = 5 })
+        val solid = SevenZipWriter.write(specs, SevenZipWriteOptions { solidBlockFiles = 5 })
         // Five folders of files, and -1 for the directory and the empty file.
         assertEquals(setOf(-1, 0, 1, 2, 3, 4), groups(solid))
         check(SevenZipReader.FORMAT, solid)
-        check(SevenZipReader.FORMAT, SevenZipWriter.writeEntries(specs, ArchiveWriteOptions.DEFAULT, SevenZipWriteOptions { this.solid = false }))
-        check(SevenZipReader.FORMAT, SevenZipWriter.writeEntries(specs, ArchiveWriteOptions.DEFAULT, SevenZipWriteOptions { }))
+        check(SevenZipReader.FORMAT, SevenZipWriter.write(specs, SevenZipWriteOptions { this.solid = false }))
+        check(SevenZipReader.FORMAT, SevenZipWriter.write(specs, SevenZipWriteOptions { }))
     }
 
     @Test
     fun encryptedSevenZip() {
         val password = "parallel"
-        val archive = SevenZipWriter.writeEntries(specs, ArchiveWriteOptions.DEFAULT, SevenZipWriteOptions {
+        val archive = SevenZipWriter.write(specs, SevenZipWriteOptions {
             solidBlockFiles = 6
             this.password = password.toCharArray()
             keyDerivationPower = 4
@@ -89,7 +95,7 @@ class ParallelArchivesTest {
 
     @Test
     fun theBudgetCapsTheTotal() = runBlocking {
-        val archive = ZipWriter.writeEntries(specs)
+        val archive = ZipWriter.write(specs)
         val total = specs.sumOf { it.data?.size?.toLong() ?: 0L }
         val budget = ExtractionBudget(total)
         ParallelArchives.read(ZipReader.FORMAT, archive, budget = budget)
@@ -113,7 +119,7 @@ class ParallelArchivesTest {
 
     @Test
     fun aDamagedEntryFailsAsOnOneReader() = runBlocking {
-        val archive = ZipWriter.writeEntries(specs)
+        val archive = ZipWriter.write(specs)
         val reader = ZipReader(ByteArrayRandomAccessSource(archive))
         val victim: ArchiveEntry = reader.entries().first { it.name == "dir/file-17.txt" }
         val at = (victim.dataOffset + 200).toInt()
@@ -128,9 +134,48 @@ class ParallelArchivesTest {
 
     @Test
     fun selectedEntriesOnly() = runBlocking {
-        val archive = ZipWriter.writeEntries(specs)
+        val archive = ZipWriter.write(specs)
         val odd = ParallelArchives.read(ZipReader.FORMAT, archive) { it.name.removeSuffix(".txt").substringAfterLast('-').toIntOrNull()?.rem(2) == 1 }
         assertEquals((0 until 24).filter { it % 2 == 1 }.map { "dir/file-$it.txt" }, odd.map { it.entry.name })
         for (read in odd) assertContentEquals(content(read.entry.name.removeSuffix(".txt").substringAfterLast('-').toInt()), read.data)
+    }
+
+    @Test
+    fun cancellingStopsBeforeTheNextEntry() = runBlocking {
+        val archive = ZipWriter.write(specs)
+        for (parallelism in listOf(1, 3)) {
+            val job = kotlinx.coroutines.Job()
+            job.cancel()
+            assertFailsWith<kotlin.coroutines.cancellation.CancellationException> {
+                kotlinx.coroutines.withContext(job) { ParallelArchives.read(ZipReader.FORMAT, archive, parallelism = parallelism) }
+            }
+        }
+    }
+
+    /** [bytes], counting what is read from it. */
+    private class CountingSource(private val bytes: ByteArray, private val count: AtomicLong) : RandomAccessSource {
+        override val size: Long get() = bytes.size.toLong()
+        override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
+            if (offset >= bytes.size) return -1
+            val n = minOf(length, (bytes.size - offset).toInt())
+            bytes.copyInto(into, intoOffset, offset.toInt(), offset.toInt() + n)
+            count.addAndGet(n.toLong())
+            return n
+        }
+        override fun close() = Unit
+    }
+
+    @Test
+    fun workersDoNotDecodeTheSameCabinetFolderTwice() = runBlocking {
+        val files = (0 until 40).map { EntrySpec.file("f$it", Random(it).nextBytes(30_000)) }
+        // Random data, so the bytes read count the decodes: one pass for all four folders, plus the listings.
+        val archive = CabWriter.write(files, CabWriteOptions { folderSize = 300_000 })
+        val read = AtomicLong()
+        val format = FormatSpec.byHeader(ArchiveFormat.CAB, HeaderMatcher { _, _ -> true }) { source, options ->
+            CabReader(CountingSource(archive, read), options).also { source.close() }
+        }
+        val actual = ParallelArchives.read(format, archive, parallelism = 4)
+        for ((index, entry) in actual.withIndex()) assertContentEquals(Random(index).nextBytes(30_000), entry.data)
+        assertTrue(read.get() < archive.size * 3L / 2, "read ${read.get()} bytes of ${archive.size}")
     }
 }

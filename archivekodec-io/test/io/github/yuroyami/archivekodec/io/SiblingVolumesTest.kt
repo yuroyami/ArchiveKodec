@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
@@ -65,7 +66,7 @@ class SiblingVolumesTest {
     fun readsAByteSplitZipFromFiles() {
         val notes = (1..2000).joinToString("\n") { "line $it" }.encodeToByteArray()
         val noise = Random(3).nextBytes(5000)
-        val whole = ZipWriter.write(listOf(ZipWriter.FileSpec("notes.txt", notes), ZipWriter.FileSpec("noise.bin", noise)))
+        val whole = ZipWriter.write(listOf(EntrySpec.file("notes.txt", notes), EntrySpec.file("noise.bin", noise)))
         val base = try {
             Path(SystemTemporaryDirectory, "archivekodec-volumes-${Random.nextLong().toULong()}.zip")
         } catch (_: Throwable) {
@@ -85,14 +86,14 @@ class SiblingVolumesTest {
             } catch (_: ArchiveUnsupportedException) {
                 return
             }
-            val reader = ArchiveKodec.open(source, null, ArchiveOpenOptions { volumes = SiblingVolumes(first) })
+            val reader = ArchiveKodec.open(source, ArchiveOpenOptions { volumes = SiblingVolumes(first) })
             assertEquals(listOf("notes.txt", "noise.bin"), reader.entries().map { it.name })
             assertContentEquals(notes, reader.read(reader.entries()[0]))
             assertContentEquals(noise, reader.read(reader.entries()[1]))
             reader.close()
             // Without the last part the reader names the file it could not find.
             SystemFileSystem.delete(paths.last())
-            val short = ArchiveKodec.open(FileRandomAccessSource(first), null, ArchiveOpenOptions { volumes = SiblingVolumes(first) })
+            val short = ArchiveKodec.open(FileRandomAccessSource(first), ArchiveOpenOptions { volumes = SiblingVolumes(first) })
             val error = assertFailsWith<ArchiveFormatException> { short.entries() }
             assertTrue(error.message!!.contains(paths.last().name), error.toString())
             short.close()

@@ -3,6 +3,7 @@
 
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.DecodeGroups
 import io.github.yuroyami.archivekodec.base.ArchiveException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
@@ -14,10 +15,14 @@ import io.github.yuroyami.archivekodec.codec.ByteSink
 import io.github.yuroyami.archivekodec.crypto.ArchivePasswordProvider
 import io.github.yuroyami.archivekodec.security.ArchiveLimits
 import io.github.yuroyami.archivekodec.security.DecompressionBombException
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.io.Buffer
 import kotlinx.io.IOException
 import kotlinx.io.RawSink
@@ -36,22 +41,30 @@ public fun interface ProgressSink {
 /**
  * Passwords asked for while extracting, by a suspending [prompt] such as a dialog. Pass the
  * same object to the reader, as [io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions.password],
- * and to [extract]: before each encrypted entry, [extract] suspends on [prompt] with the
+ * and to [extract]: before each encrypted entry, [extract] suspends on [prompt], on the
+ * dispatcher that called it, with the
  * entry's name, and the reader then takes that answer. A null answer leaves the entry
  * without a password, so its read fails with
  * [io.github.yuroyami.archivekodec.base.ArchivePasswordException]. The prompt is asked once per
- * encrypted entry; remember an answer inside it to reuse one password for a whole archive.
+ * encrypted entry, or once for the entries of a solid block, which are decoded together; remember an answer inside it to reuse one password for a whole archive.
  * The encrypted header of a 7z archive is asked for while listing, before [extract] runs, so
  * it is not prompted for: supply that password with [ArchivePasswordProvider.of].
  */
 public class PromptedPasswords(private val prompt: suspend (entryName: String) -> CharArray?) : ArchivePasswordProvider {
-    private var name: String? = null
+    private var names: Set<String> = emptySet()
     private var answer: CharArray? = null
+    private var promptContext: CoroutineContext = EmptyCoroutineContext
 
-    internal suspend fun ask(entryName: String) {
+    /** Run the prompt on the dispatcher of [context], the extraction's caller, and not on the one that does its work. */
+    internal fun promptIn(context: CoroutineContext) {
+        promptContext = context[ContinuationInterceptor] ?: EmptyCoroutineContext
+    }
+
+    /** Prompt for [entryName]; the answer serves every entry of [group], which share a decode. */
+    internal suspend fun ask(entryName: String, group: Set<String> = setOf(entryName)) {
         forget()
-        val password = prompt(entryName) ?: return
-        name = entryName
+        val password = withContext(promptContext) { prompt(entryName) } ?: return
+        names = group
         answer = password.copyOf()
         password.fill('\u0000')
     }
@@ -59,16 +72,16 @@ public class PromptedPasswords(private val prompt: suspend (entryName: String) -
     internal fun forget() {
         answer?.fill('\u0000')
         answer = null
-        name = null
+        names = emptySet()
     }
 
     /** The answer [extract] collected for [entryName], or null. Readers call this. */
-    override fun password(entryName: String?): CharArray? = if (entryName != null && entryName == name) answer?.copyOf() else null
+    override fun password(entryName: String?): CharArray? = if (entryName != null && entryName in names) answer?.copyOf() else null
 }
 
 /**
  * Extract [entries] to the sinks [into] returns, one per entry, and close each sink after
- * its entry. Entries must come from this reader's [ArchiveReader.entries], and each one
+ * its entry. A null sink skips the entry, without decoding it where the format allows. Entries must come from this reader's [ArchiveReader.entries], and each one
  * selects its own listing slot: of two members with identical metadata, passing one extracts
  * only that one. An unchanged copy of a listed entry selects the first slot with equal
  * metadata that no other given entry has taken. Entries are extracted in listing order,
@@ -102,7 +115,11 @@ public class PromptedPasswords(private val prompt: suspend (entryName: String) -
  * Cancelling the calling coroutine stops the extraction between entries and, for entries
  * that stream (see [ArchiveReader.read] with a sink), before each write of about 1 MiB, so a
  * large entry stays cancellable. [progress] hears about every write. With [passwords],
- * each encrypted entry first suspends on its prompt; open the reader with the same object.
+ * each encrypted entry, or solid block of them, first suspends on its prompt; open the reader with the same object.
+ *
+ * The reading, decoding and writing, with every callback but the password prompt, run on
+ * [dispatcher]: by default the one for blocking IO, where the platform has one, so the calling
+ * thread stays free. The reader must not be used elsewhere meanwhile.
  *
  * @throws IllegalArgumentException if an entry was not listed by this reader, or [maxTotalBytes] is negative.
  * @throws DecompressionBombException if the entries together pass [maxTotalBytes].
@@ -120,7 +137,27 @@ public suspend fun ArchiveReader.extract(
     onLink: ((entry: ArchiveEntry, target: String) -> Unit)? = null,
     maxTotalBytes: Long = Long.MAX_VALUE,
     onFailure: ((entry: ArchiveEntry, error: Throwable) -> Unit)? = null,
-    into: (ArchiveEntry) -> RawSink,
+    dispatcher: CoroutineDispatcher = fileDispatcher,
+    into: (ArchiveEntry) -> RawSink?,
+) {
+    require(maxTotalBytes >= 0) { "maxTotalBytes must not be negative, not $maxTotalBytes" }
+    passwords?.promptIn(currentCoroutineContext())
+    withContext(dispatcher) {
+        extractEach(entries, limits, progress, passwords, maxTotalBytes, onFailure, null, onLink, into)
+    }
+}
+
+/** [extract] on the calling thread. [onDone] hears of each entry whose sink was closed without a failure. */
+internal suspend fun ArchiveReader.extractEach(
+    entries: Collection<ArchiveEntry>,
+    limits: ArchiveLimits,
+    progress: ProgressSink?,
+    passwords: PromptedPasswords?,
+    maxTotalBytes: Long,
+    onFailure: ((entry: ArchiveEntry, error: Throwable) -> Unit)?,
+    onDone: ((entry: ArchiveEntry) -> Unit)?,
+    onLink: ((entry: ArchiveEntry, target: String) -> Unit)? = null,
+    into: (ArchiveEntry) -> RawSink?,
 ) {
     require(maxTotalBytes >= 0) { "maxTotalBytes must not be negative, not $maxTotalBytes" }
     // The listed object itself selects its slot; equality alone cannot tell apart two members
@@ -128,33 +165,40 @@ public suspend fun ArchiveReader.extract(
     val listing = entries().inArchiveOrder(entries)
     // Devices, FIFOs and sockets are never created: writing one as a file would be wrong, and
     // creating a device node from an archive is a privilege the caller should not hand out.
-    val selected = listing.filter { entry -> !entry.isDirectory && entry.type.isExtractable() }
+    val selected = listing.filter { entry -> !entry.isDirectory && entry.type.isExtractable() && (onLink != null || !entry.isSymbolicLink) }
     val ordered = selected.filter { !it.isSymbolicLink }
     val total = if (ordered.any { it.size < 0 }) -1L else ordered.sumOf { it.size }
     if (total > maxTotalBytes) throw DecompressionBombException("extract: the entries list $total bytes, more than the total budget of $maxTotalBytes")
     val context = currentCoroutineContext()
-    val run = EntryRun(this, limits, progress, maxTotalBytes, total, onFailure, into, context)
+    val run = EntryRun(this, limits, progress, maxTotalBytes, total, onFailure, onDone, into, context)
+    val groups = this as? DecodeGroups
+    // A solid member's decode can ask for the password of a member before it, selected or not.
+    val groupNames: Map<Int, Set<String>> =
+        if (groups == null || passwords == null) emptyMap()
+        else entries().filter { it.isEncrypted }.groupBy({ groups.decodeGroup(it) }, { it.name }).mapValues { it.value.toSet() }
     var i = 0
     while (i < selected.size) {
         val entry = selected[i]
         context.ensureActive()
         if (entry.isSymbolicLink) {
-            if (onLink != null) {
-                val target = entry.linkTarget ?: read(entry, limits).decodeToString()
-                onLink(entry, target)
-            }
+            onLink!!(entry, linkTarget(entry, limits, passwords))
             i++
             continue
         }
         if (entry.isEncrypted && passwords != null) {
-            // The prompt suspends, so a prompted entry is read alone, its answer forgotten after.
-            passwords.ask(entry.name)
+            // The prompt suspends, so it is asked before the read, once for a group that shares a decode.
+            val group = groups?.decodeGroup(entry) ?: -1
+            var j = i + 1
+            if (group >= 0) {
+                while (j < selected.size && !selected[j].isSymbolicLink && selected[j].isEncrypted && groups!!.decodeGroup(selected[j]) == group) j++
+            }
+            passwords.ask(entry.name, if (group < 0) setOf(entry.name) else groupNames.getValue(group))
             try {
-                run.read(listOf(entry))
+                run.read(selected.subList(i, j))
             } finally {
                 passwords.forget()
             }
-            i++
+            i = j
             continue
         }
         // A run of entries without prompts goes through readEach, which decodes a solid folder once.
@@ -165,10 +209,22 @@ public suspend fun ArchiveReader.extract(
     }
 }
 
+/** The target of the symbolic link [entry], read from its data when it is not listed, after a prompt when that is encrypted. */
+internal suspend fun ArchiveReader.linkTarget(entry: ArchiveEntry, limits: ArchiveLimits, passwords: PromptedPasswords?): String {
+    entry.linkTarget?.let { return it }
+    if (!entry.isEncrypted || passwords == null) return read(entry, limits).decodeToString()
+    passwords.ask(entry.name)
+    try {
+        return read(entry, limits).decodeToString()
+    } finally {
+        passwords.forget()
+    }
+}
+
 /**
  * The entries [extract] writes through one [ArchiveReader.readEach]: it opens each sink when the
  * reader reaches the entry, counts the bytes against the total budget, and closes the sink when
- * the entry is done or fails.
+ * the entry is done or fails. Entries that share their data are open together.
  */
 private class EntryRun(
     private val reader: ArchiveReader,
@@ -177,28 +233,27 @@ private class EntryRun(
     private val maxTotalBytes: Long,
     private val total: Long,
     private val onFailure: ((entry: ArchiveEntry, error: Throwable) -> Unit)?,
-    private val into: (ArchiveEntry) -> RawSink,
+    private val onDone: ((entry: ArchiveEntry) -> Unit)?,
+    private val into: (ArchiveEntry) -> RawSink?,
     private val context: CoroutineContext,
 ) {
+    private class Open(val entry: ArchiveEntry, val sink: RawSink)
+
     private var done = 0L
     private val buffer = Buffer()
-    private var entry: ArchiveEntry? = null
-    private var sink: RawSink? = null
+    private val open = ArrayList<Open>()
+    /** How many entries of the run finished or were skipped, to name the next one after a failure. */
+    private var passed = 0
     private var reported = false
 
     fun read(entries: List<ArchiveEntry>) {
-        var next = 0
+        passed = 0
         reported = false
         try {
             reader.readEach(entries, limits, object : EntrySinks {
-                override fun open(entry: ArchiveEntry): ByteSink {
+                override fun open(entry: ArchiveEntry): ByteSink? {
                     context.ensureActive()
-                    // Entries arrive in order: find this one from the last, not from the start.
-                    var at = next
-                    while (at < entries.size && entries[at] !== entry) at++
-                    if (at == entries.size) at = entries.indexOf(entry)
-                    next = at + 1
-                    val opened = try {
+                    val sink = try {
                         into(entry)
                     } catch (error: Throwable) {
                         // Opening the sink failed, for example for a missing directory: nothing was written.
@@ -207,26 +262,28 @@ private class EntryRun(
                         onFailure?.invoke(entry, failure)
                         throw failure
                     }
-                    this@EntryRun.entry = entry
-                    sink = opened
-                    return ByteSink { bytes, offset, length -> write(entry, opened, bytes, offset, length) }
+                    if (sink == null) {
+                        passed++
+                        return null
+                    }
+                    open += Open(entry, sink)
+                    return ByteSink { bytes, offset, length -> write(entry, sink, bytes, offset, length) }
                 }
 
-                override fun done(entry: ArchiveEntry, written: Long) = finish()
+                override fun done(entry: ArchiveEntry, written: Long) = finish(entry)
             })
         } catch (error: Throwable) {
-            val failed = entry
-            val open = sink
-            entry = null
-            sink = null
-            if (open != null) {
+            val failed = open.toList()
+            open.clear()
+            for (one in failed) {
                 try {
-                    open.close()
+                    one.sink.close()
                 } catch (_: IOException) {
                     // The first failure is the one that propagates.
                 }
+                onFailure?.invoke(one.entry, error)
             }
-            if (!reported) (failed ?: entries.getOrNull(next))?.let { onFailure?.invoke(it, error) }
+            if (failed.isEmpty() && !reported) entries.getOrNull(passed)?.let { onFailure?.invoke(it, error) }
             throw error
         }
     }
@@ -246,17 +303,18 @@ private class EntryRun(
         progress?.progress(done, total)
     }
 
-    /** Flush and close the current entry's sink; a failure to flush fails the entry, one to close is reported after. */
-    private fun finish() {
-        val entry = entry ?: return
-        val sink = sink ?: return
+    /** Flush and close the sink of [entry]; a failure to flush fails the entry, one to close is reported after. */
+    private fun finish(entry: ArchiveEntry) {
+        val at = open.indexOfFirst { it.entry === entry }
+        if (at < 0) return
+        val sink = open[at].sink
         try {
             sink.flush()
         } catch (error: IOException) {
             throw ArchiveIOException("writing '${entry.name}' failed: ${error.message}", error)
         }
-        this.entry = null
-        this.sink = null
+        open.removeAt(at)
+        passed++
         try {
             sink.close()
         } catch (error: IOException) {
@@ -265,8 +323,17 @@ private class EntryRun(
             onFailure?.invoke(entry, closing)
             throw closing
         }
+        try {
+            onDone?.invoke(entry)
+        } catch (error: Throwable) {
+            reported = true
+            throw error
+        }
     }
 }
 
 private fun EntryType.isExtractable(): Boolean =
     this == EntryType.FILE || this == EntryType.HARD_LINK || this == EntryType.SYMBOLIC_LINK
+
+/** Where file work runs unless the caller says: the dispatcher for blocking IO, or the default one where there is none. */
+internal expect val fileDispatcher: CoroutineDispatcher

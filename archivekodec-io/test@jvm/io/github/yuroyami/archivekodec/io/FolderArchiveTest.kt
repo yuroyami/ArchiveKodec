@@ -2,15 +2,27 @@ package io.github.yuroyami.archivekodec.io
 
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.Codecs
-import io.github.yuroyami.archivekodec.archive.ArchiveFormat
 import io.github.yuroyami.archivekodec.archive.ArchiveTime
+import io.github.yuroyami.archivekodec.archive.ArchiveWriter
+import io.github.yuroyami.archivekodec.archive.CompressedArchiveWriter
+import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSink
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
+import io.github.yuroyami.archivekodec.archive.ar.ArStreamWriter
+import io.github.yuroyami.archivekodec.archive.cab.CabWriter
+import io.github.yuroyami.archivekodec.archive.cpio.CpioStreamWriter
+import io.github.yuroyami.archivekodec.archive.cpio.CpioWriteOptions
 import io.github.yuroyami.archivekodec.archive.cpio.CpioWriter
+import io.github.yuroyami.archivekodec.archive.iso.IsoWriter
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipStreamWriter
+import io.github.yuroyami.archivekodec.archive.squashfs.SquashfsWriter
+import io.github.yuroyami.archivekodec.archive.tar.TarStreamWriter
+import io.github.yuroyami.archivekodec.archive.wim.WimWriter
+import io.github.yuroyami.archivekodec.archive.zip.ZipStreamWriter
 import io.github.yuroyami.archivekodec.archive.use
 import io.github.yuroyami.archivekodec.archive.zip.ZipEditor
 import io.github.yuroyami.archivekodec.base.ArchiveException
-import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
+import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.codec.Codec
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import java.io.File
@@ -93,35 +105,36 @@ class FolderArchiveTest {
         val out = Files.createTempDirectory("archivekodec-out").toFile()
         try {
             val folder = Path(root.path)
-            val rows = listOf<Triple<String, ArchiveFormat, FolderArchiveOptions>>(
-                Triple("zip", ArchiveFormat.ZIP, FolderArchiveOptions.DEFAULT),
-                Triple("tar", ArchiveFormat.TAR, FolderArchiveOptions.DEFAULT),
-                Triple("cpio", ArchiveFormat.CPIO, FolderArchiveOptions.DEFAULT),
-                Triple("odc", ArchiveFormat.CPIO, FolderArchiveOptions { cpioDialect = CpioWriter.Dialect.ODC }),
-                Triple("tar.gz", ArchiveFormat.TAR, FolderArchiveOptions { compression = Codecs.GZIP }),
-                Triple("tar.xz", ArchiveFormat.TAR, FolderArchiveOptions { compression = Codecs.XZ }),
-                Triple("tar.zst", ArchiveFormat.TAR, FolderArchiveOptions { compression = Codecs.ZSTD }),
+            fun tar(codec: Codec): (ArchiveFileSink) -> ArchiveWriter = { sink ->
+                val compressor = codec.encoder(sink)
+                CompressedArchiveWriter(TarStreamWriter(compressor), compressor)
+            }
+            val rows = listOf<Triple<String, Codec?, (ArchiveFileSink) -> ArchiveWriter>>(
+                Triple("zip", null) { ZipStreamWriter(it) },
+                Triple("tar", null) { TarStreamWriter(it) },
+                Triple("cpio", null) { CpioStreamWriter(it) },
+                Triple("odc", null) { CpioStreamWriter(it, CpioWriteOptions { dialect = CpioWriter.Dialect.ODC }) },
+                Triple("tar.gz", Codecs.GZIP, tar(Codecs.GZIP)),
+                Triple("tar.xz", Codecs.XZ, tar(Codecs.XZ)),
+                Triple("tar.zst", Codecs.ZSTD, tar(Codecs.ZSTD)),
             )
-            for ((label, format, options) in rows) {
+            for ((label, codec, writer) in rows) {
                 val into = File(out, "out.$label")
                 var last = 0L to 0L
-                val count = archive(folder, Path(into.path), format, options, { done, total -> last = done to total })
+                val count = archive(folder, Path(into.path), progress = { done, total -> last = done to total }, writer = writer)
                 assertEquals(names.size, count, label)
                 assertEquals(last.second, last.first, label)
                 assertEquals((text.size * 1L + noise.size + 10), last.second, label)
                 val bytes = into.readBytes()
-                val plain = (options.compression as Codec?)?.decompress(bytes) ?: bytes
+                val plain = codec?.decompress(bytes) ?: bytes
                 check(plain, label)
                 tool(into, label)
                 // The same folder gives the same bytes.
-                archive(folder, Path(into.path), format, options)
+                archive(folder, Path(into.path), writer = writer)
                 assertContentEquals(bytes, into.readBytes(), label)
             }
-            assertFailsWith<ArchiveUnsupportedException> {
-                archive(folder, Path(out.path, "x.zip"), ArchiveFormat.ZIP, FolderArchiveOptions { compression = Codecs.GZIP })
-            }
-            assertFailsWith<ArchiveUnsupportedException> { archive(folder, Path(out.path, "x.rar"), ArchiveFormat.RAR) }
-            assertFalse(File(out, "x.rar").exists(), "a failed archive is deleted")
+            assertFailsWith<ArchiveFormatException> { archive(folder, Path(out.path, "x.ar")) { ArStreamWriter(it) } }
+            assertFalse(File(out, "x.ar").exists(), "a failed archive is deleted")
         } finally {
             root.deleteTreeNoFollow()
             out.deleteTreeNoFollow()
@@ -134,9 +147,12 @@ class FolderArchiveTest {
         val out = Files.createTempDirectory("archivekodec-out").toFile()
         try {
             val folder = Path(root.path)
-            for ((label, format) in listOf("7z" to ArchiveFormat.SEVEN_ZIP, "iso" to ArchiveFormat.ISO9660, "squashfs" to ArchiveFormat.SQUASHFS)) {
+            val rows = listOf<Pair<String, (ArchiveFileSink) -> ArchiveWriter>>(
+                "7z" to { SevenZipStreamWriter(it) }, "iso" to { IsoWriter.writer(it) }, "squashfs" to { SquashfsWriter.writer(it) },
+            )
+            for ((label, writer) in rows) {
                 val into = File(out, "out.$label")
-                assertEquals(names.size, archive(folder, Path(into.path), format), label)
+                assertEquals(names.size, archive(folder, Path(into.path), writer = writer), label)
                 val bytes = into.readBytes()
                 // These writers order entries their own way; compare by name.
                 val listed = listing(bytes).sortedBy { it.first }
@@ -148,11 +164,8 @@ class FolderArchiveTest {
                         else -> data(name)?.let { assertContentEquals(it, content, "$label: $name") }
                     }
                 }
-                archive(folder, Path(into.path), format)
+                archive(folder, Path(into.path), writer = writer)
                 assertContentEquals(bytes, into.readBytes(), "$label: the same folder gives the same bytes")
-            }
-            assertFailsWith<ArchiveUnsupportedException> {
-                archive(folder, Path(out.path, "x.7z"), ArchiveFormat.SEVEN_ZIP, FolderArchiveOptions { compression = Codecs.GZIP })
             }
         } finally {
             root.deleteTreeNoFollow()
@@ -168,18 +181,19 @@ class FolderArchiveTest {
         try {
             val folder = Path(root.path)
             val skip = FolderArchiveOptions { links = FolderLinks.SKIP }
-            for ((label, format) in listOf("wim" to ArchiveFormat.WIM, "cab" to ArchiveFormat.CAB)) {
+            for ((label, writer) in listOf<Pair<String, (ArchiveFileSink) -> ArchiveWriter>>("wim" to { WimWriter.writer(it) }, "cab" to { CabWriter.writer(it) })) {
                 val into = File(out, "out.$label")
-                assertEquals(names.size - 2, archive(folder, Path(into.path), format, skip), label)
+                assertEquals(names.size - 2, archive(folder, Path(into.path), skip, writer = writer), label)
                 val bytes = into.readBytes()
                 val listed = listing(bytes).sortedBy { it.first }
-                val expected = if (format == ArchiveFormat.CAB) names.filter { data(it) != null } else names - listOf("b/link", "dl")
+                val expected = if (label == "cab") names.filter { data(it) != null } else names - listOf("b/link", "dl")
                 assertEquals(expected, listed.map { it.first }, label)
                 for ((name, _, content) in listed) data(name)?.let { assertContentEquals(it, content, "$label: $name") }
-                archive(folder, Path(into.path), format, skip)
+                archive(folder, Path(into.path), skip, writer = writer)
                 assertContentEquals(bytes, into.readBytes(), "$label: the same folder gives the same bytes")
-                assertFailsWith<ArchiveException>(label) { archive(folder, Path(into.path), format) }
-                assertFalse(into.exists(), "$label: a failed archive is deleted")
+                assertFailsWith<ArchiveException>(label) { archive(folder, Path(into.path), writer = writer) }
+                assertContentEquals(bytes, into.readBytes(), "$label: a failed archive leaves the old file")
+                assertEquals(listOf(into.name), out.list()!!.filter { label in it }, "$label: no temporary file stays")
             }
         } finally {
             root.deleteTreeNoFollow()
@@ -196,7 +210,7 @@ class FolderArchiveTest {
             Files.createSymbolicLink(File(root, "b/out").toPath(), File(outside, "secret.txt").toPath())
             val folder = Path(root.path)
             val into = File(outside, "out.tar")
-            assertFailsWith<ArchivePathException> { archive(folder, Path(into.path), ArchiveFormat.TAR) }
+            assertFailsWith<ArchivePathException> { archive(folder, Path(into.path)) { TarStreamWriter(it) } }
             assertFalse(into.exists(), "a failed archive is deleted")
             assertFailsWith<ArchivePathException> { folderEntries(folder) }
 
@@ -249,7 +263,7 @@ class FolderArchiveTest {
                     if (entry.type == EntryType.FILE) entry.mode = 0x1ED
                 }
             }
-            archive(Path(root.path), Path(into.path), ArchiveFormat.ZIP, options)
+            archive(Path(root.path), Path(into.path), options) { ZipStreamWriter(it) }
             ZipFile(into).use { zip ->
                 assertEquals(listOf("a.txt", "b/", "b/c.bin", "b/d/", "b/d/e.txt", "b/link", "dl", "z/"), zip.entries().toList().map { it.name })
                 assertEquals(1_700_000_000_000L, zip.getEntry("a.txt").lastModifiedTime.toMillis())
@@ -265,7 +279,7 @@ class FolderArchiveTest {
         val out = Files.createTempDirectory("archivekodec-edit").toFile()
         try {
             val file = File(out, "a.zip")
-            archive(Path(root.path), Path(file.path), ArchiveFormat.ZIP, FolderArchiveOptions { links = FolderLinks.SKIP })
+            archive(Path(root.path), Path(file.path), FolderArchiveOptions { links = FolderLinks.SKIP }) { ZipStreamWriter(it) }
             val first = file.readBytes()
             FileRandomAccessSource(file.path).use { source ->
                 FileRandomAccessSink(file.path, truncate = false).use { sink ->
@@ -292,7 +306,40 @@ class FolderArchiveTest {
         }
     }
 
+    @Test
+    fun aFileSinkTakesSequentialAndPlacedWrites() {
+        val placed = ByteArrayRandomAccessSink()
+        val sink = ArchiveFileSink(placed)
+        sink.write(noise, 0, 10)
+        sink.write(noise, 10, 70_000)
+        sink.write(noise, 70_010, 5)
+        assertEquals(70_015L, sink.size)
+        // A placed write sends what is gathered first, so it can replace it.
+        sink.write(2, byteArrayOf(1, 2), 0, 2)
+        sink.write(noise, 70_015, 1)
+        sink.flush()
+        val expected = noise.copyOf(70_016).also { it[2] = 1; it[3] = 2 }
+        assertContentEquals(expected, placed.toByteArray())
+    }
+
     private inline fun <T> FileRandomAccessSink.use(block: (FileRandomAccessSink) -> T): T = try { block(this) } finally { close() }
 
     private inline fun <T> FileRandomAccessSource.use(block: (FileRandomAccessSource) -> T): T = try { block(this) } finally { close() }
+
+    @Test
+    fun aFailedArchiveKeepsTheOldFile() = runTest {
+        val root = tree()
+        val out = Files.createTempDirectory("archivekodec-out").toFile()
+        try {
+            val into = File(out, "out.tar").apply { writeBytes(text) }
+            assertFailsWith<IllegalStateException> {
+                archive(Path(root.path), Path(into.path), progress = { _, _ -> error("stop") }) { TarStreamWriter(it) }
+            }
+            assertContentEquals(text, into.readBytes())
+            assertEquals(listOf("out.tar"), out.list()!!.toList())
+        } finally {
+            root.deleteTreeNoFollow()
+            out.deleteTreeNoFollow()
+        }
+    }
 }

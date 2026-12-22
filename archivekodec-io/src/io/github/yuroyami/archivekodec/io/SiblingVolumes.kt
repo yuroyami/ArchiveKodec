@@ -28,7 +28,7 @@ import io.github.yuroyami.archivekodec.security.PortableNames
  * how a CAB set's cabinets are found, by the names each cabinet gives the next.
  *
  * Pass it with the first volume's source:
- * `ArchiveKodec.open(FileRandomAccessSource(path), null, ArchiveOpenOptions { volumes = SiblingVolumes(path) })`.
+ * `ArchiveKodec.open(FileRandomAccessSource(path), ArchiveOpenOptions { volumes = SiblingVolumes(path) })`.
  */
 public class SiblingVolumes(private val path: String) : VolumeResolver {
     private val separator = path.lastIndexOfAny(charArrayOf('/', '\\'))

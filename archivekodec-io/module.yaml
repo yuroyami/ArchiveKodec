@@ -46,11 +46,12 @@ aliases:
   - androidNative64: [ androidNativeArm64, androidNativeX64 ]
 
 dependencies:
-  - //archivekodec: exported
+  - //archivekodec-archive-api: exported
   - $libs.kotlinx.io.core: exported
   - $libs.kotlinx.coroutines.core: exported
 
 test-dependencies:
+  - //archivekodec
   - $libs.kotlinx.coroutines.test
 
 settings:

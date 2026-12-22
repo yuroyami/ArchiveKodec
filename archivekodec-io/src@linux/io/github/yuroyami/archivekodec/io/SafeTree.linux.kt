@@ -1,13 +1,20 @@
 package io.github.yuroyami.archivekodec.io
 
+import kotlinx.cinterop.get
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.memScoped
 import platform.linux.SYS_mkdirat
 import platform.linux.SYS_openat
+import platform.linux.SYS_renameat
 import platform.linux.SYS_symlinkat
 import platform.linux.SYS_unlinkat
+import platform.posix.fchmod
+import platform.posix.futimens
 import platform.posix.syscall
+import platform.posix.timespec
 
 // The glibc headers Kotlin/Native builds Linux against declare no *at functions, so these go
 // through syscall(2), which sets errno the same way.
@@ -30,4 +37,22 @@ internal actual fun atSymlink(target: String, folder: Int, name: String): Int = 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun atUnlink(folder: Int, name: String): Int = memScoped {
     syscall(SYS_unlinkat.toLong(), folder, name.cstr.ptr, 0).toInt()
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun atRename(folder: Int, from: String, to: String): Int = memScoped {
+    syscall(SYS_renameat.toLong(), folder, from.cstr.ptr, folder, to.cstr.ptr).toInt()
+}
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun changeMode(fd: Int, mode: Int): Int = fchmod(fd, mode.toUInt())
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun changeTime(fd: Int, seconds: Long, nanoseconds: Int): Int = memScoped {
+    val times = allocArray<timespec>(2)
+    for (i in 0..1) {
+        times[i].tv_sec = seconds.convert()
+        times[i].tv_nsec = nanoseconds.convert()
+    }
+    futimens(fd, times)
 }

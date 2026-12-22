@@ -4,9 +4,9 @@ Compression and decompression on several threads, for the formats whose pieces a
 independent. It depends on the core's `archivekodec-base` and `archivekodec-archive-api`, and on
 kotlinx-coroutines.
 
-- `ParallelCodecs.compress` encodes the chunks of zstd, LZ4, lzip and LZNT1 streams, the
-  streams of bzip2 and the blocks of xz at once, and gives the bytes the codec's own encoder session writes, byte
-  for byte. Other codecs run their session on one thread.
+- `ParallelCodecs.compress` cuts the input into chunks, and encodes the frames of zstd and LZ4, the
+  members of lzip, the blocks of xz, the streams of bzip2 and the chunks of LZNT1 at once. The
+  output does not depend on the number of threads. Other codecs run their session on one thread.
 - `ParallelCodecs.decompress` decodes zstd frames and xz blocks at once when each declares its
   size, with the total checked against the `ArchiveLimits` before any piece is decoded, and the
   blocks of any bzip2 file, with the total checked as each block finishes. If a piece fails,

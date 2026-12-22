@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
@@ -11,6 +12,8 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
+import platform.posix.EINTR
+import platform.posix.O_CLOEXEC
 import platform.posix.O_CREAT
 import platform.posix.O_RDONLY
 import platform.posix.O_RDWR
@@ -23,7 +26,7 @@ import platform.posix.strerror
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun openPlatformFile(path: String): PlatformFile {
-    val fd = open(path, O_RDONLY)
+    val fd = retry { open(path, O_RDONLY or O_CLOEXEC).toLong() }.toInt()
     if (fd < 0) throw ArchiveIOException("cannot open $path: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"))
     val size = memScoped {
         val info = alloc<stat>()
@@ -37,6 +40,14 @@ internal actual fun openPlatformFile(path: String): PlatformFile {
     return PosixFile(fd, size)
 }
 
+/** The result of [call], made again for as long as a signal interrupts it. */
+private inline fun retry(call: () -> Long): Long {
+    while (true) {
+        val result = call()
+        if (result >= 0 || errno != EINTR) return result
+    }
+}
+
 /** Reads up to [length] bytes at the 64-bit [offset] of [fd] into [buffer]. Returns the count, or -1 with errno set. */
 @OptIn(ExperimentalForeignApi::class)
 internal expect fun preadAt(fd: Int, buffer: CPointer<ByteVar>, length: Int, offset: Long): Long
@@ -44,7 +55,7 @@ internal expect fun preadAt(fd: Int, buffer: CPointer<ByteVar>, length: Int, off
 @OptIn(ExperimentalForeignApi::class)
 private class PosixFile(private val fd: Int, override val size: Long) : PlatformFile {
     override fun readAt(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
-        val n = into.usePinned { pinned -> preadAt(fd, pinned.addressOf(intoOffset), length, offset) }
+        val n = into.usePinned { pinned -> retry { preadAt(fd, pinned.addressOf(intoOffset), length, offset) } }
         if (n < 0) throw ArchiveIOException("read failed: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"), offset)
         return n.toInt()
     }
@@ -57,7 +68,7 @@ private class PosixFile(private val fd: Int, override val size: Long) : Platform
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
     // rw-r--r-- for a new file, before the umask.
-    val fd = open(path, O_RDWR or O_CREAT or (if (truncate) O_TRUNC else 0), 0x1A4)
+    val fd = retry { open(path, O_RDWR or O_CREAT or O_CLOEXEC or (if (truncate) O_TRUNC else 0), 0x1A4).toLong() }.toInt()
     if (fd < 0) throw ArchiveIOException("cannot open $path for writing: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"))
     val size = memScoped {
         val info = alloc<stat>()
@@ -83,14 +94,19 @@ internal class PosixWritableFile(private val fd: Int, override val size: Long) :
     override fun writeAt(offset: Long, bytes: ByteArray, from: Int, length: Int) {
         var done = 0
         while (done < length) {
-            val n = bytes.usePinned { pinned -> pwriteAt(fd, pinned.addressOf(from + done), length - done, offset + done) }
+            val n = bytes.usePinned { pinned -> retry { pwriteAt(fd, pinned.addressOf(from + done), length - done, offset + done) } }
             if (n <= 0) throw ArchiveIOException("write failed: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"), offset + done)
             done += n.toInt()
         }
     }
 
     override fun truncate(size: Long) {
-        if (truncateAt(fd, size) != 0) throw ArchiveIOException("truncate failed: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"), size)
+        if (retry { truncateAt(fd, size).toLong() } != 0L) throw ArchiveIOException("truncate failed: ${strerror(errno)?.toKString()}", IllegalStateException("errno $errno"), size)
+    }
+
+    override fun setModified(time: ArchiveTime) {
+        // Best effort: every byte is written, and some file systems keep no such time.
+        changeTime(fd, time.epochSeconds, time.nanoseconds)
     }
 
     override fun close() {

@@ -27,14 +27,14 @@ import kotlinx.coroutines.withContext
  * Compression and decompression that work on several pieces of the input at once, where the
  * format makes the pieces independent.
  *
- * [compress] gives the bytes the codec's encoder session writes for the same input and
- * options, byte for byte: the sessions of zstd, LZ4, lzip and LZNT1 write one frame or member
- * per chunk, bzip2 one stream per block and xz one block per chunk, so those are encoded at
- * once. Other codecs run their session on one thread.
+ * [compress] cuts the input into chunks of a size the codec sets, and writes one zstd or LZ4 frame,
+ * lzip member, xz block, bzip2 stream or LZNT1 chunk for each. Matches do not reach across chunks,
+ * so the output is a little larger than that of [Codec.compress], and any decoder of the format reads
+ * it. The output does not depend on the number of threads. Other codecs run their session on one thread.
  *
  * [decompress] decodes zstd frames and xz blocks at once when every one declares its size
- * (zstd frames as ArchiveKodec and the `zstd` tool write them, and every xz block through its
- * index); the declared sizes are checked against the limits before anything is decoded, and
+ * (zstd frames written by [compress], [Codec.compress] or the `zstd` tool from a file, and every xz
+ * block through its index); the declared sizes are checked against the limits before anything is decoded, and
  * each piece must then give exactly its size. It decodes bzip2 blocks at once too, found by
  * their signatures; they declare no size, so the total is checked as each block finishes, and
  * passes the limits by at most one block's maximum (46 MB) per piece in work. If any piece
@@ -51,8 +51,7 @@ public object ParallelCodecs {
     public const val DEFAULT_PARALLELISM: Int = 8
 
     /**
-     * [data] compressed with [codec], with [options] when given: the bytes its encoder session
-     * writes for [data] written at once and finished.
+     * [data] compressed with [codec] in independent chunks, with [options] when given.
      *
      * @throws IllegalArgumentException if [parallelism] is not positive, or [codec] rejects [options].
      * @throws io.github.yuroyami.archivekodec.base.ArchiveException if the codec cannot encode [data].
@@ -120,6 +119,13 @@ public object ParallelCodecs {
         dispatcher: CoroutineDispatcher = Dispatchers.Default,
     ): ByteArray {
         require(parallelism > 0) { "parallelism must be positive, not $parallelism" }
+        // Finding the parts scans the whole input, so it runs on the dispatcher as the decoding does.
+        return withContext(dispatcher) { decompressParts(codec, data, limits, parallelism, dispatcher) }
+    }
+
+    private suspend fun decompressParts(
+        codec: Codec, data: ByteArray, limits: ArchiveLimits, parallelism: Int, dispatcher: CoroutineDispatcher,
+    ): ByteArray {
         val splitter = codec as? SplittableDecoder
         val parts = splitter?.parts(data)
         if (parts == null || parts.size < 2) return oneThread(codec, data, limits, dispatcher)

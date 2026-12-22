@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.archive.RandomAccessSink
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -86,6 +87,9 @@ internal interface WritableFile {
 
     /** Cut the file to [size] bytes. */
     fun truncate(size: Long)
+
+    /** Give the file the time [time] once it is closed; does nothing where the file system refuses. */
+    fun setModified(time: ArchiveTime) {}
 
     fun close()
 }

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.ArchiveKodec
@@ -68,9 +69,9 @@ class FileRandomAccessSourceTest {
     @Test
     fun opensArchivesWithoutLoadingThem() {
         val zip = ZipWriter.write(listOf(
-            ZipWriter.FileSpec("a.txt", "first".encodeToByteArray()),
-            ZipWriter.FileSpec("big.bin", Random(9).nextBytes(200_000)),
-            ZipWriter.FileSpec("z.txt", "last".encodeToByteArray()),
+            EntrySpec.file("a.txt", "first".encodeToByteArray()),
+            EntrySpec.file("big.bin", Random(9).nextBytes(200_000)),
+            EntrySpec.file("z.txt", "last".encodeToByteArray()),
         ))
         val path = temporaryFile(zip) ?: return
         try {

@@ -1,5 +1,13 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.security.ArchiveLimits
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriter
+import io.github.yuroyami.archivekodec.archive.sevenzip.SevenZipWriteOptions
+import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
+import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
+import io.github.yuroyami.archivekodec.archive.ArchiveFormat
+import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.ArchiveKodec
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.tar.TarWriter
@@ -38,7 +46,7 @@ internal expect fun testFiles(): TestFiles?
 
 /** extractTo, on real file systems. */
 class ExtractToTest {
-    private fun tar(vararg entries: EntrySpec): ByteArray = TarWriter.writeEntries(entries.toList())
+    private fun tar(vararg entries: EntrySpec): ByteArray = TarWriter.write(entries.toList())
 
     private fun text(s: String) = s.encodeToByteArray()
 
@@ -68,7 +76,7 @@ class ExtractToTest {
         assertContentEquals(text("delta"), files.read("$out/b/c/d.bin"))
         assertTrue(files.isFolder("$out/empty"))
         // Folders are made as they are listed, files as they are read.
-        assertEquals(listOf("docs", "empty", "docs/a.txt", "b/c/d.bin"), result.written.map { it.second })
+        assertEquals(listOf("docs", "empty", "docs/a.txt", "b/c/d.bin"), result.written.map { it.path })
         assertTrue(result.skipped.isEmpty())
     }
 
@@ -103,7 +111,7 @@ class ExtractToTest {
         ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { collisions = NameCollision.SKIP }) }
         assertContentEquals(text("old"), files.read("$out/a.txt"))
         val renamed = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { collisions = NameCollision.RENAME }) }
-        assertEquals(listOf("a (1).txt", "a (2).txt"), renamed.written.map { it.second })
+        assertEquals(listOf("a (1).txt", "a (2).txt"), renamed.written.map { it.path })
         assertContentEquals(text("new"), files.read("$out/a (1).txt"))
         assertContentEquals(text("newer"), files.read("$out/a (2).txt"))
     }
@@ -113,7 +121,7 @@ class ExtractToTest {
         val long = "a".repeat(252)
         val archive = tar(EntrySpec.file(long, text("first")), EntrySpec.file(long, text("second")))
         val result = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { collisions = NameCollision.RENAME }) }
-        val second = result.written.map { it.second }.last()
+        val second = result.written.map { it.path }.last()
         assertEquals("a".repeat(251) + " (1)", second)
         assertContentEquals(text("second"), files.read("$out/$second"))
     }
@@ -128,7 +136,7 @@ class ExtractToTest {
         files.deleteTree(out)
         files.mkdir(out)
         val linked = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { symbolicLinks = true }) }
-        assertEquals(listOf("a/c.txt", "a/b/l"), linked.written.map { it.second })
+        assertEquals(listOf("a/c.txt", "a/b/l"), linked.written.map { it.path })
         // The stored target is replaced by the path it resolves to.
         assertEquals("../c.txt", files.linkTarget("$out/a/b/l"))
     }
@@ -163,7 +171,7 @@ class ExtractToTest {
             ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { portableNames = true }) }
         }
         val escaped = ArchiveKodec.open(archive).use { it.extractTo(out, ExtractOptions { portableNames = true; escapeNames = true }) }
-        assertEquals(listOf("_con.txt", "why_"), escaped.written.map { it.second })
+        assertEquals(listOf("_con.txt", "why_"), escaped.written.map { it.path })
         assertContentEquals(text("ab"), files.read("$out/why_"))
     }
 
@@ -179,5 +187,74 @@ class ExtractToTest {
         ArchiveKodec.open(archive).use { it.extractTo(out) }
         assertContentEquals(text("data"), files.read("$out/b"))
         assertNull(files.linkTarget("$out/b"))
+    }
+
+    @Test
+    fun replaceLeavesOneWholeFile() = withTree { files, top, out ->
+        files.write("$out/a.txt", text("old"))
+        files.write("$top/victim.txt", text("keep"))
+        files.link("$out/b.txt", "../victim.txt")
+        val archive = tar(EntrySpec.file("a.txt", text("new")), EntrySpec.file("b.txt", text("b")))
+        val replace = ExtractOptions { collisions = NameCollision.REPLACE }
+        repeat(2) {
+            val result = ArchiveKodec.open(archive).use { it.extractTo(out, replace) }
+            assertEquals(listOf("a.txt", "b.txt"), result.written.map { it.path })
+        }
+        assertContentEquals(text("new"), files.read("$out/a.txt"))
+        // The link itself is replaced; the file it named is not touched.
+        assertContentEquals(text("b"), files.read("$out/b.txt"))
+        assertContentEquals(text("keep"), files.read("$top/victim.txt"))
+        files.mkdir("$out/c")
+        assertFailsWith<ArchivePathException> { ArchiveKodec.open(tar(EntrySpec.file("c", text("c")))).use { it.extractTo(out, replace) } }
+        assertTrue(files.isFolder("$out/c"))
+    }
+
+    @Test
+    fun aNameRefusedAtTheEndLeavesTheFolderEmpty() = withTree { files, _, out ->
+        val archive = tar(EntrySpec.directory("docs/"), EntrySpec.file("docs/a.txt", text("a")), EntrySpec.file("x".repeat(256), text("x")))
+        assertFailsWith<ArchivePathException> { ArchiveKodec.open(archive).use { it.extractTo(out) } }
+        assertTrue(!files.exists("$out/docs"))
+    }
+
+    @Test
+    fun aCallerHearsWhatWasWrittenBeforeAFailure() = withTree { files, _, out ->
+        files.write("$out/b.txt", text("taken"))
+        val archive = tar(EntrySpec.file("a.txt", text("a")), EntrySpec.file("b.txt", text("b")))
+        val heard = ArrayList<String>()
+        assertFailsWith<ArchivePathException> { ArchiveKodec.open(archive).use { it.extractTo(out, onWritten = { file -> heard += file.path }) } }
+        assertEquals(listOf("a.txt"), heard)
+    }
+
+    @Test
+    @OptIn(io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi::class)
+    fun halfOfASurrogatePairIsRefused() = withTree { _, _, out ->
+        val reader = object : ArchiveReader {
+            override val format = ArchiveFormat.TAR
+            override fun entries() = listOf(ArchiveEntry("a\uD800b", 0, false))
+            override fun read(entry: ArchiveEntry, limits: ArchiveLimits) = ByteArray(0)
+        }
+        assertFailsWith<ArchivePathException> { reader.extractTo(out) }
+    }
+
+    @Test
+    fun theTotalBudgetHoldsWithoutBeingAskedFor() {
+        assertEquals(16L shl 30, ExtractOptions.DEFAULT.maxTotalBytes)
+    }
+
+    @Test
+    fun aPromptedPasswordOpensAnEncryptedLink() = withTree { files, _, out ->
+        if (!files.extractsLinks) return@withTree
+        val archive = SevenZipWriter.write(
+            listOf(EntrySpec.file("a.txt", text("alpha")), EntrySpec.symbolicLink("link", "a.txt")),
+            SevenZipWriteOptions { password = "secret".toCharArray(); keyDerivationPower = 4 },
+        )
+        val asked = ArrayList<String>()
+        val prompt = PromptedPasswords { name -> asked += name; "secret".toCharArray() }
+        ArchiveKodec.open(ByteArrayRandomAccessSource(archive), ArchiveOpenOptions { password = prompt }).use {
+            it.extractTo(out, ExtractOptions { symbolicLinks = true }, passwords = prompt)
+        }
+        assertContentEquals(text("alpha"), files.read("$out/a.txt"))
+        assertEquals("a.txt", files.linkTarget("$out/link"))
+        assertTrue("link" in asked, asked.toString())
     }
 }

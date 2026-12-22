@@ -1,8 +1,8 @@
 package io.github.yuroyami.archivekodec.parallel
 
+import io.github.yuroyami.archivekodec.archive.zip.ZipWriteOptions
 import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions
-import io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions
 import io.github.yuroyami.archivekodec.archive.ByteArrayRandomAccessSource
 import io.github.yuroyami.archivekodec.archive.EntrySpec
 import io.github.yuroyami.archivekodec.archive.EntryType
@@ -48,13 +48,13 @@ class ParallelArchiveWritesTest {
             EntrySpec.file("xz", content(41)) { method = CodecId.XZ; options = LevelOptions(1) },
             EntrySpec.file("deflate-9", content(42)) { method = CodecId.DEFLATE; options = LevelOptions(9) },
         )
-        val options = ArchiveWriteOptions { comment = "parallel"; codecs = Codecs.REGISTRY }
-        val expected = ZipWriter.writeEntries(mixed(), options)
+        val options = ZipWriteOptions { comment = "parallel"; codecs = Codecs.REGISTRY }
+        val expected = ZipWriter.write(mixed(), options)
         for (parallelism in listOf(1, 3, 8)) {
             assertContentEquals(expected, ParallelArchives.write(ZipWriter.staged(mixed(), options), parallelism))
         }
         assertContentEquals(expected, ZipWriter.staged(mixed(), options).writeInOrder())
-        assertContentEquals(ZipWriter.writeEntries(emptyList()), ParallelArchives.write(ZipWriter.staged(emptyList())))
+        assertContentEquals(ZipWriter.write(emptyList()), ParallelArchives.write(ZipWriter.staged(emptyList())))
     }
 
     @Test
@@ -69,14 +69,14 @@ class ParallelArchiveWritesTest {
         )
         fun withMethods() = specs + EntrySpec.file("bzip2", content(50)) { method = CodecId.BZIP2 }
         for (sevenZip in variants) {
-            val options = ArchiveWriteOptions { codecs = Codecs.REGISTRY }
-            val expected = SevenZipWriter.writeEntries(withMethods(), options, sevenZip)
-            assertContentEquals(expected, SevenZipWriter.staged(withMethods(), options, sevenZip).writeInOrder(), "$sevenZip in order")
+            val options = sevenZip.copy { codecs = Codecs.REGISTRY }
+            val expected = SevenZipWriter.write(withMethods(), options)
+            assertContentEquals(expected, SevenZipWriter.staged(withMethods(), options).writeInOrder(), "$sevenZip in order")
             for (parallelism in listOf(2, 8)) {
-                assertContentEquals(expected, ParallelArchives.write(SevenZipWriter.staged(withMethods(), options, sevenZip), parallelism), "$sevenZip")
+                assertContentEquals(expected, ParallelArchives.write(SevenZipWriter.staged(withMethods(), options), parallelism), "$sevenZip")
             }
         }
-        assertContentEquals(SevenZipWriter.writeEntries(emptyList()), ParallelArchives.write(SevenZipWriter.staged(emptyList())))
+        assertContentEquals(SevenZipWriter.write(emptyList()), ParallelArchives.write(SevenZipWriter.staged(emptyList())))
     }
 
     /** Random bytes from a counter, so encrypted output can be compared. */
@@ -99,11 +99,11 @@ class ParallelArchiveWritesTest {
         for (headers in listOf(false, true)) {
             // In order, the same random draws give the same bytes.
             assertContentEquals(
-                SevenZipWriter.writeEntries(specs, ArchiveWriteOptions.DEFAULT, options(CountingRandom(), headers)),
-                SevenZipWriter.staged(specs, ArchiveWriteOptions.DEFAULT, options(CountingRandom(), headers)).writeInOrder(),
+                SevenZipWriter.write(specs, options(CountingRandom(), headers)),
+                SevenZipWriter.staged(specs, options(CountingRandom(), headers)).writeInOrder(),
             )
             // At once, the IVs are drawn in any order: the archive reads back.
-            val archive = ParallelArchives.write(SevenZipWriter.staged(specs, ArchiveWriteOptions.DEFAULT, options(null, headers)))
+            val archive = ParallelArchives.write(SevenZipWriter.staged(specs, options(null, headers)))
             val reader = SevenZipReader(ByteArrayRandomAccessSource(archive), ArchiveOpenOptions { this.password = ArchivePasswordProvider { password.toCharArray() } })
             try {
                 val files = reader.entries().filter { it.type == EntryType.FILE && it.name.startsWith("dir/") }

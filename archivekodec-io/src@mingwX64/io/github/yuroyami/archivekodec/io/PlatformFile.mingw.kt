@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.io
 
+import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -13,7 +14,9 @@ import kotlinx.cinterop.value
 import platform.windows.CREATE_ALWAYS
 import platform.windows.CloseHandle
 import platform.windows.CreateFileW
+import platform.windows.DWORDVar
 import platform.windows.ERROR_HANDLE_EOF
+import platform.windows.FILETIME
 import platform.windows.FILE_ATTRIBUTE_NORMAL
 import platform.windows.FILE_END_OF_FILE_INFO
 import platform.windows.FILE_INFO_BY_HANDLE_CLASS
@@ -30,12 +33,12 @@ import platform.windows.OPEN_EXISTING
 import platform.windows.OVERLAPPED
 import platform.windows.ReadFile
 import platform.windows.SetFileInformationByHandle
+import platform.windows.SetFileTime
 import platform.windows.WriteFile
-import platform.windows.DWORDVar
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun openPlatformFile(path: String): PlatformFile {
-    val handle = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ.convert(), null, OPEN_EXISTING.convert(), FILE_ATTRIBUTE_NORMAL.convert(), null)
+    val handle = CreateFileW(extendedLength(path), GENERIC_READ, FILE_SHARE_READ.convert(), null, OPEN_EXISTING.convert(), FILE_ATTRIBUTE_NORMAL.convert(), null)
     if (handle == null || handle == INVALID_HANDLE_VALUE) {
         val error = GetLastError()
         throw ArchiveIOException("cannot open $path: Windows error $error", IllegalStateException("GetLastError $error"))
@@ -78,7 +81,7 @@ private class WindowsFile(private val handle: HANDLE, override val size: Long) :
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun openWritableFile(path: String, truncate: Boolean): WritableFile {
     val disposition = if (truncate) CREATE_ALWAYS else OPEN_ALWAYS
-    val handle = CreateFileW(path, GENERIC_READ or GENERIC_WRITE.convert<UInt>(), FILE_SHARE_READ.convert(), null, disposition.convert(), FILE_ATTRIBUTE_NORMAL.convert(), null)
+    val handle = CreateFileW(extendedLength(path), GENERIC_READ or GENERIC_WRITE.convert<UInt>(), FILE_SHARE_READ.convert(), null, disposition.convert(), FILE_ATTRIBUTE_NORMAL.convert(), null)
     if (handle == null || handle == INVALID_HANDLE_VALUE) {
         val error = GetLastError()
         throw ArchiveIOException("cannot open $path for writing: Windows error $error", IllegalStateException("GetLastError $error"))
@@ -131,7 +134,24 @@ internal class WindowsWritableFile(private val handle: HANDLE, override val size
         }
     }
 
+    override fun setModified(time: ArchiveTime) = setTime(handle, time)
+
     override fun close() {
         CloseHandle(handle)
+    }
+}
+
+/** Set the last write time of [handle]; a time Windows cannot hold, or refuses, leaves it as it is. */
+@OptIn(ExperimentalForeignApi::class)
+internal fun setTime(handle: HANDLE, time: ArchiveTime) {
+    // FILETIME counts 100 ns steps from 1601, 11,644,473,600 seconds before 1970.
+    val seconds = time.epochSeconds + 11_644_473_600L
+    if (seconds !in 0..Long.MAX_VALUE / 10_000_000 - 1) return
+    val ticks = seconds * 10_000_000 + time.nanoseconds / 100
+    memScoped {
+        val value = alloc<FILETIME>()
+        value.dwLowDateTime = ticks.toUInt()
+        value.dwHighDateTime = (ticks ushr 32).toUInt()
+        SetFileTime(handle, null, null, value.ptr)
     }
 }

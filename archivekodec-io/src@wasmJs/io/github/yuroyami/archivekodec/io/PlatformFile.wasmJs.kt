@@ -15,24 +15,51 @@ private external fun hasNodeFs(): Int
 )
 private external fun openFile(path: String): Int
 
-@JsFun("(fd) => process.getBuiltinModule('fs').fstatSync(fd).size")
+/** The size of [fd], or -1 with the message left for [lastError]. */
+@JsFun(
+    "(fd) => { try { return process.getBuiltinModule('fs').fstatSync(fd).size; } " +
+        "catch (e) { globalThis.__akError = String(e && e.message); return -1; } }",
+)
 private external fun fileSize(fd: Int): Double
 
 @JsFun("() => String(globalThis.__akError || '')")
 private external fun lastError(): String
 
-/** Read up to [length] bytes at [position] into a scratch buffer kept on the JS side; return the count. */
+/** Read up to [length] bytes at [position] into a scratch buffer kept on the JS side; return the count, or -1 with the message left for [lastError]. */
 @JsFun(
-    "(fd, length, position) => { const b = globalThis.__akBuffer = new Uint8Array(length); " +
-        "return process.getBuiltinModule('fs').readSync(fd, b, 0, length, position); }",
+    "(fd, length, position) => { try { const b = globalThis.__akBuffer = new Uint8Array(length); " +
+        "return process.getBuiltinModule('fs').readSync(fd, b, 0, length, position); } " +
+        "catch (e) { globalThis.__akError = String(e && e.message); return -1; } }",
 )
 private external fun readIntoScratch(fd: Int, length: Int, position: Double): Int
 
 @JsFun("(i) => globalThis.__akBuffer[i]")
 private external fun scratchByte(i: Int): Int
 
-@JsFun("(fd) => process.getBuiltinModule('fs').closeSync(fd)")
-private external fun closeFile(fd: Int)
+/** Close [fd]; return 0, or -1 with the message left for [lastError]. */
+@JsFun(
+    "(fd) => { try { process.getBuiltinModule('fs').closeSync(fd); return 0; } " +
+        "catch (e) { globalThis.__akError = String(e && e.message); return -1; } }",
+)
+private external fun closeFile(fd: Int): Int
+
+private fun close(fd: Int) {
+    if (closeFile(fd) != 0) throw failure("close", null)
+}
+
+/** The size of the just opened [fd], which is closed when it has none. */
+private fun sizeOrClose(fd: Int, path: String): Long {
+    val size = fileSize(fd)
+    if (size >= 0) return size.toLong()
+    val error = failure("reading the size of $path", null)
+    closeFile(fd)
+    throw error
+}
+
+private fun failure(what: String, offset: Long?): ArchiveIOException {
+    val message = lastError()
+    return ArchiveIOException("$what failed: $message", IllegalStateException(message), offset)
+}
 
 internal actual fun openPlatformFile(path: String): PlatformFile {
     if (hasNodeFs() == 0) throw ArchiveUnsupportedException("FileRandomAccessSource needs Node.js 20.16 or later; a browser has no file system to open")
@@ -41,17 +68,18 @@ internal actual fun openPlatformFile(path: String): PlatformFile {
         val message = lastError()
         throw ArchiveIOException("cannot open $path: $message", IllegalStateException(message))
     }
-    return WasmNodeFile(fd, fileSize(fd).toLong())
+    return WasmNodeFile(fd, sizeOrClose(fd, path))
 }
 
 private class WasmNodeFile(private val fd: Int, override val size: Long) : PlatformFile {
     override fun readAt(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
         val n = readIntoScratch(fd, length, offset.toDouble())
+        if (n < 0) throw failure("read", offset)
         for (i in 0 until n) into[intoOffset + i] = scratchByte(i).toByte()
         return n
     }
 
-    override fun close() = closeFile(fd)
+    override fun close() = close(fd)
 }
 
 /** Open [path] for writing, created if missing and emptied when [truncate] is 1; return the descriptor, or -1 with the message left for [lastError]. */
@@ -88,7 +116,7 @@ internal actual fun openWritableFile(path: String, truncate: Boolean): WritableF
         val message = lastError()
         throw ArchiveIOException("cannot open $path for writing: $message", IllegalStateException(message))
     }
-    return WasmNodeWritableFile(fd, fileSize(fd).toLong())
+    return WasmNodeWritableFile(fd, sizeOrClose(fd, path))
 }
 
 private class WasmNodeWritableFile(private val fd: Int, override val size: Long) : WritableFile {
@@ -118,5 +146,5 @@ private class WasmNodeWritableFile(private val fd: Int, override val size: Long)
         }
     }
 
-    override fun close() = closeFile(fd)
+    override fun close() = close(fd)
 }
