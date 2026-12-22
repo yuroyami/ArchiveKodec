@@ -21,45 +21,45 @@ import io.github.yuroyami.archivekodec.js.subpath.tar.write as writeTar
 import io.github.yuroyami.archivekodec.js.subpath.zip.open as openZip
 import io.github.yuroyami.archivekodec.js.subpath.zip.write as writeZip
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
+import org.khronos.webgl.Uint8Array
 
 /** The npm subpaths: each round-trips, matches the root module, and fails with the same kinds. */
 class SubpathsTest {
-    private val data = "subpath ".repeat(300).encodeToByteArray()
+    private val data = "subpath ".repeat(300).encodeToByteArray().toUint8()
 
     @Test
     fun codecsRoundTrip() {
-        assertContentEquals(data, gunzipped(gzipped(data, 9)))
-        assertContentEquals(gzip(data, 9), gzipped(data, 9))
-        assertContentEquals(data, unzstd(zstd(data)))
-        assertContentEquals(data, unbrotli(brotli(data)))
-        assertContentEquals(data, bunzip2(bzip2(data)))
-        assertContentEquals(data, unxz(xz(data)))
-        assertContentEquals(data, unlz4ed(lz4ed(data)))
-        assertContentEquals(data, unsnappy(snappy(data)))
-        assertContentEquals(data, decompress("zstd", zstd(data)))
+        assertBytes(data, gunzipped(gzipped(data, 9)))
+        assertBytes(gzip(data, 9), gzipped(data, 9))
+        assertBytes(data, unzstd(zstd(data)))
+        assertBytes(data, unbrotli(brotli(data)))
+        assertBytes(data, bunzip2(bzip2(data)))
+        assertBytes(data, unxz(xz(data)))
+        assertBytes(data, unlz4ed(lz4ed(data)))
+        assertBytes(data, unsnappy(snappy(data)))
+        assertBytes(data, decompress("zstd", zstd(data)))
     }
 
     @Test
     fun archivesRoundTrip() {
-        val members = arrayOf(ZipMember("a.txt", data), ZipMember("dir/b.bin", byteArrayOf(1, 2, 3)))
+        val members = arrayOf(ZipMember("a.txt", data), ZipMember("dir/b.bin", byteArrayOf(1, 2, 3).toUint8()))
         for ((format, archive) in listOf("zip" to openZip(writeZip(members)), "tar" to openTar(writeTar(members)), "7z" to open7z(write7z(members)))) {
             assertEquals(listOf("a.txt", "dir/b.bin"), archive.entries.map { it.name }, format)
-            assertContentEquals(data, archive.read("a.txt"), format)
+            assertBytes(data, archive.read("a.txt"), format)
             archive.close()
         }
         val locked = writeZip(members, "pw")
-        assertContentEquals(data, openZip(locked, "pw").read("a.txt"))
-        assertContentEquals(data, open(locked, password = "pw").read("a.txt"))
+        assertBytes(data, openZip(locked, "pw").read("a.txt"))
+        assertBytes(data, open(locked, password = "pw").read("a.txt"))
     }
 
     @Test
     fun failuresCarryTheirKind() {
         fun kindOf(block: () -> Unit): Any? = assertFails(block).asDynamic().kind
-        assertEquals("limit", kindOf { unzstd(zstd(ByteArray(5000)), 100.0) })
-        assertEquals("format", kindOf { openZip(ByteArray(64)) })
+        assertEquals("limit", kindOf { unzstd(zstd(Uint8Array(5000)), 100.0) })
+        assertEquals("format", kindOf { openZip(Uint8Array(64)) })
         assertEquals("password", kindOf { openZip(writeZip(arrayOf(ZipMember("a", data)), "pw")).read("a") })
     }
 }

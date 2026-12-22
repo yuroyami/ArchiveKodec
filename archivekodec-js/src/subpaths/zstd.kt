@@ -7,10 +7,11 @@ package io.github.yuroyami.archivekodec.js.subpath.zstd
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs
 import io.github.yuroyami.archivekodec.js.DEFAULT_MAX_BYTES
 import io.github.yuroyami.archivekodec.js.decodeWith
-import io.github.yuroyami.archivekodec.js.kinded
+import io.github.yuroyami.archivekodec.js.encodeWith
+import org.khronos.webgl.Uint8Array
 
-/** Compress [data]. */
-public fun compress(data: ByteArray): ByteArray = kinded { ZstdCodecs.ZSTD.compress(data) }
+/** Compress [data] at [level], -7 (the fastest) to 22 (the smallest), or at the default. */
+public fun compress(data: Uint8Array, level: Int? = null): Uint8Array = encodeWith(ZstdCodecs.ZSTD, data, level)
 
 /** Decompress [data], producing at most [maxBytes] bytes. */
-public fun decompress(data: ByteArray, maxBytes: Double = DEFAULT_MAX_BYTES): ByteArray = decodeWith(ZstdCodecs.ZSTD, data, maxBytes)
+public fun decompress(data: Uint8Array, maxBytes: Double = DEFAULT_MAX_BYTES): Uint8Array = decodeWith(ZstdCodecs.ZSTD, data, maxBytes)

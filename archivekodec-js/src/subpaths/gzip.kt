@@ -4,15 +4,14 @@
 /** `archivekodec/gzip`: gzip members (RFC 1952), importing only `archivekodec-flate`. */
 package io.github.yuroyami.archivekodec.js.subpath.gzip
 
-import io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions
 import io.github.yuroyami.archivekodec.codec.deflate.FlateCodecs
 import io.github.yuroyami.archivekodec.js.DEFAULT_MAX_BYTES
 import io.github.yuroyami.archivekodec.js.decodeWith
-import io.github.yuroyami.archivekodec.js.kinded
+import io.github.yuroyami.archivekodec.js.encodeWith
+import org.khronos.webgl.Uint8Array
 
-/** Compress [data] at [level], 0 (stored) to 9 (smallest). */
-public fun compress(data: ByteArray, level: Int = 6): ByteArray =
-    kinded { FlateCodecs.GZIP.compress(data, DeflateOptions { this.level = level }) }
+/** Compress [data] at [level], 0 (stored) to 12 (the smallest), or at the default. */
+public fun compress(data: Uint8Array, level: Int? = null): Uint8Array = encodeWith(FlateCodecs.GZIP, data, level)
 
 /** Decompress [data], producing at most [maxBytes] bytes. */
-public fun decompress(data: ByteArray, maxBytes: Double = DEFAULT_MAX_BYTES): ByteArray = decodeWith(FlateCodecs.GZIP, data, maxBytes)
+public fun decompress(data: Uint8Array, maxBytes: Double = DEFAULT_MAX_BYTES): Uint8Array = decodeWith(FlateCodecs.GZIP, data, maxBytes)

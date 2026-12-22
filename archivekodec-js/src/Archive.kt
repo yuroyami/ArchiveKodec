@@ -5,13 +5,14 @@ package io.github.yuroyami.archivekodec.js
 
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
 import io.github.yuroyami.archivekodec.archive.ArchiveReader
+import org.khronos.webgl.Uint8Array
 
 /** An open archive, from `open`, here or in a subpath such as `archivekodec/zip`. Read members by name or by position in [entries], then [close] it. */
 public class Archive internal constructor(private val reader: ArchiveReader) {
     private val listed: List<ArchiveEntry> = reader.entries()
 
     /** The archive's format id, such as `"zip"`. */
-    public val format: String = reader.format.id
+    public val format: String = reader.format.name
 
     /** The members, in the order the archive stores them. A fresh array on each access. */
     public val entries: Array<Entry> get() = Array(listed.size) { Entry(listed[it], it) }
@@ -23,15 +24,15 @@ public class Archive internal constructor(private val reader: ArchiveReader) {
      *
      * @throws Error if no member has that name, or the member cannot be read.
      */
-    public fun read(name: String): ByteArray {
+    public fun read(name: String): Uint8Array {
         val entry = listed.lastOrNull { it.name == name } ?: throw IllegalArgumentException("no member named '$name'")
-        return kinded { reader.read(entry) }
+        return kinded { reader.read(entry).toUint8() }
     }
 
     /** The contents of the member at [index] in [entries], for archives that repeat a name. */
-    public fun readAt(index: Int): ByteArray {
+    public fun readAt(index: Int): Uint8Array {
         require(index in listed.indices) { "no member at index $index; the archive has ${listed.size}" }
-        return kinded { reader.read(listed[index]) }
+        return kinded { reader.read(listed[index]).toUint8() }
     }
 
     /** Release the archive. Reads after closing throw. */
@@ -90,5 +91,5 @@ public class ZipMember(
     /** The name in the archive, `/`-separated. */
     public val name: String,
     /** The contents. */
-    public val data: ByteArray,
+    public val data: Uint8Array,
 )

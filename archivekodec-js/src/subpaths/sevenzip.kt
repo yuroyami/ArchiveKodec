@@ -17,14 +17,17 @@ import io.github.yuroyami.archivekodec.js.DEFAULT_MAX_BYTES
 import io.github.yuroyami.archivekodec.js.ZipMember
 import io.github.yuroyami.archivekodec.js.kinded
 import io.github.yuroyami.archivekodec.js.openOptions
+import org.khronos.webgl.Uint8Array
+import io.github.yuroyami.archivekodec.js.bytes
+import io.github.yuroyami.archivekodec.js.toUint8
 
 /**
  * Open the 7z archive in [data]. [password] opens AES-encrypted folders and headers; each
  * member read produces at most [maxBytes] bytes.
  */
-public fun open(data: ByteArray, password: String? = null, maxBytes: Double = DEFAULT_MAX_BYTES): Archive =
-    kinded { Archive(SevenZipReader(ByteArrayRandomAccessSource(data), openOptions(password, maxBytes))) }
+public fun open(data: Uint8Array, password: String? = null, maxBytes: Double = DEFAULT_MAX_BYTES): Archive =
+    kinded { Archive(SevenZipReader(ByteArrayRandomAccessSource(data.bytes()), openOptions(password, maxBytes))) }
 
 /** Write [members] as a solid LZMA2 7z archive, in the order given. */
-public fun write(members: Array<ZipMember>): ByteArray =
-    kinded { SevenZipWriter.writeEntries(members.map { EntrySpec.file(it.name, it.data) }) }
+public fun write(members: Array<ZipMember>): Uint8Array =
+    kinded { SevenZipWriter.write(members.map { EntrySpec.file(it.name, it.data.bytes()) }).toUint8() }
