@@ -8,8 +8,7 @@
 // Library unique name: <io.github.yuroyami:archivekodec-lha>
 final class io.github.yuroyami.archivekodec.archive.lha/LhaReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.lha/LhaReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.lha/LhaReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.lha/LhaReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.lha/LhaReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.lha/LhaReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.lha/LhaReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.lha/LhaReader.format.<get-format>|<get-format>(){}[0]
@@ -28,6 +27,41 @@ final class io.github.yuroyami.archivekodec.archive.lha/LhaReader : io.github.yu
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions { // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions|null[0]
+    final val headerLevel // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.headerLevel|{}headerLevel[0]
+        final fun <get-headerLevel>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.headerLevel.<get-headerLevel>|<get-headerLevel>(){}[0]
+    final val method // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.method|{}method[0]
+        final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.method.<get-method>|<get-method>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var headerLevel // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.headerLevel|{}headerLevel[0]
+            final fun <get-headerLevel>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.headerLevel.<get-headerLevel>|<get-headerLevel>(){}[0]
+            final fun <set-headerLevel>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.headerLevel.<set-headerLevel>|<set-headerLevel>(kotlin.Int){}[0]
+        final var method // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.method|{}method[0]
+            final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.method.<get-method>|<get-method>(){}[0]
+            final fun <set-method>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.method.<set-method>|<set-method>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions // io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.archive.lha/LhaWriter { // io.github.yuroyami.archivekodec.archive.lha/LhaWriter|null[0]
     final val LH5 // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.LH5|{}LH5[0]
         final fun <get-LH5>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.LH5.<get-LH5>|<get-LH5>(){}[0]
@@ -36,36 +70,7 @@ final object io.github.yuroyami.archivekodec.archive.lha/LhaWriter { // io.githu
     final val LH7 // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.LH7|{}LH7[0]
         final fun <get-LH7>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.LH7.<get-LH7>|<get-LH7>(){}[0]
 
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.lha.LhaWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.lha.LhaWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options|null[0]
-        final val headerLevel // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.headerLevel|{}headerLevel[0]
-            final fun <get-headerLevel>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.headerLevel.<get-headerLevel>|<get-headerLevel>(){}[0]
-        final val method // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.method|{}method[0]
-            final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.method.<get-method>|<get-method>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.lha.LhaWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var headerLevel // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.headerLevel|{}headerLevel[0]
-                final fun <get-headerLevel>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.headerLevel.<get-headerLevel>|<get-headerLevel>(){}[0]
-                final fun <set-headerLevel>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.headerLevel.<set-headerLevel>|<set-headerLevel>(kotlin.Int){}[0]
-            final var method // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.method|{}method[0]
-                final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.method.<get-method>|<get-method>(){}[0]
-                final fun <set-method>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.method.<set-method>|<set-method>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.lha.LhaWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
-    }
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.lha/LhaWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.lha/LhaWriter.writer|writer(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.lha.LhaWriteOptions){}[0]
 }

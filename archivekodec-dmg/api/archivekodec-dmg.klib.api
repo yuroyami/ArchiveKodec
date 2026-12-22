@@ -8,7 +8,7 @@
 // Library unique name: <io.github.yuroyami:archivekodec-dmg>
 final class io.github.yuroyami.archivekodec.archive.dmg/DmgReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.dmg/DmgReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.dmg/DmgReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.dmg/DmgReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.dmg/DmgReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.dmg/DmgReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.dmg/DmgReader.format.<get-format>|<get-format>(){}[0]
@@ -27,9 +27,54 @@ final class io.github.yuroyami.archivekodec.archive.dmg/DmgReader : io.github.yu
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions|null[0]
+    final val chunkSize // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.chunkSize|{}chunkSize[0]
+        final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+    final val codecs // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.codecs|{}codecs[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.codecs.<get-codecs>|<get-codecs>(){}[0]
+    final val compression // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.compression|{}compression[0]
+        final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.compression.<get-compression>|<get-compression>(){}[0]
+    final val layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.layout|{}layout[0]
+        final fun <get-layout>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.layout.<get-layout>|<get-layout>(){}[0]
+    final val level // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.level.<get-level>|<get-level>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var chunkSize // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.chunkSize|{}chunkSize[0]
+            final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+            final fun <set-chunkSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.chunkSize.<set-chunkSize>|<set-chunkSize>(kotlin.Int){}[0]
+        final var codecs // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.codecs|{}codecs[0]
+            final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.codecs.<get-codecs>|<get-codecs>(){}[0]
+            final fun <set-codecs>(io.github.yuroyami.archivekodec.codec/CodecRegistry?) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.codecs.<set-codecs>|<set-codecs>(io.github.yuroyami.archivekodec.codec.CodecRegistry?){}[0]
+        final var compression // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.compression|{}compression[0]
+            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.compression.<get-compression>|<get-compression>(){}[0]
+            final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.layout|{}layout[0]
+            final fun <get-layout>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.layout.<get-layout>|<get-layout>(){}[0]
+            final fun <set-layout>(io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.layout.<set-layout>|<set-layout>(io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Layout){}[0]
+        final var level // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int?) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.level.<set-level>|<set-level>(kotlin.Int?){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final class io.github.yuroyami.archivekodec.archive.dmg/HfsReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.dmg/HfsReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.dmg/HfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.dmg/HfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.dmg/HfsReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.dmg/HfsReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.dmg/HfsReader.format.<get-format>|<get-format>(){}[0]
@@ -48,11 +93,57 @@ final class io.github.yuroyami.archivekodec.archive.dmg/HfsReader : io.github.yu
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions|null[0]
+    final val blockSize // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.blockSize|{}blockSize[0]
+        final fun <get-blockSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
+    final val caseSensitive // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.caseSensitive|{}caseSensitive[0]
+        final fun <get-caseSensitive>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.caseSensitive.<get-caseSensitive>|<get-caseSensitive>(){}[0]
+    final val size // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.size|{}size[0]
+        final fun <get-size>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.size.<get-size>|<get-size>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
+    final val volumeName // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.volumeName|{}volumeName[0]
+        final fun <get-volumeName>(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.volumeName.<get-volumeName>|<get-volumeName>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var blockSize // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.blockSize|{}blockSize[0]
+            final fun <get-blockSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
+            final fun <set-blockSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.blockSize.<set-blockSize>|<set-blockSize>(kotlin.Int){}[0]
+        final var caseSensitive // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.caseSensitive|{}caseSensitive[0]
+            final fun <get-caseSensitive>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.caseSensitive.<get-caseSensitive>|<get-caseSensitive>(){}[0]
+            final fun <set-caseSensitive>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.caseSensitive.<set-caseSensitive>|<set-caseSensitive>(kotlin.Boolean){}[0]
+        final var size // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.size|{}size[0]
+            final fun <get-size>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.size.<get-size>|<get-size>(){}[0]
+            final fun <set-size>(kotlin/Long?) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.size.<set-size>|<set-size>(kotlin.Long?){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
+        final var volumeName // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.volumeName|{}volumeName[0]
+            final fun <get-volumeName>(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.volumeName.<get-volumeName>|<get-volumeName>(){}[0]
+            final fun <set-volumeName>(kotlin/String) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.volumeName.<set-volumeName>|<set-volumeName>(kotlin.String){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions // io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.archive.dmg/DmgWriter { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter|null[0]
-    final fun writeImage(io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/Long, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options = ..., kotlin/String = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeImage|writeImage(io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.Long;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options;kotlin.String){}[0]
-    final fun writeImage(kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options = ..., kotlin/String = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeImage|writeImage(kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options;kotlin.String){}[0]
-    final fun writeVolume(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options = ..., io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeVolume|writeVolume(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options;io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeVolume(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options = ..., io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeVolume|writeVolume(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options;io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+    final fun writeImage(io.github.yuroyami.archivekodec.codec/ByteSource, kotlin/Long, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions = ..., kotlin/String = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeImage|writeImage(io.github.yuroyami.archivekodec.codec.ByteSource;kotlin.Long;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions;kotlin.String){}[0]
+    final fun writeImage(kotlin/ByteArray, io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions = ..., kotlin/String = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeImage|writeImage(kotlin.ByteArray;io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions;kotlin.String){}[0]
+    final fun writeVolume(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ..., io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeVolume|writeVolume(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions;io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions){}[0]
+    final fun writeVolume(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ..., io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writeVolume|writeVolume(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions;io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ..., io.github.yuroyami.archivekodec.archive.dmg/DmgWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.writer|writer(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions;io.github.yuroyami.archivekodec.archive.dmg.DmgWriteOptions){}[0]
 
     final enum class Layout : kotlin/Enum<io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout> { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout|null[0]
         enum entry GPT // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout.GPT|null[0]
@@ -64,92 +155,13 @@ final object io.github.yuroyami.archivekodec.archive.dmg/DmgWriter { // io.githu
         final fun valueOf(kotlin/String): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout.valueOf|valueOf#static(kotlin.String){}[0]
         final fun values(): kotlin/Array<io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout> // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout.values|values#static(){}[0]
     }
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options|null[0]
-        final val chunkSize // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.chunkSize|{}chunkSize[0]
-            final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
-        final val compression // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.compression|{}compression[0]
-            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.compression.<get-compression>|<get-compression>(){}[0]
-        final val layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.layout|{}layout[0]
-            final fun <get-layout>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.layout.<get-layout>|<get-layout>(){}[0]
-        final val level // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.level|{}level[0]
-            final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.level.<get-level>|<get-level>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var chunkSize // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.chunkSize|{}chunkSize[0]
-                final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
-                final fun <set-chunkSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.chunkSize.<set-chunkSize>|<set-chunkSize>(kotlin.Int){}[0]
-            final var compression // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.compression|{}compression[0]
-                final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.compression.<get-compression>|<get-compression>(){}[0]
-                final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-            final var layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.layout|{}layout[0]
-                final fun <get-layout>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.layout.<get-layout>|<get-layout>(){}[0]
-                final fun <set-layout>(io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Layout) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.layout.<set-layout>|<set-layout>(io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Layout){}[0]
-            final var level // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.level|{}level[0]
-                final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.level.<get-level>|<get-level>(){}[0]
-                final fun <set-level>(kotlin/Int?) // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.level.<set-level>|<set-level>(kotlin.Int?){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/DmgWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.DmgWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
-    }
 }
 
 final object io.github.yuroyami.archivekodec.archive.dmg/HfsWriter { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter|null[0]
     final const val MAX_INLINE_ATTRIBUTE // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.MAX_INLINE_ATTRIBUTE|{}MAX_INLINE_ATTRIBUTE[0]
         final fun <get-MAX_INLINE_ATTRIBUTE>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.MAX_INLINE_ATTRIBUTE.<get-MAX_INLINE_ATTRIBUTE>|<get-MAX_INLINE_ATTRIBUTE>(){}[0]
 
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options|null[0]
-        final val blockSize // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.blockSize|{}blockSize[0]
-            final fun <get-blockSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
-        final val caseSensitive // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.caseSensitive|{}caseSensitive[0]
-            final fun <get-caseSensitive>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.caseSensitive.<get-caseSensitive>|<get-caseSensitive>(){}[0]
-        final val size // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.size|{}size[0]
-            final fun <get-size>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.size.<get-size>|<get-size>(){}[0]
-        final val volumeName // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.volumeName|{}volumeName[0]
-            final fun <get-volumeName>(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.volumeName.<get-volumeName>|<get-volumeName>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var blockSize // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.blockSize|{}blockSize[0]
-                final fun <get-blockSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.blockSize.<get-blockSize>|<get-blockSize>(){}[0]
-                final fun <set-blockSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.blockSize.<set-blockSize>|<set-blockSize>(kotlin.Int){}[0]
-            final var caseSensitive // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.caseSensitive|{}caseSensitive[0]
-                final fun <get-caseSensitive>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.caseSensitive.<get-caseSensitive>|<get-caseSensitive>(){}[0]
-                final fun <set-caseSensitive>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.caseSensitive.<set-caseSensitive>|<set-caseSensitive>(kotlin.Boolean){}[0]
-            final var size // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.size|{}size[0]
-                final fun <get-size>(): kotlin/Long? // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.size.<get-size>|<get-size>(){}[0]
-                final fun <set-size>(kotlin/Long?) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.size.<set-size>|<set-size>(kotlin.Long?){}[0]
-            final var volumeName // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.volumeName|{}volumeName[0]
-                final fun <get-volumeName>(): kotlin/String // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.volumeName.<get-volumeName>|<get-volumeName>(){}[0]
-                final fun <set-volumeName>(kotlin/String) // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.volumeName.<set-volumeName>|<set-volumeName>(kotlin.String){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.dmg.HfsWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
-    }
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.dmg/HfsWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.dmg/HfsWriter.writer|writer(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.dmg.HfsWriteOptions){}[0]
 }

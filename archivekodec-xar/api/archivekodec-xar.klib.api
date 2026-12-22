@@ -8,7 +8,7 @@
 // Library unique name: <io.github.yuroyami:archivekodec-xar>
 final class io.github.yuroyami.archivekodec.archive.xar/XarReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.xar/XarReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.xar/XarReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.xar/XarReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.xar/XarReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.xar/XarReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.xar/XarReader.format.<get-format>|<get-format>(){}[0]
@@ -27,37 +27,50 @@ final class io.github.yuroyami.archivekodec.archive.xar/XarReader : io.github.yu
     }
 }
 
-final object io.github.yuroyami.archivekodec.archive.xar/XarWriter { // io.github.yuroyami.archivekodec.archive.xar/XarWriter|null[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.xar/XarWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.xar.XarWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.xar/XarWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.xar.XarWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+final class io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions { // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions|null[0]
+    final val checksum // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.checksum|{}checksum[0]
+        final fun <get-checksum>(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.checksum.<get-checksum>|<get-checksum>(){}[0]
+    final val codecs // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.codecs|{}codecs[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.codecs.<get-codecs>|<get-codecs>(){}[0]
+    final val compression // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.compression|{}compression[0]
+        final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.compression.<get-compression>|<get-compression>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
 
-    final class Options { // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options|null[0]
-        final val checksum // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.checksum|{}checksum[0]
-            final fun <get-checksum>(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.checksum.<get-checksum>|<get-checksum>(){}[0]
-        final val compression // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.compression|{}compression[0]
-            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.compression.<get-compression>|<get-compression>(){}[0]
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.toString|toString(){}[0]
 
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.xar.XarWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.toString|toString(){}[0]
+    final class Builder { // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.<init>|<init>(){}[0]
 
-        final class Builder { // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.<init>|<init>(){}[0]
+        final var checksum // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.checksum|{}checksum[0]
+            final fun <get-checksum>(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.checksum.<get-checksum>|<get-checksum>(){}[0]
+            final fun <set-checksum>(kotlin/String) // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.checksum.<set-checksum>|<set-checksum>(kotlin.String){}[0]
+        final var codecs // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.codecs|{}codecs[0]
+            final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.codecs.<get-codecs>|<get-codecs>(){}[0]
+            final fun <set-codecs>(io.github.yuroyami.archivekodec.codec/CodecRegistry?) // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.codecs.<set-codecs>|<set-codecs>(io.github.yuroyami.archivekodec.codec.CodecRegistry?){}[0]
+        final var compression // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.compression|{}compression[0]
+            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.compression.<get-compression>|<get-compression>(){}[0]
+            final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
 
-            final var checksum // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.checksum|{}checksum[0]
-                final fun <get-checksum>(): kotlin/String // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.checksum.<get-checksum>|<get-checksum>(){}[0]
-                final fun <set-checksum>(kotlin/String) // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.checksum.<set-checksum>|<set-checksum>(kotlin.String){}[0]
-            final var compression // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.compression|{}compression[0]
-                final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.compression.<get-compression>|<get-compression>(){}[0]
-                final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options // io.github.yuroyami.archivekodec.archive.xar/XarWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.xar.XarWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
+        final fun build(): io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder.build|build(){}[0]
     }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions // io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final object io.github.yuroyami.archivekodec.archive.xar/XarWriter { // io.github.yuroyami.archivekodec.archive.xar/XarWriter|null[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.xar/XarWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.xar/XarWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.xar/XarWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.xar/XarWriter.writer|writer(io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.xar/XarWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.xar/XarWriter.writer|writer(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.xar.XarWriteOptions){}[0]
 }

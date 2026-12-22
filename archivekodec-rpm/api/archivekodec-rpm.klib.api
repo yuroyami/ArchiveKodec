@@ -6,9 +6,9 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-rpm>
-final class io.github.yuroyami.archivekodec.archive.rpm/RpmReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.rpm/RpmReader|null[0]
+final class io.github.yuroyami.archivekodec.archive.rpm/RpmReader : io.github.yuroyami.archivekodec.archive/ArchiveReader, io.github.yuroyami.archivekodec.archive/DecodeGroups { // io.github.yuroyami.archivekodec.archive.rpm/RpmReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.format.<get-format>|<get-format>(){}[0]
@@ -16,6 +16,7 @@ final class io.github.yuroyami.archivekodec.archive.rpm/RpmReader : io.github.yu
         final fun <get-limits>(): io.github.yuroyami.archivekodec.security/ArchiveLimits // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.limits.<get-limits>|<get-limits>(){}[0]
 
     final fun close() // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.close|close(){}[0]
+    final fun decodeGroup(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Int // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.decodeGroup|decodeGroup(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.rpm/RpmReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -28,9 +29,52 @@ final class io.github.yuroyami.archivekodec.archive.rpm/RpmReader : io.github.yu
     }
 }
 
+final class io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions|null[0]
+    final val codecs // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.codecs|{}codecs[0]
+        final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.codecs.<get-codecs>|<get-codecs>(){}[0]
+    final val compression // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.compression|{}compression[0]
+        final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.compression.<get-compression>|<get-compression>(){}[0]
+    final val level // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.level.<get-level>|<get-level>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var codecs // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.codecs|{}codecs[0]
+            final fun <get-codecs>(): io.github.yuroyami.archivekodec.codec/CodecRegistry? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.codecs.<get-codecs>|<get-codecs>(){}[0]
+            final fun <set-codecs>(io.github.yuroyami.archivekodec.codec/CodecRegistry?) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.codecs.<set-codecs>|<set-codecs>(io.github.yuroyami.archivekodec.codec.CodecRegistry?){}[0]
+        final var compression // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.compression|{}compression[0]
+            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.compression.<get-compression>|<get-compression>(){}[0]
+            final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var level // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int?) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.level.<set-level>|<set-level>(kotlin.Int?){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions // io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
 final object io.github.yuroyami.archivekodec.archive.rpm/RpmWriter { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter|null[0]
-    final fun writeEntries(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.writeEntries|writeEntries(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.writeEntries|writeEntries(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+    final fun write(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.write|write(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions){}[0]
+    final fun write(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.write|write(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions){}[0]
+    final fun write(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.write|write(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.writer|writer(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.archive.rpm/RpmWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.writer|writer(io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Package;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.archive.rpm.RpmWriteOptions){}[0]
 
     final enum class Relation : kotlin/Enum<io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Relation> { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Relation|null[0]
         enum entry ANY // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Relation.ANY|null[0]
@@ -60,36 +104,6 @@ final object io.github.yuroyami.archivekodec.archive.rpm/RpmWriter { // io.githu
         final fun equals(kotlin/Any?): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Dependency.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Dependency.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Dependency.toString|toString(){}[0]
-    }
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options|null[0]
-        final val compression // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.compression|{}compression[0]
-            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.compression.<get-compression>|<get-compression>(){}[0]
-        final val level // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.level|{}level[0]
-            final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.level.<get-level>|<get-level>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var compression // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.compression|{}compression[0]
-                final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.compression.<get-compression>|<get-compression>(){}[0]
-                final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-            final var level // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.level|{}level[0]
-                final fun <get-level>(): kotlin/Int? // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.level.<get-level>|<get-level>(){}[0]
-                final fun <set-level>(kotlin/Int?) // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.level.<set-level>|<set-level>(kotlin.Int?){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.rpm.RpmWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
     }
 
     final class Package { // io.github.yuroyami.archivekodec.archive.rpm/RpmWriter.Package|null[0]

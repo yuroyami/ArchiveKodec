@@ -98,6 +98,7 @@ final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec : io.githu
     final val levels // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -106,6 +107,7 @@ final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec : io.githu
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs { // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs|null[0]
@@ -113,9 +115,8 @@ final object io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs { // io.g
         final fun <get-ALL>(): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/Codec> // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.ALL.<get-ALL>|<get-ALL>(){}[0]
     final val BROTLI // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.BROTLI|{}BROTLI[0]
         final fun <get-BROTLI>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.BROTLI.<get-BROTLI>|<get-BROTLI>(){}[0]
-    final val LARGE_WINDOW_DECODER // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.LARGE_WINDOW_DECODER|{}LARGE_WINDOW_DECODER[0]
-        final fun <get-LARGE_WINDOW_DECODER>(): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.LARGE_WINDOW_DECODER.<get-LARGE_WINDOW_DECODER>|<get-LARGE_WINDOW_DECODER>(){}[0]
 
+    final fun decoder(kotlin/Boolean): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.decoder|decoder(kotlin.Boolean){}[0]
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.brotli/BrotliCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 

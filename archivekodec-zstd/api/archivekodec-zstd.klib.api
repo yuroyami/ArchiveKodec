@@ -80,6 +80,7 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec : io.github.yu
     final val levels // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decodePart(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/StreamPart, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.decodePart|decodePart(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.StreamPart;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -90,6 +91,7 @@ final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec : io.github.yu
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun parts(kotlin/ByteArray): kotlin.collections/List<io.github.yuroyami.archivekodec.codec/StreamPart>? // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.parts|parts(kotlin.ByteArray){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs { // io.github.yuroyami.archivekodec.codec.zstd/ZstdCodecs|null[0]

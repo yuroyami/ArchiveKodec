@@ -109,7 +109,7 @@ final class io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions : io.gi
     }
 }
 
-final class io.github.yuroyami.archivekodec.codec.deflate/InflateException : io.github.yuroyami.archivekodec.base/ArchiveException, io.github.yuroyami.archivekodec.base/MalformedInputFailure { // io.github.yuroyami.archivekodec.codec.deflate/InflateException|null[0]
+final class io.github.yuroyami.archivekodec.codec.deflate/InflateException : io.github.yuroyami.archivekodec.base/ArchiveFormatException { // io.github.yuroyami.archivekodec.codec.deflate/InflateException|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec.deflate/InflateError) // io.github.yuroyami.archivekodec.codec.deflate/InflateException.<init>|<init>(io.github.yuroyami.archivekodec.codec.deflate.InflateError){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.codec.deflate/InflateError, kotlin/Long?, kotlin/String?, kotlin/Throwable?) // io.github.yuroyami.archivekodec.codec.deflate/InflateException.<init>|<init>(io.github.yuroyami.archivekodec.codec.deflate.InflateError;kotlin.Long?;kotlin.String?;kotlin.Throwable?){}[0]
 
@@ -315,6 +315,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec : io.g
     final val levels // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -323,6 +324,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec : io.g
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Codec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding : io.github.yuroyami.archivekodec.codec/Decoder { // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding|null[0]
@@ -332,6 +334,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding : i
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.deflate/Deflate64Decoding.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec|null[0]
@@ -344,6 +347,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec : io.git
     final val levels // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -352,6 +356,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec : io.git
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.deflate/DeflateCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding : io.github.yuroyami.archivekodec.codec/Decoder { // io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding|null[0]
@@ -361,6 +366,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding : io.
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.deflate/DeflateDecoding.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding : io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding|null[0]
@@ -369,6 +375,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding : io.
     final val levels // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.deflate/DeflateEncoding.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
@@ -404,6 +411,7 @@ final object io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs { // io.g
     final val ZLIB // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB|{}ZLIB[0]
         final fun <get-ZLIB>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.ZLIB.<get-ZLIB>|<get-ZLIB>(){}[0]
 
+    final fun decoder(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecId = ...): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.decoder|decoder(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecId){}[0]
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.deflate/FlateCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
@@ -450,15 +458,11 @@ final object io.github.yuroyami.archivekodec.codec.deflate/Inflate { // io.githu
 }
 
 final object io.github.yuroyami.archivekodec.wrapper/Gzip { // io.github.yuroyami.archivekodec.wrapper/Gzip|null[0]
-    final const val DEFAULT_MAXIMUM_SIZE // io.github.yuroyami.archivekodec.wrapper/Gzip.DEFAULT_MAXIMUM_SIZE|{}DEFAULT_MAXIMUM_SIZE[0]
-        final fun <get-DEFAULT_MAXIMUM_SIZE>(): kotlin/Long // io.github.yuroyami.archivekodec.wrapper/Gzip.DEFAULT_MAXIMUM_SIZE.<get-DEFAULT_MAXIMUM_SIZE>|<get-DEFAULT_MAXIMUM_SIZE>(){}[0]
-
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.wrapper/GzipHeader): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.wrapper.GzipHeader){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.wrapper/GzipHeader, io.github.yuroyami.archivekodec.codec.deflate/DeflateOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.wrapper.GzipHeader;io.github.yuroyami.archivekodec.codec.deflate.DeflateOptions){}[0]
     final fun decompress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.decompress|decompress(kotlin.ByteArray){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
-    final fun decompress(kotlin/ByteArray, kotlin/Long = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Gzip.decompress|decompress(kotlin.ByteArray;kotlin.Long){}[0]
     final fun readHeader(kotlin/ByteArray): io.github.yuroyami.archivekodec.wrapper/GzipHeader? // io.github.yuroyami.archivekodec.wrapper/Gzip.readHeader|readHeader(kotlin.ByteArray){}[0]
 }
 
@@ -472,6 +476,7 @@ final object io.github.yuroyami.archivekodec.wrapper/GzipCodec : io.github.yuroy
     final val levels // io.github.yuroyami.archivekodec.wrapper/GzipCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.wrapper/GzipCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.wrapper/GzipCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/GzipCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/GzipCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.wrapper/GzipCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -480,6 +485,7 @@ final object io.github.yuroyami.archivekodec.wrapper/GzipCodec : io.github.yuroy
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/GzipCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.wrapper/GzipCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.wrapper/GzipCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.wrapper/GzipCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.wrapper/Zlib { // io.github.yuroyami.archivekodec.wrapper/Zlib|null[0]
@@ -490,7 +496,6 @@ final object io.github.yuroyami.archivekodec.wrapper/Zlib { // io.github.yuroyam
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Zlib.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits, kotlin/ByteArray?): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Zlib.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits;kotlin.ByteArray?){}[0]
     final fun decompress(kotlin/ByteArray, kotlin/Int, kotlin/Int, io.github.yuroyami.archivekodec.codec.deflate/InflateOptions): io.github.yuroyami.archivekodec.codec.deflate/InflateResult // io.github.yuroyami.archivekodec.wrapper/Zlib.decompress|decompress(kotlin.ByteArray;kotlin.Int;kotlin.Int;io.github.yuroyami.archivekodec.codec.deflate.InflateOptions){}[0]
-    final fun decompress(kotlin/ByteArray, kotlin/Long = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/Zlib.decompress|decompress(kotlin.ByteArray;kotlin.Long){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.wrapper/ZlibCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.wrapper/ZlibCodec|null[0]
@@ -503,6 +508,7 @@ final object io.github.yuroyami.archivekodec.wrapper/ZlibCodec : io.github.yuroy
     final val levels // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -511,6 +517,7 @@ final object io.github.yuroyami.archivekodec.wrapper/ZlibCodec : io.github.yuroy
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.wrapper/ZlibCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final val io.github.yuroyami.archivekodec.codec.deflate/DEFLATE_LEVELS // io.github.yuroyami.archivekodec.codec.deflate/DEFLATE_LEVELS|{}DEFLATE_LEVELS[0]

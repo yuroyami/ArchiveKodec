@@ -6,11 +6,9 @@
 // - Show declarations: true
 
 // Library unique name: <io.github.yuroyami:archivekodec-cab-wim>
-final class io.github.yuroyami.archivekodec.archive.cab/CabReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.cab/CabReader|null[0]
+final class io.github.yuroyami.archivekodec.archive.cab/CabReader : io.github.yuroyami.archivekodec.archive/ArchiveReader, io.github.yuroyami.archivekodec.archive/DecodeGroups { // io.github.yuroyami.archivekodec.archive.cab/CabReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.cab/CabReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveNameDecoder, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.cab/CabReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveNameDecoder;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.cab/CabReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.cab/CabReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.cab/CabReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.cab/CabReader.format.<get-format>|<get-format>(){}[0]
@@ -21,6 +19,7 @@ final class io.github.yuroyami.archivekodec.archive.cab/CabReader : io.github.yu
         final fun <get-folderDecodes>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabReader.folderDecodes.<get-folderDecodes>|<get-folderDecodes>(){}[0]
 
     final fun close() // io.github.yuroyami.archivekodec.archive.cab/CabReader.close|close(){}[0]
+    final fun decodeGroup(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabReader.decodeGroup|decodeGroup(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.cab/CabReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cab/CabReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -33,10 +32,64 @@ final class io.github.yuroyami.archivekodec.archive.cab/CabReader : io.github.yu
     }
 }
 
-final class io.github.yuroyami.archivekodec.archive.wim/WimReader : io.github.yuroyami.archivekodec.archive/ArchiveReader { // io.github.yuroyami.archivekodec.archive.wim/WimReader|null[0]
+final class io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions { // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions|null[0]
+    final val cabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.cabinetNames|{}cabinetNames[0]
+        final fun <get-cabinetNames>(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.cabinetNames.<get-cabinetNames>|<get-cabinetNames>(){}[0]
+    final val cabinetSize // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.cabinetSize|{}cabinetSize[0]
+        final fun <get-cabinetSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.cabinetSize.<get-cabinetSize>|<get-cabinetSize>(){}[0]
+    final val folderSize // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.folderSize|{}folderSize[0]
+        final fun <get-folderSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.folderSize.<get-folderSize>|<get-folderSize>(){}[0]
+    final val method // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.method|{}method[0]
+        final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.method.<get-method>|<get-method>(){}[0]
+    final val methodOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.methodOptions|{}methodOptions[0]
+        final fun <get-methodOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.methodOptions.<get-methodOptions>|<get-methodOptions>(){}[0]
+    final val setId // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.setId|{}setId[0]
+        final fun <get-setId>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.setId.<get-setId>|<get-setId>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var cabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetNames|{}cabinetNames[0]
+            final fun <get-cabinetNames>(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetNames.<get-cabinetNames>|<get-cabinetNames>(){}[0]
+            final fun <set-cabinetNames>(io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetNames.<set-cabinetNames>|<set-cabinetNames>(io.github.yuroyami.archivekodec.archive.cab.CabWriter.CabinetNames){}[0]
+        final var cabinetSize // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetSize|{}cabinetSize[0]
+            final fun <get-cabinetSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetSize.<get-cabinetSize>|<get-cabinetSize>(){}[0]
+            final fun <set-cabinetSize>(kotlin/Long) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.cabinetSize.<set-cabinetSize>|<set-cabinetSize>(kotlin.Long){}[0]
+        final var folderSize // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.folderSize|{}folderSize[0]
+            final fun <get-folderSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.folderSize.<get-folderSize>|<get-folderSize>(){}[0]
+            final fun <set-folderSize>(kotlin/Long) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.folderSize.<set-folderSize>|<set-folderSize>(kotlin.Long){}[0]
+        final var method // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.method|{}method[0]
+            final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.method.<get-method>|<get-method>(){}[0]
+            final fun <set-method>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.method.<set-method>|<set-method>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var methodOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.methodOptions|{}methodOptions[0]
+            final fun <get-methodOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.methodOptions.<get-methodOptions>|<get-methodOptions>(){}[0]
+            final fun <set-methodOptions>(io.github.yuroyami.archivekodec.codec/CodecOptions?) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.methodOptions.<set-methodOptions>|<set-methodOptions>(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
+        final var setId // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.setId|{}setId[0]
+            final fun <get-setId>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.setId.<get-setId>|<get-setId>(){}[0]
+            final fun <set-setId>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.setId.<set-setId>|<set-setId>(kotlin.Int){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions.Builder,kotlin.Unit>){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.archive.wim/WimReader : io.github.yuroyami.archivekodec.archive/ArchiveReader, io.github.yuroyami.archivekodec.archive/DecodeGroups { // io.github.yuroyami.archivekodec.archive.wim/WimReader|null[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource) // io.github.yuroyami.archivekodec.archive.wim/WimReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource){}[0]
     constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.archive/ArchiveOpenOptions) // io.github.yuroyami.archivekodec.archive.wim/WimReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.archive.ArchiveOpenOptions){}[0]
-    constructor <init>(io.github.yuroyami.archivekodec.archive/RandomAccessSource, io.github.yuroyami.archivekodec.security/ArchiveLimits) // io.github.yuroyami.archivekodec.archive.wim/WimReader.<init>|<init>(io.github.yuroyami.archivekodec.archive.RandomAccessSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 
     final val format // io.github.yuroyami.archivekodec.archive.wim/WimReader.format|{}format[0]
         final fun <get-format>(): io.github.yuroyami.archivekodec.archive/ArchiveFormat // io.github.yuroyami.archivekodec.archive.wim/WimReader.format.<get-format>|<get-format>(){}[0]
@@ -44,6 +97,7 @@ final class io.github.yuroyami.archivekodec.archive.wim/WimReader : io.github.yu
         final fun <get-limits>(): io.github.yuroyami.archivekodec.security/ArchiveLimits // io.github.yuroyami.archivekodec.archive.wim/WimReader.limits.<get-limits>|<get-limits>(){}[0]
 
     final fun close() // io.github.yuroyami.archivekodec.archive.wim/WimReader.close|close(){}[0]
+    final fun decodeGroup(io.github.yuroyami.archivekodec.archive/ArchiveEntry): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimReader.decodeGroup|decodeGroup(io.github.yuroyami.archivekodec.archive.ArchiveEntry){}[0]
     final fun entries(): kotlin.collections/List<io.github.yuroyami.archivekodec.archive/ArchiveEntry> // io.github.yuroyami.archivekodec.archive.wim/WimReader.entries|entries(){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.archive.wim/WimReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun read(io.github.yuroyami.archivekodec.archive/ArchiveEntry, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimReader.read|read(io.github.yuroyami.archivekodec.archive.ArchiveEntry;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -53,6 +107,51 @@ final class io.github.yuroyami.archivekodec.archive.wim/WimReader : io.github.yu
     final object Companion { // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion|null[0]
         final val FORMAT // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion.FORMAT|{}FORMAT[0]
             final fun <get-FORMAT>(): io.github.yuroyami.archivekodec.archive/FormatSpec // io.github.yuroyami.archivekodec.archive.wim/WimReader.Companion.FORMAT.<get-FORMAT>|<get-FORMAT>(){}[0]
+    }
+}
+
+final class io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions { // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions|null[0]
+    final val chunkSize // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.chunkSize|{}chunkSize[0]
+        final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+    final val compression // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.compression|{}compression[0]
+        final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.compression.<get-compression>|<get-compression>(){}[0]
+    final val guid // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.guid|{}guid[0]
+        final fun <get-guid>(): kotlin/ByteArray? // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.guid.<get-guid>|<get-guid>(){}[0]
+    final val level // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.level|{}level[0]
+        final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.level.<get-level>|<get-level>(){}[0]
+    final val strict // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.strict|{}strict[0]
+        final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.strict.<get-strict>|<get-strict>(){}[0]
+
+    final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions.Builder,kotlin.Unit>){}[0]
+    final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.toString|toString(){}[0]
+
+    final class Builder { // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder|null[0]
+        constructor <init>() // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.<init>|<init>(){}[0]
+
+        final var chunkSize // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.chunkSize|{}chunkSize[0]
+            final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
+            final fun <set-chunkSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.chunkSize.<set-chunkSize>|<set-chunkSize>(kotlin.Int){}[0]
+        final var compression // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.compression|{}compression[0]
+            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.compression.<get-compression>|<get-compression>(){}[0]
+            final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
+        final var guid // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.guid|{}guid[0]
+            final fun <get-guid>(): kotlin/ByteArray? // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.guid.<get-guid>|<get-guid>(){}[0]
+            final fun <set-guid>(kotlin/ByteArray?) // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.guid.<set-guid>|<set-guid>(kotlin.ByteArray?){}[0]
+        final var level // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.level|{}level[0]
+            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.level.<get-level>|<get-level>(){}[0]
+            final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
+        final var strict // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.strict|{}strict[0]
+            final fun <get-strict>(): kotlin/Boolean // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.strict.<get-strict>|<get-strict>(){}[0]
+            final fun <set-strict>(kotlin/Boolean) // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.strict.<set-strict>|<set-strict>(kotlin.Boolean){}[0]
+
+        final fun build(): io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder.build|build(){}[0]
+    }
+
+    final object Companion { // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Companion|null[0]
+        final val DEFAULT // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Companion.DEFAULT|{}DEFAULT[0]
+            final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
+
+        final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions // io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions.Builder,kotlin.Unit>){}[0]
     }
 }
 
@@ -101,10 +200,11 @@ final object io.github.yuroyami.archivekodec.archive.cab/CabWriter { // io.githu
     final const val MIN_CABINET_SIZE // io.github.yuroyami.archivekodec.archive.cab/CabWriter.MIN_CABINET_SIZE|{}MIN_CABINET_SIZE[0]
         final fun <get-MIN_CABINET_SIZE>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.MIN_CABINET_SIZE.<get-MIN_CABINET_SIZE>|<get-MIN_CABINET_SIZE>(){}[0]
 
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeSet(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetSinks, io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeSet|writeSet(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriter.CabinetSinks;io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeSet(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options, io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/ByteArray>> // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeSet|writeSet(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.cab/CabWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions){}[0]
+    final fun writeSet(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions): kotlin.collections/List<kotlin/Pair<kotlin/String, kotlin/ByteArray>> // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeSet|writeSet(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions){}[0]
+    final fun writeSet(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetSinks, io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions = ...): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writeSet|writeSet(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.cab.CabWriter.CabinetSinks;io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.cab/CabWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.cab/CabWriter.writer|writer(io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.cab.CabWriteOptions){}[0]
 
     abstract fun interface CabinetNames { // io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames|null[0]
         abstract fun name(kotlin/Int): kotlin/String // io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames.name|name(kotlin.Int){}[0]
@@ -113,66 +213,17 @@ final object io.github.yuroyami.archivekodec.archive.cab/CabWriter { // io.githu
     abstract fun interface CabinetSinks { // io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetSinks|null[0]
         abstract fun open(kotlin/Int, kotlin/String): io.github.yuroyami.archivekodec.archive/RandomAccessSink // io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetSinks.open|open(kotlin.Int;kotlin.String){}[0]
     }
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options|null[0]
-        final val cabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.cabinetNames|{}cabinetNames[0]
-            final fun <get-cabinetNames>(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.cabinetNames.<get-cabinetNames>|<get-cabinetNames>(){}[0]
-        final val cabinetSize // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.cabinetSize|{}cabinetSize[0]
-            final fun <get-cabinetSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.cabinetSize.<get-cabinetSize>|<get-cabinetSize>(){}[0]
-        final val folderSize // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.folderSize|{}folderSize[0]
-            final fun <get-folderSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.folderSize.<get-folderSize>|<get-folderSize>(){}[0]
-        final val method // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.method|{}method[0]
-            final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.method.<get-method>|<get-method>(){}[0]
-        final val methodOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.methodOptions|{}methodOptions[0]
-            final fun <get-methodOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.methodOptions.<get-methodOptions>|<get-methodOptions>(){}[0]
-        final val setId // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.setId|{}setId[0]
-            final fun <get-setId>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.setId.<get-setId>|<get-setId>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var cabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetNames|{}cabinetNames[0]
-                final fun <get-cabinetNames>(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetNames.<get-cabinetNames>|<get-cabinetNames>(){}[0]
-                final fun <set-cabinetNames>(io.github.yuroyami.archivekodec.archive.cab/CabWriter.CabinetNames) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetNames.<set-cabinetNames>|<set-cabinetNames>(io.github.yuroyami.archivekodec.archive.cab.CabWriter.CabinetNames){}[0]
-            final var cabinetSize // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetSize|{}cabinetSize[0]
-                final fun <get-cabinetSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetSize.<get-cabinetSize>|<get-cabinetSize>(){}[0]
-                final fun <set-cabinetSize>(kotlin/Long) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.cabinetSize.<set-cabinetSize>|<set-cabinetSize>(kotlin.Long){}[0]
-            final var folderSize // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.folderSize|{}folderSize[0]
-                final fun <get-folderSize>(): kotlin/Long // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.folderSize.<get-folderSize>|<get-folderSize>(){}[0]
-                final fun <set-folderSize>(kotlin/Long) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.folderSize.<set-folderSize>|<set-folderSize>(kotlin.Long){}[0]
-            final var method // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.method|{}method[0]
-                final fun <get-method>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.method.<get-method>|<get-method>(){}[0]
-                final fun <set-method>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.method.<set-method>|<set-method>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-            final var methodOptions // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.methodOptions|{}methodOptions[0]
-                final fun <get-methodOptions>(): io.github.yuroyami.archivekodec.codec/CodecOptions? // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.methodOptions.<get-methodOptions>|<get-methodOptions>(){}[0]
-                final fun <set-methodOptions>(io.github.yuroyami.archivekodec.codec/CodecOptions?) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.methodOptions.<set-methodOptions>|<set-methodOptions>(io.github.yuroyami.archivekodec.codec.CodecOptions?){}[0]
-            final var setId // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.setId|{}setId[0]
-                final fun <get-setId>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.setId.<get-setId>|<get-setId>(){}[0]
-                final fun <set-setId>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.setId.<set-setId>|<set-setId>(kotlin.Int){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options // io.github.yuroyami.archivekodec.archive.cab/CabWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.cab.CabWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
-    }
 }
 
 final object io.github.yuroyami.archivekodec.archive.wim/WimWriter { // io.github.yuroyami.archivekodec.archive.wim/WimWriter|null[0]
     final const val DEFAULT_CHUNK_SIZE // io.github.yuroyami.archivekodec.archive.wim/WimWriter.DEFAULT_CHUNK_SIZE|{}DEFAULT_CHUNK_SIZE[0]
         final fun <get-DEFAULT_CHUNK_SIZE>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriter.DEFAULT_CHUNK_SIZE.<get-DEFAULT_CHUNK_SIZE>|<get-DEFAULT_CHUNK_SIZE>(){}[0]
 
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeEntries(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeEntries|writeEntries(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeImages(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image>, io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeImages|writeImages(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Image>;io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
-    final fun writeImages(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options = ..., io.github.yuroyami.archivekodec.archive/ArchiveWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeImages|writeImages(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Image>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options;io.github.yuroyami.archivekodec.archive.ArchiveWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions){}[0]
+    final fun write(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.wim/WimWriter.write|write(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions){}[0]
+    final fun writeImages(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image>, io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions = ...): kotlin/ByteArray // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeImages|writeImages(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Image>;io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions){}[0]
+    final fun writeImages(kotlin.collections/List<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image>, io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions = ...): kotlin/Long // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writeImages|writeImages(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Image>;io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions){}[0]
+    final fun writer(io.github.yuroyami.archivekodec.archive/RandomAccessSink, io.github.yuroyami.archivekodec.archive.wim/WimWriteOptions = ...): io.github.yuroyami.archivekodec.archive/ArchiveWriter // io.github.yuroyami.archivekodec.archive.wim/WimWriter.writer|writer(io.github.yuroyami.archivekodec.archive.RandomAccessSink;io.github.yuroyami.archivekodec.archive.wim.WimWriteOptions){}[0]
 
     final class Image { // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image|null[0]
         constructor <init>(kotlin.collections/List<io.github.yuroyami.archivekodec.archive/EntrySpec>, kotlin/String? = ..., kotlin/String? = ..., io.github.yuroyami.archivekodec.archive/ArchiveTime? = ...) // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image.<init>|<init>(kotlin.collections.List<io.github.yuroyami.archivekodec.archive.EntrySpec>;kotlin.String?;kotlin.String?;io.github.yuroyami.archivekodec.archive.ArchiveTime?){}[0]
@@ -188,46 +239,6 @@ final object io.github.yuroyami.archivekodec.archive.wim/WimWriter { // io.githu
 
         final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Image.toString|toString(){}[0]
     }
-
-    final class Options { // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options|null[0]
-        final val chunkSize // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.chunkSize|{}chunkSize[0]
-            final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
-        final val compression // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.compression|{}compression[0]
-            final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.compression.<get-compression>|<get-compression>(){}[0]
-        final val guid // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.guid|{}guid[0]
-            final fun <get-guid>(): kotlin/ByteArray? // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.guid.<get-guid>|<get-guid>(){}[0]
-        final val level // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.level|{}level[0]
-            final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.level.<get-level>|<get-level>(){}[0]
-
-        final fun copy(kotlin/Function1<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder, kotlin/Unit> = ...): io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.copy|copy(kotlin.Function1<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options.Builder,kotlin.Unit>){}[0]
-        final fun toString(): kotlin/String // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.toString|toString(){}[0]
-
-        final class Builder { // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder|null[0]
-            constructor <init>() // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.<init>|<init>(){}[0]
-
-            final var chunkSize // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.chunkSize|{}chunkSize[0]
-                final fun <get-chunkSize>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.chunkSize.<get-chunkSize>|<get-chunkSize>(){}[0]
-                final fun <set-chunkSize>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.chunkSize.<set-chunkSize>|<set-chunkSize>(kotlin.Int){}[0]
-            final var compression // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.compression|{}compression[0]
-                final fun <get-compression>(): io.github.yuroyami.archivekodec.codec/CodecId // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.compression.<get-compression>|<get-compression>(){}[0]
-                final fun <set-compression>(io.github.yuroyami.archivekodec.codec/CodecId) // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.compression.<set-compression>|<set-compression>(io.github.yuroyami.archivekodec.codec.CodecId){}[0]
-            final var guid // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.guid|{}guid[0]
-                final fun <get-guid>(): kotlin/ByteArray? // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.guid.<get-guid>|<get-guid>(){}[0]
-                final fun <set-guid>(kotlin/ByteArray?) // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.guid.<set-guid>|<set-guid>(kotlin.ByteArray?){}[0]
-            final var level // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.level|{}level[0]
-                final fun <get-level>(): kotlin/Int // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.level.<get-level>|<get-level>(){}[0]
-                final fun <set-level>(kotlin/Int) // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.level.<set-level>|<set-level>(kotlin.Int){}[0]
-
-            final fun build(): io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder.build|build(){}[0]
-        }
-
-        final object Companion { // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Companion|null[0]
-            final val DEFAULT // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Companion.DEFAULT|{}DEFAULT[0]
-                final fun <get-DEFAULT>(): io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Companion.DEFAULT.<get-DEFAULT>|<get-DEFAULT>(){}[0]
-
-            final fun invoke(kotlin/Function1<io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Builder, kotlin/Unit>): io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options // io.github.yuroyami.archivekodec.archive.wim/WimWriter.Options.Companion.invoke|invoke(kotlin.Function1<io.github.yuroyami.archivekodec.archive.wim.WimWriter.Options.Builder,kotlin.Unit>){}[0]
-        }
-    }
 }
 
 final object io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs { // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs|null[0]
@@ -240,7 +251,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs { // io.g
     final val XPRESS_HUFFMAN // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs.XPRESS_HUFFMAN|{}XPRESS_HUFFMAN[0]
         final fun <get-XPRESS_HUFFMAN>(): io.github.yuroyami.archivekodec.codec/Codec // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs.XPRESS_HUFFMAN.<get-XPRESS_HUFFMAN>|<get-XPRESS_HUFFMAN>(){}[0]
 
-    final fun lzxDecoder(kotlin/Int): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs.lzxDecoder|lzxDecoder(kotlin.Int){}[0]
+    final fun decoder(io.github.yuroyami.archivekodec.codec.lzx/LzxOptions): io.github.yuroyami.archivekodec.codec/Decoder // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs.decoder|decoder(io.github.yuroyami.archivekodec.codec.lzx.LzxOptions){}[0]
     final fun register(io.github.yuroyami.archivekodec.codec/CodecRegistry): io.github.yuroyami.archivekodec.codec/CodecRegistry // io.github.yuroyami.archivekodec.codec.cabwim/CabWimCodecs.register|register(io.github.yuroyami.archivekodec.codec.CodecRegistry){}[0]
 }
 
@@ -254,6 +265,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec : io.github
     final val levels // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -262,6 +274,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec : io.github
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.cabwim/Lznt1Codec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec|null[0]
@@ -274,6 +287,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec : io.github.y
     final val levels // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -282,6 +296,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec : io.github.y
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.cabwim/LzxCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
 
 final object io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec : io.github.yuroyami.archivekodec.codec/BuiltinCodec, io.github.yuroyami.archivekodec.codec/Codec, io.github.yuroyami.archivekodec.codec/Decoder, io.github.yuroyami.archivekodec.codec/Encoder { // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec|null[0]
@@ -294,6 +309,7 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec : i
     final val levels // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.levels|{}levels[0]
         final fun <get-levels>(): kotlin.ranges/IntRange? // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.levels.<get-levels>|<get-levels>(){}[0]
 
+    final fun check(io.github.yuroyami.archivekodec.codec/CodecOptions) // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.check|check(io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun compress(kotlin/ByteArray): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.compress|compress(kotlin.ByteArray){}[0]
     final fun compress(kotlin/ByteArray, io.github.yuroyami.archivekodec.codec/CodecOptions): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.compress|compress(kotlin.ByteArray;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
     final fun decompress(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/Long // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.decompress|decompress(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
@@ -302,4 +318,5 @@ final object io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec : i
     final fun decompress(kotlin/ByteArray, io.github.yuroyami.archivekodec.security/ArchiveLimits): kotlin/ByteArray // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.decompress|decompress(kotlin.ByteArray;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink){}[0]
     final fun encoder(io.github.yuroyami.archivekodec.codec/ByteSink, io.github.yuroyami.archivekodec.codec/CodecOptions): io.github.yuroyami.archivekodec.codec/EncoderSession // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.encoder|encoder(io.github.yuroyami.archivekodec.codec.ByteSink;io.github.yuroyami.archivekodec.codec.CodecOptions){}[0]
+    final fun source(io.github.yuroyami.archivekodec.codec/ByteSource, io.github.yuroyami.archivekodec.security/ArchiveLimits): io.github.yuroyami.archivekodec.codec/ByteSource // io.github.yuroyami.archivekodec.codec.cabwim/XpressHuffmanCodec.source|source(io.github.yuroyami.archivekodec.codec.ByteSource;io.github.yuroyami.archivekodec.security.ArchiveLimits){}[0]
 }
