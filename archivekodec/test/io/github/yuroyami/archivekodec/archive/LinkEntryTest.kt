@@ -3,6 +3,7 @@ package io.github.yuroyami.archivekodec.archive
 import io.github.yuroyami.archivekodec.open
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 import io.github.yuroyami.archivekodec.ArchiveKodec
+import io.github.yuroyami.archivekodec.Codecs
 import io.github.yuroyami.archivekodec.archive.zip.ZipWriter
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import io.github.yuroyami.archivekodec.security.PathGuard
@@ -66,6 +67,30 @@ class LinkEntryTest {
             assertEquals(0L, orphan.size)
             assertFailsWith<ArchiveFormatException> { reader.read(orphan) }
             assertFalse(byName.getValue("file.txt").isSymbolicLink || byName.getValue("file.txt").isHardLink)
+        }
+    }
+
+    /** CPython's testtar.tar stores a member as `a` and the hard link to it as `./a`, as tar allows. */
+    @Test
+    fun tarHardLinksFindTheirMemberWithOrWithoutADotSlash() {
+        val bytes = tar(
+            tarRecord("dir/a", '0', "first".encodeToByteArray()),
+            tarRecord("./b", '0', "second".encodeToByteArray()),
+            tarRecord("./link-a", '1', link = "./dir/a"),
+            tarRecord("link-b", '1', link = "b"),
+            tarRecord("link-link", '1', link = ".//link-a"),
+            tarRecord("other", '1', link = "../b"),
+        )
+        for (archive in listOf(bytes, Codecs.GZIP.compress(bytes))) ArchiveKodec.open(archive).use { reader ->
+            val byName = reader.entries().associateBy { it.name }
+            for ((name, data) in listOf("./link-a" to "first", "link-b" to "second", "link-link" to "first")) {
+                val link = byName.getValue(name)
+                assertTrue(link.isHardLink)
+                assertEquals(data.length.toLong(), link.size, name)
+                assertContentEquals(data.encodeToByteArray(), reader.read(link), name)
+            }
+            assertEquals("./dir/a", byName.getValue("./link-a").linkTarget)
+            assertFailsWith<ArchiveFormatException> { reader.read(byName.getValue("other")) }
         }
     }
 

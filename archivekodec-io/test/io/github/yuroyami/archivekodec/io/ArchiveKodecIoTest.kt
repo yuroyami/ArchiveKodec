@@ -142,6 +142,72 @@ class ArchiveKodecIoTest {
 }
 
 class StreamingAdapterTest {
+    /** The adapters pass data on as it comes, so neither side is held whole (#318). */
+    @Test
+    fun outputArrivesBeforeTheInputEnds() {
+        val data = kotlin.random.Random(318).nextBytes(12_000_000)
+        class Counted(private val bytes: ByteArray) : RawSource {
+            var read = 0
+            override fun readAtMostTo(sink: Buffer, byteCount: Long): Long {
+                if (read == bytes.size) return -1
+                val n = minOf(byteCount, (bytes.size - read).toLong(), 20_000L).toInt()
+                sink.write(bytes, read, read + n)
+                read += n
+                return n.toLong()
+            }
+            override fun close() = Unit
+        }
+        class First(private val source: Counted) : kotlinx.io.RawSink {
+            val out = Buffer()
+            var readAtFirstMiB = -1
+            override fun write(source: Buffer, byteCount: Long) {
+                out.write(source, byteCount)
+                if (readAtFirstMiB < 0 && out.size >= 1_000_000) readAtFirstMiB = this.source.read
+            }
+            override fun flush() = Unit
+            override fun close() = Unit
+        }
+        for (codec in listOf(Codecs.GZIP, Codecs.BZIP2, Codecs.LZ4, Codecs.ZSTD)) {
+            val plain = Counted(data)
+            val packed = First(plain)
+            codec.compress(plain, packed)
+            assertTrue(packed.readAtFirstMiB in 1..data.size * 3 / 4, "${codec.id} compress read ${packed.readAtFirstMiB} first")
+            val compressed = Counted(packed.out.readByteArray())
+            val restored = First(compressed)
+            assertEquals(data.size.toLong(), codec.decompress(compressed, restored))
+            assertTrue(restored.readAtFirstMiB in 1..data.size * 3 / 4, "${codec.id} decompress read ${restored.readAtFirstMiB} first")
+            assertContentEquals(data, restored.out.readByteArray(), codec.id.name)
+        }
+    }
+
+    @Test
+    fun aRawSourceAndARawSinkBecomeTheCoresOwn() {
+        var closed = 0
+        val original = IOException("broken")
+        fun source(fail: Boolean) = object : RawSource {
+            private val left = Buffer().apply { write(byteArrayOf(1, 2, 3)) }
+            override fun readAtMostTo(sink: Buffer, byteCount: Long): Long =
+                if (fail && left.exhausted()) throw original else left.readAtMostTo(sink, byteCount)
+            override fun close() { closed++; if (fail) throw original }
+        }
+        val into = ByteArray(8)
+        val good = source(false).asByteSource()
+        assertEquals(0, good.read(into, 0, 0))
+        assertEquals(2, good.read(into, 3, 2))
+        assertEquals(1, good.read(into, 5, 3))
+        assertEquals(-1, good.read(into, 0, 8))
+        assertContentEquals(byteArrayOf(0, 0, 0, 1, 2, 3, 0, 0), into)
+        good.close()
+        assertEquals(1, closed)
+        val bad = source(true).asByteSource()
+        assertEquals(3, bad.read(into, 0, 8))
+        assertSame(original, assertFailsWith<ArchiveIOException> { bad.read(into, 0, 8) }.cause)
+        assertSame(original, assertFailsWith<ArchiveIOException> { bad.close() }.cause)
+        val target = Buffer()
+        target.asByteSink().write(byteArrayOf(9, 8, 7, 6), 1, 2)
+        assertContentEquals(byteArrayOf(8, 7), target.readByteArray())
+    }
+
     @kotlin.test.Test
     fun decompressesIntoARawSinkInChunks() {
         val data = kotlin.random.Random(11).nextBytes(3_000_000)

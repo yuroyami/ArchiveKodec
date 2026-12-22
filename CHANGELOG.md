@@ -47,11 +47,15 @@
 - Listing a split WIM again after a failure no longer leaks open files. (#298)
 - SquashFS links and RPM names use the name decoder. (#300)
 - Each read wipes its copy of the password. (#301)
+- TAR: a hard link stored as `./a` finds the member stored as `a`, and the other way round.
+- CAB: the output limit covers the wanted file, not the files before it in its folder. (#277)
+- Java can create an `ArchiveTime` from whole seconds alone.
 
 ### Speed and memory
 
 - zstd, LZMA2, xz and lzip sessions write one frame, block or member for all input. Before, session output was up to 16.5% larger than the array call's. (#335)
 - The zstd and brotli codecs, bzip2, PPMd, LZMA, DEFLATE, LZX, Quantum, RAR and LHA have new inner loops, without 64-bit math on JavaScript or codes read bit by bit. (#329, #330, #332, #333, #334, #336, #337, #338)
+- Brotli quality 10 and 11 are about seven times faster on JavaScript. (#330)
 - A streaming decode with a large window no longer copies the window every 1 MiB. (#320)
 - Reading the entries of a `.tar.gz` in order goes on from the last entry. (#321)
 - Files that share compressed data cost one decode with `readEach` and `ParallelArchives`: an initramfs segment, RPM hard links, solid RAR, CAB folders and WIM resources. (#322, #323, #326)

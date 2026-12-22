@@ -19,6 +19,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** CpioStreamWriter and CpioStreamReader against CpioWriter, CpioReader and GNU cpio. */
 class CpioStreamTest {
@@ -100,6 +101,47 @@ class CpioStreamTest {
         plainFile("dir/big.bin", StreamParity.text(5001, 4)) { uid = 1000; gid = 1000 },
         plainFile("empty", ByteArray(0)),
     )
+
+    /** An opened member is read from the archive as the caller asks, not whole (#302). */
+    @Test
+    fun anOpenedMemberReadsOnlyWhatIsAsked() {
+        val data = ByteArray(3_000_000) { (it * 31).toByte() }
+        var read = 0L
+        val archive = CpioWriter.write(listOf(EntrySpec.file("big.bin", data), EntrySpec.file("empty", ByteArray(0))))
+        val counting = object : RandomAccessSource {
+            override val size: Long get() = archive.size.toLong()
+            override fun read(offset: Long, into: ByteArray, intoOffset: Int, length: Int): Int {
+                if (offset >= archive.size) return -1
+                val n = minOf(length, archive.size - offset.toInt())
+                archive.copyInto(into, intoOffset, offset.toInt(), offset.toInt() + n)
+                read += n
+                return n
+            }
+            override fun close() = Unit
+        }
+        CpioReader(counting).use { reader ->
+            val (big, empty) = reader.entries()
+            read = 0
+            reader.open(big).use { source ->
+                val head = ByteArray(1000)
+                assertEquals(1000, source.read(head, 0, 1000))
+                assertContentEquals(data.copyOf(1000), head)
+                assertTrue(read < 100_000, "read $read bytes")
+            }
+            val whole = ByteArrayBuilder()
+            val chunk = ByteArray(70_000)
+            reader.open(big).use { source -> while (true) { val n = source.read(chunk, 0, chunk.size); if (n < 0) break; whole.append(chunk, 0, n) } }
+            assertContentEquals(data, whole.takeByteArray())
+            assertEquals(-1, reader.open(empty).use { it.read(chunk, 0, 10) })
+        }
+        // A crc record's sum is checked before any byte is handed out.
+        val crc = CpioWriter.write(listOf(EntrySpec.file("c", "data".encodeToByteArray())), CpioWriteOptions { dialect = CpioWriter.Dialect.CRC })
+        val at = crc.decodeToString().indexOf("data")
+        crc[at] = 'x'.code.toByte()
+        CpioReader(ByteArrayRandomAccessSource(crc)).use { reader ->
+            assertFailsWith<ArchiveFormatException> { reader.open(reader.entries().single()) }
+        }
+    }
 
     @Test
     fun theStreamReaderListsWhatCpioReaderLists() {

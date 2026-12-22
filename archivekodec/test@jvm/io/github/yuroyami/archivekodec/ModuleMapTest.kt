@@ -2,6 +2,7 @@ package io.github.yuroyami.archivekodec
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -57,6 +58,25 @@ class ModuleMapTest {
             if (modules.size > 1) failures += "package $pkg spans ${modules.sorted()}"
         }
         assertTrue(failures.isEmpty(), failures.joinToString("\n", "${failures.size} violation(s):\n"))
+    }
+
+    /** An app with one format module and the file module ships no other format or codec (#307). */
+    @Test
+    fun theOptionalModulesBringInNoFormatAndNoCodec() {
+        val repository = repositoryRoot()
+        fun modulesOf(artifact: String, seen: MutableSet<String> = sortedSetOf()): Set<String> {
+            if (!seen.add(artifact)) return seen
+            // The dependencies block alone, not test-dependencies.
+            val yaml = File(repository, "$artifact/module.yaml").readText()
+            val block = Regex("(?ms)^dependencies:\\n(.*?)(?=^\\S|\\z)").find(yaml)?.groupValues?.get(1).orEmpty()
+            for (match in Regex("""(?m)^\s+-\s+(?://|\.\./)([\w-]+)""").findAll(block)) modulesOf(match.groupValues[1], seen)
+            return seen
+        }
+        assertEquals(setOf("archivekodec-archive-api", "archivekodec-base", "archivekodec-io"), modulesOf("archivekodec-io"))
+        assertEquals(setOf("archivekodec-base", "archivekodec-crypto"), modulesOf("archivekodec-crypto"))
+        val zipApp = modulesOf("archivekodec-zip") + modulesOf("archivekodec-io")
+        assertTrue("archivekodec-flate" in zipApp, "$zipApp")
+        for (other in listOf("archivekodec-sevenzip", "archivekodec-rar", "archivekodec-iso", "archivekodec")) assertTrue(other !in zipApp, "$zipApp")
     }
 
     private fun repositoryRoot(): File {

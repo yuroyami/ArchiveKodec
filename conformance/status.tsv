@@ -1,32 +1,31 @@
 # file	status	reason. Written by ConformanceTest with ARCHIVEKODEC_CONFORMANCE_RECORD=1; files with status match are not listed.
 cpython/archivetestdata/exe_with_z64	differs	the entry is named '-'; bsdtar does not write it
+cpython/archivetestdata/testtar.tar	accepts-invalid	bsdtar fails on the member names that are not UTF-8; GNU tar and Python read every member, as ArchiveKodec does
 cpython/archivetestdata/zip_cp437_header.zip	differs	name charset: bsdtar keeps the CP437 bytes, ArchiveKodec decodes CP437
-cpython/archivetestdata/zipdir_backslash.zip	differs	backslash separators: bsdtar turns them into '/', ArchiveKodec keeps the name as written
 go/testdata/comment-truncated.zip	rejects-valid:ArchiveFormatException	truncated comment: Go rejects it too; bsdtar reads the local headers
 go/testdata/dupdir.zip	differs	a file and a directory share a name; bsdtar keeps the directory
 go/testdata/readme.zip	rejects-valid:ArchiveFormatException	truncated central directory: bsdtar reads the local headers; ArchiveKodec needs the central directory
 go/testdata/test-prefix.zip	rejects-valid:ArchiveFormatException	data before the ZIP (offsets not adjusted): rejected
 go/testdata/test-trailing-junk.zip	rejects-valid:ArchiveFormatException	data after the end-of-central-directory record: rejected
 go/testdata/utf8-osx.zip	differs	name charset: the reference keeps the bytes, ArchiveKodec decodes them
-libarchive/test/test_compat_bzip2_2.tbz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_gzip_2.tgz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_lz4_2.tar.lz4	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_lz4_3.tar.lz4	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_lzip_2.tlz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
+libarchive/test/test_compat_bzip2_2.tbz	rejects-valid:ArchiveFormatException	data that is not zero padding after the compressed stream is rejected; bsdtar ignores it
+libarchive/test/test_compat_gzip_2.tgz	rejects-valid:ArchiveFormatException	data that is not zero padding after the compressed stream is rejected; bsdtar ignores it
+libarchive/test/test_compat_lz4_2.tar.lz4	rejects-valid:ArchiveFormatException	data that is not zero padding after the compressed stream is rejected; bsdtar ignores it
+libarchive/test/test_compat_lz4_3.tar.lz4	rejects-valid:ArchiveFormatException	an LZ4 legacy frame, which ArchiveKodec.open does not recognise
+libarchive/test/test_compat_lzip_2.tlz	rejects-valid:ArchiveFormatException	data that is not zero padding after the compressed stream is rejected; bsdtar ignores it
 libarchive/test/test_compat_lzip_4.tlz	accepts-invalid	libarchive refuses it and ArchiveKodec reads it: to investigate
-libarchive/test/test_compat_lzma_1.tlz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_lzma_2.tlz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_lzma_3.tlz	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_compat_tar_hardlink_1.tar	rejects-valid:ArchiveFormatException	to investigate
-libarchive/test/test_compat_zip_8.zip	differs	backslash separators: bsdtar turns them into '/', ArchiveKodec keeps the name as written
+libarchive/test/test_compat_lzma_1.tlz	rejects-valid:ArchiveFormatException	.lzma has no signature, so ArchiveKodec.open does not recognise it
+libarchive/test/test_compat_lzma_2.tlz	rejects-valid:ArchiveFormatException	.lzma has no signature, so ArchiveKodec.open does not recognise it
+libarchive/test/test_compat_lzma_3.tlz	rejects-valid:ArchiveFormatException	.lzma has no signature, so ArchiveKodec.open does not recognise it
+libarchive/test/test_pax_filename_encoding.tar	accepts-invalid	bsdtar fails on the name that is not UTF-8; GNU tar lists it, and ArchiveKodec shows its bytes as U+FFFD
 libarchive/test/test_read_format_ar.ar	accepts-invalid	libarchive refuses it and ArchiveKodec reads it: to investigate
-libarchive/test/test_read_format_cab_filename_cp932.cab	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
-libarchive/test/test_read_format_cpio_filename_cp866.cpio	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
-libarchive/test/test_read_format_cpio_filename_eucjp.cpio	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
-libarchive/test/test_read_format_cpio_filename_koi8r.cpio	rejects-valid:ArchiveFormatException	a name that is not UTF-8 is rejected; pass an ArchiveNameDecoder
-libarchive/test/test_read_format_gtar_filename_cp866.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_read_format_gtar_filename_eucjp.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_read_format_gtar_filename_koi8r.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
+libarchive/test/test_read_format_cab_filename_cp932.cab	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_cpio_filename_cp866.cpio	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_cpio_filename_eucjp.cpio	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_cpio_filename_koi8r.cpio	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_gtar_filename_cp866.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_gtar_filename_eucjp.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_gtar_filename_koi8r.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
 libarchive/test/test_read_format_gtar_sparse_1_17_posix10_modified.tar	rejects-valid:ArchiveFormatException	modified PAX 1.0 sparse header: to investigate
 libarchive/test/test_read_format_huge_rpm.rpm	rejects-valid:ArchiveFormatException	a signature header that declares 2^31 tags: rpm refuses it too
 libarchive/test/test_read_format_iso_3.iso.Z	differs	two entries ArchiveKodec lists that bsdtar does not write: to investigate
@@ -36,7 +35,6 @@ libarchive/test/test_read_format_mtree_nomagic.mtree	rejects-valid:ArchiveFormat
 libarchive/test/test_read_format_mtree_nomagic2.mtree	rejects-valid:ArchiveFormatException	mtree is not implemented
 libarchive/test/test_read_format_mtree_nomagic3.mtree	rejects-valid:ArchiveFormatException	mtree is not implemented
 libarchive/test/test_read_format_rar5_extra_field_version.rar	differs	a file-version record (name ending ';1') is not listed
-libarchive/test/test_read_format_rar5_hardlink.rar	differs	hard-link entries carry no data in ArchiveKodec; bsdtar writes the linked file
 libarchive/test/test_read_format_rar5_multiarchive.part01.rar	rejects-valid:ArchiveUnsupportedException	multi-volume RAR: one volume alone cannot be read
 libarchive/test/test_read_format_rar5_multiarchive.part02.rar	rejects-valid:ArchiveUnsupportedException	multi-volume RAR: one volume alone cannot be read
 libarchive/test/test_read_format_rar5_multiarchive.part04.rar	rejects-valid:ArchiveUnsupportedException	multi-volume RAR: one volume alone cannot be read
@@ -50,11 +48,11 @@ libarchive/test/test_read_format_rar_multi_lzss_blocks.rar	accepts-invalid	libar
 libarchive/test/test_read_format_rar_ppmd_lzss_conversion.rar	accepts-invalid	libarchive refuses it and ArchiveKodec reads it: to investigate
 libarchive/test/test_read_format_rar_sfx.exe	rejects-valid:ArchiveFormatException	self-extracting archive: no search past the executable
 libarchive/test/test_read_format_tar_empty_filename.tar	accepts-invalid	an entry with an empty name: libarchive refuses, ArchiveKodec reads it
-libarchive/test/test_read_format_tar_filename_koi8r.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
+libarchive/test/test_read_format_tar_filename_koi8r.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
 libarchive/test/test_read_format_tar_pax_large_attr.tar.Z	accepts-invalid	a very large PAX attribute: libarchive refuses, ArchiveKodec reads it
-libarchive/test/test_read_format_ustar_filename_cp866.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_read_format_ustar_filename_eucjp.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
-libarchive/test/test_read_format_ustar_filename_koi8r.tar.Z	rejects-valid:ArchiveFormatException	a compressed layer that ArchiveKodec.open does not remove (Stage 2: open removes any layer)
+libarchive/test/test_read_format_ustar_filename_cp866.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_ustar_filename_eucjp.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
+libarchive/test/test_read_format_ustar_filename_koi8r.tar.Z	differs	name charset: bsdtar keeps the bytes; ArchiveKodec shows bytes that are not UTF-8 as U+FFFD unless given an ArchiveNameDecoder
 libarchive/test/test_read_format_warc.warc	rejects-valid:ArchiveFormatException	WARC is not implemented
 libarchive/test/test_read_format_xar_duplicate_filename_node.xar	differs	name charset: bsdtar keeps the bytes, ArchiveKodec decodes them
 libarchive/test/test_read_format_zip_7075_utf8_paths.zip	rejects-valid:ArchiveFormatException	to investigate
@@ -65,6 +63,5 @@ libarchive/test/test_read_format_zip_filename_koi8r.zip	differs	name charset: bs
 libarchive/test/test_read_format_zip_filename_utf8_ru2.zip	differs	name charset: bsdtar keeps the bytes, ArchiveKodec decodes them
 libarchive/test/test_read_format_zip_padded2.zip	rejects-valid:ArchiveFormatException	padding between entries: rejected
 libarchive/test/test_read_format_zip_padded3.zip	rejects-valid:ArchiveFormatException	padding between entries: rejected
-libarchive/test/test_read_format_zip_with_invalid_traditional_eocd.zip	rejects-valid:ArchiveFormatException	invalid traditional end record before a ZIP64 one: rejected
 xz/files/good-1-arm64-lzma2-2.xz	rejects-valid:ArchiveUnsupportedException	ARM64 filter with a start offset: not supported
 xz/files/good-1-v1-trailing-1.lz	rejects-valid:ArchiveFormatException	lzip member followed by trailing data: rejected

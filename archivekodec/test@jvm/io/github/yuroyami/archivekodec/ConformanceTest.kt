@@ -74,7 +74,7 @@ class ConformanceTest {
                 sha256(decoder.decompress(bytes, limits))
             } else {
                 ArchiveKodec.open(bytes, limits).use { reader ->
-                    reader.entries().filter { it.type == EntryType.FILE }
+                    reader.entries().filter { it.type == EntryType.FILE || it.type == EntryType.HARD_LINK }
                         .associate { normalize(it.name) to sha256(reader.read(it)) }.toSortedMap()
                 }
             }

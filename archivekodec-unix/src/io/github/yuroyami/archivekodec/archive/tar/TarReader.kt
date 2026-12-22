@@ -257,7 +257,7 @@ public class TarReader public constructor(
                     if (entry.isHardLink) {
                         // A hard link shares an earlier member's data; it lists that member's size.
                         // Point at the data's owner: a hard link to a link shares that link's target.
-                        val index = lastByName[entry.linkTarget.orEmpty()] ?: -1
+                        val index = lastByName[tarLinkKey(entry.linkTarget.orEmpty())] ?: -1
                         if (index >= 0) entry = entry.copy { size = out[index].size }
                         links.add(if (index < 0) entry.linkTarget.orEmpty() else links[index] ?: index)
                     } else {
@@ -268,7 +268,7 @@ public class TarReader public constructor(
                     if (retained > limits.maxDecoderMemory) {
                         throw DecompressionBombException("TAR: the listing's names and metadata exceed the decoder memory limit ${limits.maxDecoderMemory} B")
                     }
-                    if (!entry.isDirectory) lastByName[entry.name] = out.size
+                    if (!entry.isDirectory) lastByName[tarLinkKey(entry.name)] = out.size
                     out.add(entry)
                     maps.add(step.sparse)
                     pos += step.stored + step.skipAfter

@@ -1,5 +1,6 @@
 package io.github.yuroyami.archivekodec.archive.tar
 
+import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 import io.github.yuroyami.archivekodec.base.ArchiveFormatException
 
 /** Checks for a complete TAR header record. */
@@ -106,3 +107,15 @@ private const val TAR_KNOWN_TYPES = "0\u00001234567xgLKSDVMN"
 /** GNU volume labels, multi-volume continuations and old long names: read past, never listed. */
 internal fun tarIsSkippedType(type: Char): Boolean = type == 'V' || type == 'M' || type == 'N'
 
+/**
+ * The form of a member name that a hard link is looked up by: without leading `./`, since `tar`
+ * may store a member as `a` and the link to it as `./a`.
+ */
+@ArchiveKodecSpi public fun tarLinkKey(name: String): String {
+    var start = 0
+    while (name.startsWith("./", start)) {
+        start += 2
+        while (start < name.length && name[start] == '/') start++
+    }
+    return if (start == name.length) name else name.substring(start)
+}

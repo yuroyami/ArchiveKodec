@@ -18,6 +18,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveUnsupportedException
 import io.github.yuroyami.archivekodec.archive.readEntryChecked
 import io.github.yuroyami.archivekodec.archive.copyRangeTo
 import io.github.yuroyami.archivekodec.codec.ByteSink
+import io.github.yuroyami.archivekodec.codec.ByteSource
 import io.github.yuroyami.archivekodec.archive.requireByteArraySize
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.archive.ArchiveEntry
@@ -221,19 +222,41 @@ public class CpioReader private constructor(
         }
         val group = directory.groups[listed.slotIn(this)]
         return withEntryContext(listed.name, listed.dataOffset) {
-            val source = ownedSource.source
-            limits.checkOutputSize(listed.size)
-            limits.checkRatio(listed.size, listed.size)
-            var buffer: ByteArray? = null
-            for (record in group.records) {
-                if (record.header?.checksum == null) continue
-                val sum = if (record.storedSize == 0L) 0L
-                    else storedSum(source, record, buffer ?: ByteArray(8192).also { buffer = it })
-                record.header.checkSum(record.entry.name, sum)
-            }
+            val source = checkedSource(listed, group, limits)
             if (listed.isDirectory || listed.size == 0L) 0L
             else source.copyRangeTo(group.payload.entry.dataOffset, group.payload.storedSize, sink, null)
         }
+    }
+
+    /**
+     * Read the member's data from the archive as the caller asks for it. A crc record's byte sum
+     * is checked first, over the stored bytes. A member of a compressed segment is decoded whole.
+     */
+    @Throws(ArchiveException::class)
+    override fun open(entry: ArchiveEntry, limits: ArchiveLimits): ByteSource {
+        withEntryContext(entry.name, entry.dataOffset) { ownedSource.source }
+        val directory = directory()
+        val listed = directory.entries.resolveIssued(this, entry, "cpio")
+        if (directory.compressed[listed.slotIn(this)] != null || listed.isDirectory || listed.size == 0L) return super.open(listed, limits)
+        val group = directory.groups[listed.slotIn(this)]
+        return withEntryContext(listed.name, listed.dataOffset) {
+            checkedSource(listed, group, limits).asByteSource(group.payload.entry.dataOffset, group.payload.storedSize)
+        }
+    }
+
+    /** The archive's source, once [listed] passed [limits] and the sums of its crc records in [group] match. */
+    private fun checkedSource(listed: ArchiveEntry, group: Group, limits: ArchiveLimits): RandomAccessSource {
+        val source = ownedSource.source
+        limits.checkOutputSize(listed.size)
+        limits.checkRatio(listed.size, listed.size)
+        var buffer: ByteArray? = null
+        for (record in group.records) {
+            if (record.header?.checksum == null) continue
+            val sum = if (record.storedSize == 0L) 0L
+                else storedSum(source, record, buffer ?: ByteArray(8192).also { buffer = it })
+            record.header.checkSum(record.entry.name, sum)
+        }
+        return source
     }
 
     private fun readListed(entry: ArchiveEntry, group: Group, limits: ArchiveLimits): ByteArray = withEntryContext(entry.name, entry.dataOffset) {

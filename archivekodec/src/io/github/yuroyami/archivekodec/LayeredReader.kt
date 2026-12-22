@@ -15,6 +15,7 @@ import io.github.yuroyami.archivekodec.archive.inArchiveOrder
 import io.github.yuroyami.archivekodec.archive.issuedBy
 import io.github.yuroyami.archivekodec.archive.resolveIssued
 import io.github.yuroyami.archivekodec.archive.tar.TarStreamReader
+import io.github.yuroyami.archivekodec.archive.tar.tarLinkKey
 import io.github.yuroyami.archivekodec.archive.withEntryContext
 import io.github.yuroyami.archivekodec.base.ArchiveClosedException
 import io.github.yuroyami.archivekodec.base.ArchiveException
@@ -93,13 +94,13 @@ internal class LayeredReader(
                         entry.isHardLink -> {
                             // As TarReader lists it: the last earlier non-directory member of that name, with its size.
                             val target = entry.linkTarget.orEmpty()
-                            val at = lastByName[target] ?: -1
+                            val at = lastByName[tarLinkKey(target)] ?: -1
                             entries += if (at < 0) entry else entry.copy { size = entries[at].size }
                             sources += if (at < 0) target else sources[at] ?: at
                         }
                         else -> { entries += entry; sources += null }
                     }
-                    if (!entry.isDirectory) lastByName[entry.name] = entries.size - 1
+                    if (!entry.isDirectory) lastByName[tarLinkKey(entry.name)] = entries.size - 1
                 }
                 else -> {
                     entries += entry
