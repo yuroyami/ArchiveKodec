@@ -148,15 +148,9 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     public fun put(source: ByteArray, offset: Int, length: Int) {
         ensure(length)
         val end = size + length
-        if (length <= SHORT && offset <= source.size - length - 7 && end <= bytes.size - 7) {
+        if (length <= SHORT && offset <= source.size - SHORT && size <= bytes.size - SHORT) {
             // A run of a few bytes costs less than the call that copies a range.
-            var from = offset
-            var at = size
-            while (at < end) {
-                copy8(source, from, bytes, at)
-                from += 8
-                at += 8
-            }
+            copyShort(source, offset, bytes, size, length)
         } else {
             source.copyInto(bytes, size, offset, offset + length)
         }
@@ -202,6 +196,6 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
     private companion object {
         const val SLIDE_CHUNK = 1 shl 20
-        const val SHORT = 32
+        const val SHORT = 16
     }
 }

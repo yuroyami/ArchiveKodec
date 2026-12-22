@@ -30,6 +30,7 @@ TOOLS = {
     "lz4": (["lz4", "-1", "-c", "-q"], ["lz4", "--version"]),
     "lzop": (["lzop", "-3", "-c"], ["lzop", "--version"]),
     "compress": (["compress", "-c"], ["compress", "-V"]),
+    "lzfse": (["lzfse", "-encode"], ["dpkg-query", "-W", "-f", "lzfse ${Version}", "lzfse"]),
     "deflate": (None, None),
     "zlib": (None, None),
 }
@@ -47,6 +48,7 @@ NO_TOOL = {
     "xpress-huffman": "no tool writes a bare XPRESS Huffman stream; wimlib frames it in WIM chunks",
     "lznt1": "no tool writes a bare LZNT1 stream; it lives in NTFS compressed files",
     "lzo1x": "no tool writes bare LZO1X blocks; lzop's container is the lzop codec's reference",
+    "lzvn": "the lzfse tool writes LZVN only inside an LZFSE stream",
 }
 WIM_SIZE = 1 << 20
 

@@ -61,7 +61,7 @@ read the core encoder's output. Stored-block cases measure `deflate.decode` only
 The 64 KiB text and run inputs are also decoded from streams the reference tools wrote, as
 `<codec>.decode.reference`, so a decoder is not timed only on its own encoder's choices.
 `benchmarks/reference/make.py` rebuilds the corpora in Python and runs gzip, bzip2, xz (also
-for `.lzma`), lzip, zstd, brotli, lz4, lzop, ncompress and Python's zlib (raw DEFLATE and zlib).
+for `.lzma`), lzip, zstd, brotli, lz4, lzop, ncompress, lzfse and Python's zlib (raw DEFLATE and zlib).
 `benchmarks/reference/manifest.json` records each file's SHA-256, command and tool version, and
 names the codecs no tool writes a bare stream for, with the reason. The runner fails when a codec
 has neither. Run `make.py` again only when a corpus or a tool changes, and commit its output.

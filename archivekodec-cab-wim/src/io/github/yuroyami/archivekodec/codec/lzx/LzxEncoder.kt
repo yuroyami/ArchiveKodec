@@ -40,11 +40,12 @@ internal class LzxEncoder(private val windowBits: Int, level: Int, private val w
     private var r2 = 1
     private var started = false
 
-    // History and the piece being coded, with room for a window of input before it slides; buffer[0] is stream position [base].
-    private var buffer = ByteArray(if (wim) 0 else 2 * windowSize)
+    // History and the piece being coded; buffer[0] is stream position [base]. It grows to twice the
+    // window as input arrives, and slides once for each window of input after that.
+    private var buffer = ByteArray(if (wim) 0 else 2 * FRAME)
     private var held = 0
     private var base = 0L
-    private val chains = MatchChains(if (wim) 0 else 2 * windowSize)
+    private val chains = MatchChains(buffer.size)
 
     private val out = Bytes(FRAME + 1024)
     private val bits = BitWriter(out)
@@ -60,7 +61,10 @@ internal class LzxEncoder(private val windowBits: Int, level: Int, private val w
             chains.reset(buffer)
             if (e8Size != 0) { bits.write(1, 1); bits.write(e8Size ushr 16, 16); bits.write(e8Size and 0xFFFF, 16) } else bits.write(0, 1)
         }
-        if (held + length > buffer.size) {
+        if (held + length > buffer.size && buffer.size < 2 * windowSize) {
+            buffer = buffer.copyOf(2 * buffer.size)
+            chains.replaceBuffer(buffer)
+        } else if (held + length > buffer.size) {
             val drop = held - windowSize
             buffer.copyInto(buffer, 0, drop, held)
             chains.slide(drop)

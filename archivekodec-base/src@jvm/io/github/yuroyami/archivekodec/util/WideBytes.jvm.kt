@@ -30,6 +30,8 @@ private fun view(array: Class<*>, access: String): MethodHandle? = try {
     null
 }
 
+internal actual val wideSteps: Boolean = GET_LONG != null && SET_LONG != null
+
 @ArchiveKodecSpi public actual fun readI32Le(bytes: ByteArray, offset: Int): Int =
     if (GET_INT != null) GET_INT.invokeExact(bytes, offset) as Int else plainReadI32(bytes, offset)
 

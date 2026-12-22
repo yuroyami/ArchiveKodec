@@ -10,6 +10,8 @@ import kotlin.native.setLongAt
 
 // Every Kotlin/Native target is little-endian.
 
+internal actual val wideSteps: Boolean get() = true
+
 @ArchiveKodecSpi public actual fun readI32Le(bytes: ByteArray, offset: Int): Int = bytes.getIntAt(offset)
 
 @ArchiveKodecSpi public actual fun readI64Le(bytes: ByteArray, offset: Int): Long = bytes.getLongAt(offset)

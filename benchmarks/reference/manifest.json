@@ -62,6 +62,16 @@
       "tool": "*** LZ4 command line interface 64-bits v1.9.4, by Yann Collet ***"
     },
     {
+      "file": "text.lzfse",
+      "codec": "lzfse",
+      "corpus": "text",
+      "bytes": 65536,
+      "crc32": 1211929540,
+      "sha256": "468ccbc0893680e1df863bc1cc1679ec2d19e13043994da669958721282213ac",
+      "command": "lzfse -encode",
+      "tool": "lzfse 1.0-1"
+    },
+    {
       "file": "text.lzip",
       "codec": "lzip",
       "corpus": "text",
@@ -182,6 +192,16 @@
       "tool": "*** LZ4 command line interface 64-bits v1.9.4, by Yann Collet ***"
     },
     {
+      "file": "runs.lzfse",
+      "codec": "lzfse",
+      "corpus": "runs",
+      "bytes": 65536,
+      "crc32": 2694514304,
+      "sha256": "570037c50d5215e12517e72532cbd609367b5b957b2c3ccd729295ef1fdab0bb",
+      "command": "lzfse -encode",
+      "tool": "lzfse 1.0-1"
+    },
+    {
       "file": "runs.lzip",
       "codec": "lzip",
       "corpus": "runs",
@@ -264,6 +284,7 @@
     "lzx": "no tool writes a bare LZX stream; CAB and WIM writers frame it",
     "xpress-huffman": "no tool writes a bare XPRESS Huffman stream; wimlib frames it in WIM chunks",
     "lznt1": "no tool writes a bare LZNT1 stream; it lives in NTFS compressed files",
-    "lzo1x": "no tool writes bare LZO1X blocks; lzop's container is the lzop codec's reference"
+    "lzo1x": "no tool writes bare LZO1X blocks; lzop's container is the lzop codec's reference",
+    "lzvn": "the lzfse tool writes LZVN only inside an LZFSE stream"
   }
 }

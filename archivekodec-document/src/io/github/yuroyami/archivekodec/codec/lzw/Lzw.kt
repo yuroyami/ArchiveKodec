@@ -119,6 +119,7 @@ public object Lzw {
         /** Write [code]'s string, last byte first, or as much of it as [most] allows. */
         private fun chain(code: Int, most: Int) {
             val length = size[code]
+            if (length == 1 && most > 0) return out.put(code)
             val n = minOf(length, most)
             if (n > out.room) out.reserve(n)
             val bytes = out.bytes
@@ -155,7 +156,7 @@ public object Lzw {
             var left = if (expected >= 0) expected else Int.MAX_VALUE
             while (left > 0) {
                 while (count < width) {
-                    val b = input.read()
+                    val b = if (input.position < input.end) input.buffer[input.position++].toInt() and 0xFF else input.read()
                     if (b < 0) {
                         end = input.streamPosition - count / 8
                         if (expected < 0) return null

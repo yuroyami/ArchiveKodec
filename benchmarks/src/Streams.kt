@@ -84,7 +84,7 @@ internal fun runStreamBenchmarks(platform: String, profile: String) {
     }
     val file = listOf(EntrySpec.file("text.txt", input))
     val locked = ArchiveOpenOptions { password = ArchivePasswordProvider.of(PASSWORD) }
-    read("7z.ppmd.read", SevenZipWriter.write(file, SevenZipWriteOptions { methods = listOf(SevenZipCoder.ppmd()) }), size)
+    read("7z.ppmd.read", SevenZipWriter.write(file, SevenZipWriteOptions { methods = listOf(SevenZipCoder.ppmd()); codecs = Codecs.REGISTRY }), size)
     read("7z.aes.read", SevenZipWriter.write(file, SevenZipWriteOptions { password = PASSWORD.toCharArray(); keyDerivationPower = 0 }), size, locked)
     read("zip.aes.read", ZipWriter.write(file, ZipWriteOptions { encryption = ZipEncryption(PASSWORD.toCharArray()) }), size, locked)
     read("cab.lzx.read", CabWriter.write(file, CabWriteOptions { method = CodecId.LZX }), size)

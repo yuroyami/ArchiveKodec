@@ -5,6 +5,9 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 // Several bytes in one step. The JVM and native have an instruction for it; elsewhere the plain
 // functions below put the bytes together. Callers validate the ranges.
 
+/** Whether the functions for several bytes take one step here. Where they do not, a loop that stops at the last byte needed is faster. */
+internal expect val wideSteps: Boolean
+
 /** The four bytes at [offset] as a little-endian number. */
 @ArchiveKodecSpi public expect fun readI32Le(bytes: ByteArray, offset: Int): Int
 
@@ -51,7 +54,7 @@ internal fun intHash64(bytes: ByteArray, offset: Int, shift: Int, primeHigh: Int
 
 /**
  * Copy [length] bytes from [distance] before [to] to [to], overlapping forward as LZ77 requires,
- * and return the end of the copy. It may also write up to seven bytes after that end, when
+ * and return the end of the copy. It may also write up to 15 bytes after that end, when
  * [bytes] has room for them.
  */
 @ArchiveKodecSpi public fun copyMatch(bytes: ByteArray, to: Int, distance: Int, length: Int): Int {
@@ -59,12 +62,11 @@ internal fun intHash64(bytes: ByteArray, offset: Int, shift: Int, primeHigh: Int
     var from = to - distance
     var at = to
     when {
-        distance >= 8 && length <= 64 && end <= bytes.size - 7 -> {
-            while (at < end) {
-                copy8(bytes, from, bytes, at)
-                from += 8
-                at += 8
-            }
+        !wideSteps && length <= 64 -> while (at < end) bytes[at++] = bytes[from++]
+        // Most matches are short. Two steps cost less than a loop that runs once or twice, or a call.
+        distance >= 8 && length <= 16 && to <= bytes.size - 16 -> {
+            copy8(bytes, from, bytes, to)
+            copy8(bytes, from + 8, bytes, to + 8)
         }
         distance >= length -> bytes.copyInto(bytes, to, from, from + length)
         distance == 1 -> bytes.fill(bytes[from], to, end)
@@ -113,10 +115,20 @@ internal fun plainCopy8(from: ByteArray, fromAt: Int, to: ByteArray, at: Int) {
     to[at + 7] = from[fromAt + 7]
 }
 
+/** Copy [length] bytes, 1 to 16, for which both arrays have 16 bytes of room. All 16 may be written. */
+internal fun copyShort(from: ByteArray, fromAt: Int, to: ByteArray, at: Int, length: Int) {
+    if (wideSteps) {
+        copy8(from, fromAt, to, at)
+        copy8(from, fromAt + 8, to, at + 8)
+    } else {
+        for (i in 0 until length) to[at + i] = from[fromAt + i]
+    }
+}
+
 /** How many bytes from [a] on equal those from [b] on, at most [limit]; both runs must end inside [bytes]. */
 @ArchiveKodecSpi public fun commonLength(bytes: ByteArray, a: Int, b: Int, limit: Int): Int {
     var n = 0
-    while (n + 4 <= limit) {
+    while (wideSteps && n + 4 <= limit) {
         // Little-endian words put the first byte that differs in the low bits.
         val different = readI32Le(bytes, a + n) xor readI32Le(bytes, b + n)
         if (different != 0) return n + (different.countTrailingZeroBits() ushr 3)

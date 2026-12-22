@@ -36,15 +36,15 @@ class WideBytesTest {
     @Test
     fun matchesCopyAsOneByteAtATime() {
         val history = 70
-        for (room in intArrayOf(0, 3, 7, 40)) for (distance in 1..history) for (length in 0..150) {
+        for (room in intArrayOf(0, 3, 7, 15, 40)) for (distance in 1..history) for (length in 0..150) {
             val bytes = Random(distance).nextBytes(history + length + room)
             val expected = bytes.copyOf()
             for (i in history until history + length) expected[i] = expected[i - distance]
             assertEquals(history + length, copyMatch(bytes, history, distance, length))
             val end = history + length
             assertContentEquals(expected.copyOf(end), bytes.copyOf(end), "distance $distance, length $length, room $room")
-            // Only the seven bytes after the end may change.
-            for (i in end + 7 until bytes.size) assertEquals(expected[i], bytes[i])
+            // Only the 15 bytes after the end may change.
+            for (i in end + 15 until bytes.size) assertEquals(expected[i], bytes[i])
         }
     }
 

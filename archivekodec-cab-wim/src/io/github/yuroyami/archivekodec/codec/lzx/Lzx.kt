@@ -330,14 +330,18 @@ internal class Lzx private constructor(
             if (!lzx.refill()) return 0
             val e8Size = if (lzx.bits(1) == 1) (lzx.bits(16) shl 16) or lzx.bits(16) else 0
             val window = 1 shl windowBits
-            val capacity = 2 * window
-            val out = ByteArray(capacity + MATCH_SLACK)
+            // The buffer grows to twice the window as output arrives, so short data costs little.
+            var capacity = 2 * FRAME
+            var out = ByteArray(capacity + MATCH_SLACK)
             val translated = if (e8Size != 0) ByteArray(FRAME) else null
             var at = 0
             var produced = 0L
             while (true) {
                 if (lzx.blockRemaining == 0 && lzx.streamEnds()) break
-                if (at + FRAME > capacity) {
+                if (at + FRAME > capacity && capacity < 2 * window) {
+                    capacity *= 2
+                    out = out.copyOf(capacity + MATCH_SLACK)
+                } else if (at + FRAME > capacity) {
                     out.copyInto(out, 0, at - window, at)
                     lzx.base += at - window
                     at = window
