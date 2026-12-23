@@ -25,6 +25,10 @@ python3 scripts/fuzz.py stream --format tar
 as the JSON matrix the nightly workflow and the pull-request workflow (`fuzz-pr.yml`, 5 minutes per
 target) fuzz, so a new codec or format is fuzzed without a workflow edit.
 
+A format with checksums in its header needs valid samples to start from. Without them the targets of
+7z, WIM, DMG, xz, lzop, framed Snappy and RPM hardly get past the header. Pass a folder of small
+archives with `--seeds`; the option can be repeated.
+
 The script builds the core's JVM jars, downloads Jazzer 0.24.0 from Maven Central and checks its
 SHA-256, and keeps the corpus and findings under `build/fuzz/`. A finding is a `crash-*` file.
 Once it is fixed, add it under `archivekodec/testResources@jvm/fuzz-regressions/` (see the README
