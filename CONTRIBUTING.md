@@ -27,6 +27,13 @@ python3 integration-tests/web-tests/run.py       # the JS, wasmJs and wasmWasi t
 python3 integration-tests/swift-consumer/run.py  # macOS arm64: compile and run the Swift consumers
 ```
 
+`./kotlin build` does not compile the source sets that several platforms share, such as `src@posix`,
+on their own. Only publishing does. After a change there, compile them with
+
+```bash
+./kotlin task :archivekodec-io:assembleMetadata
+```
+
 The local plugins in `build-plugins/` add what the toolchain does not do by itself:
 
 | Plugin | What it adds |
