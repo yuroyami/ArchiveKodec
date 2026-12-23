@@ -39,7 +39,8 @@ private class Counter : ByteSink {
  */
 internal fun runStreamBenchmarks(platform: String, profile: String) {
     val smoke = profile == "smoke"
-    val warmupNs = if (smoke) 100_000_000.0 else 250_000_000.0
+    // Each call takes megabytes, so the JVM needs this long before it has compiled a decoder.
+    val warmupNs = 500_000_000.0
     val sampleNs = if (smoke) 50_000_000.0 else 100_000_000.0
     val samples = if (smoke) 3 else 5
     println("BENCHMARK_META {\"platform\":${quote(platform)},\"runtime\":${quote(runtime())}," +
