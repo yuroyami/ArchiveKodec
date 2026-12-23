@@ -17,8 +17,6 @@ public final class io/github/yuroyami/archivekodec/ArchiveKodec {
 	public static final fun sniff (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/FormatRegistry;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final fun sniff ([B)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 	public static final fun sniff ([BLio/github/yuroyami/archivekodec/archive/FormatRegistry;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
-	public static synthetic fun sniff$default (Lio/github/yuroyami/archivekodec/archive/RandomAccessSource;Lio/github/yuroyami/archivekodec/archive/FormatRegistry;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
-	public static synthetic fun sniff$default ([BLio/github/yuroyami/archivekodec/archive/FormatRegistry;ILjava/lang/Object;)Lio/github/yuroyami/archivekodec/archive/ArchiveFormat;
 }
 
 public final class io/github/yuroyami/archivekodec/Codecs {
