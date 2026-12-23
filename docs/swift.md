@@ -100,8 +100,15 @@ For other calls, `kodec.bytes(data:)` turns `Data` into a `KotlinByteArray` and
 Swift, so the library has explicit overloads without them, such as `reader.read(entry:)` and
 `codec.decompress(data:)`. Those use `ArchiveLimits.DEFAULT` or the reader's limits.
 
-A builder's `build()`, the `EntrySpec` factories and `update(data:offset:length:)` on a
-checksum throw, so call them with `try`.
+A writer has no overload without options, so pass its defaults:
+
+```swift
+let hello = try EntrySpec.companion.file(name: "hello.txt", data: kodec.bytes(data: Data("hello".utf8))) { _ in }
+let zip = try ZipWriter.shared.write(entries: [hello], options: ZipWriteOptions.companion.DEFAULT)
+```
+
+A builder's `build()`, the `EntrySpec` factories, and the calls on a checksum, a `Hasher` or an
+`AesKey` that take a range throw, so call them with `try`.
 
 ## Errors
 
