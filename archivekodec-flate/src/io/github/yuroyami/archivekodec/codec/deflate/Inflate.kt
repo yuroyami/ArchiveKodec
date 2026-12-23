@@ -511,7 +511,7 @@ public object Inflate {
             // memory, and DEFLATE rarely shrinks data: stored and incompressible
             // streams then decode without growth copies.
             bytes = if (sink === PULL) ByteArray(4 * WINDOW)
-                else if (sink != null) ByteArray(STREAM_BUFFER + WINDOW)
+                else if (sink != null) ByteArray(FIRST_STREAM_BUFFER)
                 else ByteArray(minOf(maxOf(if (hint > 0) minOf(4096, hint) else 256, if (reserveInputSize) compressedBytes else 0), maximum))
         }
 
@@ -629,6 +629,12 @@ public object Inflate {
 
         /** Streaming: write out all but the window, move the window to the front, then fit [extra]. */
         private fun makeRoom(extra: Int) {
+            if (sink !== PULL && bytes.size < STREAM_BUFFER + WINDOW) {
+                // A small stream never needs the whole buffer, so it grows with the output first.
+                val grown = maxOf(size.toLong() + extra, bytes.size * 4L)
+                bytes = bytes.copyOf(minOf(grown, (STREAM_BUFFER + WINDOW).toLong()).toInt())
+                if (extra <= bytes.size - size) return
+            }
             val keepFrom = maxOf(0, size - WINDOW)
             flush(keepFrom)
             if (keepFrom > 0) {
@@ -733,6 +739,9 @@ public object Inflate {
 
     /** Streaming writes to the sink in chunks of about this size. */
     private const val STREAM_BUFFER = 1 shl 20
+
+    /** What a streaming output starts with; it grows up to [STREAM_BUFFER] and a window. */
+    private const val FIRST_STREAM_BUFFER = 4 * 1024
 
     /** Non-local "out of input" signal, replacing puff's setjmp/longjmp. */
     private class OutOfInput : Throwable()

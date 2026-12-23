@@ -75,8 +75,9 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
  * not used, so the bytes after a compressed stream (a gzip trailer, the next member) are not
  * lost.
  */
-@ArchiveKodecSpi public class SourceBuffer(private val source: ByteSource, capacity: Int = 64 * 1024) {
-    public var buffer: ByteArray = ByteArray(capacity)
+@ArchiveKodecSpi public class SourceBuffer(private val source: ByteSource, private val capacity: Int = 64 * 1024) {
+    /** The bytes; a refill may replace this array, since it starts small and grows with the input. */
+    public var buffer: ByteArray = ByteArray(minOf(capacity, FIRST_READ))
         private set
     /** Next unread byte in [buffer]. */
     public var position: Int = 0
@@ -120,13 +121,16 @@ internal class ArraySource(private val bytes: ByteArray, private var position: I
         }
         if (need > buffer.size) buffer = buffer.copyOf(maxOf(need, buffer.size * 2))
         while (end < need) {
+            if (buffer.size < capacity && buffer.size - end < step) {
+                buffer = buffer.copyOf(minOf(capacity.toLong(), maxOf(end.toLong() + step, buffer.size * 2L)).toInt())
+            }
             val room = buffer.size - end
             val asked = minOf(room, maxOf(step, need - end))
             val n = source.read(buffer, end, asked)
             if (n < 0) { exhausted = true; return false }
             if (n == 0 || n > asked) throw ArchiveFormatException("source returned $n bytes for $asked asked", base + end)
             end += n
-            if (step < buffer.size) step *= 2
+            if (step < maxOf(capacity, buffer.size)) step *= 2
         }
         return true
     }

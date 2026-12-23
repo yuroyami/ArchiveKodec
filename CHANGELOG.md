@@ -65,7 +65,7 @@
 - LZFSE and LZVN sessions keep up to 1 MiB of input, and a streamed LZVN decode keeps 64 KiB. Both held everything before.
 - DMG, ISO and UDF find extents with a binary search, and DMG keeps up to 16 MiB of decoded chunks. (#340)
 - ISO names take linear time. `XarWriter` and `RpmWriter` can write to a `RandomAccessSink` with memory that does not grow with the archive. (#341)
-- Extraction and listing of many small files allocate less. (#342)
+- Extraction, reading and listing of many small files allocate less. A 100-byte ZIP member read to a sink took 1.2 MB of buffers before. (#342)
 
 ### Earlier changes in this version
 
