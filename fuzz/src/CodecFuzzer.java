@@ -21,7 +21,7 @@ import java.util.List;
  */
 public final class CodecFuzzer {
     private static final ArchiveLimits LIMITS = FuzzLimits.LIMITS;
-    private static final String ID = System.getProperty("fuzz.codec", "deflate");
+    private static final String ID = Targets.required("fuzz.codec");
     private static final Decoder DECODER = Codecs.REGISTRY.decoder(new CodecId(ID));
 
     public static void fuzzerTestOneInput(byte[] data) {

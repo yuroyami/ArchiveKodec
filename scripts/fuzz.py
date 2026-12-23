@@ -158,17 +158,17 @@ def main():
     output = WORK / "findings" / name
     corpus.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
-    properties = [f"-Dfuzz.format={args.format}"] if args.format else []
+    properties = [f"-Dfuzz.format={args.format or 'any'}"]
     if args.target == "codec":
         properties = [f"-Dfuzz.codec={args.codec}"]
     target_class = {"archive": "ArchiveFuzzer", "codec": "CodecFuzzer", "stream": "StreamReaderFuzzer"}[args.target]
-    # Jazzer started from its own jar ignores --cp, so every class goes on the JVM class path.
+    # Jazzer started this way ignores --cp and --jvm_args, so the classes go on the JVM class path
+    # and the properties are options of java itself.
     run(
-        "java", "-cp", os.pathsep.join(map(str, (jazzer, api, *CORE_JARS, stdlib, classes))),
+        "java", *properties, "-cp", os.pathsep.join(map(str, (jazzer, api, *CORE_JARS, stdlib, classes))),
         "com.code_intelligence.jazzer.Jazzer",
         f"--target_class={target_class}",
         "--instrumentation_includes=io.github.yuroyami.archivekodec.**",
-        *(f"--jvm_args={p}" for p in properties),
         f"-max_total_time={args.seconds}",
         "-rss_limit_mb=4096",
         f"-artifact_prefix={output}/",

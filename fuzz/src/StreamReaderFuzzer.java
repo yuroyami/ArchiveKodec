@@ -19,8 +19,7 @@ import io.github.yuroyami.archivekodec.security.ArchiveLimits;
 public final class StreamReaderFuzzer {
     private static final ArchiveLimits LIMITS = FuzzLimits.LIMITS;
     private static final ArchiveOpenOptions OPTIONS = options();
-    private static final String FORMAT = System.getProperty("fuzz.format", "zip");
-    static final String[] FORMATS = {"zip", "tar", "ar", "cpio"};
+    private static final String FORMAT = Targets.required("fuzz.format");
 
     private static ArchiveOpenOptions options() {
         ArchiveOpenOptions.Builder builder = new ArchiveOpenOptions.Builder();

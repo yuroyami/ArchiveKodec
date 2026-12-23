@@ -9,19 +9,19 @@ import io.github.yuroyami.archivekodec.codec.ByteSource;
 
 /**
  * Opens the input as the archive format named by the {@code fuzz.format} system property, or
- * whatever the sniffer detects when it is unset, then lists it and reads, verifies and
+ * whatever the sniffer detects when it is {@code any}, then lists it and reads, verifies and
  * re-reads every entry: whole, into a sink (the streaming path of ZIP, CAB, 7z and RAR), piece by
  * piece through {@code open}, and all at once through {@code readEach} (the solid paths of 7z, WIM and RPM). Only
  * {@link ArchiveException} may escape, and no sink may get more than the limits allow.
  */
 public final class ArchiveFuzzer {
-    private static final String FORMAT = System.getProperty("fuzz.format");
+    private static final String FORMAT = Targets.required("fuzz.format");
     private static final ArchiveOpenOptions OPTIONS = options();
 
     private static ArchiveOpenOptions options() {
         ArchiveOpenOptions.Builder builder = new ArchiveOpenOptions.Builder();
         builder.setLimits(FuzzLimits.LIMITS);
-        if (FORMAT != null) builder.setFormat(new ArchiveFormat(FORMAT));
+        if (!FORMAT.equals("any")) builder.setFormat(new ArchiveFormat(FORMAT));
         // A password lets the fuzzer reach the decryption paths too.
         builder.setPassword(ArchivePasswordProvider.Companion.of("password"));
         return builder.build();

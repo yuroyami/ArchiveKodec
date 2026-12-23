@@ -48,7 +48,7 @@ for target in json.load(sys.stdin)["include"]:
 ' | while read -r kind id; do
   if [[ "$kind" == "archive" ]]; then
     if [[ "$id" == "any" ]]; then
-      write_target archive_any_fuzzer ArchiveFuzzer "-Dfuzz.unused=0"
+      write_target archive_any_fuzzer ArchiveFuzzer "-Dfuzz.format=any"
     else
       write_target "archive_${id}_fuzzer" ArchiveFuzzer "-Dfuzz.format=$id"
     fi
