@@ -96,3 +96,14 @@ commits: nothing new is reached on the JVM alone.
 | zip | 94,792 |
 | basic-zip | 94,804 |
 | full | 971,848 |
+
+Recorded again after the core rework for 1.0.0-beta01. The zip probe grows by 4% on the JVM, 7% in JS and
+2% in wasm, and shrinks by 1% on native. The full probe grows by 4% to 7%.
+
+| Probe | JVM, R8 dex | JS, esbuild gzip | wasmJs, wasm-opt -Oz | linuxX64, stripped |
+|---|---:|---:|---:|---:|
+| empty | 844 | 2,078 | 18,201 | 386,472 |
+| zlib | 24,628 | 14,612 | 35,542 | 448,648 |
+| zip | 98,928 | 63,858 | 194,921 | 860,968 |
+| basic-zip | 98,928 | 63,861 | 194,924 | 861,000 |
+| full | 1,015,308 | 540,446 | 1,363,584 | 4,456,688 |

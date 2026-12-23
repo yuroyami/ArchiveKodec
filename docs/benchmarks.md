@@ -341,9 +341,9 @@ through esbuild, for wasmJs through `wasm-opt -Oz`, and for linuxX64, in bytes:
 
 | Probe | JVM, R8 dex | JS, esbuild gzip | wasmJs, wasm-opt -Oz | linuxX64, stripped |
 |---|---:|---:|---:|---:|
-| empty | 844 | 2,062 | 15,012 | 381,800 |
-| zlib | 23,488 | 14,174 | 33,891 | 447,016 |
-| zip | 82,304 | 52,475 | 170,682 | 798,520 |
-| full | 491,592 | 260,739 | 649,197 | 2,291,344 |
+| empty | 844 | 2,078 | 18,201 | 386,472 |
+| zlib | 24,628 | 14,612 | 35,542 | 448,648 |
+| zip | 98,928 | 63,858 | 194,921 | 860,968 |
+| full | 1,015,308 | 540,446 | 1,363,584 | 4,456,688 |
 
 CI fails when a probe grows by more than 5% (or 4 KiB); see `size-probes/README.md`.
