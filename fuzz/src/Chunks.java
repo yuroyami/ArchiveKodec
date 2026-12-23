@@ -1,3 +1,4 @@
+import io.github.yuroyami.archivekodec.base.ArchiveException;
 import io.github.yuroyami.archivekodec.codec.ByteSink;
 import io.github.yuroyami.archivekodec.codec.ByteSource;
 import java.io.ByteArrayOutputStream;
@@ -49,6 +50,19 @@ final class Chunks {
             if (offset < 0 || length < 0 || offset + length > b.length) throw new AssertionError("bad sink write " + offset + "+" + length);
             total += length;
             if (total > limit) throw new AssertionError("streamed output past the limit: " + total);
+        }
+    }
+
+    /** Read [source] to its end into [sink], in pieces of uneven sizes. */
+    static void pull(ByteSource source, ByteSink sink) throws ArchiveException {
+        byte[] buffer = new byte[4099];
+        int step = 1;
+        while (true) {
+            int n = source.read(buffer, 1, step);
+            if (n == -1) return;
+            if (n < 1 || n > step) throw new AssertionError("a read of " + step + " bytes returned " + n);
+            sink.write(buffer, 1, n);
+            step = 1 + (step * 7 + 3) % 4098;
         }
     }
 

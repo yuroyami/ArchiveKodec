@@ -9,7 +9,7 @@ output folder; keep each one as a test fixture once it is fixed.
   python3 scripts/fuzz.py archive                    # every archive format, detected
   python3 scripts/fuzz.py archive --format zip       # one format, chosen by id
   python3 scripts/fuzz.py codec --codec zstd --seconds 3600
-  python3 scripts/fuzz.py stream --format tar        # a streaming reader: zip, tar or ar
+  python3 scripts/fuzz.py stream --format tar        # a streaming reader: zip, tar, ar or cpio
   python3 scripts/fuzz.py list                       # every target, as a CI matrix in JSON
   python3 scripts/fuzz.py classpath                  # the harnesses' class path, for fuzz/oss-fuzz/build.sh
 """
@@ -101,7 +101,8 @@ def kotlin_stdlib():
         jar
         for cache in caches
         for jar in (cache / stdlib).glob("*/kotlin-stdlib-*.jar")
-        if "sources" not in jar.name and "javadoc" not in jar.name
+        # Not the sources, nor the "-all" jar, which holds the metadata of the common code only.
+        if jar.name == f"kotlin-stdlib-{jar.parent.name}.jar"
     ]
     if not jars:
         raise RuntimeError(f"No kotlin-stdlib jar in the Kotlin Toolchain cache; run ./kotlin task :archivekodec:jarJvm first")
@@ -115,7 +116,7 @@ def kotlin_stdlib():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", choices=("archive", "codec", "stream", "list", "classpath"))
-    parser.add_argument("--format", help="archive: a format id such as zip or 7z (default: detect); stream: zip, tar or ar")
+    parser.add_argument("--format", help="archive: a format id such as zip or 7z (default: detect); stream: zip, tar, ar or cpio")
     parser.add_argument("--codec", default="deflate", help="codec: a codec id such as zstd (default: deflate)")
     parser.add_argument("--seconds", type=int, default=600, help="how long to run (default: 600)")
     parser.add_argument("--seeds", type=Path, action="append", default=[], help="a folder of seed inputs; repeatable")
@@ -150,8 +151,8 @@ def main():
         print(json.dumps({"include": targets}))
         return
 
-    if args.target == "stream" and args.format not in ("zip", "tar", "ar"):
-        raise RuntimeError("stream needs --format zip, tar or ar")
+    if args.target == "stream" and args.format not in ("zip", "tar", "ar", "cpio"):
+        raise RuntimeError("stream needs --format zip, tar, ar or cpio")
     name = {"archive": f"archive-{args.format or 'any'}", "codec": f"codec-{args.codec}", "stream": f"stream-{args.format}"}[args.target]
     corpus = WORK / "corpus" / name
     output = WORK / "findings" / name

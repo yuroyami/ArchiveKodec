@@ -116,8 +116,9 @@ def test_runtime():
     jars = []
     for artifact in TEST_ARTIFACTS:
         name = artifact.rsplit("/", 1)[1]
+        # The exact name: next to it lie the sources and, for the standard library, a metadata-only "-all" jar.
         found = [jar for cache in caches for jar in (cache / "JetBrains/Kotlin/.m2.cache" / artifact).glob(f"*/{name}-*.jar")
-                 if not jar.name.endswith(("-sources.jar", "-javadoc.jar"))]
+                 if jar.name == f"{name}-{jar.parent.name}.jar"]
         if not found:
             raise RuntimeError(f"No {name} jar in the Kotlin Toolchain cache; run without --skip-build")
 

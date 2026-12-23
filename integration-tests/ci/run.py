@@ -238,6 +238,8 @@ def portable():
     script("integration-tests/web-tests/run.py")
     script("scripts/modules.py", "--check")
     script("scripts/facades.py", "--check")
+    # The nightly fuzz run compiles these programs; an API change must fail here first.
+    script("scripts/fuzz.py", "classpath")
     kotlin("check", "abi", "version")
     check_readme_version()
     verify_bytecode()

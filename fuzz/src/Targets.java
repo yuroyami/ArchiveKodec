@@ -19,7 +19,7 @@ public final class Targets {
             if (!id.getName().equals("store") && Codecs.REGISTRY.decoder(id) != null) codecs.add(id.getName());
         }
         List<String> formats = new ArrayList<>();
-        for (FormatSpec spec : Formats.REGISTRY.getFormats()) formats.add(spec.getId().getId());
+        for (FormatSpec spec : Formats.REGISTRY.getFormats()) formats.add(spec.getId().getName());
         for (String id : codecs) System.out.println("codec " + id);
         for (String id : formats) System.out.println("archive " + id);
         for (String id : StreamReaderFuzzer.FORMATS) System.out.println("stream " + id);
