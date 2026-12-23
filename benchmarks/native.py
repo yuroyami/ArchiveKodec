@@ -161,7 +161,7 @@ def write_report(native, kotlin, runtimes, platforms, profile, recorded=None):
     if not over:
         out.append("None.")
     for corpus, operation, target, ratio in over:
-        reason = reasons.get(operation, "Not yet explained: a Stage 5 step works on it.")
+        reason = reasons.get(operation, "Not yet explained.")
         out.append(f"- {corpus}, {operation}, {target}: {ratio:.2f} times native. {reason}")
     out.append("")
     REPORT.write_text("\n".join(out))
