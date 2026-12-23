@@ -4,9 +4,6 @@ import io.github.yuroyami.archivekodec.archive.ArchiveTime
 import io.github.yuroyami.archivekodec.base.ArchiveIOException
 import io.github.yuroyami.archivekodec.security.ArchivePathException
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
 import platform.posix.EEXIST
 import platform.posix.EISDIR
@@ -22,9 +19,7 @@ import platform.posix.O_NOFOLLOW
 import platform.posix.O_RDONLY
 import platform.posix.O_WRONLY
 import platform.posix.errno
-import platform.posix.fstat
 import platform.posix.open
-import platform.posix.stat
 import platform.posix.strerror
 
 @OptIn(ExperimentalForeignApi::class)
@@ -49,6 +44,9 @@ internal expect fun atRename(folder: Int, from: String, to: String): Int
 
 /** `fchmod`: 0, or -1 with errno set. */
 internal expect fun changeMode(fd: Int, mode: Int): Int
+
+/** `st_mode` of `fstat`, or -1. Its width differs between platforms, so the shared code cannot read it. */
+internal expect fun modeOf(fd: Int): Int
 
 /** `futimens` with one time for both access and modification: 0, or -1 with errno set. */
 internal expect fun changeTime(fd: Int, seconds: Long, nanoseconds: Int): Int
@@ -153,9 +151,9 @@ private class PosixSafeTree(private val root: Int) : SafeTree {
         val folder = openFolder(path, path.last())
         try {
             if (modified != null) changeTime(folder, modified.epochSeconds, modified.nanoseconds)
-            if (mode != null) memScoped {
-                val info = alloc<stat>()
-                if (fstat(folder, info.ptr) == 0) changeMode(folder, info.st_mode.toInt() and mode)
+            if (mode != null) {
+                val current = modeOf(folder)
+                if (current >= 0) changeMode(folder, current and mode)
             }
         } finally {
             if (folder != root) platform.posix.close(folder)

@@ -1,15 +1,19 @@
 package io.github.yuroyami.archivekodec.io
 
-import kotlinx.cinterop.get
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UnsafeNumber
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
+import kotlinx.cinterop.get
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.ptr
 import platform.posix.fchmod
+import platform.posix.fstat
 import platform.posix.futimens
 import platform.posix.mkdirat
 import platform.posix.renameat
+import platform.posix.stat
 import platform.posix.symlinkat
 import platform.posix.timespec
 import platform.posix.unlinkat
@@ -28,6 +32,12 @@ internal actual fun atRename(folder: Int, from: String, to: String): Int = renam
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun changeMode(fd: Int, mode: Int): Int = fchmod(fd, mode.convert())
+
+@OptIn(ExperimentalForeignApi::class)
+internal actual fun modeOf(fd: Int): Int = memScoped {
+    val info = alloc<stat>()
+    if (fstat(fd, info.ptr) == 0) info.st_mode.toInt() else -1
+}
 
 @OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
 internal actual fun changeTime(fd: Int, seconds: Long, nanoseconds: Int): Int = memScoped {
