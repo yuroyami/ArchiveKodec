@@ -91,19 +91,23 @@ public interface CryptoProvider {
 /**
  * One AES key from [CryptoProvider.aes]. Every operation works in place on a range of whole
  * 16-byte blocks. [close] wipes the key, and the object must not be used afterwards.
+ * Each throws [IllegalArgumentException] for a range outside the array, and for an IV that is not one block.
  */
 @SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface AesKey : AutoCloseable {
     /** Encrypt [length] bytes of [data] from [offset], each block on its own (ECB). */
+    @Throws(IllegalArgumentException::class)
     public fun encryptBlocks(data: ByteArray, offset: Int, length: Int)
 
     /**
      * Decrypt [length] bytes of [data] from [offset] in CBC mode without padding. [iv] is 16 bytes.
      * On return it holds the last ciphertext block, so the next call continues the same stream.
      */
+    @Throws(IllegalArgumentException::class)
     public fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int)
 
     /** Encrypt in CBC mode without padding, with [iv] as in [decryptCbc]. The default chains [encryptBlocks]. */
+    @Throws(IllegalArgumentException::class)
     public fun encryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
         checkAesRange(iv, data, offset, length)
         for (at in offset until offset + length step 16) {
@@ -118,6 +122,7 @@ public interface AesKey : AutoCloseable {
      * counter blocks [firstBlock], [firstBlock] + 1 and so on, each a little-endian number.
      * [length] can be any size. The default builds the counter blocks for [encryptBlocks].
      */
+    @Throws(IllegalArgumentException::class)
     public fun xorCounter(data: ByteArray, offset: Int, length: Int, firstBlock: Long) {
         require(offset >= 0 && length >= 0 && length <= data.size - offset) { "invalid range: offset $offset, length $length, size ${data.size}" }
         val blocks = ByteArray(minOf(COUNTER_CHUNK.toLong(), (length.toLong() + 15) / 16 * 16).toInt())
@@ -146,7 +151,8 @@ private const val COUNTER_CHUNK = 1 shl 14
 
 /**
  * A hash or an HMAC over data that arrives in pieces. After [finishInto] or [finish] the object is
- * ready for the next message, under the same key. [close] wipes its state.
+ * ready for the next message, under the same key. [close] wipes its state. A range outside the
+ * array throws [IllegalArgumentException] and leaves the message as it was.
  */
 @SubclassOptInRequired(ArchiveKodecImplementationApi::class)
 public interface Hasher : AutoCloseable {
@@ -154,12 +160,15 @@ public interface Hasher : AutoCloseable {
     public val size: Int
 
     /** Feed [length] bytes of [data] from [offset]. */
+    @Throws(IllegalArgumentException::class)
     public fun update(data: ByteArray, offset: Int, length: Int)
 
     /** Feed all of [data]. */
+    @Throws(IllegalArgumentException::class)
     public fun update(data: ByteArray): Unit = update(data, 0, data.size)
 
     /** Write the [size] bytes of the result to [out] at [offset], and start again. */
+    @Throws(IllegalArgumentException::class)
     public fun finishInto(out: ByteArray, offset: Int)
 
     /** The result as a new array. The object starts again. */

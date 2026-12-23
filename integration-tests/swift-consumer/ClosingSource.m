@@ -1,19 +1,5 @@
 #import "ClosingSource.h"
 
-NSError * _Nullable NegativeLegacyLimitError(BOOL gzip) {
-    NSError *error = nil;
-    AKKKotlinByteArray *empty = [AKKKotlinByteArray arrayWithSize:0];
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wdeprecated-declarations"
-    if (gzip) {
-        [AKKGzip.shared decompressInput:empty maximumSize:-1 error:&error];
-    } else {
-        [AKKZlib.shared decompressInput:empty maximumSize:-1 error:&error];
-    }
-#pragma clang diagnostic pop
-    return error;
-}
-
 @implementation ClosingSource {
     NSError *_failure;
     int32_t _closes;

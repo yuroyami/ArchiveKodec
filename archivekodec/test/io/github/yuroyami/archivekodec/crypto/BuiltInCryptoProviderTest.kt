@@ -43,6 +43,38 @@ open class BuiltInCryptoProviderTest {
         assertSame(first, provider.password("b"))
     }
 
+    /** Swift gets these errors as `NSError`, and only [IllegalArgumentException] is declared. */
+    @Test
+    fun aRangeOutsideTheArrayIsRefusedAndChangesNothing() {
+        val badRanges = listOf(-16 to 16, 0 to -16, 32 to 16, 16 to 32, Int.MAX_VALUE to 16, 16 to Int.MAX_VALUE - 15)
+        val data = ByteArray(32) { it.toByte() }
+        val out = ByteArray(40)
+        for (hash in CryptoHash.entries) {
+            for (hasher in listOf(crypto.hasher(hash), crypto.hmac(hash, byteArrayOf(1, 2, 3)))) {
+                hasher.use {
+                    it.update(data)
+                    val expected = it.finish()
+                    it.update(data)
+                    for ((offset, length) in badRanges) assertFailsWith<IllegalArgumentException> { it.update(data, offset, length) }
+                    for (offset in listOf(-1, out.size - it.size + 1, Int.MAX_VALUE)) {
+                        assertFailsWith<IllegalArgumentException> { it.finishInto(out, offset) }
+                    }
+                    assertContentEquals(expected, it.finish())
+                }
+            }
+        }
+        crypto.aes(ByteArray(16)).use { key ->
+            for ((offset, length) in badRanges) {
+                assertFailsWith<IllegalArgumentException> { key.encryptBlocks(data, offset, length) }
+                assertFailsWith<IllegalArgumentException> { key.decryptCbc(ByteArray(16), data, offset, length) }
+                assertFailsWith<IllegalArgumentException> { key.encryptCbc(ByteArray(16), data, offset, length) }
+                assertFailsWith<IllegalArgumentException> { key.xorCounter(data, offset, length, 1) }
+            }
+            assertFailsWith<IllegalArgumentException> { key.decryptCbc(ByteArray(15), data, 0, 16) }
+        }
+        assertContentEquals(ByteArray(32) { it.toByte() }, data)
+    }
+
     @Test
     fun primitivesMatchPublishedVectors() {
         // FIPS 197 appendix C, RFC 2202 and RFC 6070.

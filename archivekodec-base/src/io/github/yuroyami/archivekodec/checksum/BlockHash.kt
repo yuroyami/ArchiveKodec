@@ -24,8 +24,8 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
     }
 
     public fun update(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
+        val end = checkedChecksumEnd(data.size, offset, length)
         var i = offset
-        val end = offset + length
         total += length
         if (blockSize > 0) {
             val n = minOf(64 - blockSize, end - i)
@@ -47,6 +47,7 @@ import io.github.yuroyami.archivekodec.spi.ArchiveKodecSpi
 
     /** Pad in place and write the hash to [out] at [offset]. Call [reset] or [restore] before the next message. */
     public fun digestInto(out: ByteArray, offset: Int) {
+        checkedChecksumEnd(out.size, offset, digestSize)
         val bits = total * 8
         block[blockSize++] = 0x80.toByte()
         if (blockSize > 56) {

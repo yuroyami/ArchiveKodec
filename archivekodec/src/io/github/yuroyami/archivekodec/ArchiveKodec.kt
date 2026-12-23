@@ -58,8 +58,11 @@ public object ArchiveKodec {
      * except for formats whose mark is further in: ISO 9660 needs 32 KiB, TAR 512 bytes.
      */
     @JvmStatic
-    @JvmOverloads
-    public fun sniff(bytes: ByteArray, formats: FormatRegistry = Formats.REGISTRY): ArchiveFormat =
+    public fun sniff(bytes: ByteArray): ArchiveFormat = sniff(bytes, Formats.REGISTRY)
+
+    /** Name the format of [bytes] among [formats], or [ArchiveFormat.UNKNOWN]. */
+    @JvmStatic
+    public fun sniff(bytes: ByteArray, formats: FormatRegistry): ArchiveFormat =
         formats.sniff(ByteArrayRandomAccessSource(bytes))?.id ?: ArchiveFormat.UNKNOWN
 
     /**
@@ -68,8 +71,15 @@ public object ArchiveKodec {
      */
     @Throws(ArchiveException::class)
     @JvmStatic
-    @JvmOverloads
-    public fun sniff(source: RandomAccessSource, formats: FormatRegistry = Formats.REGISTRY): ArchiveFormat =
+    public fun sniff(source: RandomAccessSource): ArchiveFormat = sniff(source, Formats.REGISTRY)
+
+    /**
+     * Name the format of [source] among [formats], or [ArchiveFormat.UNKNOWN]. The source stays open and yours.
+     * @throws ArchiveException if reading the source fails.
+     */
+    @Throws(ArchiveException::class)
+    @JvmStatic
+    public fun sniff(source: RandomAccessSource, formats: FormatRegistry): ArchiveFormat =
         formats.sniff(source)?.id ?: ArchiveFormat.UNKNOWN
 
     /**

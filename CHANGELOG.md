@@ -18,6 +18,7 @@
 - Codecs with decoder settings have a function named `decoder(...)`. (#311)
 - `CodecRegistry` has one table of container methods, with no special case for ZIP. (#312)
 - `extractTo` can replace existing files, and a failure carries the report of what was done. It keeps the permission bits and the file times by default. (#283, #313)
+- `Hasher` and `AesKey` refuse a range outside the array with `IllegalArgumentException`, in every provider, and Swift gets it as an error. (#306)
 - The npm package takes and returns `Uint8Array`, and its `level` works for each codec that has levels. (#314)
 - `IsoWriter` writes several boot entries, for example BIOS and UEFI. (#315)
 - `extractTo`, `extract` and `archive` run on an IO dispatcher and do not block the caller's thread. (#317)

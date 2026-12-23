@@ -1,6 +1,7 @@
 package io.github.yuroyami.archivekodec.crypto.builtin
 
 import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
+import io.github.yuroyami.archivekodec.checksum.checkedChecksumEnd
 import io.github.yuroyami.archivekodec.crypto.AesKey
 import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.Hasher
@@ -59,16 +60,28 @@ private class JdkAes(private val key: SecretKeySpec) : AesKey {
 @OptIn(ArchiveKodecImplementationApi::class)
 private class JdkHasher(private val digest: MessageDigest) : Hasher {
     override val size: Int get() = digest.digestLength
-    override fun update(data: ByteArray, offset: Int, length: Int) = digest.update(data, offset, length)
-    override fun finishInto(out: ByteArray, offset: Int) { digest.digest(out, offset, out.size - offset) }
+    override fun update(data: ByteArray, offset: Int, length: Int) {
+        checkedChecksumEnd(data.size, offset, length)
+        digest.update(data, offset, length)
+    }
+    override fun finishInto(out: ByteArray, offset: Int) {
+        checkedChecksumEnd(out.size, offset, size)
+        digest.digest(out, offset, out.size - offset)
+    }
     override fun close() = digest.reset()
 }
 
 @OptIn(ArchiveKodecImplementationApi::class)
 private class JdkHmac(private val mac: Mac) : Hasher {
     override val size: Int get() = mac.macLength
-    override fun update(data: ByteArray, offset: Int, length: Int) = mac.update(data, offset, length)
-    override fun finishInto(out: ByteArray, offset: Int) = mac.doFinal(out, offset)
+    override fun update(data: ByteArray, offset: Int, length: Int) {
+        checkedChecksumEnd(data.size, offset, length)
+        mac.update(data, offset, length)
+    }
+    override fun finishInto(out: ByteArray, offset: Int) {
+        checkedChecksumEnd(out.size, offset, size)
+        mac.doFinal(out, offset)
+    }
     override fun close() = mac.reset()
 }
 

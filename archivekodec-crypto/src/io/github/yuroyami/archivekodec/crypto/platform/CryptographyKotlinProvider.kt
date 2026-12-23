@@ -89,12 +89,12 @@ private class PlatformAes(private val provider: CryptographyProvider, private va
     }
 
     override fun encryptBlocks(data: ByteArray, offset: Int, length: Int) {
-        requireBlocks(null, length)
+        requireBlocks(null, data, offset, length)
         ecb.encryptBlocking(data.copyOfRange(offset, offset + length)).copyInto(data, offset)
     }
 
     override fun decryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
-        requireBlocks(iv, length)
+        requireBlocks(iv, data, offset, length)
         if (length == 0) return
         val cipher = data.copyOfRange(offset, offset + length)
         cbc.decryptWithIvBlocking(iv, cipher).copyInto(data, offset)
@@ -102,7 +102,7 @@ private class PlatformAes(private val provider: CryptographyProvider, private va
     }
 
     override fun encryptCbc(iv: ByteArray, data: ByteArray, offset: Int, length: Int) {
-        requireBlocks(iv, length)
+        requireBlocks(iv, data, offset, length)
         if (length == 0) return
         cbc.encryptWithIvBlocking(iv, data.copyOfRange(offset, offset + length)).copyInto(data, offset)
         data.copyInto(iv, 0, offset + length - 16, offset + length)
@@ -111,15 +111,23 @@ private class PlatformAes(private val provider: CryptographyProvider, private va
     override fun close() = key.fill(0)
 }
 
-private fun requireBlocks(iv: ByteArray?, length: Int) {
+private fun requireBlocks(iv: ByteArray?, data: ByteArray, offset: Int, length: Int) {
     require(iv == null || iv.size == 16) { "an AES-CBC IV is 16 bytes, not ${iv?.size}" }
-    require(length >= 0 && length % 16 == 0) { "AES input must be a multiple of 16 bytes, not $length" }
+    require(length % 16 == 0) { "AES input must be a multiple of 16 bytes, not $length" }
+    requireRange(data, offset, length)
 }
+
+private fun requireRange(data: ByteArray, offset: Int, length: Int) =
+    require(offset >= 0 && length >= 0 && length <= data.size - offset) { "invalid range: offset $offset, length $length, size ${data.size}" }
 
 @OptIn(ArchiveKodecImplementationApi::class)
 private class PlatformHasher(override val size: Int, private val function: HashFunction) : Hasher {
-    override fun update(data: ByteArray, offset: Int, length: Int) = function.update(data, offset, offset + length)
+    override fun update(data: ByteArray, offset: Int, length: Int) {
+        requireRange(data, offset, length)
+        function.update(data, offset, offset + length)
+    }
     override fun finishInto(out: ByteArray, offset: Int) {
+        requireRange(out, offset, size)
         function.hashIntoByteArray(out, offset)
         function.reset()
     }
@@ -128,8 +136,12 @@ private class PlatformHasher(override val size: Int, private val function: HashF
 
 @OptIn(ArchiveKodecImplementationApi::class)
 private class PlatformHmac(override val size: Int, private val function: SignFunction) : Hasher {
-    override fun update(data: ByteArray, offset: Int, length: Int) = function.update(data, offset, offset + length)
+    override fun update(data: ByteArray, offset: Int, length: Int) {
+        requireRange(data, offset, length)
+        function.update(data, offset, offset + length)
+    }
     override fun finishInto(out: ByteArray, offset: Int) {
+        requireRange(out, offset, size)
         function.signIntoByteArray(out, offset)
         function.reset()
     }

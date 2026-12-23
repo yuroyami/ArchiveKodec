@@ -4,6 +4,7 @@ import io.github.yuroyami.archivekodec.base.ArchiveKodecImplementationApi
 import io.github.yuroyami.archivekodec.checksum.BlockHash
 import io.github.yuroyami.archivekodec.checksum.Sha1
 import io.github.yuroyami.archivekodec.checksum.Sha256
+import io.github.yuroyami.archivekodec.checksum.checkedChecksumEnd
 import io.github.yuroyami.archivekodec.crypto.CryptoHash
 import io.github.yuroyami.archivekodec.crypto.Hasher
 
@@ -52,6 +53,7 @@ internal class KotlinHasher(hash: CryptoHash, key: ByteArray?) : Hasher {
     override fun update(data: ByteArray, offset: Int, length: Int) = sha.update(data, offset, length)
 
     override fun finishInto(out: ByteArray, offset: Int) {
+        checkedChecksumEnd(out.size, offset, size)
         val state = outer
         if (state != null) {
             sha.digestInto(scratch, 0)
