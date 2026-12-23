@@ -64,7 +64,7 @@ def newest(maven_path):
         return [int(p) if p.isdigit() else -1 for p in re.split(r"[.-]", path.parent.name)]
 
     jars = [jar for jar in (CACHE / maven_path).glob(f"*/{name}-*.jar")
-            if not jar.name.endswith(("-sources.jar", "-javadoc.jar"))]
+            if not jar.name.endswith(("-sources.jar", "-javadoc.jar", "-all.jar"))]
     if not jars:
         sys.exit(f"No {name} jar under {CACHE}; build the JVM tests first")
     return max(jars, key=version)

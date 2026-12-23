@@ -285,7 +285,7 @@ public class IsoReader private constructor(
             else -> Names.PLAIN
         }
         val (extent, length) = if (names == Names.JOLIET) rootOf(joliet!!) else rootExtent to rootLength
-        walk(extent, length, "", if (names == Names.JOLIET) null else ByteArray(0), 0)
+        walk(extent, length, "", if (names == Names.JOLIET) null else ByteArray(0))
         val directory = Directory(entries.issuedBy(this, options), items.toList())
         entries.clear()
         items.clear()
@@ -331,18 +331,33 @@ public class IsoReader private constructor(
         val identifier: ByteArray, val modified: Long?, val sua: ByteArray,
     )
 
-    /** [prefixBytes] is [prefix] as the image stores it, or null for Joliet, whose names are UTF-16. */
-    private fun walk(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?, depth: Int) {
-        if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", extent)
-        if (!visited.add(extent)) fail("directory at $extent is reached twice", extent)
-        try {
-            walkRecords(extent, length, prefix, prefixBytes, depth)
-        } finally {
-            retained -= length // held only while its children are walked
+    /**
+     * A directory whose records are being listed. [prefixBytes] is [prefix] as the image stores it,
+     * or null for Joliet, whose names are UTF-16.
+     */
+    private class OpenDirectory(
+        val extent: Long, val length: Long, val prefix: String, val prefixBytes: ByteArray?, val records: List<Record>,
+    ) {
+        var next = 0
+    }
+
+    /** List a tree, each directory's children right after it. A loop: Windows gives a thread 1 MiB of stack. */
+    private fun walk(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?) {
+        val open = arrayListOf(openDirectory(extent, length, prefix, prefixBytes, 0))
+        while (open.isNotEmpty()) {
+            val directory = open.last()
+            if (directory.next == directory.records.size) {
+                open.removeAt(open.size - 1)
+                retained -= directory.length // held only while its children are walked
+            } else {
+                listNext(directory, open.size)?.let { open.add(it) }
+            }
         }
     }
 
-    private fun walkRecords(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?, depth: Int) {
+    private fun openDirectory(extent: Long, length: Long, prefix: String, prefixBytes: ByteArray?, depth: Int): OpenDirectory {
+        if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", extent)
+        if (!visited.add(extent)) fail("directory at $extent is reached twice", extent)
         val data = readDirectory(extent, length)
         val records = ArrayList<Record>()
         var p = 0
@@ -369,73 +384,74 @@ public class IsoReader private constructor(
             ))
             p += recordLength
         }
+        return OpenDirectory(extent, length, prefix, prefixBytes, records)
+    }
 
-        var i = 0
-        while (i < records.size) {
-            val record = records[i]
-            val id = record.identifier
-            if (id.size == 1 && (id[0].toInt() == 0 || id[0].toInt() == 1)) { i++; continue } // "." and ".."
-            // A multi-extent file continues in the records that follow while bit 7 is set.
-            val extents = arrayListOf(record.extent, record.length)
-            val interleave = arrayListOf(record.unit, record.gap)
-            var last = record
-            while (last.flags and 0x80 != 0 && i + 1 < records.size) {
-                last = records[++i]
-                extents.add(last.extent); extents.add(last.length)
-                interleave.add(last.unit); interleave.add(last.gap)
-            }
-            i++
-            if (record.flags and 0x04 != 0) continue // associated file
-            val rock = if (names == Names.ROCK_RIDGE) RockRidge.parse(record.sua) { block, offset, size -> continuation(block, offset, size) } else null
-            if (rock?.relocated == true) continue // shown where its "CL" entry points
-            val storedName = if (names == Names.JOLIET) null else rock?.name ?: plainNameBytes(id, record.flags and 0x02 != 0)
-            val name = if (storedName == null) jolietName(id, record.flags and 0x02 != 0) else nameDecoder.decodeStoredName(storedName, extent)
-            if (name.isEmpty() || name == "." || name == "..") continue
-            val childLink = rock?.childLink
-            val isDirectory = record.flags and 0x02 != 0 || childLink != null
-            charge(4L * (prefix.length + name.length) + (prefixBytes?.size ?: 0) + (storedName?.size ?: 0))
-            val path = prefix + name
-            val pathBytes = if (prefixBytes == null || storedName == null) null else prefixBytes + storedName
-            limits.checkEntryCount(entries.size + 1)
-            val total = (0 until extents.size step 2).sumOf { extents[it + 1] }
-            val target = rock?.symlinkTarget
-            // A zisofs file is listed with the size it decompresses to; ZF and Z2 only mark files.
-            val zisofs = rock?.zisofs?.takeIf { !isDirectory && target == null }
-            val size = zisofs?.size ?: total
-            val entry = ArchiveEntry(if (isDirectory) "$path/" else path, if (isDirectory) 0 else target?.size?.toLong() ?: size, isDirectory) {
-                lastModifiedEpochSeconds = rock?.modified ?: record.modified
-                compressedSize = if (isDirectory) 0 else target?.size?.toLong() ?: total
-                if (zisofs != null) codec = CodecId.ZLIB
-                unixMode = rock?.mode
-                rock?.created?.let { created = ArchiveTime(it) }
-                rock?.accessed?.let { lastAccessed = ArchiveTime(it) }
-                rock?.attributesChanged?.let { statusChanged = ArchiveTime(it) }
-                uid = rock?.uid
-                gid = rock?.gid
-                val type = rock?.mode?.and(0xF000)
-                if (type == 0x2000 || type == 0x6000) {
-                    deviceMajor = rock.deviceMajor
-                    deviceMinor = rock.deviceMinor
-                }
-                if (target != null) {
-                    isSymbolicLink = true
-                    linkTarget = nameDecoder.decodeStoredName(target, extent)
-                }
-            }.locatedAt(record.extent)
-            pathBytes?.let { entry.withNameBytes(if (isDirectory) it + '/'.code.toByte() else it) }
-            entries.add(entry)
-            val interleaved = (1 until interleave.size step 2).any { interleave[it] != 0 }
-            items.add(Item(extents.toLongArray(), target, if (interleaved) interleave.toIntArray() else null, zisofs = zisofs, unsupported = zisofs?.unsupported))
-            if (isDirectory && target == null) {
-                val childBytes = pathBytes?.plus('/'.code.toByte())
-                if (childLink != null) {
-                    val relocated = childLink * blockSize
-                    walk(relocated, dotLength(relocated), "$path/", childBytes, depth + 1)
-                } else {
-                    walk(record.extent, record.length, "$path/", childBytes, depth + 1)
-                }
-            }
+    /** List the next record of [directory]; the directory it names, [depth] levels deep, when it is one. */
+    private fun listNext(directory: OpenDirectory, depth: Int): OpenDirectory? {
+        val records = directory.records
+        val prefix = directory.prefix
+        val prefixBytes = directory.prefixBytes
+        var i = directory.next++
+        val record = records[i]
+        val id = record.identifier
+        if (id.size == 1 && (id[0].toInt() == 0 || id[0].toInt() == 1)) return null // "." and ".."
+        // A multi-extent file continues in the records that follow while bit 7 is set.
+        val extents = arrayListOf(record.extent, record.length)
+        val interleave = arrayListOf(record.unit, record.gap)
+        var last = record
+        while (last.flags and 0x80 != 0 && i + 1 < records.size) {
+            last = records[++i]
+            extents.add(last.extent); extents.add(last.length)
+            interleave.add(last.unit); interleave.add(last.gap)
         }
+        directory.next = i + 1
+        if (record.flags and 0x04 != 0) return null // associated file
+        val rock = if (names == Names.ROCK_RIDGE) RockRidge.parse(record.sua) { block, offset, size -> continuation(block, offset, size) } else null
+        if (rock?.relocated == true) return null // shown where its "CL" entry points
+        val storedName = if (names == Names.JOLIET) null else rock?.name ?: plainNameBytes(id, record.flags and 0x02 != 0)
+        val name = if (storedName == null) jolietName(id, record.flags and 0x02 != 0) else nameDecoder.decodeStoredName(storedName, directory.extent)
+        if (name.isEmpty() || name == "." || name == "..") return null
+        val childLink = rock?.childLink
+        val isDirectory = record.flags and 0x02 != 0 || childLink != null
+        charge(4L * (prefix.length + name.length) + (prefixBytes?.size ?: 0) + (storedName?.size ?: 0))
+        val path = prefix + name
+        val pathBytes = if (prefixBytes == null || storedName == null) null else prefixBytes + storedName
+        limits.checkEntryCount(entries.size + 1)
+        val total = (0 until extents.size step 2).sumOf { extents[it + 1] }
+        val target = rock?.symlinkTarget
+        // A zisofs file is listed with the size it decompresses to; ZF and Z2 only mark files.
+        val zisofs = rock?.zisofs?.takeIf { !isDirectory && target == null }
+        val size = zisofs?.size ?: total
+        val entry = ArchiveEntry(if (isDirectory) "$path/" else path, if (isDirectory) 0 else target?.size?.toLong() ?: size, isDirectory) {
+            lastModifiedEpochSeconds = rock?.modified ?: record.modified
+            compressedSize = if (isDirectory) 0 else target?.size?.toLong() ?: total
+            if (zisofs != null) codec = CodecId.ZLIB
+            unixMode = rock?.mode
+            rock?.created?.let { created = ArchiveTime(it) }
+            rock?.accessed?.let { lastAccessed = ArchiveTime(it) }
+            rock?.attributesChanged?.let { statusChanged = ArchiveTime(it) }
+            uid = rock?.uid
+            gid = rock?.gid
+            val type = rock?.mode?.and(0xF000)
+            if (type == 0x2000 || type == 0x6000) {
+                deviceMajor = rock.deviceMajor
+                deviceMinor = rock.deviceMinor
+            }
+            if (target != null) {
+                isSymbolicLink = true
+                linkTarget = nameDecoder.decodeStoredName(target, directory.extent)
+            }
+        }.locatedAt(record.extent)
+        pathBytes?.let { entry.withNameBytes(if (isDirectory) it + '/'.code.toByte() else it) }
+        entries.add(entry)
+        val interleaved = (1 until interleave.size step 2).any { interleave[it] != 0 }
+        items.add(Item(extents.toLongArray(), target, if (interleaved) interleave.toIntArray() else null, zisofs = zisofs, unsupported = zisofs?.unsupported))
+        if (!isDirectory || target != null) return null
+        val childBytes = pathBytes?.plus('/'.code.toByte())
+        if (childLink == null) return openDirectory(record.extent, record.length, "$path/", childBytes, depth)
+        val relocated = childLink * blockSize
+        return openDirectory(relocated, dotLength(relocated), "$path/", childBytes, depth)
     }
 
     /** The data length a directory's "." record gives itself. */

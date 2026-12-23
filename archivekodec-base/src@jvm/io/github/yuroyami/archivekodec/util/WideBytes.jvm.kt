@@ -6,6 +6,9 @@ import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
 import java.nio.ByteOrder
 
+// D8 replaces a call of a handle with an exception for apps that support Android versions below 8.
+private val ON_ANDROID: Boolean = System.getProperty("java.vm.name") == "Dalvik"
+
 // Java 9 can view a byte array as numbers, and this code also runs on Java 8, so the views are
 // looked up. The JIT compiles a call of a constant handle to one memory access.
 private val GET_INT: MethodHandle? = view(IntArray::class.java, "GET")
@@ -13,8 +16,8 @@ private val GET_LONG: MethodHandle? = view(LongArray::class.java, "GET")
 private val SET_INT: MethodHandle? = view(IntArray::class.java, "SET")
 private val SET_LONG: MethodHandle? = view(LongArray::class.java, "SET")
 
-/** `VarHandle.get` or `set` of a little-endian view of byte arrays as [array], or null before Java 9. */
-private fun view(array: Class<*>, access: String): MethodHandle? = try {
+/** `VarHandle.get` or `set` of a little-endian view of byte arrays as [array], or null before Java 9 and on Android. */
+private fun view(array: Class<*>, access: String): MethodHandle? = if (ON_ANDROID) null else try {
     val varHandle = MethodHandles::class.java.getMethod("byteArrayViewVarHandle", Class::class.java, ByteOrder::class.java)
         .invoke(null, array, ByteOrder.LITTLE_ENDIAN)
     val mode = Class.forName("java.lang.invoke.VarHandle\$AccessMode")

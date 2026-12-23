@@ -68,9 +68,46 @@ public fun interface ArchiveNameDecoder {
 @ArchiveKodecSpi public fun ArchiveNameDecoder.decodeStoredName(bytes: ByteArray, offset: Long): String = try {
     decode(bytes.copyOf())
 } catch (_: ArchiveException) {
-    bytes.decodeToString()
+    decodeReplacing(bytes)
 } catch (error: Exception) {
-    throw ArchiveFormatException("filename decoder failed", offset, bytes.decodeToString(), error)
+    throw ArchiveFormatException("filename decoder failed", offset, decodeReplacing(bytes), error)
+}
+
+/**
+ * UTF-8 with U+FFFD for each malformed part, the same on every platform: Android 5 reads the bytes
+ * C0 AF as "/", and platforms differ in how many U+FFFD they give for a surrogate.
+ */
+private fun decodeReplacing(bytes: ByteArray): String = buildString(bytes.size) {
+    var p = 0
+    while (p < bytes.size) {
+        val first = bytes[p++].toInt() and 0xFF
+        if (first < 0x80) {
+            append(first.toChar())
+            continue
+        }
+        // Unicode table 3-7: how many bytes follow, and the range of the first of them.
+        val following = when (first) {
+            in 0xC2..0xDF -> 1
+            in 0xE0..0xEF -> 2
+            in 0xF0..0xF4 -> 3
+            else -> 0
+        }
+        var low = when (first) { 0xE0 -> 0xA0; 0xF0 -> 0x90; else -> 0x80 }
+        var high = when (first) { 0xED -> 0x9F; 0xF4 -> 0x8F; else -> 0xBF }
+        var code = first and (0x3F shr following)
+        var left = following
+        while (left > 0 && p < bytes.size && (bytes[p].toInt() and 0xFF) in low..high) {
+            code = (code shl 6) or (bytes[p++].toInt() and 0x3F)
+            low = 0x80
+            high = 0xBF
+            left--
+        }
+        when {
+            following == 0 || left > 0 -> append('\uFFFD')
+            code < 0x10000 -> append(code.toChar())
+            else -> append((0xD7C0 + (code shr 10)).toChar()).append((0xDC00 + (code and 0x3FF)).toChar())
+        }
+    }
 }
 
 // Unicode Consortium vendor mapping: MICSFT/PC/CP437.TXT.

@@ -59,4 +59,18 @@ class ZipNameEncodingTest {
         assertContentEquals(byteArrayOf(0xc0.toByte(), 0xaf.toByte()), entry.nameBytes)
         assertContentEquals(byteArrayOf(42), reader.read(entry))
     }
+
+    @Test
+    fun malformedPartsOfANameBecomeTheSameOnEveryPlatform() {
+        val refuses = ArchiveNameDecoder { throw ArchiveFormatException("refused") }
+        fun decoded(vararg bytes: Int) = refuses.decodeStoredName(ByteArray(bytes.size) { bytes[it].toByte() }, 0)
+        assertEquals("a\uFFFD\uFFFDb", decoded(0x61, 0xC0, 0xAF, 0x62)) // an overlong "/"
+        assertEquals("\uFFFD\uFFFD\uFFFD", decoded(0xE0, 0x80, 0xAF)) // another one
+        assertEquals("\uFFFD\uFFFD\uFFFD", decoded(0xED, 0xA0, 0x80)) // half of a surrogate pair
+        assertEquals("\uFFFD/", decoded(0xE2, 0x82, 0x2F)) // cut short
+        assertEquals("\uFFFD", decoded(0xF0, 0x9F, 0x98))
+        assertEquals("\uFFFD\uFFFD", decoded(0xF5, 0xFF))
+        val valid = "/\u007f\u0080\u07ff\u0800\ud7ff\ue000\uffff\ud800\udc00\udbff\udfff"
+        assertEquals(valid, refuses.decodeStoredName(valid.encodeToByteArray(), 0))
+    }
 }

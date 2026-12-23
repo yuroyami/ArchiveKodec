@@ -550,45 +550,63 @@ internal class Udf private constructor(
         if (tag(fsd, 0, fsd.size) != 256) fail("no file set descriptor at block $fsdBlock", fsdSector * blockSize)
         val root = fileEntry(readU16Le(fsd, 408), readU32Le(fsd, 404))
         if (root.fileType != 4) fail("the root is not a directory", root.sector * blockSize)
-        walk(root, "", 0)
+        walk(root)
         return entries.toList() to items.toList()
     }
 
-    private fun walk(directory: FileEntry, prefix: String, depth: Int) {
+    /** A directory whose file identifiers are being listed. */
+    private class OpenDirectory(val entry: FileEntry, val data: ByteArray, val prefix: String) {
+        var next = 0
+    }
+
+    /** List the tree, each directory's children right after it. A loop: Windows gives a thread 1 MiB of stack. */
+    private fun walk(root: FileEntry) {
+        val open = arrayListOf(openDirectory(root, "", 0))
+        while (open.isNotEmpty()) {
+            val directory = open.last()
+            if (directory.next >= directory.data.size) {
+                open.removeAt(open.size - 1)
+                held -= directory.data.size
+            } else {
+                listNext(directory, open.size)?.let { open.add(it) }
+            }
+        }
+    }
+
+    private fun openDirectory(directory: FileEntry, prefix: String, depth: Int): OpenDirectory {
         if (depth > MAX_DEPTH) fail("directories nest more than $MAX_DEPTH deep", directory.sector * blockSize)
         if (!visited.add(directory.sector)) fail("directory at sector ${directory.sector} is reached twice", directory.sector * blockSize)
         val data = contents(directory)
         hold(data.size.toLong(), directory.sector * blockSize)
-        try {
-            entriesOf(directory, data, prefix, depth)
-        } finally {
-            held -= data.size
-        }
+        return OpenDirectory(directory, data, prefix)
     }
 
-    private fun entriesOf(directory: FileEntry, data: ByteArray, prefix: String, depth: Int) {
-        var p = 0
-        while (p < data.size) {
-            if (data.size - p < 38 || tag(data, p, data.size - p) != 257) fail("malformed file identifier descriptor", directory.sector * blockSize)
-            val characteristics = data[p + 18].toInt() and 0xFF
-            val nameLength = data[p + 19].toInt() and 0xFF
-            val block = readU32Le(data, p + 24)
-            val reference = readU16Le(data, p + 28)
-            val implementationLength = readU16Le(data, p + 36)
-            val nameStart = p + 38 + implementationLength
-            if (nameStart + nameLength > data.size) fail("file identifier runs past its directory", directory.sector * blockSize)
-            val name = cs0(data, nameStart, nameLength)
-            p += (38 + implementationLength + nameLength + 3) and 3.inv()
-            if (characteristics and 0x0C != 0) continue // deleted, or the parent
-            if (name.isEmpty() || name == "." || name == "..") continue
-            // UDF 1.50 keeps its non-allocatable space list as a hidden file in the root (2.3.13).
-            if (depth == 0 && characteristics and 1 != 0 && name == "Non-Allocatable Space") continue
-            val entry = fileEntry(reference, block)
-            add(entry, prefix + name, depth)
-        }
+    /** List the next identifier of [open]; the directory it names, [depth] levels deep, when it is one. */
+    private fun listNext(open: OpenDirectory, depth: Int): OpenDirectory? {
+        val directory = open.entry
+        val data = open.data
+        val p = open.next
+        if (data.size - p < 38 || tag(data, p, data.size - p) != 257) fail("malformed file identifier descriptor", directory.sector * blockSize)
+        val characteristics = data[p + 18].toInt() and 0xFF
+        val nameLength = data[p + 19].toInt() and 0xFF
+        val block = readU32Le(data, p + 24)
+        val reference = readU16Le(data, p + 28)
+        val implementationLength = readU16Le(data, p + 36)
+        val nameStart = p + 38 + implementationLength
+        if (nameStart + nameLength > data.size) fail("file identifier runs past its directory", directory.sector * blockSize)
+        val name = cs0(data, nameStart, nameLength)
+        open.next = p + ((38 + implementationLength + nameLength + 3) and 3.inv())
+        if (characteristics and 0x0C != 0) return null // deleted, or the parent
+        if (name.isEmpty() || name == "." || name == "..") return null
+        // UDF 1.50 keeps its non-allocatable space list as a hidden file in the root (2.3.13).
+        if (depth == 1 && characteristics and 1 != 0 && name == "Non-Allocatable Space") return null
+        val entry = fileEntry(reference, block)
+        val path = open.prefix + name
+        return if (add(entry, path)) openDirectory(entry, "$path/", depth) else null
     }
 
-    private fun add(entry: FileEntry, path: String, depth: Int) {
+    /** List [entry]; true when it is a directory, whose children come next. */
+    private fun add(entry: FileEntry, path: String): Boolean {
         val type = when (entry.fileType) {
             4 -> 0x4000
             0, 5, 249 -> 0x8000
@@ -597,7 +615,7 @@ internal class Udf private constructor(
             7 -> 0x2000
             9 -> 0x1000
             10 -> 0xC000
-            else -> return // stream directories, VAT, metadata files and other system files
+            else -> return false // stream directories, VAT, metadata files and other system files
         }
         limits.checkEntryCount(entries.size + 1)
         val isDirectory = type == 0x4000
@@ -656,7 +674,7 @@ internal class Udf private constructor(
         }.locatedAt(located)
         entries.add(listed)
         items.add(Item(extents, targetBytes, null, embedded = embedded))
-        if (isDirectory) walk(entry, "$path/", depth + 1)
+        return isDirectory
     }
 
     /** A symbolic link's path components (ECMA-167 4/14.16) as a path. */

@@ -15,6 +15,7 @@ import platform.windows.CloseHandle
 import platform.windows.CreateDirectoryW
 import platform.windows.CreateFileW
 import platform.windows.DeleteFileW
+import platform.windows.ERROR_ACCESS_DENIED
 import platform.windows.ERROR_ALREADY_EXISTS
 import platform.windows.ERROR_FILE_EXISTS
 import platform.windows.FILE_ATTRIBUTE_DIRECTORY
@@ -104,6 +105,8 @@ private class WindowsSafeTree(private val root: String) : SafeTree {
         if (handle == null || handle == INVALID_HANDLE_VALUE) {
             val error = GetLastError()
             if (error == ERROR_FILE_EXISTS.convert<UInt>() || error == ERROR_ALREADY_EXISTS.convert<UInt>()) return null
+            // For a folder of this name CreateFileW gives "access denied" instead: it exists all the same.
+            if (error == ERROR_ACCESS_DENIED.convert<UInt>() && GetFileAttributesW(at) != INVALID_FILE_ATTRIBUTES) return null
             throw ArchiveIOException("cannot create $at: Windows error $error", IllegalStateException("GetLastError $error"))
         }
         return WindowsWritableFile(handle, 0)
