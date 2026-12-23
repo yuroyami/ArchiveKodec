@@ -1,7 +1,7 @@
 {
   "lz4.decode.1": "liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.",
   "lz4.decode.9": "liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.",
-  "lz4.encode.1": "Kotlin/Native only, and at the bar's edge. liblz4 hashes and compares unchecked words; each read of the input and the hash table has a bounds check here.",
+  "lz4.encode.1": "Kotlin/Native only. liblz4 hashes and compares unchecked words; each read of the input and the hash table has a bounds check here.",
   "crc32": "zlib folds 16 bytes at a time with the processor's carry-less multiplication, or braids several CRCs. The Kotlin code looks 16 bytes up in 16 tables, each with a bounds check on Kotlin/Native. The JVM uses java.util.zip.",
   "brotli.decode.1": "Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.",
   "brotli.decode.5": "Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.",
@@ -11,11 +11,11 @@
   "zstd.decode.19": "libzstd refills its bit reader once per sequence and reads its tables without checks. The Kotlin decoder uses one packed table entry per symbol and decodes the four Huffman streams in one loop. Its reads and writes of tables, input and output have bounds checks.",
   "zstd.encode.1": "The fast match finders are ports of libzstd's. libzstd hashes and compares unchecked 8-byte words. The Kotlin finders check the bounds of each read of the input and of the hash tables.",
   "zstd.encode.3": "The fast match finders are ports of libzstd's. libzstd hashes and compares unchecked 8-byte words. The Kotlin finders check the bounds of each read of the input and of the hash tables.",
-  "deflate.decode.6": "Kotlin/Native only, and near the bar. Each symbol needs a table lookup and a copy with bounds checks, which zlib does with plain pointers.",
-  "deflate.decode.9": "Kotlin/Native only, and near the bar. Each symbol needs a table lookup and a copy with bounds checks, which zlib does with plain pointers.",
-  "xz.decode.6": "Near the bar; the ratio moves by over 30 percent between runs on shared machines. Each decoded bit reads and writes one probability in an array with a bounds check, which liblzma does without one.",
-  "brotli.encode.1": "Kotlin/Native only, and at the bar's edge. This is a port of libbrotli's quality 1 compressor, whose hashing reads unchecked 64-bit words.",
+  "deflate.decode.6": "Kotlin/Native only. Each symbol needs a table lookup and a copy with bounds checks, which zlib does with plain pointers.",
+  "deflate.decode.9": "Kotlin/Native only. Each symbol needs a table lookup and a copy with bounds checks, which zlib does with plain pointers.",
+  "xz.decode.6": "Near the bar; two runs on the same day gave 2.30 and 2.01 on linuxX64. Each decoded bit reads and writes one probability in an array with a bounds check, which liblzma does without one.",
+  "brotli.encode.1": "Kotlin/Native only. This is a port of libbrotli's quality 1 compressor, whose hashing reads unchecked 64-bit words.",
   "bzip2.encode.9": "Kotlin/Native only. The encoder sorts each block through large arrays, and each access has a bounds check.",
-  "snappy.encode.0": "Kotlin/Native only, and at the bar's edge. libsnappy hashes and compares unchecked words and copies literals 16 bytes at a time.",
-  "adler32": "Kotlin/Native only, and at the bar's edge. zlib adds 16 bytes per step with SIMD where the processor has it. The JVM uses java.util.zip."
+  "snappy.encode.0": "Kotlin/Native only. libsnappy hashes and compares unchecked words and copies literals 16 bytes at a time.",
+  "adler32": "Kotlin/Native only. zlib adds 16 bytes per step with SIMD where the processor has it. The JVM uses java.util.zip."
 }

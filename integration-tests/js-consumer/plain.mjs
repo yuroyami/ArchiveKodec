@@ -43,7 +43,8 @@ assert.throws(() => ak.compress("nope", hello), /no codec named 'nope'/);
 assert.throws(() => ak.gzip("hello"), /must be a Uint8Array/);
 
 // The level reaches every codec that has levels.
-const lines = new TextEncoder().encode(Array.from({ length: 4000 }, (_, i) => `line ${(i * 7919) % 1000} of the text\n`).join(""));
+// Real text: on very regular lines, level 19 of the zstd program also writes more than level 1.
+const lines = new Uint8Array(readFileSync(new URL(import.meta.url)));
 assert.ok(ak.compress("zstd", lines, 19).length < ak.compress("zstd", lines, 1).length);
 assert.throws(() => ak.compress("snappy", lines, 5), /no levels/);
 assert.throws(() => ak.compress("zstd", lines, 99), /levels are -7 to 22/);

@@ -6,65 +6,62 @@ native library encoded. A ratio is native's speed over ours (2.0 is half native'
 decode within 2 times native and encode within 3
 times on the JVM and linuxX64; a row over it is marked **over** and has its reason below.
 
-Recorded 2026-12-18 on Intel(R) Xeon(R) Processor @ 2.30GHz, Linux-6.18.44-fc-v2836-x86_64-with-glibc2.39, profile `smoke`, at fbf6c97.
+Recorded 2026-12-23 on Intel(R) Xeon(R) Processor @ 2.10GHz, Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39, profile `smoke`, at 3d553c4.
 Native libraries: libbrotli1 1.1.0-2ubuntu0.1, libbz2-1.0 1.0.8-5.1ubuntu0.1, liblz4-1 1.9.4-1build1.1, liblzma5 5.6.1+really5.4.5-1ubuntu0.4, libsnappy1v5 1.1.10-1build1, libzstd1 1.5.5+dfsg2-2ubuntu0.1, zlib1g 1:1.3.dfsg-3.1ubuntu2.3.
-Runtimes: jvm OpenJDK 64-Bit Server VM 21.0.13.1; js Node v22.23.5 / V8 12.4.254.21-node.57; wasmJs Kotlin/Wasm on Node v22.23.5 / V8 12.4.254.21-node.57; linuxX64 Kotlin/Native linuxX64.
+Runtimes: jvm OpenJDK 64-Bit Server VM 25.0.5.1; js Node v26.15.1 / V8 14.6.202.34-node.59; wasmJs Kotlin/Wasm on Node v26.15.1 / V8 14.6.202.34-node.59; linuxX64 Kotlin/Native linuxX64.
 
 ## canterbury (2,810,784 bytes)
 
 | Operation | Native MB/s | jvm MB/s | ratio | js MB/s | ratio | wasmJs MB/s | ratio | linuxX64 MB/s | ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| deflate.encode.6 (zlib) | 31.5 | 18.3 | 1.72 | 10.2 | 3.09 | 7.0 | 4.51 | 15.1 | 2.09 |
-| deflate.decode.6 (zlib) | 458.7 | 333.8 | 1.37 | 93.1 | 4.93 | 127.6 | 3.59 | 223.1 | 2.06 **over** |
-| deflate.encode.9 (zlib) | 5.7 | 2.7 | 2.13 | 1.8 | 3.08 | 0.5 | 12.06 | 2.0 | 2.91 |
-| deflate.decode.9 (zlib) | 463.0 | 343.9 | 1.35 | 128.9 | 3.59 | 128.4 | 3.60 | 218.7 | 2.12 **over** |
-| zstd.encode.1 (libzstd) | 492.1 | 102.7 | 4.79 **over** | 8.3 | 59.19 | 25.7 | 19.12 | 86.1 | 5.71 **over** |
-| zstd.decode.1 (libzstd) | 1,601.6 | 328.4 | 4.88 **over** | 13.7 | 117.24 | 102.4 | 15.63 | 231.2 | 6.93 **over** |
-| zstd.encode.3 (libzstd) | 317.7 | 55.9 | 5.68 **over** | 5.4 | 58.80 | 18.4 | 17.30 | 66.5 | 4.78 **over** |
-| zstd.decode.3 (libzstd) | 1,504.1 | 341.7 | 4.40 **over** | 10.6 | 141.57 | 92.8 | 16.20 | 226.7 | 6.63 **over** |
-| zstd.encode.19 (libzstd) | 3.3 | 2.0 | 1.63 | 1.0 | 3.26 | 0.6 | 5.86 | 2.1 | 1.54 |
-| zstd.decode.19 (libzstd) | 1,234.2 | 264.2 | 4.67 **over** | 11.7 | 105.37 | 86.2 | 14.31 | 217.7 | 5.67 **over** |
-| xz.encode.6 (liblzma) | 3.0 | 2.3 | 1.31 | 1.1 | 2.66 | 0.7 | 4.28 | 2.2 | 1.34 |
-| xz.decode.6 (liblzma) | 116.4 | 72.2 | 1.61 | 30.9 | 3.77 | 21.3 | 5.47 | 71.9 | 1.62 |
-| brotli.encode.1 (libbrotli) | 242.7 | 110.5 | 2.20 | 3.9 | 62.98 | 28.5 | 8.50 | 97.9 | 2.48 |
-| brotli.decode.1 (libbrotli) | 323.0 | 190.8 | 1.69 | 9.0 | 35.72 | 77.4 | 4.17 | 133.7 | 2.42 **over** |
-| brotli.encode.5 (libbrotli) | 31.1 | 24.5 | 1.27 | 1.9 | 16.28 | 6.7 | 4.63 | 16.6 | 1.88 |
-| brotli.decode.5 (libbrotli) | 528.5 | 244.6 | 2.16 **over** | 19.4 | 27.27 | 99.1 | 5.33 | 165.8 | 3.19 **over** |
-| brotli.encode.11 (libbrotli) | 0.6 | 0.4 | 1.79 | 0.0 | 32.33 | 0.1 | 6.94 | 0.3 | 2.50 |
-| brotli.decode.11 (libbrotli) | 505.3 | 209.4 | 2.41 **over** | 18.8 | 26.86 | 91.0 | 5.56 | 109.1 | 4.63 **over** |
-| lz4.encode.1 (liblz4) | 598.0 | 253.4 | 2.36 | 108.7 | 5.50 | 86.2 | 6.94 | 218.1 | 2.74 |
-| lz4.decode.1 (liblz4) | 3,729.5 | 447.1 | 8.34 **over** | 122.2 | 30.53 | 210.9 | 17.69 | 390.5 | 9.55 **over** |
-| lz4.encode.9 (liblz4) | 20.8 | 13.0 | 1.61 | 10.0 | 2.09 | 4.0 | 5.25 | 11.7 | 1.79 |
-| lz4.decode.9 (liblz4) | 4,063.3 | 516.5 | 7.87 **over** | 130.0 | 31.25 | 235.8 | 17.23 | 410.6 | 9.90 **over** |
-| bzip2.encode.9 (libbz2) | 24.6 | 14.3 | 1.72 | 5.7 | 4.29 | 3.6 | 6.81 | 9.8 | 2.51 |
-| bzip2.decode.9 (libbz2) | 57.5 | 38.7 | 1.48 | 7.8 | 7.33 | 17.8 | 3.23 | 31.5 | 1.82 |
-| snappy.encode (default) (libsnappy) | 614.8 | 252.6 | 2.43 | 136.0 | 4.52 | 66.8 | 9.20 | 193.6 | 3.17 **over** |
-| snappy.decode (default) (libsnappy) | 844.4 | 721.5 | 1.17 | 134.8 | 6.26 | 284.7 | 2.97 | 533.8 | 1.58 |
-| crc32 (zlib) | 5,237.0 | 34,536.7 | 0.15 | 956.7 | 5.47 | 273.1 | 19.18 | 2,031.6 | 2.58 **over** |
-| adler32 (zlib) | 3,338.2 | 3,553.3 | 0.94 | 1,576.4 | 2.12 | 1,249.5 | 2.67 | 1,734.7 | 1.92 |
+| deflate.encode.6 (zlib) | 18.2 | 16.7 | 1.09 | 11.2 | 1.62 | 11.0 | 1.66 | 12.8 | 1.43 |
+| deflate.decode.6 (zlib) | 257.1 | 281.4 | 0.91 | 75.2 | 3.42 | 97.2 | 2.65 | 118.2 | 2.17 **over** |
+| deflate.encode.9 (zlib) | 3.7 | 3.2 | 1.14 | 2.2 | 1.70 | 1.7 | 2.17 | 2.5 | 1.47 |
+| deflate.decode.9 (zlib) | 269.1 | 283.7 | 0.95 | 82.2 | 3.27 | 69.2 | 3.89 | 144.4 | 1.86 |
+| zstd.encode.1 (libzstd) | 340.5 | 110.1 | 3.09 **over** | 17.5 | 19.45 | 18.0 | 18.89 | 83.0 | 4.10 **over** |
+| zstd.decode.1 (libzstd) | 1,119.7 | 347.2 | 3.22 **over** | 123.8 | 9.04 | 72.8 | 15.38 | 231.7 | 4.83 **over** |
+| zstd.encode.3 (libzstd) | 155.3 | 95.0 | 1.63 | 11.6 | 13.38 | 13.0 | 11.98 | 63.1 | 2.46 |
+| zstd.decode.3 (libzstd) | 646.5 | 375.9 | 1.72 | 104.5 | 6.19 | 70.5 | 9.17 | 213.8 | 3.02 **over** |
+| zstd.encode.19 (libzstd) | 1.9 | 1.9 | 1.01 | 0.8 | 2.46 | 0.7 | 2.53 | 1.5 | 1.26 |
+| zstd.decode.19 (libzstd) | 487.6 | 346.7 | 1.41 | 98.5 | 4.95 | 114.5 | 4.26 | 213.5 | 2.28 **over** |
+| xz.encode.6 (liblzma) | 2.7 | 1.8 | 1.47 | 0.8 | 3.56 | 0.6 | 4.49 | 1.3 | 2.11 |
+| xz.decode.6 (liblzma) | 85.5 | 54.8 | 1.56 | 29.1 | 2.94 | 29.6 | 2.89 | 42.6 | 2.01 **over** |
+| brotli.encode.1 (libbrotli) | 198.1 | 126.5 | 1.57 | 8.3 | 23.87 | 35.4 | 5.59 | 79.6 | 2.49 |
+| brotli.decode.1 (libbrotli) | 301.2 | 159.0 | 1.89 | 46.8 | 6.44 | 58.1 | 5.18 | 83.0 | 3.63 **over** |
+| brotli.encode.5 (libbrotli) | 31.8 | 22.4 | 1.42 | 2.2 | 14.51 | 8.5 | 3.72 | 14.0 | 2.27 |
+| brotli.decode.5 (libbrotli) | 301.6 | 174.4 | 1.73 | 60.5 | 4.99 | 83.9 | 3.60 | 95.6 | 3.15 **over** |
+| brotli.encode.11 (libbrotli) | 0.5 | 0.4 | 1.37 | 0.0 | 11.42 | 0.1 | 5.08 | 0.2 | 2.34 |
+| brotli.decode.11 (libbrotli) | 385.4 | 170.3 | 2.26 **over** | 51.0 | 7.56 | 54.1 | 7.13 | 112.8 | 3.42 **over** |
+| lz4.encode.1 (liblz4) | 431.7 | 256.0 | 1.69 | 72.6 | 5.95 | 105.0 | 4.11 | 119.6 | 3.61 **over** |
+| lz4.decode.1 (liblz4) | 2,941.3 | 535.9 | 5.49 **over** | 102.3 | 28.77 | 240.0 | 12.25 | 235.9 | 12.47 **over** |
+| lz4.encode.9 (liblz4) | 14.7 | 11.9 | 1.23 | 4.9 | 3.00 | 4.0 | 3.68 | 9.0 | 1.64 |
+| lz4.decode.9 (liblz4) | 3,077.2 | 571.6 | 5.38 **over** | 150.3 | 20.47 | 241.2 | 12.76 | 284.5 | 10.81 **over** |
+| bzip2.encode.9 (libbz2) | 17.9 | 11.9 | 1.51 | 4.3 | 4.15 | 2.6 | 6.95 | 8.9 | 2.01 |
+| bzip2.decode.9 (libbz2) | 41.6 | 42.2 | 0.99 | 17.0 | 2.45 | 20.3 | 2.05 | 32.4 | 1.28 |
+| snappy.encode (default) (libsnappy) | 437.8 | 224.0 | 1.95 | 92.7 | 4.72 | 93.7 | 4.67 | 114.6 | 3.82 **over** |
+| snappy.decode (default) (libsnappy) | 619.4 | 545.1 | 1.14 | 135.6 | 4.57 | 163.8 | 3.78 | 334.8 | 1.85 |
+| crc32 (zlib) | 2,542.6 | 41,229.0 | 0.06 | 631.5 | 4.03 | 439.9 | 5.78 | 823.8 | 3.09 **over** |
+| adler32 (zlib) | 2,102.6 | 2,709.9 | 0.78 | 1,226.1 | 1.71 | 1,048.8 | 2.00 | 767.9 | 2.74 **over** |
 
 ## Rows over the bar
 
-- canterbury, deflate.decode.6, linuxX64: 2.06 times native. Kotlin/Native only, and at the bar's edge: Stage 5 step 7 brought linuxX64 from 2.53 and 2.45 times native to 1.95 on a 2.10 GHz runner, and this 2.30 GHz runner measures 2.10, the spread between runner hosts. The JVM is at 1.3. What remains per symbol is a bounds-checked table lookup and copy that zlib does with unchecked pointer arithmetic.
-- canterbury, deflate.decode.9, linuxX64: 2.12 times native. Kotlin/Native only, and at the bar's edge: Stage 5 step 7 brought linuxX64 from 2.53 and 2.45 times native to 1.95 on a 2.10 GHz runner, and this 2.30 GHz runner measures 2.10, the spread between runner hosts. The JVM is at 1.3. What remains per symbol is a bounds-checked table lookup and copy that zlib does with unchecked pointer arithmetic.
-- canterbury, zstd.encode.1, jvm: 4.79 times native. The fast and double-fast match finders are ports of libzstd's; libzstd reads 8-byte words with unaligned loads to hash and extend matches and writes its bitstream 8 bytes at a time, where the pure core assembles each word from bytes and appends through ByteArrayBuilder.
-- canterbury, zstd.encode.1, linuxX64: 5.71 times native. The fast and double-fast match finders are ports of libzstd's; libzstd reads 8-byte words with unaligned loads to hash and extend matches and writes its bitstream 8 bytes at a time, where the pure core assembles each word from bytes and appends through ByteArrayBuilder.
-- canterbury, zstd.decode.1, jvm: 4.88 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, zstd.decode.1, linuxX64: 6.93 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, zstd.encode.3, jvm: 5.68 times native. The fast and double-fast match finders are ports of libzstd's; libzstd reads 8-byte words with unaligned loads to hash and extend matches and writes its bitstream 8 bytes at a time, where the pure core assembles each word from bytes and appends through ByteArrayBuilder.
-- canterbury, zstd.encode.3, linuxX64: 4.78 times native. The fast and double-fast match finders are ports of libzstd's; libzstd reads 8-byte words with unaligned loads to hash and extend matches and writes its bitstream 8 bytes at a time, where the pure core assembles each word from bytes and appends through ByteArrayBuilder.
-- canterbury, zstd.decode.3, jvm: 4.40 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, zstd.decode.3, linuxX64: 6.63 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, zstd.decode.19, jvm: 4.67 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, zstd.decode.19, linuxX64: 5.67 times native. libzstd decodes each sequence with one bit-reader reload and unchecked table reads, and copies literals and matches 16 bytes at a time past their ends into slack the format leaves. The pure core checks its 64-bit cache on each of a sequence's six reads and copies with bounds-checked copyInto. Step 4 took the JVM from about 200 to 330 MB/s; avoiding the room check in LzOutput, reloading the bit cache with one 8-byte read and reading xxHash64 words whole cut instructions but not time.
-- canterbury, brotli.decode.1, linuxX64: 2.42 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli, but each is a bounds-checked IntArray lookup through a bit reader whose refill libbrotli does with unaligned 64-bit loads. Reading eight bytes per refill and keeping the last two bytes in locals did not change the speed on either platform (Stage 5 step 7).
-- canterbury, brotli.decode.5, jvm: 2.16 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli, but each is a bounds-checked IntArray lookup through a bit reader whose refill libbrotli does with unaligned 64-bit loads. Reading eight bytes per refill and keeping the last two bytes in locals did not change the speed on either platform (Stage 5 step 7).
-- canterbury, brotli.decode.5, linuxX64: 3.19 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli, but each is a bounds-checked IntArray lookup through a bit reader whose refill libbrotli does with unaligned 64-bit loads. Reading eight bytes per refill and keeping the last two bytes in locals did not change the speed on either platform (Stage 5 step 7).
-- canterbury, brotli.decode.11, jvm: 2.41 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli, but each is a bounds-checked IntArray lookup through a bit reader whose refill libbrotli does with unaligned 64-bit loads. Reading eight bytes per refill and keeping the last two bytes in locals did not change the speed on either platform (Stage 5 step 7).
-- canterbury, brotli.decode.11, linuxX64: 4.63 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli, but each is a bounds-checked IntArray lookup through a bit reader whose refill libbrotli does with unaligned 64-bit loads. Reading eight bytes per refill and keeping the last two bytes in locals did not change the speed on either platform (Stage 5 step 7).
-- canterbury, lz4.decode.1, jvm: 8.34 times native. liblz4 copies literals and matches 8 and 16 bytes at a time with unaligned loads and stores, running past each copy's end into slack the format's last-literals rule guarantees, so a sequence costs a few instructions. Common Kotlin has no unaligned wide access to a ByteArray: each copy is a bounds-checked copyInto (a call into memmove on Kotlin/Native) or a byte loop. The block is decoded in place (Stage 5 step 7); what remains is per-sequence overhead that liblz4 does not pay, which no change to the pure core found so far removes.
-- canterbury, lz4.decode.1, linuxX64: 9.55 times native. liblz4 copies literals and matches 8 and 16 bytes at a time with unaligned loads and stores, running past each copy's end into slack the format's last-literals rule guarantees, so a sequence costs a few instructions. Common Kotlin has no unaligned wide access to a ByteArray: each copy is a bounds-checked copyInto (a call into memmove on Kotlin/Native) or a byte loop. The block is decoded in place (Stage 5 step 7); what remains is per-sequence overhead that liblz4 does not pay, which no change to the pure core found so far removes.
-- canterbury, lz4.decode.9, jvm: 7.87 times native. liblz4 copies literals and matches 8 and 16 bytes at a time with unaligned loads and stores, running past each copy's end into slack the format's last-literals rule guarantees, so a sequence costs a few instructions. Common Kotlin has no unaligned wide access to a ByteArray: each copy is a bounds-checked copyInto (a call into memmove on Kotlin/Native) or a byte loop. The block is decoded in place (Stage 5 step 7); what remains is per-sequence overhead that liblz4 does not pay, which no change to the pure core found so far removes.
-- canterbury, lz4.decode.9, linuxX64: 9.90 times native. liblz4 copies literals and matches 8 and 16 bytes at a time with unaligned loads and stores, running past each copy's end into slack the format's last-literals rule guarantees, so a sequence costs a few instructions. Common Kotlin has no unaligned wide access to a ByteArray: each copy is a bounds-checked copyInto (a call into memmove on Kotlin/Native) or a byte loop. The block is decoded in place (Stage 5 step 7); what remains is per-sequence overhead that liblz4 does not pay, which no change to the pure core found so far removes.
-- canterbury, snappy.encode.0, linuxX64: 3.17 times native. Kotlin/Native only, 4 percent over the bar (the JVM is at 2.5): Stage 5 step 7 took it from 3.89 to 3.05 times native. libsnappy hashes and compares unaligned 32- and 64-bit loads and copies literals 16 bytes at a time; the pure core reads words from bytes and appends literals with copyInto, a call into memmove on Kotlin/Native.
-- canterbury, crc32, linuxX64: 2.58 times native. zlib's CRC-32 on x86-64 folds 16 bytes at a time with carry-less multiplication (PCLMULQDQ) or braids several CRCs in parallel; the pure core uses slicing-by-16, which needs 16 table lookups per 16 bytes, each bounds-checked on Kotlin/Native. Reading the input a word at a time (getIntAt) and keeping the tables in locals brought linuxX64 from 1.3 to 1.9 GB/s; the JVM uses java.util.zip and is faster than zlib.
+- canterbury, deflate.decode.6, linuxX64: 2.17 times native. Kotlin/Native only. Each symbol needs a table lookup and a copy with bounds checks, which zlib does with plain pointers.
+- canterbury, zstd.encode.1, jvm: 3.09 times native. The fast match finders are ports of libzstd's. libzstd hashes and compares unchecked 8-byte words. The Kotlin finders check the bounds of each read of the input and of the hash tables.
+- canterbury, zstd.encode.1, linuxX64: 4.10 times native. The fast match finders are ports of libzstd's. libzstd hashes and compares unchecked 8-byte words. The Kotlin finders check the bounds of each read of the input and of the hash tables.
+- canterbury, zstd.decode.1, jvm: 3.22 times native. libzstd refills its bit reader once per sequence and reads its tables without checks. The Kotlin decoder uses one packed table entry per symbol and decodes the four Huffman streams in one loop. Its reads and writes of tables, input and output have bounds checks.
+- canterbury, zstd.decode.1, linuxX64: 4.83 times native. libzstd refills its bit reader once per sequence and reads its tables without checks. The Kotlin decoder uses one packed table entry per symbol and decodes the four Huffman streams in one loop. Its reads and writes of tables, input and output have bounds checks.
+- canterbury, zstd.decode.3, linuxX64: 3.02 times native. libzstd refills its bit reader once per sequence and reads its tables without checks. The Kotlin decoder uses one packed table entry per symbol and decodes the four Huffman streams in one loop. Its reads and writes of tables, input and output have bounds checks.
+- canterbury, zstd.decode.19, linuxX64: 2.28 times native. libzstd refills its bit reader once per sequence and reads its tables without checks. The Kotlin decoder uses one packed table entry per symbol and decodes the four Huffman streams in one loop. Its reads and writes of tables, input and output have bounds checks.
+- canterbury, xz.decode.6, linuxX64: 2.01 times native. Near the bar; two runs on the same day gave 2.30 and 2.01 on linuxX64. Each decoded bit reads and writes one probability in an array with a bounds check, which liblzma does without one.
+- canterbury, brotli.decode.1, linuxX64: 3.63 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.
+- canterbury, brotli.decode.5, linuxX64: 3.15 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.
+- canterbury, brotli.decode.11, jvm: 2.26 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.
+- canterbury, brotli.decode.11, linuxX64: 3.42 times native. Nearly all the time goes to one prefix-code lookup per literal and command, as in libbrotli. Here each lookup reads an IntArray with a bounds check.
+- canterbury, lz4.encode.1, linuxX64: 3.61 times native. Kotlin/Native only. liblz4 hashes and compares unchecked words; each read of the input and the hash table has a bounds check here.
+- canterbury, lz4.decode.1, jvm: 5.49 times native. liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.
+- canterbury, lz4.decode.1, linuxX64: 12.47 times native. liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.
+- canterbury, lz4.decode.9, jvm: 5.38 times native. liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.
+- canterbury, lz4.decode.9, linuxX64: 10.81 times native. liblz4 copies 8 and 16 bytes at a time without checks, and runs past the end of each copy into space that the format keeps free. The JVM and Kotlin/Native read and copy 8 bytes at a time here too, but the array accesses have bounds checks. A sequence is only a few instructions in liblz4, so each check counts.
+- canterbury, snappy.encode.0, linuxX64: 3.82 times native. Kotlin/Native only. libsnappy hashes and compares unchecked words and copies literals 16 bytes at a time.
+- canterbury, crc32, linuxX64: 3.09 times native. zlib folds 16 bytes at a time with the processor's carry-less multiplication, or braids several CRCs. The Kotlin code looks 16 bytes up in 16 tables, each with a bounds check on Kotlin/Native. The JVM uses java.util.zip.
+- canterbury, adler32, linuxX64: 2.74 times native. Kotlin/Native only. zlib adds 16 bytes per step with SIMD where the processor has it. The JVM uses java.util.zip.
