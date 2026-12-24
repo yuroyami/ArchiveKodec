@@ -59,6 +59,8 @@ Large-window brotli streams are not RFC 7932: `Codecs.BROTLI` refuses them; read
 | HFS+ and HFSX volume images | Plain or in an HFS wrapper, any block size; the catalog and extents overflow files; data forks, resource forks as `file:rsrc` entries, hard and symbolic links, inline extended attributes, owners, modes and dates; `decmpfs` files compressed with zlib, LZVN or LZFSE, inline or in the resource fork | `HfsWriter`: HFS+ (the default) or HFSX volumes from `EntrySpec`, 512-byte to 64 KiB blocks, sized to fit or to a given size; names decomposed and ordered as macOS orders them; folders, files and resource forks (`file:rsrc` entries), hard links through the private folder's `iNode` files, symbolic links, devices, FIFOs and sockets; modes, owners, the four dates and inline extended attributes |
 | RAR4 and RAR5 | Stored members of both; RAR 1.5 and 2.0 compressed members, with RAR 2.0's multimedia (audio) compression; RAR 2.9 compressed members (RAR 3.x and 4.x: LZ77, PPMd and filters, including RAR's virtual machine); RAR5 compressed members (all methods, delta, x86 and ARM filters); solid archives; RAR 3.x AES-128 and RAR5 AES-256 encryption of members and of headers (`-hp`), with RAR5's password check; volume sets (`name.part1.rar`, ... or `name.rar`, `name.r00`, ...), members split across volumes read through `ArchiveOpenOptions.volumes`; CRC-32 and RAR5 BLAKE2sp checks | No |
 
+The formats and features below are out of scope for 1.0. To ask for one, open an issue.
+
 Refused on read:
 
 - ZIP: PKWARE strong encryption, compressed patched data (bit 5) and masked local headers

@@ -8,9 +8,17 @@ for a failure of the data, a `kind` such as `"format"`, `"limit"` or `"password"
 Kotlin API is not exported as it is, because Kotlin collections, `Long` and interface default
 arguments have no JavaScript form.
 
+## Install
+
+The module is on npm from 1.0.0-beta01. Pre-releases are under the `next` tag:
+
+```bash
+npm install archivekodec@next
+```
+
 ## Build the module
 
-The module is not on npm yet. Build it from a clone of the repository:
+To build it yourself, from a clone of the repository:
 
 ```bash
 python3 scripts/js_package.py
@@ -22,7 +30,7 @@ you can install it from that folder.
 ## Use it
 
 ```js
-import { gzip, gunzip, open, zip, ZipMember } from "./ArchiveKodec-KMP-archivekodec.mjs";
+import { gzip, gunzip, open, zip, ZipMember } from "archivekodec";
 
 const bytes = new TextEncoder().encode("hello"); // a Uint8Array, as a Node Buffer is too
 

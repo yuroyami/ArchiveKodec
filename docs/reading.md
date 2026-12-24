@@ -76,9 +76,9 @@ val written: Long = reader.read(entry, ByteSink { chunk, offset, length ->
 })
 ```
 
-Unencrypted ZIP members that are stored, DEFLATE, Deflate64, bzip2, zstd or xz stream: their
-output is written as it is produced and their compressed data is read as the decoder needs it, so neither side is bound by memory or a
-`ByteArray`. Every other entry is read whole and then written.
+The built-in readers write the output as it is produced and read the compressed data as the
+decoder needs it, so an entry can be larger than memory. A few entries are still read whole and
+then written, for example those of a small 7z folder, which the reader keeps for the next read.
 
 ## Read the first bytes
 

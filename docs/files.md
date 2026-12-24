@@ -150,9 +150,9 @@ fun Codec.decompress(source: RawSource, limits: ArchiveLimits = ArchiveLimits.DE
 fun Codec.decompress(source: RawSource, sink: RawSink, limits: ArchiveLimits = ArchiveLimits.DEFAULT): Long
 ```
 
-Each adapter reads the whole source from its current position, and the compressed input is
-always held in memory. A decode into a `RawSink` streams the output for DEFLATE, zlib and gzip,
-about 1 MiB at a time. Compression is not streamed.
+Each adapter reads the source from its current position to its end. The two functions that take a
+`RawSource` and a `RawSink` stream, so neither side has to fit in memory. The functions that
+return a `ByteArray` hold the input and the output whole.
 
 The caller owns the `RawSource` and the `RawSink` and must close them. An adapter flushes a
 sink but does not close it, and it does not synchronize access to the source.

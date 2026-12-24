@@ -7,7 +7,8 @@ a flaw in a decoder or a reader can be a security problem in every app that uses
 
 | Version | Supported |
 | --- | --- |
-| 0.2.x (`io.github.yuroyami:archivekodec`, the current release line) | Yes |
+| 1.0.0 pre-releases (`io.github.yuroyami:archivekodec`) | Yes |
+| 0.2.x (`io.github.yuroyami:archivekodec`) | Yes |
 | 0.1.0 (`io.github.yuroyami:kitearchive`) | No |
 
 From 1.0, the latest minor release of the current major version is supported, and the last
@@ -27,7 +28,7 @@ Include:
 - what happens (a crash, a hang, memory use, a file written outside the target folder) and on
   which platform.
 
-You should get a first answer within a week. A confirmed problem that breaks one of the
+You get a first answer within a week. A confirmed problem that breaks one of the
 properties below is fixed and released within 30 days for a crash, hang or limit bypass, and
 within 90 days for anything else; the advisory says if it needs longer. Once a fix is released,
 the advisory is published with credit to the reporter, unless they ask otherwise.

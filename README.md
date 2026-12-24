@@ -49,8 +49,8 @@ val raw = Codecs.DEFLATE.compress(bytes)
 val back = ArchiveKodec.decompress(gz) // detects gzip, zlib, bzip2, xz, lzip, zstd, LZ4, lzop, Unix compress and framed Snappy
 ```
 
-Every codec takes a `ByteArray` and returns one. DEFLATE, zlib and gzip can also stream their
-output to a sink. See [Compression](docs/compression.md).
+Every codec takes a `ByteArray` and returns one. Codecs also decode from a source to a sink, and
+encode to a sink piece by piece, so the data can be larger than memory. See [Compression](docs/compression.md).
 
 ### Read an archive
 
@@ -80,7 +80,7 @@ val zip = ZipWriter.write(
 )
 ```
 
-TAR, GNU ar and cpio have writers too. See [Writing archives](docs/writing.md).
+Every archive format below has a writer too, except RAR and UDF. See [Writing archives](docs/writing.md).
 
 ### Extract a file from disk
 
@@ -143,20 +143,15 @@ source cannot open a file, so read the file into a `ByteArray` there.
 
 ## Limits
 
-- What streams, in memory that does not grow with the data: `decompress(source, sink)` for
-  DEFLATE, zlib, gzip, bzip2, xz, zstd, LZ4, lzip, `.lzma`, Unix compress and lzop; the
-  `encoder` of DEFLATE, zlib, gzip, bzip2, xz, zstd, LZ4 and lzip; `ZipReader.read(entry, sink)`
-  for unencrypted stored, DEFLATE, Deflate64, bzip2, zstd and xz members; the TAR, ar and cpio
-  stream readers and writers, `TarStreamSink` and `ZipStreamWriter`.
-- Everything else works on whole arrays, so its input and output must each fit one
-  `ByteArray`: the other codecs, `read(entry)` into an array, the other ZIP members and the
-  entries of the other archive readers (read whole even into a sink), and the compression
-  layer `open` removes.
+- An array call, such as `compress(bytes)` or `read(entry)`, must fit its input and its output in
+  one `ByteArray` each. For larger data, use the calls that stream: `decompress(source, sink)`,
+  `encoder(sink)`, `read(entry, sink)` and the stream writers of ZIP, TAR, ar and cpio.
+- A few cases still hold a whole stream or entry in memory, such as raw Snappy.
+  [Memory](docs/compression.md#memory) gives the figure for each codec.
 - The encoders are not tuned to match the reference tools: [Compression ratios](docs/compression.md#compression-ratios)
-  gives the measured sizes, and [Memory](docs/compression.md#memory) what each codec holds. No
-  stream they write declares a window or dictionary above 8 MiB.
-- The Swift frameworks and the JavaScript module are built from this repository. They are not
-  on Swift Package Manager or npm yet.
+  gives the measured sizes. No stream they write declares a window or dictionary above 8 MiB.
+- In Swift, link the XCFrameworks from a [GitHub release](docs/swift.md#use-a-release). In
+  JavaScript, install `archivekodec` [from npm](docs/javascript.md#install).
 - The public API is not frozen. `Codec` and `ArchiveReader` can gain members, so implementing
   them needs an opt-in.
 
