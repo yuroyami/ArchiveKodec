@@ -12,7 +12,7 @@ name: Release candidate
 # npm provenance; otherwise `drop` deletes the Central deployment, and the version can be retried.
 #
 # Secrets: SIGNING_KEY, SIGNING_KEY_PASSWORD, MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD,
-# as for publish.yml, and NPM_TOKEN, an npm automation token for the `archivekodec` package.
+# as for publish.yml, and NPM_TOKEN, an npm granular access token with write access that bypasses 2FA.
 # Publish.yml skips pre-releases, so the pre-release this workflow creates starts nothing else.
 
 on:
@@ -73,7 +73,8 @@ jobs:
       id-token: write
       attestations: write
     runs-on: macos-26
-    timeout-minutes: 300
+    # The most GitHub allows. The build, the signing and the XCFrameworks take about 280 minutes, by estimate.
+    timeout-minutes: 360
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     outputs:

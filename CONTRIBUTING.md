@@ -203,8 +203,8 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
    one. If a check fails, it drops the Central deployment and deletes the pre-release and its
    tag instead. npm has not seen the version, so the same version can run again once fixed.
 
-It reads the four secrets above and `NPM_TOKEN`, an npm automation token for the `archivekodec`
-package, and needs a `release` environment with the owner as required reviewer. The CI `versions`
+It reads the four secrets above and `NPM_TOKEN`, an npm granular access token with write access
+that bypasses 2FA, and needs a `release` environment with the owner as required reviewer. The CI `versions`
 job runs the same Gradle and Maven consumers on every push to `main`, against Maven Local.
 
 ## CI
