@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Stage a release candidate on Maven Central without releasing it.
 
-    scripts/stage.py bundle OUT.zip     zip every signed file of this version in Maven Local
-                                        (the modules and the BOM), adding missing checksums
+    scripts/stage.py bundle OUT.zip     zip every file of this version in Maven Local (the modules
+                                        and the BOM), adding missing signatures and checksums
     scripts/stage.py upload OUT.zip     upload it as a USER_MANAGED deployment, wait until
                                         Central has validated it, and print its id
     scripts/stage.py publish ID         release a validated deployment, and wait for it
@@ -10,7 +10,8 @@
 
 A validated deployment is not on Maven Central, but a consumer with the same Portal token can
 resolve it from DOWNLOAD (integration-tests/install-check/run.py maven --repo ... --token-env).
-The token is KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD, as for scripts/bom.py.
+The toolchain does not sign what it publishes to Maven Local, so `bundle` signs with the key of
+scripts/bom.py. The token is KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD, as for scripts/bom.py.
 When run in GitHub Actions, `upload` also writes `deployment=<id>` to GITHUB_OUTPUT.
 """
 import argparse
@@ -55,15 +56,15 @@ def bundle(output, release):
     folders = sorted(p for p in group.glob(f"*/{release}") if p.is_dir())
     if not folders:
         sys.exit(f"nothing of version {release} in {group}; publish to Maven Local and run scripts/bom.py install first")
+    # Every published file starts with its artifact's name. Maven Local's own bookkeeping files do not.
+    unsigned = [p for folder in folders for p in sorted(folder.glob(f"{folder.parent.name}-{release}*"))
+                if not p.name.endswith((".asc", *("." + c for c in CHECKSUMS))) and not Path(f"{p}.asc").is_file()]
+    if unsigned:
+        bom.sign(*unsigned)
     count = 0
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for folder in folders:
-            files = sorted(p for p in folder.iterdir() if p.is_file() and not p.name.startswith("maven-metadata"))
-            for file in files:
-                if not file.name.endswith(".asc") and not file.name.endswith(tuple("." + c for c in CHECKSUMS)) \
-                        and not Path(f"{file}.asc").is_file():
-                    sys.exit(f"{file} has no signature; sign Maven Local first")
-            for file in files:
+            for file in sorted(folder.glob(f"{folder.parent.name}-{release}*")):
                 archive.write(file, file.relative_to(base).as_posix())
                 count += 1
                 if file.name.endswith(".asc") or file.name.endswith(tuple("." + c for c in CHECKSUMS)):
@@ -73,7 +74,7 @@ def bundle(output, release):
                         digest = hashlib.new(algorithm, file.read_bytes()).hexdigest()
                         archive.writestr(f"{file.relative_to(base).as_posix()}.{algorithm}", digest)
                         count += 1
-    print(f"Wrote {output}: {len(folders)} artifacts, {count} files")
+    print(f"Wrote {output}: {len(folders)} artifacts, {count} files, {len(unsigned)} signed now")
 
 
 def wait(deployment, wanted):

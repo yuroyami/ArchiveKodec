@@ -102,7 +102,8 @@ jobs:
           esac
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
-      - name: Sign every module and the BOM into Maven Local, and bundle them
+      # The toolchain leaves Maven Local unsigned, so stage.py signs the modules as it bundles them.
+      - name: Sign every module and the BOM, and bundle them
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
@@ -134,17 +135,29 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
       # Every jar, AAR, klib, module file and POM in Maven Local, with the npm tarball and the zips.
+      # One attestation takes at most 1024 files, so the script splits them.
       - name: Gather the artifacts to attest
-        run: |
-          mkdir -p build/attest
-          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.aar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
-            -exec cp {} build/attest/ \;
-          cp build/candidate/archivekodec-*.tgz build/candidate/*.xcframework.zip build/attest/
-          ls build/attest
-      - name: Attest the build provenance
+        run: python3 scripts/attest_parts.py --parts 5 build/candidate/archivekodec-*.tgz build/candidate/*.xcframework.zip
+      - name: Attest the build provenance, part 1 of 5
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: build/attest/*
+          subject-path: build/attest/1/*
+      - name: Attest the build provenance, part 2 of 5
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/2/*
+      - name: Attest the build provenance, part 3 of 5
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/3/*
+      - name: Attest the build provenance, part 4 of 5
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/4/*
+      - name: Attest the build provenance, part 5 of 5
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/5/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: candidate

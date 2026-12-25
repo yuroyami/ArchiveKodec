@@ -156,7 +156,7 @@ A release takes four steps:
 
 A release on Maven Central cannot be removed, and `publishingMode: auto` releases the deployment
 without a manual review on the Central Portal. To test a release first, run the `Publish`
-workflow by hand with `dry_run` on. A dry run builds and signs into Maven Local, lists the files
+workflow by hand with `dry_run` on. A dry run builds into Maven Local, lists the files
 and uploads nothing.
 
 The workflow reads four repository secrets:
@@ -183,7 +183,7 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
 
 1. refuses any other branch, and a commit whose `Verification` has not passed;
 2. builds the JVM jars twice and stops if they differ, then builds every platform on one Mac,
-   signs every module and the BOM into Maven Local, packs the npm module, zips the two
+   signs and bundles every module and the BOM, packs the npm module, zips the two
    XCFrameworks with LICENSE and NOTICE, writes their `Package.swift` and the SBOM, and attests
    the provenance of every artifact;
 3. after the owner approves the `release` environment, uploads the Maven bundle to the Central
@@ -222,7 +222,7 @@ branch protection. Each lane runs `integration-tests/ci/run.py`:
   XCFrameworks.
 - **Windows:** runs the `mingwX64` tests.
 
-The `versions` job publishes every module to Maven Local, signed with a key it makes and throws
+The `versions` job publishes every module to Maven Local, and bundles them signed with a key it makes and throws
 away, and runs `integration-tests/versions/run.py`: the BOM lists exactly what was published,
 every POM and Gradle module file asks for its siblings at the release version, a Gradle consumer
 that asks for an older `archivekodec-zstd` beside the umbrella gets the release, a Maven consumer

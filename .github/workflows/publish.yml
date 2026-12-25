@@ -131,12 +131,9 @@ jobs:
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
 
-      # Every run signs into Maven Local first, so the log shows the files a release holds before
-      # any upload.
-      - name: Build and sign into Maven Local
-        env:
-          KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-          KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      # Every run publishes to Maven Local first, so the log shows the files a release holds before any
+      # upload. The toolchain signs only what it uploads to Central.
+      - name: Build into Maven Local
         run: ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
 
       # The toolchain has no POM-only module, so scripts/bom.py writes and signs the BOM.
@@ -146,24 +143,42 @@ jobs:
           KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: python3 scripts/bom.py install
 
-      - name: List the signed artifacts
+      - name: List the artifacts
         run: find ~/.m2/repository/io/github/yuroyami -type f | sort
 
       - name: Write the SBOM
         run: python3 scripts/sbom.py --output build/release-artifacts/archivekodec-${{ steps.version.outputs.version }}.cdx.json
 
-      # Every jar, klib, module file and POM of the release, gathered for the attestation.
+      # Every jar, AAR, klib, module file and POM of the release, with the SBOM. One attestation takes
+      # at most 1024 files, so the script splits them.
       - name: Gather the release artifacts
-        run: |
-          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.jar' -o -name '*.aar' -o -name '*.klib' -o -name '*.module' -o -name '*.pom' \) \
-            -exec cp {} build/release-artifacts/ \;
-          ls build/release-artifacts
+        run: python3 scripts/attest_parts.py --parts 5 build/release-artifacts/*.cdx.json
 
-      - name: Attest the build provenance
+      - name: Attest the build provenance, part 1 of 5
         if: ${{ github.event_name == 'release' || !inputs.dry_run }}
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: build/release-artifacts/*
+          subject-path: build/attest/1/*
+      - name: Attest the build provenance, part 2 of 5
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/2/*
+      - name: Attest the build provenance, part 3 of 5
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/3/*
+      - name: Attest the build provenance, part 4 of 5
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/4/*
+      - name: Attest the build provenance, part 5 of 5
+        if: ${{ github.event_name == 'release' || !inputs.dry_run }}
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: build/attest/5/*
 
       - name: Attach the SBOM to the release
         if: ${{ github.event_name == 'release' }}

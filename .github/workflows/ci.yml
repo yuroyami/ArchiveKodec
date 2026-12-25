@@ -440,7 +440,8 @@ jobs:
             kotlin-toolchain-${{ runner.os }}-
       - name: Install the required Android SDK
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      # Maven Local takes signed artifacts only, so the job signs with a key it makes and throws away.
+      # The release bundle and the attestation parts are made here too, signed with a key the job makes
+      # and throws away, so that a fault in them shows before a release.
       - name: Publish every module to Maven Local and check the versions
         run: |
           export GNUPGHOME="$(mktemp -d)"
@@ -449,6 +450,8 @@ jobs:
           export KOTLIN_TOOLCHAIN_SIGNING_KEY KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE=ci
           ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
           python3 integration-tests/versions/run.py
+          python3 scripts/stage.py bundle "$RUNNER_TEMP/central-bundle.zip"
+          python3 scripts/attest_parts.py --parts 5
       # The release candidate's consumers (release-candidate.yml), against a copy of Maven Local's
       # ArchiveKodec artifacts as a file repository, with empty Gradle and Maven caches.
       - name: Install the artifacts into clean Gradle and Maven consumers

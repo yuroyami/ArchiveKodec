@@ -17,6 +17,7 @@ KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD, a Central Portal user token. Standard l
 
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import io
 import json
@@ -137,19 +138,31 @@ def write(directory, release):
     return path
 
 
-def sign(path):
-    """Write [path].asc with the toolchain's signing key, in a throwaway GnuPG home."""
+def sign(*paths):
+    """Write an .asc file beside each of [paths] with the toolchain's signing key, in throwaway GnuPG homes."""
     key = os.environ.get("KOTLIN_TOOLCHAIN_SIGNING_KEY")
     if not key:
-        sys.exit("KOTLIN_TOOLCHAIN_SIGNING_KEY is not set; the BOM is signed like every other artifact")
+        sys.exit("KOTLIN_TOOLCHAIN_SIGNING_KEY is not set; every artifact of a release is signed")
+    # One gpg-agent signs one file at a time, so each worker has a home, and with it an agent, of its own.
+    workers = min(4, len(paths))
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        for done in [pool.submit(sign_in_own_home, key, paths[worker::workers]) for worker in range(workers)]:
+            done.result()
+
+
+def sign_in_own_home(key, paths):
     passphrase = os.environ.get("KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE", "")
-    with tempfile.TemporaryDirectory() as home:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
         os.chmod(home, 0o700)
         env = dict(os.environ, GNUPGHOME=home)
-        subprocess.run(["gpg", "--batch", "--quiet", "--import"], input=key.encode(), env=env, check=True)
-        subprocess.run(["gpg", "--batch", "--quiet", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0",
-                        "--armor", "--detach-sign", "--output", f"{path}.asc", str(path)],
-                       input=passphrase.encode(), env=env, check=True)
+        try:
+            subprocess.run(["gpg", "--batch", "--quiet", "--import"], input=key.encode(), env=env, check=True)
+            for path in paths:
+                subprocess.run(["gpg", "--batch", "--quiet", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", "0",
+                                "--armor", "--detach-sign", "--output", f"{path}.asc", str(path)],
+                               input=passphrase.encode(), env=env, check=True)
+        finally:
+            subprocess.run(["gpgconf", "--kill", "gpg-agent"], env=env, check=False)
 
 
 def checksums(path):
