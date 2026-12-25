@@ -451,6 +451,7 @@ jobs:
           ./kotlin do publishKarToMavenLocal
           python3 integration-tests/versions/run.py
           python3 scripts/stage.py bundle "$RUNNER_TEMP/central-bundle.zip"
+          python3 scripts/sbom.py --offline
       # The release candidate's consumers (release-candidate.yml), against a copy of Maven Local's
       # ArchiveKodec artifacts as a file repository, with empty Gradle and Maven caches.
       - name: Install the artifacts into clean Gradle, Kotlin Multiplatform and Maven consumers

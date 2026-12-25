@@ -110,6 +110,11 @@ jobs:
             *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
+      # The SBOM reads the module files and Maven Central alone, so a fault in it shows before the build.
+      - name: Write the SBOM
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
       - name: Pack every module as a Kotlin Archive into Maven Local
@@ -141,10 +146,6 @@ jobs:
             grep -q "^$sum  $name.xcframework.zip$" build/candidate/checksums.txt
             echo "$sum" > "build/candidate/$name.xcframework.zip.sha256"
           done
-      - name: Write the SBOM
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
       # Every KAR, jar, AAR, module file and POM in Maven Local, with the npm tarball and the zips.
       - name: Gather the artifacts to attest
         run: |

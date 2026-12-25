@@ -50,6 +50,10 @@ def libraries():
     catalog = tomllib.loads((ROOT / "libs.versions.toml").read_text())
     out = {}
     for key, library in catalog["libraries"].items():
+        # A library is a "group:name:version" string, or a table with a module and a version.ref.
+        if isinstance(library, str):
+            out[key] = tuple(library.split(":"))
+            continue
         group, name = library["module"].split(":")
         out[key] = (group, name, catalog["versions"][library["version"]["ref"]])
     return out
