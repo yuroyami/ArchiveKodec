@@ -10,8 +10,8 @@
 
 A validated deployment is not on Maven Central, but a consumer with the same Portal token can
 resolve it from DOWNLOAD (integration-tests/install-check/run.py maven --repo ... --token-env).
-The toolchain does not sign what it publishes to Maven Local, so `bundle` signs with the key of
-scripts/bom.py. The token is KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD, as for scripts/bom.py.
+Nothing in Maven Local is signed but the BOM, so `bundle` signs with the key of scripts/bom.py. The
+token is KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME and _PASSWORD.
 When run in GitHub Actions, `upload` also writes `deployment=<id>` to GITHUB_OUTPUT.
 """
 import argparse
@@ -28,10 +28,13 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bom  # noqa: E402
+import modules  # noqa: E402
 
 PORTAL = bom.PORTAL
 DOWNLOAD = f"{PORTAL}/deployments/download/"
 CHECKSUMS = ("md5", "sha1", "sha256", "sha512")
+# What a module publishes. Maven Local also holds its own bookkeeping files, and the toolchain unpacks a KAR there.
+PUBLISHED = (".kar.xz", ".jar", ".aar", ".module", ".pom", ".json")
 
 
 def token():
@@ -53,28 +56,28 @@ def call(url, method="POST", data=b"", headers=None, timeout=120):
 def bundle(output, release):
     base = Path.home() / ".m2/repository"
     group = base / bom.GROUP.replace(".", "/")
-    folders = sorted(p for p in group.glob(f"*/{release}") if p.is_dir())
-    if not folders:
-        sys.exit(f"nothing of version {release} in {group}; publish to Maven Local and run scripts/bom.py install first")
-    # Every published file starts with its artifact's name. Maven Local's own bookkeeping files do not.
-    unsigned = [p for folder in folders for p in sorted(folder.glob(f"{folder.parent.name}-{release}*"))
-                if not p.name.endswith((".asc", *("." + c for c in CHECKSUMS))) and not Path(f"{p}.asc").is_file()]
+    required = [group / name / release / f"{name}-{release}.pom" for name in [*bom.artifacts(), bom.ARTIFACT]]
+    required += [group / name / release / f"{name}-{release}.kar.xz" for name in modules.published()]
+    missing = [path.name for path in required if not path.is_file()]
+    if missing:
+        sys.exit(f"not in {group}: {', '.join(missing)}; "
+                 "run ./kotlin do publishKarToMavenLocal and scripts/bom.py install first")
+    files = [path for name in sorted([*bom.artifacts(), bom.ARTIFACT])
+             for path in sorted((group / name / release).glob(f"{name}-{release}*"))
+             if path.is_file() and path.name.endswith(PUBLISHED)]
+    unsigned = [path for path in files if not Path(f"{path}.asc").is_file()]
     if unsigned:
         bom.sign(*unsigned)
     count = 0
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
-        for folder in folders:
-            for file in sorted(folder.glob(f"{folder.parent.name}-{release}*")):
-                archive.write(file, file.relative_to(base).as_posix())
-                count += 1
-                if file.name.endswith(".asc") or file.name.endswith(tuple("." + c for c in CHECKSUMS)):
-                    continue
-                for algorithm in CHECKSUMS:
-                    if not Path(f"{file}.{algorithm}").is_file():
-                        digest = hashlib.new(algorithm, file.read_bytes()).hexdigest()
-                        archive.writestr(f"{file.relative_to(base).as_posix()}.{algorithm}", digest)
-                        count += 1
-    print(f"Wrote {output}: {len(folders)} artifacts, {count} files, {len(unsigned)} signed now")
+        for file in files:
+            name = file.relative_to(base).as_posix()
+            archive.write(file, name)
+            archive.write(f"{file}.asc", f"{name}.asc")
+            for algorithm in CHECKSUMS:
+                archive.writestr(f"{name}.{algorithm}", hashlib.new(algorithm, file.read_bytes()).hexdigest())
+            count += 2 + len(CHECKSUMS)
+    print(f"Wrote {output}: {len(bom.artifacts()) + 1} artifacts, {count} files, {len(unsigned)} signed now")
 
 
 def wait(deployment, wanted):

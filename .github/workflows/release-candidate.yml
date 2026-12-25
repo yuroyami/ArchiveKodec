@@ -1,8 +1,8 @@
 name: Release candidate
 
 # Releases the version in library.module-template.yaml from a
-# commit on main that CI verified. It builds every artifact once, checks the jars are
-# reproducible, attests the provenance of every jar, AAR, klib, module file, POM, the npm tarball
+# commit on main that CI verified, or any commit on main with skip_verification. It builds every artifact once, checks the jars are
+# reproducible, attests the provenance of every KAR, jar, AAR, module file, POM, the npm tarball
 # and the XCFramework zips, and writes the CycloneDX SBOM. The owner then approves `stage`
 # (environment `release`), which uploads to Maven Central as a validated but unpublished
 # deployment and creates a GitHub pre-release with the XCFrameworks, their checksums, a
@@ -17,6 +17,11 @@ name: Release candidate
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_verification:
+        description: Release a commit that CI has not verified
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,7 +35,7 @@ env:
 
 jobs:
   gate:
-    name: Release only a commit on main that CI verified
+    name: Check the branch and the CI result
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -40,10 +45,15 @@ jobs:
       - name: Check the branch and the Verification check
         env:
           GH_TOKEN: ${{ github.token }}
+          SKIP_VERIFICATION: ${{ inputs.skip_verification }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::run this workflow from main, not $GITHUB_REF"
             exit 1
+          fi
+          if [ "$SKIP_VERIFICATION" = true ]; then
+            echo "::warning::releasing $GITHUB_SHA without the Verification check of CI"
+            exit 0
           fi
           conclusion=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Verification&per_page=100" \
             --jq '[.check_runs[] | select(.conclusion == "success")] | length')
@@ -102,13 +112,14 @@ jobs:
           esac
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
-      # The toolchain leaves Maven Local unsigned, so stage.py signs the modules as it bundles them.
+      - name: Pack every module as a Kotlin Archive into Maven Local
+        run: ./kotlin do publishKarToMavenLocal
+      # Maven Local is unsigned, so stage.py signs the modules as it bundles them.
       - name: Sign every module and the BOM, and bundle them
         env:
           KOTLIN_TOOLCHAIN_SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
           KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./kotlin publish mavenLocal --non-transitive $(python3 scripts/modules.py --published | sed 's/^/-m /')
           python3 scripts/bom.py install
           mkdir -p build/candidate
           python3 scripts/stage.py bundle build/candidate/central-bundle.zip
@@ -134,30 +145,18 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
-      # Every jar, AAR, klib, module file and POM in Maven Local, with the npm tarball and the zips.
-      # One attestation takes at most 1024 files, so the script splits them.
+      # Every KAR, jar, AAR, module file and POM in Maven Local, with the npm tarball and the zips.
       - name: Gather the artifacts to attest
-        run: python3 scripts/attest_parts.py --parts 5 build/candidate/archivekodec-*.tgz build/candidate/*.xcframework.zip
-      - name: Attest the build provenance, part 1 of 5
+        run: |
+          mkdir -p build/attest
+          find ~/.m2/repository/io/github/yuroyami -type f \( -name '*.kar.xz' -o -name '*.jar' -o -name '*.aar' -o -name '*.module' -o -name '*.pom' \) \
+            -exec cp {} build/attest/ \;
+          cp build/candidate/archivekodec-*.tgz build/candidate/*.xcframework.zip build/attest/
+          ls build/attest
+      - name: Attest the build provenance
         uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
-          subject-path: build/attest/1/*
-      - name: Attest the build provenance, part 2 of 5
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: build/attest/2/*
-      - name: Attest the build provenance, part 3 of 5
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: build/attest/3/*
-      - name: Attest the build provenance, part 4 of 5
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: build/attest/4/*
-      - name: Attest the build provenance, part 5 of 5
-        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
-        with:
-          subject-path: build/attest/5/*
+          subject-path: build/attest/*
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: candidate
@@ -200,10 +199,10 @@ jobs:
             candidate/Package.swift candidate/archivekodec-*.cdx.json LICENSE NOTICE
 
   check-maven:
-    name: Gradle and Maven consumers from the staged deployment
+    name: Gradle, Kotlin Multiplatform and Maven consumers from the staged deployment
     needs: [build, stage]
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

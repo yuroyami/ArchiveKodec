@@ -62,6 +62,7 @@ modules:
   - build-plugins/abi-check
   - build-plugins/dokka
   - build-plugins/jvm-module
+  - build-plugins/kar-publish
   - build-plugins/version-constant
   - integration-tests/io-consumer
 
@@ -69,4 +70,5 @@ plugins:
   - //build-plugins/abi-check
   - //build-plugins/dokka
   - //build-plugins/jvm-module
+  - //build-plugins/kar-publish
   - //build-plugins/version-constant

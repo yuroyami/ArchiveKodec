@@ -41,6 +41,7 @@ The local plugins in `build-plugins/` add what the toolchain does not do by itse
 | `abi-check` | The `abi` and `klibAbi` checks, and the `updateAbi` and `updateKlibAbi` commands |
 | `dokka` | The `dokka` and `dokkaSite` commands, which write the API reference to `build/dokka/html` |
 | `jvm-module` | A `module-info.class` in the JVM jar of every module but `archivekodec-crypto`, named as docs/java.md lists |
+| `kar-publish` | The `publishKarToMavenLocal` command, which publishes each module as a Kotlin Archive (KAR): one file for the common code and every JS, Wasm and native platform. It is a copy of [kar-publish](https://github.com/yuroyami/kar-publish) 0.1.0. Do not edit the copy |
 | `version-constant` | The `version` check and the `updateVersion` command for `ArchiveKodec.VERSION` |
 
 Two scripts build what no plugin can make. `scripts/apple_frameworks.py` links the Apple
@@ -147,15 +148,15 @@ A release takes four steps:
 1. Remove the suffix from `publishing.version` and `archivekodec.expectedVersion`.
 2. Run `./kotlin do updateVersion`, then `./kotlin check version` and the tests, and commit.
 3. Publish a GitHub release whose tag is the version, with or without a leading `v`. The
-   `Publish` workflow then builds every platform, runs the ABI and version checks, signs the
-   artifacts and publishes them to Maven Central. `scripts/bom.py` then writes, signs and
-   uploads `archivekodec-bom`, which pins every module and platform artifact to the release:
-   the toolchain has no POM-only module.
+   `Publish` workflow then builds every platform, runs the ABI and version checks, and packs every
+   module as a KAR. `scripts/bom.py` writes `archivekodec-bom`, which pins every module and its JVM
+   and Android artifacts to the release: the toolchain has no POM-only module. `scripts/stage.py`
+   signs all of it and uploads it to Maven Central as one deployment.
 4. Set the next `-SNAPSHOT` in both places, run `./kotlin do updateVersion`, and update the
    coordinates in `README.md` and `docs/index.md` in the same commit.
 
-A release on Maven Central cannot be removed, and `publishingMode: auto` releases the deployment
-without a manual review on the Central Portal. To test a release first, run the `Publish`
+A release on Maven Central cannot be removed, and the workflow releases the deployment as soon as
+Central has validated it. To test a release first, run the `Publish`
 workflow by hand with `dry_run` on. A dry run builds into Maven Local, lists the files
 and uploads nothing.
 
@@ -169,8 +170,11 @@ The workflow reads four repository secrets:
 | `SIGNING_KEY_PASSWORD` | The passphrase of that key |
 
 To publish from a Mac instead, run `python3 integration-tests/ci/run.py release`, because
-`./kotlin publish` runs no checks by itself. Then run `./kotlin publish mavenCentral` with the
-same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
+publishing runs no checks by itself. Then run `./kotlin do publishKarToMavenLocal`,
+`python3 scripts/bom.py install`, `python3 scripts/stage.py bundle build/central-bundle.zip`,
+`python3 scripts/stage.py upload build/central-bundle.zip` and `python3 scripts/stage.py publish <ID>`,
+with the ID that the upload prints. Do not use `./kotlin publish mavenCentral`: it uploads the standard
+format, not the KAR. Set the same four values in `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME`,
 `KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD`, `KOTLIN_TOOLCHAIN_SIGNING_KEY` and
 `KOTLIN_TOOLCHAIN_SIGNING_KEY_PASSPHRASE`.
 
@@ -181,7 +185,8 @@ instead of steps 3 and 4 of the `Publish` route. Set the version (a beta or cand
 `1.0.0-beta01` or `1.0.0-rc1`, or the release itself) as in steps 1 and 2, push it to `main`, wait
 for CI's `Verification` to pass on that commit, then run the workflow by hand from `main`. It:
 
-1. refuses any other branch, and a commit whose `Verification` has not passed;
+1. refuses any other branch, and a commit whose `Verification` has not passed, unless
+   `skip_verification` is on;
 2. builds the JVM jars twice and stops if they differ, then builds every platform on one Mac,
    signs and bundles every module and the BOM, packs the npm module, zips the two
    XCFrameworks with LICENSE and NOTICE, writes their `Package.swift` and the SBOM, and attests
@@ -191,8 +196,8 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
    (`scripts/stage.py`), and creates a GitHub pre-release `v<version>` with the XCFramework zips,
    their checksums, the `Package.swift`, the SBOM and the licence texts. `Publish` skips
    pre-releases;
-4. installs each into a clean consumer (`integration-tests/install-check/run.py`): Gradle and
-   Maven projects that import the BOM, resolving ArchiveKodec only from the staged deployment
+4. installs each into a clean consumer (`integration-tests/install-check/run.py`): a Kotlin Multiplatform
+   project that runs on Node and Linux from the KAR; Gradle and Maven projects that import the BOM, resolving ArchiveKodec only from the staged deployment
    with empty caches; an npm project with Node and esbuild, from the packed tarball itself; and
    a SwiftPM project for each of the two XCFrameworks, from the pre-release's zips;
 5. waits for the owner to approve the `release` environment again, then publishes the very bytes
@@ -205,7 +210,7 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
 
 It reads the four secrets above and `NPM_TOKEN`, an npm granular access token with write access
 that bypasses 2FA, and needs a `release` environment with the owner as required reviewer. The CI `versions`
-job runs the same Gradle and Maven consumers on every push to `main`, against Maven Local.
+job runs the same Gradle, Kotlin Multiplatform and Maven consumers on every push to `main`, against Maven Local.
 
 ## CI
 

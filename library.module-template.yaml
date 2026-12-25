@@ -1,8 +1,13 @@
 # Settings that the three published libraries share. Each module.yaml applies this file
 # and adds its own platforms, dependencies, Android namespace and POM name.
 
-# `./kotlin publish mavenLocal -m <module>` puts a build into ~/.m2 for tests in other projects.
-# It needs no signing key: the toolchain signs only what it uploads to a remote repository.
+# Publishes each library as a Kotlin Archive (KAR): one file for the common code and every JS, Wasm and native
+# platform. A copy of https://github.com/yuroyami/kar-publish, tag v0.1.0. Do not edit the copy.
+plugins:
+  kar-publish: enabled
+
+# `./kotlin do publishKarToMavenLocal -m <module>` puts a build into ~/.m2 for tests in other projects.
+# It needs no signing key. The plugin needs this repository for every way to publish.
 repositories:
   - url: mavenLocal
     publish: true

@@ -9,8 +9,9 @@ standard library, the build plugins, the bundler) from the public registries.
     run.py maven --repo URL [--token-env NAME] [--version V]
         A Gradle and a Maven project, both importing the BOM, one on the umbrella and one on
         the lean modules (archivekodec-flate and archivekodec-zstd), compile and run a Java
-        smoke test. URL is a Maven repository: the Central Portal's staged-deployment download
-        URL, or a file:// copy of Maven Local. With --token-env, the bearer token in that
+        smoke test. A Kotlin Multiplatform project compiles and runs a Kotlin one from the KARs, on
+        Node and, on a Linux host, as a linuxX64 program. URL is a Maven repository: the Central
+        Portal's staged-deployment download URL, or a file:// copy of Maven Local. With --token-env, the bearer token in that
         environment variable authenticates the requests to URL.
     run.py npm --spec SPEC
         An npm project installs SPEC (`archivekodec@next`, a packed tarball, or the package
@@ -34,6 +35,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 GROUP = "io.github.yuroyami"
 ESBUILD = "esbuild@0.25.0"
+# The oldest Kotlin Gradle plugin that reads a KAR.
+KOTLIN = "2.5.0"
 
 JAVA_SMOKE = """\
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs;
@@ -97,25 +100,30 @@ def smoke_source(project, name, umbrella):
     source.write_text(JAVA_SMOKE % {"name": name, "extra": UMBRELLA_SMOKE if umbrella else ""})
 
 
-def gradle_consumer(scratch, repo, token, release, umbrella):
-    name = "gradle-" + ("umbrella" if umbrella else "lean")
-    project = scratch / name
-    smoke_source(project, name, umbrella)
-    modules = ["archivekodec"] if umbrella else list(LEAN)
+def repositories(repo, token):
+    """The Gradle block that takes ArchiveKodec from [repo] alone and everything else from Maven Central."""
     credentials = ""
     if token:
         credentials = """
         credentials(HttpHeaderCredentials::class) { name = "Authorization"; value = "Bearer " + System.getenv("INSTALL_CHECK_TOKEN") }
         authentication { create<HttpHeaderAuthentication>("header") }"""
-    (project / "settings.gradle.kts").write_text(f'rootProject.name = "{name}"\n')
-    (project / "build.gradle.kts").write_text(f"""plugins {{ application }}
-repositories {{
+    return f"""repositories {{
     maven {{
         url = uri("{repo}"){credentials}
         content {{ includeGroup("{GROUP}") }}
     }}
     mavenCentral {{ content {{ excludeGroup("{GROUP}") }} }}
-}}
+}}"""
+
+
+def gradle_consumer(scratch, repo, token, release, umbrella):
+    name = "gradle-" + ("umbrella" if umbrella else "lean")
+    project = scratch / name
+    smoke_source(project, name, umbrella)
+    modules = ["archivekodec"] if umbrella else list(LEAN)
+    (project / "settings.gradle.kts").write_text(f'rootProject.name = "{name}"\n')
+    (project / "build.gradle.kts").write_text(f"""plugins {{ application }}
+{repositories(repo, token)}
 dependencies {{
     implementation(platform("{GROUP}:archivekodec-bom:{release}"))
 {"".join(f'    implementation("{GROUP}:{m}")' + chr(10) for m in modules)}}}
@@ -127,6 +135,44 @@ application {{ mainClass = "Smoke" }}
     output = run("gradle", "--no-daemon", "--quiet", "run", cwd=project, env=env)
     if f"install check: {name} ok" not in output:
         fail(f"{name} did not finish its smoke test:\n{output}")
+    print(output.strip(), flush=True)
+
+
+KOTLIN_SMOKE = """\
+import io.github.yuroyami.archivekodec.ArchiveKodec
+import io.github.yuroyami.archivekodec.Codecs
+
+fun main() {
+    val data = "install check ".repeat(200).encodeToByteArray()
+    check(ArchiveKodec.decompress(Codecs.GZIP.compress(data)).contentEquals(data)) { "gzip" }
+    check(ArchiveKodec.decompress(Codecs.ZSTD.compress(data)).contentEquals(data)) { "zstd" }
+    println("install check: multiplatform ok, ArchiveKodec ${ArchiveKodec.VERSION}")
+}
+"""
+
+
+def multiplatform_consumer(scratch, repo, token, release):
+    """JS and native, which come from the KAR alone: the other consumers run on the JVM artifacts."""
+    project = scratch / "gradle-multiplatform"
+    (project / "src/commonMain/kotlin").mkdir(parents=True)
+    (project / "src/commonMain/kotlin/Smoke.kt").write_text(KOTLIN_SMOKE)
+    native = sys.platform.startswith("linux")
+    (project / "settings.gradle.kts").write_text('rootProject.name = "multiplatform"\n')
+    (project / "build.gradle.kts").write_text(f"""plugins {{ kotlin("multiplatform") version "{KOTLIN}" }}
+{repositories(repo, token)}
+kotlin {{
+    js {{ nodejs(); binaries.executable() }}
+    {"linuxX64 { binaries.executable() }" if native else ""}
+    sourceSets.commonMain.dependencies {{ implementation("{GROUP}:archivekodec:{release}") }}
+}}
+""")
+    tasks = ["jsNodeProductionRun"] + (["runReleaseExecutableLinuxX64"] if native else [])
+    env = dict(os.environ, GRADLE_USER_HOME=str(scratch / "gradle-home"))
+    if token:
+        env["INSTALL_CHECK_TOKEN"] = token
+    output = run("gradle", "--no-daemon", "--quiet", *tasks, cwd=project, env=env)
+    if output.count("install check: multiplatform ok") != len(tasks):
+        fail(f"the multiplatform consumer did not finish its smoke test:\n{output}")
     print(output.strip(), flush=True)
 
 
@@ -183,6 +229,7 @@ def maven(args):
         for umbrella in (True, False):
             gradle_consumer(Path(scratch), args.repo, token, release, umbrella)
             maven_consumer(Path(scratch), args.repo, token, release, umbrella)
+        multiplatform_consumer(Path(scratch), args.repo, token, release)
     print("install check, Gradle and Maven: ok")
 
 

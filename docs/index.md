@@ -130,7 +130,11 @@ CI checks all of this against a local publication of every module (`integration-
 
 The requirements:
 
-- Kotlin 2.4 or newer. The libraries are compiled at language and API version 2.2, but they
+- A Kotlin Multiplatform project needs Kotlin 2.5.0 or newer in Gradle, or the Kotlin Toolchain 0.15.0 or
+  newer. The libraries use the Kotlin Archive format (KAR): one file holds the common code and every JS, Wasm
+  and native platform. Older versions cannot read it.
+- A project for the JVM or Android alone needs Kotlin 2.4 or newer. Those platforms have artifacts of their own,
+  such as `archivekodec-jvm`. The libraries are compiled at language and API version 2.2, but they
   depend on the Kotlin standard library of the compiler that builds them, 2.5.0, and a compiler
   reads the metadata of at most one minor version past its own. CI compiles a consumer of the
   umbrella and one of `archivekodec-io` with Kotlin 2.4.0 (`integration-tests/versions`).

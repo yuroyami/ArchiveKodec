@@ -35,7 +35,9 @@ kotlin {
 }
 ```
 
-The libraries need Kotlin 2.4 or newer, Java 8 or newer on the JVM and Android minSdk 21.
+Gradle needs Kotlin 2.5.0 or newer, and the Kotlin Toolchain 0.15.0 or newer, because the libraries use the Kotlin
+Archive format (KAR). A project for the JVM or Android alone can use Kotlin 2.4. The JVM needs Java 8 or newer, and
+Android needs minSdk 21.
 [Install](docs/index.md#install) covers the Kotlin Toolchain and Maven. 0.1.0 is on Maven
 Central under the older name `io.github.yuroyami:kitearchive`.
 

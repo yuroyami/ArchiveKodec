@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Check that the published modules hold together at one version.
 
-Run it after `./kotlin publish mavenLocal` of every published module (`scripts/modules.py
---published`), with the signing variables set as for that command. It
+Run it after `./kotlin do publishKarToMavenLocal`, with the signing variables of `scripts/bom.py` set. It
 
 1. installs the BOM (`scripts/bom.py install`) and checks that it lists exactly the artifacts in
    Maven Local, and that every POM and Gradle module file there asks for its siblings at the
@@ -303,7 +302,7 @@ def main():
         if not shutil.which(tool):
             fail(f"{tool} is not on PATH")
     if not (REPOSITORY / "archivekodec" / release).is_dir():
-        fail(f"{GROUP}:archivekodec:{release} is not in Maven Local; run ./kotlin publish mavenLocal first")
+        fail(f"{GROUP}:archivekodec:{release} is not in Maven Local; run ./kotlin do publishKarToMavenLocal first")
     bom.install(release)
     check_metadata(release)
     add_old_release(release)
