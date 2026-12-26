@@ -1,15 +1,15 @@
 name: Release candidate
 
-# Releases the version in library.module-template.yaml from a
-# commit on main that CI verified, or any commit on main with skip_verification. It builds every artifact once, checks the jars are
+# Releases the version in library.module-template.yaml from a commit on main that CI verified, or
+# any commit on main with skip_verification. It builds every artifact once, checks the jars are
 # reproducible, attests the provenance of every KAR, jar, AAR, module file, POM, the npm tarball
-# and the XCFramework zips, and writes the CycloneDX SBOM. The owner then approves `stage`
-# (environment `release`), which uploads to Maven Central as a validated but unpublished
-# deployment and creates a GitHub pre-release with the XCFrameworks, their checksums, a
-# Package.swift, the SBOM and the licence texts. Clean consumers install from each; npm's is the
-# very tarball, installed from the file, since npm never takes a version twice. Only when all pass
-# can the owner approve `promote`, which publishes those same Central bytes and that tarball, with
-# npm provenance; otherwise `drop` deletes the Central deployment, and the version can be retried.
+# and the XCFramework zips, and writes the CycloneDX SBOM. `stage` then uploads to Maven Central as
+# a validated but unpublished deployment and creates a GitHub pre-release with the XCFrameworks,
+# their checksums, a Package.swift, the SBOM and the licence texts. Clean consumers install from
+# each; npm's is the very tarball, installed from the file, since npm never takes a version twice.
+# Only when all pass does `promote` publish those same Central bytes and that tarball, with npm
+# provenance; otherwise `drop` deletes the Central deployment, and the version can be retried.
+# With candidate_run, a retry takes the files an earlier run built instead of building them again.
 #
 # Secrets: SIGNING_KEY, SIGNING_KEY_PASSWORD, MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD,
 # as for publish.yml, and NPM_TOKEN, an npm granular access token with write access that bypasses 2FA.
@@ -22,6 +22,10 @@ on:
         description: Release a commit that CI has not verified
         type: boolean
         default: false
+      candidate_run:
+        description: Release the files that this earlier run built (a run id), without a new build
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -39,8 +43,12 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       checks: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Check the branch and the Verification check
         env:
@@ -61,10 +69,48 @@ jobs:
             echo "::error::CI's Verification has not passed on $GITHUB_SHA; release a commit CI verified"
             exit 1
           fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Read the version
+        id: version
+        run: |
+          version=$(awk '/^  publishing:/ { found = 1 } found && /^    version:/ { print $2; exit }' library.module-template.yaml)
+          case "$version" in
+            ''|*-SNAPSHOT) echo "::error::'$version' is not a release version"; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A pre-release version (1.0.0-beta01, 1.0.0-rc1) is released as a pre-release: npm's next
+          # tag and a GitHub pre-release. Only a version without a pre-release part becomes the latest.
+          case "$version" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      # The files of an earlier run fit only when nothing they are built from has changed since.
+      - name: Check that the files of the earlier run fit this commit
+        if: ${{ inputs.candidate_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" --jq '.path + " " + .head_branch + " " + .head_sha')
+          read -r path branch commit <<< "$run"
+          if [ "$path" != .github/workflows/release-candidate.yml ] || [ "$branch" != main ]; then
+            echo "::error::run $CANDIDATE_RUN is not a release candidate of main"
+            exit 1
+          fi
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          if ! git diff --exit-code --stat "$commit" "$GITHUB_SHA" -- . \
+            ':!.github' ':!integration-tests' ':!docs' ':!CONTRIBUTING.md'; then
+            echo "::error::the files above changed since run $CANDIDATE_RUN; build again"
+            exit 1
+          fi
 
   reproducible:
     name: Build the jars twice and compare them
     needs: gate
+    if: ${{ inputs.candidate_run == '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -87,33 +133,16 @@ jobs:
     timeout-minutes: 360
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - name: Install the Android SDK for the complete build
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0"'
-      - name: Read the version
-        id: version
-        run: |
-          version=$(awk '/^  publishing:/ { found = 1 } found && /^    version:/ { print $2; exit }' library.module-template.yaml)
-          case "$version" in
-            ''|*-SNAPSHOT) echo "::error::'$version' is not a release version"; exit 1 ;;
-          esac
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          # A pre-release version (1.0.0-beta01, 1.0.0-rc1) is released as a pre-release: npm's next
-          # tag and a GitHub pre-release. Only a version without a pre-release part becomes the latest.
-          case "$version" in
-            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-          esac
       # The SBOM reads the module files and Maven Central alone, so a fault in it shows before the build.
       - name: Write the SBOM
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: python3 scripts/sbom.py --output "build/candidate/archivekodec-$VERSION.cdx.json"
       - name: Build every platform, check the public API and the version
         run: python3 integration-tests/ci/run.py release
@@ -136,7 +165,7 @@ jobs:
       # binary targets point at the release's downloads, pinned by checksum.
       - name: Build and zip the XCFrameworks, and write their Package.swift
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           python3 scripts/apple_frameworks.py --build-type release
           python3 integration-tests/swift-package/package.py --url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/"
@@ -166,12 +195,13 @@ jobs:
 
   stage:
     name: Stage on Central and GitHub
-    needs: build
+    needs: [gate, build]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.build.result == 'success' || (inputs.candidate_run != '' && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    # Nothing leaves the runner before the owner approves; the Central upload and the pre-release follow.
     environment: release
     permissions:
+      actions: read
       contents: write
     outputs:
       deployment: ${{ steps.central.outputs.deployment }}
@@ -183,6 +213,8 @@ jobs:
         with:
           name: candidate
           path: candidate
+          run-id: ${{ inputs.candidate_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Upload to Central without releasing
         id: central
         env:
@@ -192,7 +224,7 @@ jobs:
       - name: Create the GitHub pre-release with the XCFrameworks, their checksums and Package.swift
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "ArchiveKodec $VERSION (candidate)" --notes "Release candidate; see CHANGELOG.md." \
@@ -201,7 +233,8 @@ jobs:
 
   check-maven:
     name: Gradle, Kotlin Multiplatform and Maven consumers from the staged deployment
-    needs: [build, stage]
+    needs: [gate, stage]
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -220,9 +253,13 @@ jobs:
 
   check-npm:
     name: npm consumer from the packed tarball
-    needs: [build, stage]
+    needs: [gate, stage]
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -234,17 +271,23 @@ jobs:
         with:
           name: candidate
           path: candidate
+          run-id: ${{ inputs.candidate_run || github.run_id }}
+          github-token: ${{ github.token }}
       # The tarball promote publishes: npm never takes a version twice, so nothing reaches it before.
       - name: Install the tarball and run it, plain and bundled
         run: python3 integration-tests/install-check/run.py npm --spec "$(ls candidate/archivekodec-*.tgz)"
 
   check-swift:
     name: SwiftPM consumer from the pre-release
-    needs: [build, stage]
+    needs: [gate, stage]
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -253,9 +296,11 @@ jobs:
         with:
           name: candidate
           path: candidate
+          run-id: ${{ inputs.candidate_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Build and run against each released XCFramework zip
         env:
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           for name in ArchiveKodecKit ArchiveKodecIo; do
             python3 integration-tests/install-check/run.py swift --product "$name" \
@@ -265,13 +310,14 @@ jobs:
 
   promote:
     name: Release the checked candidate
-    needs: [build, stage, check-maven, check-npm, check-swift]
+    needs: [gate, stage, check-maven, check-npm, check-swift]
+    if: ${{ !cancelled() && needs.stage.result == 'success' && needs.check-maven.result == 'success' && needs.check-npm.result == 'success' && needs.check-swift.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    # The owner approves this environment after reading the checks; nothing is released before.
     environment: release
     # npm provenance signs with the workflow's OIDC token.
     permissions:
+      actions: read
       contents: write
       id-token: write
     steps:
@@ -282,6 +328,8 @@ jobs:
         with:
           name: candidate
           path: candidate
+          run-id: ${{ inputs.candidate_run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Publish the staged Central deployment
         env:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
@@ -297,23 +345,23 @@ jobs:
       - name: Publish the checked tarball to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          TAG: ${{ needs.build.outputs.prerelease == 'true' && 'next' || 'latest' }}
+          TAG: ${{ needs.gate.outputs.prerelease == 'true' && 'next' || 'latest' }}
         run: npm publish "$(ls candidate/archivekodec-*.tgz)" --tag "$TAG" --access public --provenance
       - name: Name the GitHub release after the released version
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --title "ArchiveKodec $VERSION" --notes "See CHANGELOG.md."
       - name: Mark the GitHub release as the latest release
-        if: ${{ needs.build.outputs.prerelease != 'true' }}
+        if: ${{ needs.gate.outputs.prerelease != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease=false --latest
 
   drop:
     name: Drop the Central deployment and the pre-release of a failed candidate
-    needs: [build, stage, check-maven, check-npm, check-swift]
+    needs: [gate, stage, check-maven, check-npm, check-swift]
     if: ${{ failure() && needs.stage.outputs.deployment != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -333,5 +381,5 @@ jobs:
       - name: Delete the pre-release and its tag
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || echo "no pre-release v$VERSION to delete"

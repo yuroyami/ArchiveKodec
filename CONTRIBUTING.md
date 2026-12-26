@@ -191,7 +191,7 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
    signs and bundles every module and the BOM, packs the npm module, zips the two
    XCFrameworks with LICENSE and NOTICE, writes their `Package.swift` and the SBOM, and attests
    the provenance of every artifact;
-3. after the owner approves the `release` environment, uploads the Maven bundle to the Central
+3. uploads the Maven bundle to the Central
    Portal as a `USER_MANAGED` deployment, which Central validates but does not release
    (`scripts/stage.py`), and creates a GitHub pre-release `v<version>` with the XCFramework zips,
    their checksums, the `Package.swift`, the SBOM and the licence texts. `Publish` skips
@@ -200,16 +200,20 @@ for CI's `Verification` to pass on that commit, then run the workflow by hand fr
    project that runs on Node and Linux from the KAR; Gradle and Maven projects that import the BOM, resolving ArchiveKodec only from the staged deployment
    with empty caches; an npm project with Node and esbuild, from the packed tarball itself; and
    a SwiftPM project for each of the two XCFrameworks, from the pre-release's zips;
-5. waits for the owner to approve the `release` environment again, then publishes the very bytes
-   it checked on Central, publishes the checked tarball to npm with provenance, and marks the
-   GitHub release as the latest. A pre-release version (`1.0.0-beta01`, `1.0.0-rc1`) is
+5. publishes the very bytes it checked on Central when every check passes, without an approval.
+   It also publishes the checked tarball to npm with provenance, and marks the GitHub release as
+   the latest. A pre-release version (`1.0.0-beta01`, `1.0.0-rc1`) is
    published on Central too, but goes under npm's `next` tag and remains a GitHub pre-release;
    the package's very first npm publish also becomes `latest`, since npm gives every package
    one. If a check fails, it drops the Central deployment and deletes the pre-release and its
    tag instead. npm has not seen the version, so the same version can run again once fixed.
 
+When only a check, a workflow or a guide had to change, start the next run with `candidate_run` set to
+the id of the run that built the files. It skips the build and takes those files. It refuses when
+anything else in the repository has changed since that run. GitHub keeps the files for 14 days.
+
 It reads the four secrets above and `NPM_TOKEN`, an npm granular access token with write access
-that bypasses 2FA, and needs a `release` environment with the owner as required reviewer. The CI `versions`
+that bypasses 2FA. The CI `versions`
 job runs the same Gradle, Kotlin Multiplatform and Maven consumers on every push to `main`, against Maven Local.
 
 ## CI

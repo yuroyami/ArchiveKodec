@@ -37,6 +37,8 @@ GROUP = "io.github.yuroyami"
 ESBUILD = "esbuild@0.25.0"
 # The oldest Kotlin Gradle plugin that reads a KAR.
 KOTLIN = "2.5.0"
+# Google's copy of Maven Central. Central answers 429 to the shared addresses of the CI runners at busy times.
+MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
 
 JAVA_SMOKE = """\
 import io.github.yuroyami.archivekodec.codec.zstd.ZstdCodecs;
@@ -101,7 +103,7 @@ def smoke_source(project, name, umbrella):
 
 
 def repositories(repo, token):
-    """The Gradle block that takes ArchiveKodec from [repo] alone and everything else from Maven Central."""
+    """The Gradle block that takes ArchiveKodec from [repo] alone and everything else from Maven Central's mirror, or Central."""
     credentials = ""
     if token:
         credentials = """
@@ -112,6 +114,7 @@ def repositories(repo, token):
         url = uri("{repo}"){credentials}
         content {{ includeGroup("{GROUP}") }}
     }}
+    maven {{ url = uri("{MIRROR}"); content {{ excludeGroup("{GROUP}") }} }}
     mavenCentral {{ content {{ excludeGroup("{GROUP}") }} }}
 }}"""
 
@@ -157,7 +160,9 @@ def multiplatform_consumer(scratch, repo, token, release):
     (project / "src/commonMain/kotlin").mkdir(parents=True)
     (project / "src/commonMain/kotlin/Smoke.kt").write_text(KOTLIN_SMOKE)
     native = sys.platform.startswith("linux")
-    (project / "settings.gradle.kts").write_text('rootProject.name = "multiplatform"\n')
+    (project / "settings.gradle.kts").write_text(f"""pluginManagement {{ repositories {{ maven {{ url = uri("{MIRROR}") }}; gradlePluginPortal() }} }}
+rootProject.name = "multiplatform"
+""")
     (project / "build.gradle.kts").write_text(f"""plugins {{ kotlin("multiplatform") version "{KOTLIN}" }}
 {repositories(repo, token)}
 kotlin {{
@@ -203,7 +208,8 @@ def maven_consumer(scratch, repo, token, release, umbrella):
         server = """<servers><server><id>candidate</id><configuration><httpHeaders><property>
       <name>Authorization</name><value>Bearer ${env.INSTALL_CHECK_TOKEN}</value>
     </property></httpHeaders></configuration></server></servers>"""
-    settings.write_text(f'<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">{server}</settings>\n')
+    mirror = f"<mirrors><mirror><id>mirror</id><mirrorOf>central</mirrorOf><url>{MIRROR}</url></mirror></mirrors>"
+    settings.write_text(f'<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">{server}{mirror}</settings>\n')
     env = dict(os.environ)
     if token:
         env["INSTALL_CHECK_TOKEN"] = token
@@ -292,8 +298,8 @@ import Foundation
 
 let kodec = ArchiveKodec.shared
 let data = Data(repeating: 7, count: 5000)
-let packed = try kodec.compress(codec: kodec.gzip, data: data)
-guard try kodec.decompress(codec: kodec.gzip, data: packed) == data else { fatalError("gzip") }
+let packed = try kodec.compress(codec: Codecs.shared.GZIP, data: data)
+guard try kodec.decompress(codec: Codecs.shared.GZIP, data: packed) == data else { fatalError("gzip") }
 print("install check: swift ok, {product}, ArchiveKodec \\(ArchiveKodec.shared.VERSION)")
 """
 

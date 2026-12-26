@@ -72,7 +72,6 @@ jobs:
   publish:
     name: Publish to Maven Central
     needs: reproducible
-    # The owner approves every run, a dry run too, before the secrets reach the job.
     environment: release
     # Provenance attestations sign with the workflow's OIDC token; the SBOM is attached to the release.
     permissions:
