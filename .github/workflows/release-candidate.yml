@@ -10,6 +10,7 @@ name: Release candidate
 # Only when all pass does `promote` publish those same Central bytes and that tarball, with npm
 # provenance; otherwise `drop` deletes the Central deployment, and the version can be retried.
 # With candidate_run, a retry takes the files an earlier run built instead of building them again.
+# With central_released too, it publishes the npm module of a version that Central already has.
 #
 # Secrets: SIGNING_KEY, SIGNING_KEY_PASSWORD, MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD,
 # as for publish.yml, and NPM_TOKEN, an npm granular access token with write access that bypasses 2FA.
@@ -26,6 +27,10 @@ on:
         description: Release the files that this earlier run built (a run id), without a new build
         type: string
         default: ''
+      central_released:
+        description: Central already has this version, so publish the npm module alone (needs candidate_run)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -106,6 +111,18 @@ jobs:
             echo "::error::the files above changed since run $CANDIDATE_RUN; build again"
             exit 1
           fi
+      - name: Check that Central has the version
+        if: ${{ inputs.central_released }}
+        env:
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "$CANDIDATE_RUN" ]; then
+            echo "::error::central_released needs candidate_run, the run that built the released files"
+            exit 1
+          fi
+          curl -fsS --retry 6 --retry-delay 20 -o /dev/null \
+            "https://repo1.maven.org/maven2/io/github/yuroyami/archivekodec-bom/$VERSION/archivekodec-bom-$VERSION.pom"
 
   reproducible:
     name: Build the jars twice and compare them
@@ -196,7 +213,7 @@ jobs:
   stage:
     name: Stage on Central and GitHub
     needs: [gate, build]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && (needs.build.result == 'success' || (inputs.candidate_run != '' && needs.build.result == 'skipped')) }}
+    if: ${{ !cancelled() && !inputs.central_released && needs.gate.result == 'success' && (needs.build.result == 'success' || (inputs.candidate_run != '' && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: release
@@ -254,7 +271,7 @@ jobs:
   check-npm:
     name: npm consumer from the packed tarball
     needs: [gate, stage]
-    if: ${{ !cancelled() && needs.stage.result == 'success' }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || (inputs.central_released && needs.gate.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -280,7 +297,7 @@ jobs:
   check-swift:
     name: SwiftPM consumer from the pre-release
     needs: [gate, stage]
-    if: ${{ !cancelled() && needs.stage.result == 'success' }}
+    if: ${{ !cancelled() && (needs.stage.result == 'success' || (inputs.central_released && needs.gate.result == 'success')) }}
     runs-on: macos-26
     timeout-minutes: 30
     env:
@@ -311,7 +328,7 @@ jobs:
   promote:
     name: Release the checked candidate
     needs: [gate, stage, check-maven, check-npm, check-swift]
-    if: ${{ !cancelled() && needs.stage.result == 'success' && needs.check-maven.result == 'success' && needs.check-npm.result == 'success' && needs.check-swift.result == 'success' }}
+    if: ${{ !cancelled() && ((needs.stage.result == 'success' && needs.check-maven.result == 'success') || (inputs.central_released && needs.gate.result == 'success')) && needs.check-npm.result == 'success' && needs.check-swift.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: release
@@ -331,6 +348,7 @@ jobs:
           run-id: ${{ inputs.candidate_run || github.run_id }}
           github-token: ${{ github.token }}
       - name: Publish the staged Central deployment
+        if: ${{ !inputs.central_released }}
         env:
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           KOTLIN_TOOLCHAIN_MAVEN_CENTRAL_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}

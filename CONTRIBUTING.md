@@ -212,6 +212,9 @@ When only a check, a workflow or a guide had to change, start the next run with 
 the id of the run that built the files. It skips the build and takes those files. It refuses when
 anything else in the repository has changed since that run. GitHub keeps the files for 14 days.
 
+When Central already has the version but npm does not, turn on `central_released` as well. The run then
+checks the npm module and the XCFrameworks, and publishes to npm alone.
+
 It reads the four secrets above and `NPM_TOKEN`, an npm granular access token with write access
 that bypasses 2FA. The CI `versions`
 job runs the same Gradle, Kotlin Multiplatform and Maven consumers on every push to `main`, against Maven Local.
