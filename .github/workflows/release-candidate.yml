@@ -360,11 +360,12 @@ jobs:
           registry-url: https://registry.npmjs.org
       # The checked tarball itself. A pre-release goes under the next tag. (The package's first
       # publish also becomes npm's latest, since npm gives every package one; 1.0.0 takes it over.)
+      # npm reads candidate/x.tgz without the ./ as a GitHub repository.
       - name: Publish the checked tarball to npm
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TAG: ${{ needs.gate.outputs.prerelease == 'true' && 'next' || 'latest' }}
-        run: npm publish "$(ls candidate/archivekodec-*.tgz)" --tag "$TAG" --access public --provenance
+        run: npm publish "./$(ls candidate/archivekodec-*.tgz)" --tag "$TAG" --access public --provenance
       - name: Name the GitHub release after the released version
         env:
           GH_TOKEN: ${{ github.token }}
