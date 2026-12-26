@@ -27,6 +27,22 @@ local package, or name one zip as a binary target of your own:
 
 Each zip also holds the LICENSE and NOTICE texts, which go with any copy of the app.
 
+### Command-line apps on macOS
+
+With Swift 6.4, `swift run` can stop with `Library not loaded: @rpath/ArchiveKodecKit.framework`.
+The new build system of SwiftPM copies the framework beside the executable, but does not tell the
+executable to look there. Any binary framework has this problem. Add the path to the executable target:
+
+```swift
+.executableTarget(
+    name: "MyTool",
+    dependencies: ["ArchiveKodecKit"],
+    linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"])]
+),
+```
+
+`swift test` does not need this.
+
 ## Build the package
 
 To build both frameworks yourself, on macOS from a clone of the repository:

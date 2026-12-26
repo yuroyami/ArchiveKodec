@@ -319,7 +319,10 @@ let package = Package(
     platforms: [.macOS(.v12)],
     targets: [
         .binaryTarget(name: "{args.product}", url: "{args.url}", checksum: "{args.checksum}"),
-        .executableTarget(name: "SwiftCheck", dependencies: ["{args.product}"]),
+        // SwiftPM's Swift Build engine gives an executable no rpath to the frameworks beside it.
+        .executableTarget(name: "SwiftCheck", dependencies: ["{args.product}"], linkerSettings: [
+            .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path"]),
+        ]),
     ]
 )
 """)
