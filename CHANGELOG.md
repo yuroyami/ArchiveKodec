@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.0.0-beta01 - 2026-12-24
+## 1.0.0 - unreleased
+
+## 1.0.0-beta01 - 2026-12-26
 
 ### API changes
 
