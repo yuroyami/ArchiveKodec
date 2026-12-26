@@ -215,9 +215,35 @@ anything else in the repository has changed since that run. GitHub keeps the fil
 When Central already has the version but npm does not, turn on `central_released` as well. The run then
 checks the npm module and the XCFrameworks, and publishes to npm alone.
 
-It reads the four secrets above and `NPM_TOKEN`, an npm granular access token with write access
-that bypasses 2FA. The CI `versions`
-job runs the same Gradle, Kotlin Multiplatform and Maven consumers on every push to `main`, against Maven Local.
+It reads the four secrets above. The CI `versions` job runs the same Gradle, Kotlin
+Multiplatform and Maven consumers on every push to `main`, against Maven Local.
+
+### npm
+
+The `Release candidate` workflow has no npm token. npm accepts it as a trusted publisher: npm checks
+that the publish comes from this repository and this workflow file.
+
+npm deletes a new trusted publisher that has published nothing after 2 days. Until the first
+publish has passed, add it on the day of the release, before you start the workflow:
+
+1. On npmjs.com, open the package `archivekodec`, then **Settings**, then **Trusted publishing**.
+2. Select **GitHub Actions** and enter these values. They are case-sensitive.
+
+    | Field | Value |
+    | --- | --- |
+    | Organization or user | `yuroyami` |
+    | Repository | `ArchiveKodec` |
+    | Workflow filename | `release-candidate.yml` |
+    | Environment name | leave it empty |
+    | Allowed actions | turn on `npm publish` |
+
+3. After the first publish passes, open **Publishing access** in the same settings and select
+   **Require two-factor authentication and disallow tokens**.
+
+npm does not check these values when you save them. When one is wrong, the publish fails with
+`ENEEDAUTH`, after Central has released the version. Delete the trusted publisher, add it again, and start
+the workflow with `candidate_run` and `central_released`. When the workflow file gets a new name, add a
+new trusted publisher.
 
 ## CI
 

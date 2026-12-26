@@ -13,7 +13,7 @@ name: Release candidate
 # With central_released too, it publishes the npm module of a version that Central already has.
 #
 # Secrets: SIGNING_KEY, SIGNING_KEY_PASSWORD, MAVEN_CENTRAL_USERNAME and MAVEN_CENTRAL_PASSWORD,
-# as for publish.yml, and NPM_TOKEN, an npm granular access token with write access that bypasses 2FA.
+# as for publish.yml. npm needs no secret: it trusts this workflow (CONTRIBUTING.md, npm).
 # Publish.yml skips pre-releases, so the pre-release this workflow creates starts nothing else.
 
 on:
@@ -332,7 +332,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: release
-    # npm provenance signs with the workflow's OIDC token.
+    # npm trusts the workflow's OIDC token, and the provenance is signed with it.
     permissions:
       actions: read
       contents: write
@@ -363,7 +363,6 @@ jobs:
       # npm reads candidate/x.tgz without the ./ as a GitHub repository.
       - name: Publish the checked tarball to npm
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           TAG: ${{ needs.gate.outputs.prerelease == 'true' && 'next' || 'latest' }}
         run: npm publish "./$(ls candidate/archivekodec-*.tgz)" --tag "$TAG" --access public --provenance
       - name: Name the GitHub release after the released version
