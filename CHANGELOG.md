@@ -4,6 +4,13 @@
 
 ## 1.0.0-beta01 - 2026-12-26
 
+### Check this when you update
+
+- **Readers no longer refuse unsafe entry names by default.** In 0.2.0, an archive with a name such as `../outside` failed when a reader listed it. Now the reader lists the entry, and code that relied on the old default still compiles. (#281)
+  - `extractTo` still checks every name, so code that extracts with it needs no change.
+  - Code that writes entries to disk itself must use `ArchiveEntry.safePath`, which is null for an unsafe name. Never use `ArchiveEntry.name` as a path.
+  - To refuse the whole archive as before, open it with `ArchiveOpenOptions { rejectUnsafeNames = true }`. The setting moved there from `ArchiveLimits`.
+
 ### API changes
 
 - One way to describe an entry to write: `EntrySpec`. `FileSpec`, its format variants and `ArchiveWriteOptions` are gone. Every writer has `write(entries, options)` and `write(entries, sink, options)`, with one options class per format, such as `ZipWriteOptions` and `TarWriteOptions`. (#303)
