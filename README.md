@@ -5,184 +5,149 @@
   </picture>
 </p>
 
-Compression and archive formats in pure Kotlin, for Kotlin Multiplatform. Gunzip a buffer or
-read a ZIP on iOS and in the browser, as well as on the JVM, from one shared codebase.
+<p align="center">
+  An archive and compression library for Kotlin Multiplatform, written in pure Kotlin.<br>
+  It opens, extracts and creates archives from <code>commonMain</code>, with the same code on every platform.
+</p>
 
-<sub>AI tools wrote much of the code, tests and documentation in this project, under the
-direction and review of its author.</sub>
+<p align="center">
+  <sub>AI tools wrote much of the code, tests and documentation in this project, under the
+  direction and review of its author.</sub>
+</p>
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+<p align="center">
+  <a href="https://central.sonatype.com/artifact/io.github.yuroyami/archivekodec"><img src="https://img.shields.io/maven-central/v/io.github.yuroyami/archivekodec?label=Maven%20Central" alt="Maven Central"></a>
+  <a href="https://yuroyami.github.io/ArchiveKodec/"><img src="https://img.shields.io/badge/docs-yuroyami.github.io-1f6feb" alt="Docs"></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin 2.5.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License: Apache-2.0"></a>
+</p>
 
-**[Documentation](docs/index.md)**: a guide for each task, the format tables and the limits.
+<p align="center">
+  <b><a href="https://yuroyami.github.io/ArchiveKodec/">Documentation</a></b> ·
+  <a href="https://yuroyami.github.io/ArchiveKodec/api/">API reference</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-`java.util.zip` exists on the JVM and Android and nowhere else. A Kotlin Multiplatform project
-that reads or writes archives usually adds a cinterop binding on iOS and a JavaScript shim on
-the web, which means a native build and a different code path for each target. ArchiveKodec
-implements the formats in `commonMain` instead. There is no JNI, no cinterop and no native
-binary, and the core artifact depends on `kotlin-stdlib` and nothing else.
+## Why ArchiveKodec
+
+`java.util.zip` exists only on the JVM and Android. For iOS and the web, a shared project usually adds native code and a
+JavaScript library. ArchiveKodec does the same work in common Kotlin, so there is one library and one code path.
+
+- **Open** an archive without knowing its format
+- **Extract** to a folder, with protection against unsafe file names
+- **Create** archives, from memory or from a folder
+- **Compress** with gzip, zstd, xz, brotli and more
+- **Protect** ZIP and 7z files with a password and AES
+- **Set limits** on size and memory, for files that you do not trust
 
 ## Install
 
 ```kotlin
-kotlin {
-    sourceSets {
-        commonMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec:1.0.0-beta01")
-            // Optional: a file source, extract and kotlinx-io adapters.
-            implementation("io.github.yuroyami:archivekodec-io:1.0.0-beta01")
-        }
-        // Optional: the platform's AES, faster for large encrypted archives. Not on JS or Wasm.
-        jvmMain.dependencies {
-            implementation("io.github.yuroyami:archivekodec-crypto:1.0.0-beta01")
-        }
-    }
+commonMain.dependencies {
+    implementation("io.github.yuroyami:archivekodec:1.0.0-beta01")
+    implementation("io.github.yuroyami:archivekodec-io:1.0.0-beta01") // optional, for files on disk
 }
 ```
 
-Gradle needs Kotlin 2.5.0 or newer, and the Kotlin Toolchain 0.15.0 or newer, because the libraries use the Kotlin
-Archive format (KAR). A project for the JVM or Android alone can use Kotlin 2.4. The JVM needs Java 8 or newer, and
-Android needs minSdk 21.
-[Install](docs/index.md#install) covers the Kotlin Toolchain and Maven. 0.1.0 is on Maven
-Central under the older name `io.github.yuroyami:kitearchive`.
+The first artifact works on bytes in memory and depends only on the Kotlin standard library. If you need one format only,
+[a smaller artifact](docs/modules.md) can be enough. [Install](docs/index.md#install) covers Maven, the Kotlin Toolchain
+and the versions of Kotlin, Java and Android that you need.
 
-## Usage
-
-### Compress and decompress
+## Read an archive
 
 ```kotlin
-val gz = Codecs.GZIP.compress(bytes)
-val raw = Codecs.DEFLATE.compress(bytes)
-val back = ArchiveKodec.decompress(gz) // detects gzip, zlib, bzip2, xz, lzip, zstd, LZ4, lzop, Unix compress and framed Snappy
-```
-
-Every codec takes a `ByteArray` and returns one. Codecs also decode from a source to a sink, and
-encode to a sink piece by piece, so the data can be larger than memory. See [Compression](docs/compression.md).
-
-### Read an archive
-
-```kotlin
-ArchiveKodec.open(bytes).use { reader ->
-    for (entry in reader.entries()) {
+ArchiveKodec.open(bytes).use { archive ->
+    for (entry in archive.entries()) {
         if (entry.isDirectory) continue
-        val content = reader.read(entry)
-        val path = PathGuard.sanitize(entry.name) // a safe relative path for this entry
+        val content = archive.read(entry)
+        println("${entry.name}: ${content.size} bytes")
     }
 }
 ```
 
-`open` detects the format and removes one compression layer, so a `.tar.gz` or `.tar.xz` opens
-in one call. A listing keeps every name as stored, so always build the output path with
-`PathGuard.sanitize`; `extract` does that for you and refuses a name such as `../../etc/passwd`. See [Reading archives](docs/reading.md) and
-[Entry names and Zip-Slip](docs/entry-names.md).
+`open` finds the format by itself. It also opens a `.tar.gz` or a `.tar.xz` in one call.
 
-### Write a ZIP
+An entry name comes from the archive, so it can be unsafe, such as `../../etc/passwd`. To save files, use `extractTo`
+below, or [make each name safe](docs/entry-names.md) first.
+
+## Extract to a folder
+
+```kotlin
+ArchiveKodec.open(bytes).use { archive ->
+    archive.extractTo("photos")
+}
+```
+
+The folder has to exist. `extractTo` never writes outside it, and it stops with an error when a file is already there. It
+is a `suspend` function from `archivekodec-io`. For a large archive,
+[open the file itself](docs/files.md#open-a-file), so that it does not have to fit in memory.
+
+## Create a ZIP
 
 ```kotlin
 val zip = ZipWriter.write(
     listOf(
-        EntrySpec.file("readme.txt", text) { method = CodecId.STORE },
-        EntrySpec.file("data.bin", payload),  // deflated
+        EntrySpec.file("notes.txt", "Hello".encodeToByteArray()),
+        EntrySpec.file("photo.jpg", photo),
     ),
 )
 ```
 
-Every archive format below has a writer too, except RAR and UDF. See [Writing archives](docs/writing.md).
+The other formats have writers with the same shape. [Writing archives](docs/writing.md) also shows how to pack a whole
+folder.
 
-### Extract a file from disk
+## Compress bytes
 
 ```kotlin
-val source = FileRandomAccessSource(path)
-// The reader closes the source, but only once it exists: close it yourself if open throws.
-val reader = try { ArchiveKodec.open(source) } catch (e: Throwable) { source.close(); throw e }
-reader.use {
-    reader.extract(reader.entries()) { entry ->
-        val target = Path(outDir, PathGuard.sanitize(entry.name))
-        target.parent?.let { SystemFileSystem.createDirectories(it) }
-        SystemFileSystem.sink(target)
-    }
-}
+val packed = Codecs.GZIP.compress(bytes)
+val original = ArchiveKodec.decompress(packed)
 ```
 
-`archivekodec-io` reads the file on demand, so a large ZIP, TAR, 7z or other seekable
-archive is listed and read without loading it. A `.tar.gz` is read forward
-through its decoder, so read many of its entries with `readEach`, which takes one pass.
-`extract` reports progress, stops when its coroutine is cancelled and skips symbolic links by
-default. See [Files and extraction](docs/files.md).
-
-### More
-
-[Encrypted archives](docs/encryption.md), [limits](docs/limits.md) and
-[custom codecs and formats](docs/extending.md). Java, Swift and JavaScript have their own
-pages: [Java](docs/java.md), [Swift](docs/swift.md) and
-[JavaScript and TypeScript](docs/javascript.md).
+`decompress` finds the format by itself for gzip, zstd, xz, bzip2 and most others. For brotli, raw DEFLATE and other data
+without a signature, call the codec, such as `Codecs.BROTLI.decompress(packed)`.
 
 ## Formats
 
-- **Codecs, both directions:** DEFLATE, Deflate64, gzip, zlib, bzip2, LZMA, LZMA2, xz, zstd,
-  brotli, PPMd, LZ4 and Snappy.
-- **Image and e-book codecs:** LZW (PDF, TIFF and GIF), PackBits, PalmDOC and MOBI's HUFF/CDIC,
-  in both directions.
-- **Archives, read and write:** ZIP and ZIP64, TAR, GNU ar, cpio, 7z, ISO 9660, SquashFS, CAB,
-  WIM, XAR, LHA, RPM, Apple disk images (DMG) and HFS+.
-- **Archives, read only:** RAR4 and RAR5, and UDF.
-- **Apple codecs, both directions:** LZFSE and LZVN.
-- **Checksums:** CRC-32, CRC-32C, Adler-32, CRC-64/XZ and xxHash32.
-- **Encryption:** WinZip AES and 7z AES read and write, ZipCrypto read, on every target
-  with the built-in AES.
-
-[Format support](docs/formats.md) lists what each codec and reader handles, and what it
-refuses.
-
-## Platforms
-
-| Family | Targets |
+| | Formats |
 | --- | --- |
-| Android, JVM | Android (minSdk 21), `jvm` (Java 8 bytecode) |
-| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64` |
-| Other native | `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` |
-| Web | `js` and `wasmJs` (browser and Node), `wasmWasi` (Node) |
+| **Archives** | ZIP, 7z, TAR, CAB, LHA, cpio, ar, XAR, RPM |
+| **Disk images** | ISO 9660, DMG, WIM, SquashFS, HFS+ |
+| **Read only** | RAR, UDF |
+| **Compression** | gzip, zlib, DEFLATE, zstd, xz, LZMA, bzip2, brotli, LZ4, Snappy, PPMd, LZFSE and more |
 
-The core and `archivekodec-io` build for every target in the table. `archivekodec-crypto`
-builds for all of them except `js`, `wasmJs` and `wasmWasi`, and the core reads and writes
-encrypted archives on every target without it. In a browser and on WASI the file
-source cannot open a file, so read the file into a `ByteArray` there.
+[Format support](docs/formats.md) lists what works in each format, and what does not.
 
-## Limits
+## Guides
 
-- An array call, such as `compress(bytes)` or `read(entry)`, must fit its input and its output in
-  one `ByteArray` each. For larger data, use the calls that stream: `decompress(source, sink)`,
-  `encoder(sink)`, `read(entry, sink)` and the stream writers of ZIP, TAR, ar and cpio.
-- A few cases still hold a whole stream or entry in memory, such as raw Snappy.
-  [Memory](docs/compression.md#memory) gives the figure for each codec.
-- The encoders are not tuned to match the reference tools: [Compression ratios](docs/compression.md#compression-ratios)
-  gives the measured sizes. No stream they write declares a window or dictionary above 8 MiB.
-- In Swift, link the XCFrameworks from a [GitHub release](docs/swift.md#use-a-release). In
-  JavaScript, install `archivekodec` [from npm](docs/javascript.md#install).
-- The public API is not frozen. `Codec` and `ArchiveReader` can gain members, so implementing
-  them needs an opt-in.
+| I want to | Read |
+| --- | --- |
+| Pick a smaller artifact | [Choosing modules](docs/modules.md) |
+| Open, list and read archives | [Reading archives](docs/reading.md) |
+| Work with files and folders on disk | [Files and extraction](docs/files.md) |
+| Create an archive, or edit a ZIP | [Writing archives](docs/writing.md) |
+| Choose a codec and its level | [Compression](docs/compression.md) |
+| Open or create a file with a password | [Encrypted archives](docs/encryption.md) |
+| Handle files that I do not trust | [Limits](docs/limits.md) |
+| Move from another library | [Coming from another library](docs/migrating.md) |
+| Use it without Kotlin | [Java](docs/java.md), [Swift](docs/swift.md), [JavaScript and TypeScript](docs/javascript.md) |
+
+## Good to know
+
+- This is a beta of 1.0, so the API can still change.
+- A browser and WASI have no files that the library can open. Give it the bytes there.
+- A call that takes or returns a `ByteArray` holds all of the data in memory. The guides show the calls that stream.
+- The library reads RAR archives and will never create them.
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the build, the tests and the CI lanes. Open work is
-in [GitHub Issues](https://github.com/yuroyami/ArchiveKodec/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the build and the tests. Bugs and missing features are in the
+[issues](https://github.com/yuroyami/ArchiveKodec/issues). For a security problem, read [SECURITY.md](SECURITY.md).
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+ArchiveKodec is Apache-2.0. Some parts are translations of code with other permissive licenses, and the RAR support does
+not come from UnRAR source. [NOTICE](NOTICE) lists every part.
 
-ArchiveKodec combines implementations of the format specifications with ports of permissively
-licensed code. The inflate path is an altered Kotlin translation of Mark Adler's zlib-licensed
-`puff`, and the encoder's canonical Huffman codes follow zlib's `trees.c`. PPMd is ported from
-the public-domain `Ppmd7.c` and `Ppmd8.c` of Igor Pavlov's LZMA SDK. [NOTICE](NOTICE) and
-[reference/REFERENCES.md](reference/REFERENCES.md) record the origins and licenses.
-
-RAR archives are read from RARLAB's published format description and, for RAR 1.5 to 2.9
-compression and RAR 3.x encryption, from The Unarchiver's XADMaster (used with its copyright
-holders' permission), not from UnRAR source. ArchiveKodec will never create RAR archives.
-
-Part of the Kite family: [KiteCore](https://github.com/yuroyami/KiteCore),
-[KitePDF](https://github.com/yuroyami/KitePDF),
-[ImageKodec](https://github.com/yuroyami/ImageKodec),
-[KiteAudio](https://github.com/yuroyami/KiteAudio),
-[KiteQR](https://github.com/yuroyami/KiteQR).
+Part of the Kite family: [KitePDF](https://github.com/yuroyami/KitePDF),
+[ImageKodec](https://github.com/yuroyami/ImageKodec) and
+[KiteAudio](https://github.com/yuroyami/KiteAudio).

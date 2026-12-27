@@ -181,7 +181,14 @@ From other languages: [Java](java.md), [Swift](swift.md) and
 
 ## Targets
 
-The core and `archivekodec-io` build for Android, `jvm`, `js`, `wasmJs`, `wasmWasi`, iOS,
-`macosArm64`, tvOS, watchOS, `linuxX64`, `linuxArm64`, `mingwX64` and the four
-androidNative targets. `archivekodec-crypto` builds for all of them except `js`, `wasmJs` and
-`wasmWasi`. The core reads and writes encrypted archives on every target without it.
+| Family | Targets |
+| --- | --- |
+| Android, JVM | Android (minSdk 21), `jvm` (Java 8 bytecode) |
+| Apple | `iosArm64`, `iosSimulatorArm64`, `iosX64`, `macosArm64`, `tvosArm64`, `tvosSimulatorArm64`, `watchosArm64`, `watchosDeviceArm64`, `watchosSimulatorArm64` |
+| Other native | `linuxX64`, `linuxArm64`, `mingwX64`, `androidNativeArm32`, `androidNativeArm64`, `androidNativeX86`, `androidNativeX64` |
+| Web | `js` and `wasmJs` (browser and Node), `wasmWasi` (Node) |
+
+The core and `archivekodec-io` build for every target in the table. `archivekodec-crypto` builds for
+all of them except `js`, `wasmJs` and `wasmWasi`. The core reads and writes encrypted archives on every
+target without it. In a browser and on WASI the file source cannot open a file, so read the file into a
+`ByteArray` there.
