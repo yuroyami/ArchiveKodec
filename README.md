@@ -1,4 +1,9 @@
-# ArchiveKodec
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="art/readme/hero-dark.svg">
+    <img src="art/readme/hero-light.svg" width="100%" alt="ArchiveKodec, archives and compression in pure Kotlin for Kotlin Multiplatform. ZIP, 7z, TAR, gzip, xz, zstd, brotli and more. Targets: Android, iOS, macOS, JVM, Linux, Windows, JS and Wasm. The Gradle line is implementation(&quot;io.github.yuroyami:archivekodec:1.0.0-beta01&quot;).">
+  </picture>
+</p>
 
 Compression and archive formats in pure Kotlin, for Kotlin Multiplatform. Gunzip a buffer or
 read a ZIP on iOS and in the browser, as well as on the JVM, from one shared codebase.
