@@ -61,6 +61,8 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
+      # The account runs 40 jobs at once, and the other repositories need most of them.
+      max-parallel: 10
       matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
